@@ -85,6 +85,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         dungeonTurnStore: { floorNumber: () => 1 },
         mpSeededSpawn: null,
         floorEscortSnapshots: () => [],
+        partyDungeonId: () => '',
         seedFloorSyncEnemies: vi.fn(),
             playerAdapter: { stats: { hp: 20, maxHp: 20 } },
         } as unknown as DungeonScene);

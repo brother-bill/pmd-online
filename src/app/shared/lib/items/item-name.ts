@@ -1,5 +1,5 @@
 import { ingredientName, isKitchenIngredient } from '../../config/cafe/recipes.config';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurniturePiece } from '../../config/furniture-registry';
 import { ITEM_REGISTRY, getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
 import { registryItemId } from '../../config/treasure-box.config';
@@ -19,7 +19,7 @@ import type { LogLine, Translate } from '../log-line/log-line-model';
  *    `themeKey`;
  *  - `kitchen.<id>` for the ingredients only the café has.
  *
- * A piece of furniture is `FurnitureDef.nameKey`, the row the home editor
+ * A piece of furniture is `FurniturePiece.nameKey`, the row the home editor
  * already reads. An Explorers of Sky exclusive item has an `id.<itemId>` row
  * like any other: doc 88 §2.6 says where its Spanish name comes from.
  */
@@ -48,7 +48,7 @@ export function itemNameLine(id: string): ItemNameLine | string {
             params: { theme: { key: swatch.themeKey } },
         };
     }
-    const furniture = getFurnitureDef(id);
+    const furniture = getFurniturePiece(id);
     return { key: furniture ? furniture.nameKey : `item_names.id.${registryItemId(id)}` };
 }
 
@@ -119,5 +119,5 @@ export function itemNameFromEnglish(name: string, t: Translate): string {
 export function itemNameLang(id: string, lang: string): 'en' | null {
     if (lang === 'en') return null;
     if (typeof itemNameLine(id) === 'string') return 'en';
-    return ITEM_NAME_LANGUAGES.includes(lang) || getFurnitureDef(id) ? null : 'en';
+    return ITEM_NAME_LANGUAGES.includes(lang) || getFurniturePiece(id) ? null : 'en';
 }

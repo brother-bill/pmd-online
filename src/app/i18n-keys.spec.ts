@@ -21,7 +21,6 @@ import {
     FRIEND_ERROR_CODES,
     MARKET_ERROR_CODES,
     WARES_SEASON_IDS,
-    WARES_WEEKDAYS,
     BUG_REPORT_KINDS,
     parseTranslationState,
     reconcileState,
@@ -78,7 +77,7 @@ import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
 import { DUNGEON_REGISTRY } from './shared/config/dungeon-registry';
 import { EMOTE_REGISTRY } from './shared/config/emotes/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from './shared/config/furniture-registry';
+import { FURNITURE_PIECES } from './shared/config/furniture-registry';
 import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/town/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './features/multiplayer/config/quick-chat.config';
@@ -94,7 +93,6 @@ import { RHYTHM_LANES, type RhythmGrade } from './features/rhythm/config/rhythm.
 import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/town/rps-opponents';
 import { STORY_QUESTS } from './features/story/config/story-quests';
-import { STARTER_HOME_THEMES } from './shared/config/home/starter-home.config';
 import type { BazaarServiceKind } from './features/dungeon/config/secret-bazaar.config';
 import { FRIEND_AREA_SLUGS } from './shared/lib/camp-housing/camps.config';
 import { TOWN_FEATURES } from './shared/config/town/town-features';
@@ -496,11 +494,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     'story.emote.*': one(EMOTE_REGISTRY.map(emote => emote.id)),
     'story.market.refusal.*': one(MARKET_ERROR_CODES),
-    // Sudowoodo Wares' day (wares-day.ts, #4598): the server's weekday set,
-    // and every season the contract knows, listed or not in WARES_SEASONS
-    // yet, so a season added there already has its line and its name.
-    'story.shop.wares.weekday.*': one(WARES_WEEKDAYS),
-    'story.shop.wares.season.*': one(WARES_SEASON_IDS),
+    // Sudowoodo Wares' day (wares-day.ts, #4598): every season the contract
+    // knows, listed or not in WARES_SEASONS yet, so a season added there
+    // already has its name.
     'story.shop.wares.season_name.*': one(WARES_SEASON_IDS),
     'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
@@ -592,7 +588,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'item_names.kitchen.*': one(Object.keys(KITCHEN_INGREDIENTS)),
 
     // ── home ──
-    'story.home.furniture.*': one(Object.keys(FURNITURE_REGISTRY)),
+    'story.home.furniture.*': one(FURNITURE_PIECES.map(piece => piece.id)),
     'story.home.editor.blocked.*': one(
         members<PlacementReason>()([
             'unknown-piece', 'out-of-bounds', 'occupied', 'wall-only-on-wall',
@@ -610,10 +606,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
     // An inner door's prompt names the room it leads to (`innerDoorOf`): the main room or the back room.
     'story.home.room.go.*': one(['main', 'ext']),
-    // house-registry's starter tents, one per starter line.
-    'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
-    // ...and its hero houses (#2474), one per starter line too.
-    'story.home.house.hero_*.name': one(STARTER_HOME_THEMES),
     // `friendAreaNameKey` builds a Friend Area's name key from its slug (doc
     // 65). The key sits under `home.terrain` because these were base grounds
     // from 2026-10-15 to 2026-11-05; the seven base camps' keys are literal.

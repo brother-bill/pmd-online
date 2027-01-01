@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { SWATCH_LIST, swatchRef } from '../../../../shared/config/swatch-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { ambientAtHour, homeStyleAmbient } from '../../../../shared/config/home/home-style.config';
 import { LIGHT_TINT } from '../../../../shared/config/room-effects.config';
@@ -311,7 +312,7 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
     }
 
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
-    const moonlitRug = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug' && def.effects?.light === 'moonlit')!;
+    const MOONLIT = swatchRef(SWATCH_LIST.find(def => def.section === 'floor' && def.effects?.light === 'moonlit')!);
     const lantern = Object.values(FURNITURE_REGISTRY).find(def => def.emissive && def.layer === 'object')!;
 
     function make(layout: RoomLayout, extra: Partial<Home3dSceneOptions> = {}): HeadlessScene {
@@ -372,18 +373,17 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
         }
     });
 
-    it("takes a rug's light over the style's, and changes the moment the rug is laid", () => {
+    it("takes a floor's light over the style's, and changes the moment the floor is laid", () => {
         const empty: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
         const scene = make(empty);
         try {
             const before = scene.lighting().fillSky;
-            const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: moonlitRug.id, x: 1, y: 2, rot: 0, layer: 'rug' };
-            scene.showRoom({ ...empty, placed: [rug] }, art, '');
+            scene.showRoom({ ...empty, floor: MOONLIT }, art, '');
             (scene as unknown as { light(now: number): void }).light(0);
             expect(scene.lighting().roomLight).toBe('moonlit');
             expect(scene.lighting().fillSky).toBe(leaned(HOME_3D.lighting.indoor.fillSky, LIGHT_TINT.moonlit));
             expect(scene.lighting().fillSky).not.toBe(before);
-            // The rug moves the room's lights, never the time of day's grade: that is the hour's (noon here).
+            // The floor moves the room's lights, never the time of day's grade: that is the hour's (noon here).
             expect(scene.lighting().grade.saturationOffset).toBe(0);
             expect(scene.lighting().grade.lift.getHex()).toBe(0);
         } finally {
@@ -459,8 +459,7 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
 
     it('leans the fill\'s ground toward a room\'s mood at its own share, so the sky over ground split holds', () => {
         const empty: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
-        const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: moonlitRug.id, x: 1, y: 2, rot: 0, layer: 'rug' };
-        const scene = make({ ...empty, placed: [rug] });
+        const scene = make({ ...empty, floor: MOONLIT });
         try {
             const { indoor } = HOME_3D.lighting;
             const fill = (scene as unknown as { fill: THREE.HemisphereLight }).fill;

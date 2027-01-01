@@ -1,7 +1,7 @@
 /**
  * What a room DOES, on top of what it looks like (design doc 31 §2.2, D3).
  *
- * A wallpaper, a floor or a carpet may carry a small bundle of room-scoped
+ * A wallpaper or a floor may carry a small bundle of room-scoped
  * effects: particles drifting through the air, a track playing while you are
  * inside, a tag the residents read, a tint over the whole picture. The doc's
  * one hard rule is repeated here because it is the rule somebody will be
@@ -15,12 +15,10 @@
  * table in this file, so "what does `light: 'candle'` mean" has exactly one
  * answer and a row cannot invent a colour of its own.
  *
- * The declarations live on rows — `SwatchDef.effects` and
- * `FurnitureDef.effects` — and on the furniture sets table
- * (`furniture-sets.config.ts`, doc 58 §4.2.1: a completed set fills only what
- * the surfaces leave empty), and `features/home/lib/room-effects.ts` resolves
- * the room's single set of effects from them. This file is types and tables
- * only, with no imports at all, because every one of those tables imports it.
+ * The declarations live on rows (`SwatchDef.effects`), and
+ * `features/home/lib/room-effects.ts` resolves the room's single set of
+ * effects from them. This file is types and tables
+ * only, with no imports at all, because that table imports it.
  */
 
 /**
@@ -134,10 +132,10 @@ export const LIGHT_TINT: Record<RoomLight, RoomLightTint> = {
 };
 
 /**
- * What a swatch or a rug row declares (doc 31 §2.2).
+ * What a swatch row declares (doc 31 §2.2).
  *
  * Every field is optional and every field resolves independently: a floor
- * that names only `bgm` does not stop a carpet's `ambience` from winning the
+ * that names only `bgm` does not stop a wallpaper's `ambience` from filling the
  * room, which is what makes two rows compose instead of one shadowing the
  * other. `bgm` is a `sound/manifest.json` track id — the same strings
  * `music-registry.ts` holds — and is played through `MusicService` (HTMLAudio),

@@ -12,7 +12,7 @@ import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { describeExclusiveItem } from './exclusive-items/exclusive-effect-text';
 import type { EosExclusiveItem } from './exclusive-items/exclusive-item-source';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
-import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
+import { CRAFTING_TABLE_ID, FURNITURE_PIECES, furniturePrice, getFurnitureDef, type FurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
 
 /**
@@ -578,7 +578,8 @@ export interface ItemDef {
      * An old piece of furniture that the art packs' took the place of
      * (`furniture-old.config.ts`). It never changes hands, in any build:
      * `isTradeable`, the market table and pmd-contracts' gift lists leave it
-     * out. Where the furniture is converted it is `retired` as well.
+     * out, and no shop or dungeon stall has one. Where the furniture is
+     * converted it is `retired` as well.
      */
     replaced?: true;
     /**
@@ -1349,7 +1350,7 @@ const TOOL_DEFS: ItemDef[] = Object.entries(TOOL).map(([id, { name, texture, art
 // Generated, not hand-listed: the placement registries are the source of
 // truth for what a piece IS, and an ItemDef is only its shape in the bag.
 // Duplicating 250 rows by hand would guarantee the two tables drift.
-const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
+const FURNITURE_DEFS: ItemDef[] = FURNITURE_PIECES.map((f: (typeof FURNITURE_PIECES)[number] & Pick<Partial<FurnitureDef>, 'retired'>) => {
     const { buy, sell } = furniturePrice(f);
     return def({
         id: f.id,
@@ -1363,7 +1364,7 @@ const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
         shopWeight: f.shopWeight,
         floorLoot: f.floorLoot,
         lootWeight: f.lootWeight,
-        ...(isReplacedFurniture(f.id) && { replaced: true }),
+        ...(isReplacedFurniture(f.id) && { replaced: true, stallWeight: 0 }),
         ...((f.retired || isConvertedFurniture(f.id)) && { retired: true, stallWeight: 0 }),
         ...(isConvertedFurniture(f.id) && { sellPrice: 0, shopWeight: 0 }),
         // One piece, one place (doc 22 §4 inventory truth): a stacked
@@ -2398,7 +2399,8 @@ function describeFurnitureItem(itemId: string): string {
             : `A floor from ${swatch.themeName}. Choose it in the home editor.`;
     }
     const furniture = getFurnitureDef(itemId);
-    if (!furniture) return 'Something for the house.';
+    // The old furniture is placed nowhere any more, so there is no size to tell; the Crafting Table is the one still sold.
+    if (!furniture || (isReplacedFurniture(itemId) && itemId !== CRAFTING_TABLE_ID)) return 'Something for the house.';
     const parts = [LAYER_TEXT[furniture.layer] ?? 'Goes in the house.'];
     parts.push(`Takes ${furniture.footprint.w}×${furniture.footprint.h} cells.`);
     if (furniture.rotations > 1) parts.push('Can be rotated.');

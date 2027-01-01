@@ -8,6 +8,9 @@ import { Home3dCursor, type Home3dCursorState, type Home3dGhostModel, type Home3
 import { home3dCursorRect, home3dPiece, home3dPieces, home3dShell } from './home-3d-layout';
 import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Owner playtest 2026-11-21: "when decorating in 3d mode, when lifting an

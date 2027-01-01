@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../../../public/i18n/en.json';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { interactVerbOf } from './home-interact';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * A piece's own `read` lines (crafting v2 follow-ups): the Expedition Map

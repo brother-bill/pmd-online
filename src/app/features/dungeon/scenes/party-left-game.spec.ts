@@ -17,6 +17,7 @@ import { DungeonScene } from './dungeon.scene';
  */
 
 const FLOOR = 3;
+const DUNGEON = 'far-amp-plains';
 const LEFT = 'dungeon.log.party.left-game';
 const HOST = 'aaa-host';
 const GUEST = 'bbb-guest';
@@ -34,7 +35,7 @@ function member(net: FakeNet, id: string) {
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         session,
         floorSync: sync,
-        run: { consumeJoiningInProgress: () => false, sparring: () => null },
+        run: { consumeJoiningInProgress: () => false, sparring: () => null, describeForParty: () => ({ dungeonId: DUNGEON }) },
         exitPlace: 0,
         pendingEscortCompletions: [],
         enemies: [],
@@ -140,6 +141,7 @@ describe('a teammate whose page closes on a dungeon floor', () => {
     it.each([
         ['in town', { location: 'hub' as const }],
         ['on another floor', { floor: FLOOR + 1 }],
+        ['on the same floor number of another dungeon', { dungeonId: 'tiny-woods' }],
     ])('says nothing of one the sweep takes off for being %s', async (_where, change) => {
         const [host, guest] = onOneFloor(HOST, GUEST);
         guest.sync.stopFloor();

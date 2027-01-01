@@ -1,7 +1,7 @@
 import type { ItemResolution } from '../lib/item-resolution';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
-import { PartySessionService } from './party-session.service';
+import { PartySessionService, type PeerPresence } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
@@ -271,6 +271,8 @@ export class FloorSyncService {
     private host: FloorHost | null = null;
     /** We arrived on a floor the party was already playing — see `canAdoptSnapshot`. */
     private coldJoin = false;
+    /** The dungeon this floor is in, as presence names it; '' when nobody said. */
+    private dungeonId = '';
     /**
      * Peers benched from this floor's host election, ourselves included: they
      * asked for the floor's snapshot before the host had ordered a single
@@ -1875,6 +1877,8 @@ export class FloorSyncService {
             escorts?: readonly EscortLiveState[];
             /** The detour room this is, as `PartyExit.from` names it; absent is the floor itself. */
             place?: number;
+            /** The run's dungeon as presence names it (`inAnotherDungeon`); absent or '' tells nobody apart. */
+            dungeonId?: string;
         },
     ): void {
         const carriedClaims = Object.keys(this.state?.missionItemClaims ?? {}).length > 0
@@ -1882,11 +1886,13 @@ export class FloorSyncService {
             : this.cloneMissionItemClaims(this.carriedMissionItemClaims);
         this.stopFloor(true);
         this.place = options?.place ?? 0;
+        // In a bout the seats say who is here, not the dungeon.
+        this.dungeonId = sparring ? '' : (options?.dungeonId ?? '');
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (options?.alreadyPlayed) {
             const until = Date.now() + BALANCE.floorSnapshotRequestHoldMs;
-            for (const { peerId } of this.session.peersOnFloor(floor)) this.snapshotRequesters.set(peerId, until);
+            for (const { peerId } of this.peersHere(floor)) this.snapshotRequesters.set(peerId, until);
         }
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
@@ -1916,7 +1922,7 @@ export class FloorSyncService {
         // this exact rule since doc 26 §2).
         this.session.floorPlace = this.place;
         this.session.onFloorIntent = (envelope, fromPeerId, place) => {
-            if (this.fromElsewhere(place)) return;
+            if (this.fromElsewhere(place) || this.inAnotherDungeon(this.presenceOf(fromPeerId))) return;
             if (isExitWord(envelope.intent)) {
                 if (envelope.floor === undefined || envelope.floor === this.state?.floor) {
                     this.hearExitWord(fromPeerId, envelope.intent);
@@ -2137,8 +2143,10 @@ export class FloorSyncService {
      */
     seedExpectedPeers(peers: { peerId: string; pos: GridPos; roomIndex?: number }[]): void {
         if (!this.state) return;
-        const arrived = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
+        const arrived = new Set(this.peersHere(this.state.floor).map(peer => peer.peerId));
         for (const peer of peers) {
+            // Not expected here: they are out on a run of their own.
+            if (this.inAnotherDungeon(this.presenceOf(peer.peerId))) continue;
             if (peer.peerId !== this.session.selfId && !arrived.has(peer.peerId)) {
                 this.floorArrivals.set(peer.peerId, Date.now() + BALANCE.floorArrivalGraceMs);
             }
@@ -2187,6 +2195,7 @@ export class FloorSyncService {
         }
         this.floorArrivals.clear();
         this.snapshotRequesters.clear();
+        this.dungeonId = '';
         this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
         this.bettingPoolId = undefined;
@@ -3463,8 +3472,7 @@ export class FloorSyncService {
      */
     floorTeammateWeatherAbilities(): string[] {
         if (!this.state) return [];
-        return this.session
-            .peersOnFloor(this.state.floor)
+        return this.peersHere(this.state.floor)
             .filter(peer => peer.peerId !== this.session.selfId)
             .map(peer => peer.wab ?? '');
     }
@@ -3581,8 +3589,7 @@ export class FloorSyncService {
 
     /** The same eligible roster used by election and boss voting. */
     floorHostCandidates(floor: number): readonly string[] {
-        const onFloor = this.session
-            .peersOnFloor(floor)
+        const onFloor = this.peersHere(floor)
             .map(p => p.peerId)
             .concat(this.session.selfId);
         // Co-op can repair a join-time election later, but betting cancels
@@ -3595,6 +3602,7 @@ export class FloorSyncService {
         }
         const arriving = this.session.peers()
             .filter(peer => this.sparArrivals.has(peer.peerId) || this.floorArrivals.has(peer.peerId))
+            .filter(peer => !this.inAnotherDungeon(peer))
             .map(peer => peer.peerId);
         const candidates = [...onFloor, ...arriving];
         // A cold joiner is not a candidate until it has the party's floor —
@@ -3611,6 +3619,26 @@ export class FloorSyncService {
         return [...new Set(seated.length > 0 ? seated : pool)].sort();
     }
 
+
+    /**
+     * Is this teammate out in another dungeon? Presence finds a floor by its
+     * number, and a member may set out alone while the party is underground
+     * (doc 50 §7a.5): on B20F of their own run they are not on ours, and a
+     * round or an election that waits for them waits for somebody who never
+     * comes. An older build names no dungeon and is taken at its floor.
+     */
+    private inAnotherDungeon(peer: { dungeonId?: string } | undefined): boolean {
+        return !!this.dungeonId && !!peer?.dungeonId && peer.dungeonId !== this.dungeonId;
+    }
+
+    private presenceOf(peerId: string): PeerPresence | undefined {
+        return this.session.peers().find(peer => peer.peerId === peerId);
+    }
+
+    /** The teammates on this floor of OUR dungeon: what every rule here means by "on the floor". */
+    private peersHere(floor: number): PeerPresence[] {
+        return this.session.peersOnFloor(floor).filter(peer => !this.inAnotherDungeon(peer));
+    }
 
     private electFloorHost(floor: number): string {
         return electHost(this.floorHostCandidates(floor));
@@ -4722,7 +4750,7 @@ export class FloorSyncService {
         if (!this.state || (!this.recovery && !this.resyncing)) return;
         const awaited = this.recovery?.hostId ?? this.state.hostId;
         const rightful = this.electFloorHost(this.state.floor);
-        const here = this.session.peersOnFloor(this.state.floor).some(peer => peer.peerId === awaited);
+        const here = this.peersHere(this.state.floor).some(peer => peer.peerId === awaited);
         if (here || rightful === awaited) return;
         mplog('host', `${sid(awaited)} left while we waited on it — following ${sid(rightful)}`);
         if (this.recovery) {
@@ -4758,7 +4786,7 @@ export class FloorSyncService {
         if (!this.state || rightful === this.session.selfId) return false;
         const author = this.streamAuthor;
         if (author === null || author === rightful) return false;
-        const onFloor = new Set(this.session.peersOnFloor(this.state.floor).map(peer => peer.peerId));
+        const onFloor = new Set(this.peersHere(this.state.floor).map(peer => peer.peerId));
         return onFloor.has(rightful) && (author === this.session.selfId || onFloor.has(author));
     }
 
@@ -4923,7 +4951,7 @@ export class FloorSyncService {
 
     /** Us, and every teammate whose presence puts them on this floor. */
     private presentOnFloor(floor: number): Set<string> {
-        const here = new Set(this.session.peersOnFloor(floor).map(p => p.peerId));
+        const here = new Set(this.peersHere(floor).map(p => p.peerId));
         here.add(this.session.selfId);
         return here;
     }
@@ -5009,7 +5037,10 @@ export class FloorSyncService {
         const events: FloorEvent[] = [];
         for (const peerId of Object.keys(this.state.peers)) {
             if (peerId === this.session.selfId) continue;
-            const verdict = presenceSweepVerdict(present.get(peerId), this.state.floor);
+            const presence = present.get(peerId);
+            const verdict = this.inAnotherDungeon(presence)
+                ? 'other-floor'
+                : presenceSweepVerdict(presence, this.state.floor);
             if (verdict === 'present') {
                 // Seen on this floor at least once: from here on a
                 // disconnect is a real departure (doc 39 §2.11 part 2).

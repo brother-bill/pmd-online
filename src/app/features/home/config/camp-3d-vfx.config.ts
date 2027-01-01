@@ -61,7 +61,7 @@
  *   the flame stands in front of its smoke.
  * - **`chimney`**: the smoke on a camp house's chimney (`CampChimneySmoke`,
  *   `camp-3d-chimney-smoke.ts`, the chimney smoke ticket, 2026-11-25), on
- *   the flue `CAMP_HOUSE_CHIMNEYS` names for the house's model. Its kind
+ *   the flue `campHouseChimney` names for the house's model. Its kind
  *   (`smoke.kinds.chimney`) is narrower and paler than a campfire's: a
  *   column a little over half as wide at its top (0.32 world units across
  *   against 0.58) and as wide at its foot, where it leaves the flue's
@@ -154,8 +154,7 @@ export const CAMP_3D_VFX = {
  *   picture while it stands in for the model: a share of the picture's
  *   height up its middle, the wood or the wick as drawn, and `pictureAt`
  *   a share of its width along the card where the lamp is drawn off its
- *   middle (the iron lantern and the festival stand hang theirs off a
- *   post, and the candle stands left of its dish's handle).
+ *   middle (the candle stands left of its dish's handle).
  * - **A lantern's model is solid** (the lantern rows by eye, 2026-11-25).
  *   Its window, glass or paper is painted on, so a flame at the lamp's
  *   middle stood inside it and never showed (the stone lantern's model
@@ -179,22 +178,15 @@ export const CAMP_3D_VFX = {
  *   the card needs: the flame card leans back by the camera's elevation
  *   (about 30 degrees, `CAMP_3D.camera.pitch`, 1.04 rad from straight down), so
  *   its tip stands half its height behind its base.
- * - Not here, so no flame: `spooky_cauldron` and `spooky_ghost_lamp` (no
- *   wick), and the indoor-only `fireplace`. Low and the software row draw no
- *   flame at all (their glow stands in), as for the campfire.
+ * - Low and the software row draw no flame at all (their glow stands in), as
+ *   for the campfire.
  */
 export const CAMP_3D_PIECE_FLAMES = {
     pictureNear: 0.2,
     rows: {
         campfire: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
-        campfire_set: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
-        explorer_campfire_set: { kind: 'campfire', size: 1, lift: 0.15, at: [0, 0], picture: 0.2 },
-        beach_tiki_torch: { kind: 'torch', size: 0.2, lift: 0.88, at: [0, 0], picture: 0.82 },
         lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.52, at: [0, 0.3], picture: 0.5, near: 0.09 },
         lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.46, at: [0, 0.45], picture: 0.42, near: 0.08 },
-        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.31, at: [0.17, 0.38], picture: 0.26, pictureAt: 0.15, near: 0.08 },
-        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.52, at: [0, 0.35], picture: 0.5, near: 0.08 },
-        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.44, at: [-0.18, 0.36], picture: 0.4, pictureAt: -0.19, near: 0.08 },
         candle: { kind: 'lantern', size: 0.06, lift: 0.71, at: [-0.11, 0], picture: 0.74, pictureAt: -0.1, near: 0.06 },
     } satisfies Record<string, CampPieceFlameRow>,
 } as const;

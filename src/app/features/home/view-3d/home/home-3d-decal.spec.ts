@@ -19,6 +19,9 @@ import {
 import { home3dPieces, home3dShell, type Home3dFloorDecal, type Home3dPiece } from './home-3d-layout';
 import { home3dPieceMesh, Home3dRoom, type Home3dTextureSource } from './home-3d-room';
 import { home3dQualityOf as sceneQualityOf } from './home-3d-scene';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * A floor or rug picture drawn as a piece of the ground it lies on (#4720

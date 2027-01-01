@@ -1540,6 +1540,14 @@ haul never drops one and the Workshop never sells one:
 - An undiscovered rank recipe names its rank. A story one says only that it is
   learned as the story goes on, so the silhouette gives nothing away.
 
+**The old furniture's recipes are gone (2027-01-01, doc 22 §5.2a).** 148 of
+them, the four statues and the five trophies of the table above among them. So
+the Guild badge is the one recipe the story teaches, no rank teaches any, and
+the `'rank'` learn source, its ceremony line and its lock text went with them.
+What is left makes materials, tools, clothes, everyday items, garden beds, two
+floor tiles and the art packs' pieces. A scroll for an old recipe that was
+learned and paid for is still counted by the conversion (`OLD_SCROLLS`).
+
 
 ---
 

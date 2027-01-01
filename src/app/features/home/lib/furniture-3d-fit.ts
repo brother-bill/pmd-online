@@ -8,7 +8,6 @@ import { furniture3dFitRow, type Furniture3dAnchor, type Furniture3dFitRow } fro
 import {
     FURNITURE_3D_SURFACE_FALLBACK_Y,
     furniture3dIsTable,
-    furniture3dIsTall,
     furniture3dPress,
     furniture3dTopWorld,
 } from '../config/furniture-3d-heights.config';
@@ -424,7 +423,7 @@ export function furniture3dTuck(room: RoomLayout, item: PlacedItem, def: Furnitu
     for (const other of room.placed) {
         if (other.instanceId === item.instanceId) continue;
         const table = defs(other.furnitureId);
-        if (!table || !furniture3dIsTable(table) || furniture3dIsTall(table)) continue;
+        if (!table || !furniture3dIsTable(table)) continue;
         const topH = furniture3dTopWorld(table);
         if (topH === undefined) continue;
         const front = frontFacing(box, gridBox(table, other), quarter);

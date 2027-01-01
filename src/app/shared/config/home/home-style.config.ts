@@ -43,7 +43,7 @@ import type { AtlasSwatchRef, SheetSwatchRef, SwatchRef } from '../swatch-regist
  * picker, the save and the contracts never see it.
  */
 
-/** Which interior skin a structure has: one per building, and the starter tents share the tent's. */
+/** Which interior skin a structure has: one per building. */
 export type HomeStyleId = 'tent' | 'house' | 'dome' | 'hut';
 
 export interface HomeStyleDef {

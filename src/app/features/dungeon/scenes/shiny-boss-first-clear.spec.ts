@@ -108,7 +108,7 @@ function device(cleared: readonly string[] = []) {
             crashReports: { reportRejection: () => () => undefined },
             progress: { isCleared: (id: string) => clearedIds.has(id) },
             progression: { recordClear: async (d: DungeonDef) => { clearedIds.add(d.id); steps.push('clear'); } },
-            townRecords: { recordFoodRestock: async () => undefined },
+            townRecords: { recordFoodRestock: async () => undefined, recordDungeonClear: async () => undefined },
             storyDirector: { recordFullClear: async () => undefined },
             grants: { grant: async (g: { source: string }) => void steps.push(`grant:${g.source}`) },
             crafting: { load: async () => new Set<string>(), learn: async () => [] },

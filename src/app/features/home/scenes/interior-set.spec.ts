@@ -34,6 +34,9 @@ import { houseForTier } from '../../../shared/config/home/house-registry';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
 import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Rooms that move — the surface half (design doc 31 §2.2, ticket D3).
@@ -647,13 +650,8 @@ describe('the interior reports what the room DOES (doc 31 §2.2)', () => {
             bgm: 'explorers_of_sky/1-24-waterfall-cave',
         });
 
-        // A carpet laid over it wins the fields it declares, and only those.
-        set.refresh(room({ floor: SHEET_REF, placed: [at('carpet_gust', 0, 1)] }));
-        expect(set.effects()).toEqual({
-            mood: 'lively',
-            light: 'dawn',
-            bgm: 'explorers_of_sky/1-24-waterfall-cave',
-        });
+        set.refresh(room());
+        expect(set.effects()).toEqual({});
     });
 
     it('is empty for a room that declares nothing — every pre-D3 save', () => {

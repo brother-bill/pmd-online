@@ -23,6 +23,9 @@ import {
 } from './furniture-draw';
 import { footprintSize } from '../home-layout/placement';
 import type { PlacedItem } from '../home-layout/placement';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Feet-anchoring (design doc 31 §2.3, ticket D2).
@@ -151,7 +154,7 @@ describe('propDrawBox — the feet land on the footprint (doc 31 §2.3)', () => 
 
     it('never mirrors a non-square footprint, at any rotation (doc 56 §1.1)', () => {
         // A mirrored 2×1 bench at rot 1 is the rot-0 picture on 1×2 cells —
-        // the "sticks out sideways" the projection audit's rule (e) names.
+        // which sticks out sideways.
         for (const id of ['bench', 'stove', 'bed', 'rug_long']) {
             const def = getFurnitureDef(id)!;
             expect(def.footprint.w, id).not.toBe(def.footprint.h);

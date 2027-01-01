@@ -1,7 +1,7 @@
 import type { Scene } from 'phaser';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../../shared/config/furniture-registry';
 import { EGG_ART } from '../../../../shared/config/egg-art.config';
 import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
@@ -22,7 +22,7 @@ describe('floorItemArt', () => {
         for (const item of FLOOR_FURNITURE) {
             const art = floorItemArt(item.id);
             expect(art?.path, item.id).toBe(itemIconChain(item.id)[0]!.path);
-            expect(art?.path, item.id).toBe(`objects/${FURNITURE_REGISTRY[item.id]!.baseTexture}.png`);
+            expect(art?.path, item.id).toBe(`objects/${getFurniturePiece(item.id)!.baseTexture}.png`);
         }
     });
 

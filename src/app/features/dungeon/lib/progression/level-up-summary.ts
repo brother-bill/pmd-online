@@ -11,6 +11,8 @@ export type LevelStats = { readonly level: number } & Readonly<Record<LevelUpSta
 export interface LevelUpSubject {
     readonly id: string;
     readonly speciesName: string;
+    /** The forme it stands in (`DungeonEntity.formeSpecies`): it grows as that one. */
+    readonly formeSpecies?: string;
     /** The player's own name for it (`DungeonEntity.nickname`). */
     readonly nickname?: string;
     readonly isShiny?: boolean;
@@ -57,7 +59,7 @@ export function applyLevelUpsWithSummary(
     genNum?: number,
 ): { result: LevelUpResult; summary: LevelUpSummary | null } {
     const before = levelStatsOf(subject.stats);
-    const result = applyLevelUps(subject.stats, subject.speciesName, newLevel, genNum);
+    const result = applyLevelUps(subject.stats, subject.formeSpecies ?? subject.speciesName, newLevel, genNum);
     if (result.levelsGained <= 0) return { result, summary: null };
     return { result, summary: levelUpSummary(subject, before, levelStatsOf(subject.stats)) };
 }
