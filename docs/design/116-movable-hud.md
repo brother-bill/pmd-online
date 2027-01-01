@@ -252,18 +252,29 @@ place or a size. Nothing in the game sets one yet.
 - A floor warning stands under what was put in its place, unless that is over the
   leader: then it covers the piece for the few seconds it is up.
 
-**The touch buttons and large text** (measured 2027-01-01, buttons at their usual
-size). This is today's layout, which step 2 leaves as it is. The moves bar and the log
-were clear on all of these; the map, and on the smallest phone the party panel, were not:
+**The touch buttons and large text, as built** (2027-01-01, #8414;
+[pictures](../reference/sideways-large-text/index.md)). On a phone on its side the map
+was under R at large text: 33 px on 568×320 at 1.5, and at 2 by 78 px there, 38 on
+640×360 and 740×360, 23 on 667×375 and 8 on 844×390. Nothing is under a button now, at
+any text size, with the sides swapped, or with the buttons at 130%:
 
-| Phone on its side | Text 1 | Text 1.5 | Text 2 |
-|---|---|---|---|
-| 568×320 | party panel 20 px | map 33 px | map 44 px |
-| 640×360 | clear | clear | map 38 px |
-| 667×375 | clear | clear | map 23 px |
-| 740×360 | clear | clear | map 38 px |
-| 844×390 | clear | clear | map 8 px |
-| 932×430, and tablets from 1024×768 | clear | clear | clear |
+- **The map is as tall as R leaves it**, less the folded requests under it
+  (`sideRoom` in `hud-fit.ts`, `--dhud-map-most`). On 568×320 at double text that is
+  only 44 px. With no request taken it is bigger.
+- **The folded requests** were under R or X too. They stand right under the map, also
+  where HP, Belly and the floor counter pushed their row lower. Opened, the list still
+  runs down behind the buttons (owner 2026-12-27), and clear of the log's line; on
+  568×320 at double text its title is 14 px over that line, for there is no room for both.
+- **The log's line** stops short of R and of the requests, and starts past L, where it
+  stands as high as they do. **The party panel's fold tab** ends over L.
+- The party panel itself was never under L at size 1. The 20 px measured at first were of
+  a box round the panel and its tab, which takes in the empty floor under the tab.
+- **At size 1** every piece is on the same pixel as before, on every phone measured. The
+  one exception is 568×320 with a request taken: its card was 11 px under R, so the map
+  gives 15 px of its height.
+
+`PMD_PROBE_TOUCH=1` makes `probe-hud-fit.cjs` measure this, and the phone test of
+`hud-text-size.spec.ts` holds it.
 
 **What a place is.** The edge or corner a piece is nearest to, and its distance
 from it in the HUD's own unit, so a place at the right edge stays there in a wider
@@ -311,7 +322,8 @@ with players before step 5 turns it on.
 
 - #8413 done: step 1, `hud-layout-rules` (the store and `layoutHud`, §8).
 - #8414 done: step 2, `hud-pieces-stand-freely` (the HUD draws from `layoutHud`, traps 1 to 5, §8).
-- none (to be filed: on a phone on its side the map runs under R at the largest text, and on 568×320 at 1.5 times too, where the party panel also touches a button at normal text; measured in §8, there before step 2).
+- #8414 done: on a phone on its side nothing of the HUD is under a touch button (§8).
+- none (to be filed: on a phone on its side at double text, with no request taken, the map still covers the end of HP and Belly on 568×320, 640×360 and 667×375, by 42 or 43 px; there before #8414).
 - #8415 Step 3, `hud-arrange-mode`.
 - #8416 Step 4, `hud-arrange-all-pieces`.
 - #8417 Step 5, `hud-arrange-release`.

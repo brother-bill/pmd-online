@@ -12,6 +12,7 @@ import {
     rowHeight,
     rowPage,
     rowShow,
+    sideRoom,
     slotsFitBar,
     type HudBox,
     type RowScroll,
@@ -193,5 +194,24 @@ describe('the top row', () => {
         const { shift } = hudTopRow({ ...at, width: 928, partyRight: 110, mapLeft: 674 });
         expect(464 + shift + 530 / 2).toBeLessThanOrEqual(674);
         expect(464 + shift - 530 / 2).toBeGreaterThanOrEqual(110);
+    });
+});
+
+describe('the right side of a phone on its side, over the touch button R (#8414)', () => {
+    it('with no requests the map leaves room only for its own plate and words', () => {
+        expect(sideRoom({ round: 12, mapFoot: 200, requests: 0, requestsTop: 206 })).toEqual({ under: 12, foot: 0, slack: 0 });
+    });
+
+    it('with some, the map leaves their title and the gap to it too', () => {
+        expect(sideRoom({ round: 12, mapFoot: 200, requests: 40, requestsTop: 206 })).toEqual({ under: 60, foot: 248, slack: 0 });
+    });
+
+    it('a row pushed down by the floor counter says how far up to the map there is', () => {
+        expect(sideRoom({ round: 12, mapFoot: 50, requests: 40, requestsTop: 120 })).toEqual({ under: 60, foot: 162, slack: 64 });
+    });
+
+    it('a map put away, or one lower than the requests, asks for nothing that is not there', () => {
+        expect(sideRoom({ round: 0, mapFoot: 0, requests: 40, requestsTop: 4 }).slack).toBe(0);
+        expect(sideRoom({ round: 12, mapFoot: 200, requests: 40, requestsTop: 190 }).slack).toBe(0);
     });
 });

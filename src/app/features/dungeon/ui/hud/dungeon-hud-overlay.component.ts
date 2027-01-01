@@ -1084,6 +1084,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 .hud-frame.sideways.deck-corners .requests-slot {
                     --lift: clamp(0px, var(--dhud-requests-foot, 0px) - #{$over-r}, var(--dhud-requests-slack, 0px));
                     top: calc(-1 * var(--lift));
+                    max-width: min(380px, var(--dhud-requests-most, 380px));
+                    min-width: min-content;
                     max-height: max(100% + var(--lift), calc(48 * var(--ui-real-px, 1px)));
                 }
 
@@ -1397,20 +1399,24 @@ export class DungeonHudOverlayComponent {
         // beside it on a phone on its side; 0 while it is hidden.
         const map = live ? this.host.querySelector<HTMLElement>('.map-slot') : null;
         this.host.style.setProperty('--dhud-map-inline', `${this.arranger.usualMapWidth() || (map?.offsetWidth ?? 0)}px`);
-        // Where the map starts, and the requests under it where they stand
-        // as high as the log: its lines on a phone on its side stop short.
+        // Where the map starts, and the requests and the touch button R where
+        // they stand as high as the log: its line on a phone on its side
+        // stops short of them, and starts past L.
         const side = live && this.layout.sideways();
-        const drawn = (selector: string) =>
-            Array.from(side ? this.host.querySelectorAll(selector) : [], el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+        const drawn = (selector: string, within: ParentNode = this.host) =>
+            Array.from(side ? within.querySelectorAll(selector) : [], el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
         const ends = drawn('.map-slot');
         const log = this.layout.logOnPicture()?.getBoundingClientRect();
-        if (ends.length && log) ends.push(...drawn('.tracker').filter(r => r.top < log.bottom && r.bottom > log.top));
+        const asHigh = (r: DOMRect) => !!log && log.height > 0 && r.top < log.bottom && r.bottom > log.top;
+        const button = (name: string) => drawn(`app-touch-controls .shoulder-${name}`, this.document).filter(asHigh);
+        if (ends.length) ends.push(...drawn('.tracker').filter(asHigh), ...button('r'));
         if (ends.length) box.style.setProperty(HUD_SIDE_LOG_END_VAR, `${Math.floor(boxRect.right - Math.min(...ends.map(r => r.left)))}px`);
         else box.style.removeProperty(HUD_SIDE_LOG_END_VAR);
         const party = live ? this.host.querySelector<HTMLElement>('.side-wrap') : null;
         const pill = live ? this.host.querySelector<HTMLElement>('.pill-slot') : null;
         // The player's own party panel may be anywhere: the log over it reads its box.
-        const end = party && !this.arranger.arranged() ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
+        const edge = party && !this.arranger.arranged() ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
+        const end = edge && Math.max(edge, ...button('l').map(r => Math.ceil(r.right - boxRect.left)));
         const start = pill ? hudBarInlineStart(pill.getBoundingClientRect(), boxRect) : null;
         if (end === null) box.style.removeProperty(HUD_PARTY_INLINE_END_VAR);
         else box.style.setProperty(HUD_PARTY_INLINE_END_VAR, `${end}px`);
@@ -1449,6 +1455,19 @@ export class DungeonHudOverlayComponent {
             if (px === undefined) style.removeProperty(name);
             else style.setProperty(name, `${px}px`);
         }
+        // Up beside the floor counter or the log's line, the opened list is no
+        // wider than they leave: the line has a least width of its own.
+        const frame = find('.hud-frame')?.getBoundingClientRect();
+        const pill = find('app-dungeon-floor-pill .pill')?.getBoundingClientRect();
+        const line = this.layout.logOnPicture();
+        const log = line?.getBoundingClientRect();
+        const top = slot?.getBoundingClientRect().top ?? Infinity;
+        const beside = [
+            ...(pill && pill.width > 0 && top < pill.bottom ? [pill.right] : []),
+            ...(line && log && log.width > 0 && top < log.bottom ? [log.left + (parseFloat(getComputedStyle(line).minWidth) || 0)] : []),
+        ];
+        if (frame && beside.length) style.setProperty('--dhud-requests-most', `${Math.floor((frame.right - Math.max(...beside)) * this.realPx()) - 8}px`);
+        else style.removeProperty('--dhud-requests-most');
     }
 
     /**

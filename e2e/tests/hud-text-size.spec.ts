@@ -5,6 +5,7 @@ import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers
 import { expect, test } from '../helpers/fixtures';
 import { installVirtualPad, restoreVirtualPad } from '../helpers/kitchen-input';
 import { fillQuickSlots } from '../helpers/quick-slots';
+import { keepTouchDeckUp } from '../helpers/touch-deck';
 
 /**
  * The whole dungeon HUD is on the screen at every text size (#7763, owner
@@ -374,15 +375,45 @@ test('the bar goes by the room in the window: the slots in sight, behind one but
     }
 });
 
+/** What of the HUD is under a touch button, in words (#8414). Empty is the pass. */
+const underButtons = (page: Page): Promise<string[]> =>
+    page.evaluate(() => {
+        const boxes = (selectors: Record<string, string>) =>
+            Object.entries(selectors).flatMap(([name, selector]) => {
+                const r = document.querySelector(selector)?.getBoundingClientRect();
+                return r && r.width > 0 && r.height > 0 ? [{ name, r }] : [];
+            });
+        const pieces = boxes({
+            party: '.side-body', 'the fold tab': '.side-collapse', vitals: '.vitals', floor: 'app-dungeon-floor-pill .pill',
+            map: '.minimap-plate', requests: '.tracker', bar: '.bottom-bar', log: '.log-strip',
+        });
+        const buttons = boxes({ L: '.deck .shoulder-l', R: '.deck .shoulder-r', stick: '.deck .stick-base', faces: '.deck .diamond', START: '.deck .start' });
+        const wrong = ['map', 'requests', 'log'].filter(name => !pieces.some(p => p.name === name)).map(name => `${name} is not drawn`);
+        if (buttons.length < 5) wrong.push(`only ${buttons.map(b => b.name).join()} drawn`);
+        for (const { name, r } of pieces) {
+            for (const { name: button, r: b } of buttons) {
+                const depth = Math.min(r.right - b.left, b.right - r.left, r.bottom - b.top, b.bottom - r.top);
+                if (depth > 0.5) wrong.push(`${name} is ${Math.round(depth)}px under ${button}`);
+            }
+        }
+        return wrong;
+    });
+
 // COLD BOOT: `isMobile` / `hasTouch` are context options, which the shared
 // desktop page cannot change.
 test.describe('the bar on a phone', () => {
     test.use({ viewport: { width: 393, height: 873 }, isMobile: true, hasTouch: true });
 
     test('upright and on its side the HUD size setting changes the whole bar, both ways', async ({ page }) => {
+        await keepTouchDeckUp(page);
         await openApp(page);
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
         await playFromMenu(page);
+        // A request, so its card is under the map.
+        await page.evaluate(() => (window as any).__pmdTestApi.acceptMission({
+            id: 'e2e-find', kind: 'daily', difficulty: 1, reward: { money: 100, rp: 1 }, dungeonId: 'tiny-woods',
+            type: 'find-item', client: 'Caterpie', targetFloor: 2, target: 'oran_berry',
+        }));
         await enterDungeon(page);
         await fillQuickSlots(page);
         await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu', 'move', 'move name']);
@@ -390,5 +421,15 @@ test.describe('the bar on a phone', () => {
         await page.setViewportSize({ width: 844, height: 390 });
         await expect(page.locator('.bottom-bar')).toBeVisible();
         await expectSettingMovesBar(page, '844x390', ['move', 'move name']);
+
+        const said: string[] = [];
+        for (const [width, height] of [[568, 320], [640, 360], [667, 375], [844, 390]]) {
+            await page.setViewportSize({ width, height });
+            for (const size of [1, 1.5, LARGEST]) {
+                await atTextSize(page, size);
+                said.push(...(await underButtons(page)).map(line => `${width}x${height} at ${size}: ${line}`));
+            }
+        }
+        expect(said, 'nothing of the HUD is under a touch button').toEqual([]);
     });
 });

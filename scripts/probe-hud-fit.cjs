@@ -13,7 +13,7 @@
  * largest size). Every box also goes to `<out>/<prefix>-boxes.json`.
  * `PMD_PROBE_SIZES="1024x768 960x540"` swaps the windows, `PMD_PROBE_PREFS="1 2"`
  * the text sizes, `PMD_PROBE_LANG=es` the HUD's words, and `PMD_PROBE_OPEN=1`
- * opens every panel a big text size starts folded, and
+ * opens every panel a big text size starts folded (`requests`: that one alone), and
  * `PMD_PROBE_PIECES='{"minimap":{"place":{"x":"left","dxEm":0,"y":"bottom","dyEm":5}}}'`
  * stands pieces where a player put them (doc 116). `PMD_PROBE_TOUCH=1` is a
  * touch screen with its buttons up, which count as pieces, in phones on their
@@ -48,7 +48,7 @@ const BUTTONS = {
 if (TOUCH) {
     for (const [name, selector] of Object.entries(BUTTONS)) PIECES[name] = `app-touch-controls ${selector}`;
     // The panel and its tab each by itself: round both, a box takes in the floor under the tab.
-    Object.assign(PIECES, { party: '.side-body', partyTab: '.side-collapse' });
+    Object.assign(PIECES, { party: '.side-body', partyTab: '.side-collapse', log: '.log-strip' });
 }
 /** What Settings, Controls holds, before the page reads it. */
 const PAD = { v: 1, onScreenControls: 'always', touchButtonSize: Number(process.env.PMD_PROBE_BUTTONS || 100), touchSidesSwapped: !!process.env.PMD_PROBE_SWAP };
@@ -148,9 +148,10 @@ function report(hud, width, height) {
             await page.evaluate(p => window.__pmdTestApi.uiScale(p), pref);
             await settled(page);
             if (process.env.PMD_PROBE_OPEN) {
-                await page.evaluate(() => {
-                    for (const fold of document.querySelectorAll('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]')) fold.click();
-                });
+                await page.evaluate(only => {
+                    const folds = only === 'requests' ? ['.tracker .fold'] : ['.side-collapse', '.tracker .fold', '.chat-panel .log-fold'];
+                    for (const fold of document.querySelectorAll(folds.map(f => `${f}[aria-expanded="false"]`).join())) fold.click();
+                }, process.env.PMD_PROBE_OPEN);
                 await settled(page);
             }
             const hud = await read(page);
