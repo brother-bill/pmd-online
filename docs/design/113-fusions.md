@@ -1,7 +1,9 @@
 # 113. Fusions: Black and White Kyurem, Dusk Mane and Dawn Wings Necrozma
 
-_Provenance: **a plan, for the owner to answer (§9)**, written by fleet job
-12685 on 2027-01-01 after the owner's words of 2026-12-31. Nothing is built.
+_Provenance: a plan written by fleet job 12685 on 2027-01-01 after the owner's
+words of 2026-12-31. **The owner approved all of it on 2027-01-01**, every
+recommendation of §9, White Kyurem at full strength. **Steps 1 and 3 of §8 are
+built** (fleet job 12698; §12 says how), and nothing in the game can fuse yet.
 The game was read at pmd-online `3daa825e8`, the shared library at pmd-shared
 `f429afb`, the server at api-time `3a127597`, and the art on the asset host the
 same day. What the plan settles itself is marked **(decided)**; the owner can
@@ -264,9 +266,9 @@ S is one small pull request with its tests, M is one of ordinary size.
 
 | # | Step | Where | What | Size | Needs |
 |---|---|---|---|---|---|
-| 1 | `fusion-wire` | pmd-shared | The field `fusedWith`; the four names in the town list `tf` | S | The owner's answers |
+| 1 | `fusion-wire` (built) | pmd-shared | The field `fusedWith`; the four names in the town list `tf` | S | The owner's answers |
 | 2 | `fusion-server` | api-time, pmd-world | Take step 1's library and go live. A test that the field survives a whole save and a one-Pokémon sync | S | 1 |
-| 3 | `fusion-rule` | game | `FUSIONS`, the form everywhere, the move swap, the save schema step, the check of §4 and its four traps. All four forms, with the two doll rows of §10. No way to get one | M | 1 |
+| 3 | `fusion-rule` (built) | game | `FUSIONS`, the form everywhere, the move swap, the save schema step, the check of §4 and its four traps. All four forms, with the two doll rows of §10. No way to get one | M | 1 |
 | 4 | `fusion-town` | game | The three items; Fuse and Separate in town and at the team desk; what a fused pair may not do; the words in English, Spanish and Japanese | M | 3 |
 | 5 | `fusion-pit` | game | The measurement of §7 | S | 3 |
 | 6 | `fusion-drops` | game | The drops, the wiki, and the switch, off | S | 4 |
@@ -289,7 +291,7 @@ then the switch.
 - The Daily Descent's copy of a fused Kyurem equals a plain one's.
 - `combat-replay.golden.spec.ts` and `floor-purity.spec.ts` stay as they are.
 
-## §9 Questions for the owner
+## §9 Questions for the owner (all answered yes, 2027-01-01)
 
 | # | Question | Recommendation | Why |
 |---|---|---|---|
@@ -349,8 +351,33 @@ bosses of dungeons 91, 89 and 90. What they add:
 - **Less art:** both are the doll. The Ice Rider has one face. The Shadow Rider has
   none and would show Calyrex's own.
 
+## §12 As built: the link and the form rule (2027-01-01)
+
+- **The table and the check** are `shared/lib/pokemon-data/fusions.ts`
+  (`FUSIONS`, `fusedFormeSpecies`, `endedFusions`). `entryFormeSpecies` reads the
+  note, and its callers hand it the whole entry: a spec fails one that copies
+  fields (trap 2). `portraitOf` reads the note too.
+- **The note** is roster schema v18, `fusedWith`. `SaveService.setFusedWith`
+  writes it and nothing calls that yet: step 4 is its first caller.
+- **The moves** are swapped as the leader and a partner walk in
+  (`inFusionMoves`) and put back by `SaveService.updateRosterEntry`, the one place
+  every writer goes through. What a fused body learns on the way is named the same
+  way: a level-up, a disc, the Pit's counter. So are its switched-off moves and a
+  parked Pit run.
+- **The check** runs on a restore before it is written, on the way into every town
+  map, and after a pull is in. It waits while one row of another device's has won
+  over a change here and the rows beside it are unread (`RosterRowsSync.whole`).
+- **The town still lists the plain moves** of a fused Pokémon (the team desk,
+  Electivire). Whether they read as the form's there is step 4's.
+- **The note is no list,** so it needs no keeper and the headroom monitor, which
+  counts lists, no row. pmd-contracts sizes half of a full roster fused with the
+  other half, with every IQ skill off: 2.72 MB of the 4.19 MB a save may be.
+- **The 3D views** load a sprite by dex number, and the doll's row did not reach
+  them. It does now (`spriteDirectoryOf`), for Galarian Stunfisk as well.
+
 ## Open items
 
-- none (the owner's to answer: §9)
-- none (waits for the owner's answers: the build steps of §8, no tickets yet)
+- none (no ticket yet: step 2 of §8, api-time and pmd-world on the new library, before the game)
+- none (no ticket yet: steps 4 to 8 of §8)
+- none (no ticket yet: §11, Calyrex)
 - none (no ticket yet: the art of §10, which SpriteCollab or an artist has to draw)

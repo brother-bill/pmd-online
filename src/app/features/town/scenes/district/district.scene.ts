@@ -38,6 +38,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../story/services/story-say.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { ROSTER_ROWS_SYNC } from '../../../../core/services/sync/roster-rows/roster-rows-sync';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
@@ -339,6 +340,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** Nib's stash labels (`stash-labels.ts`): handed to the square's story context, taken down when a scene ends. */
     protected readonly stashLabels = inject(StashLabelsService);
     protected readonly save = inject(SaveService);
+    private readonly rosterRows = inject(ROSTER_ROWS_SYNC);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
     private readonly skipRecovery = inject(TutorialSkipService);
@@ -893,6 +895,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             await this.finishBagReturnsAtEntry();
             await this.settleParkedHandsAtEntry();
+            await this.endFalseFusionsAtEntry();
             if (!currentVisit()) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
@@ -1265,6 +1268,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             await this.save.settleParkedHands();
         } catch (error) {
             this.crashReports.reportRejection('district/settle-parked-hands')(error);
+        }
+    }
+
+    /**
+     * A fused Pokémon whose partner left the box is plain again before this
+     * map draws it or lets anyone use it (doc 113 §4). Not over a roster that
+     * is only part of another device's: the sync asks once the rest is in.
+     */
+    private async endFalseFusionsAtEntry(): Promise<void> {
+        try {
+            if (this.rosterRows.whole()) await this.save.endFalseFusions();
+        } catch (error) {
+            this.crashReports.reportRejection('district/end-false-fusions')(error);
         }
     }
 

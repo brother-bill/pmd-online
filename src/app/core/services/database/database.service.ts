@@ -16,6 +16,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
+import type { FusionNote } from '../../../shared/lib/pokemon-data/fusions';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
@@ -331,6 +332,18 @@ export interface PmdRosterEntry {
      * paints the same spots.
      */
     spotSeed?: number;
+    /**
+     * The Pokémon it is fused with (schema v18, doc 113 §4), by roster id and
+     * species; absent = not fused. This note is the whole fusion: the partner
+     * stays on the roster as it is, so taking the key off separates the two
+     * (`SaveService.setFusedWith`). Read through `entryFormeSpecies`
+     * (`shared/lib/pokemon-data/battle-formes.ts`), never raw, and removed
+     * when it is no longer true (`SaveService.endFalseFusions`).
+     *
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it, and an
+     * entry that arrives without one is not fused.
+     */
+    fusedWith?: FusionNote;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and

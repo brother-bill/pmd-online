@@ -3,6 +3,7 @@ import type {
     PmdRosterEntry,
     PmdRunPartyMember,
 } from '../../../core/services/database/database.service';
+import { plainMoves } from '../../../shared/lib/pokemon-data';
 import type { PartyCarry } from './turn-system/leader-switch';
 
 /**
@@ -61,7 +62,7 @@ export function heldBackCopy(ally: HeldBackAlly): PmdPitPartyMember | null {
         dexNo: entry.dexNo,
         level: carry?.stats.level ?? entry.level,
         xp: carry?.stats.xp ?? entry.xp,
-        moves: [...(carry?.moves ?? entry.moves)],
+        moves: plainMoves(entry.species, carry?.moves ?? entry.moves),
         ...(moveLinks ? { moveLinks: [...moveLinks] } : {}),
         heldItem: (carry?.held ? carry.held.item : entry.heldItem) ?? null,
     };

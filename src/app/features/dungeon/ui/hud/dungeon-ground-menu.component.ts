@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { isPrimalForme, megaEligibility } from '../../../../shared/lib/pokemon-data';
+import { isPrimalForme, megaEligibility, plainMoves } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -1441,7 +1441,8 @@ export class DungeonGroundMenuComponent {
             species: entity.speciesName,
             isLeader: entity.isPlayer === true,
             stats: entity.stats,
-            moves: entity.moves,
+            // As a disc names them: a fused Pokémon's Fusion Bolt is its Scary Face (doc 113 §2)
+            moves: plainMoves(entity.speciesName, entity.moves),
             moveSlots: entity.moveSlots,
             statuses: entity.statuses,
         }));

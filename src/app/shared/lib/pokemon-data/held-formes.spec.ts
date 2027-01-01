@@ -110,9 +110,9 @@ describe('the forme an item gives by itself', () => {
         expect(entryFormeSpecies({ ...dialga, heldItem: null })).toBe('Dialga');
         // The leader has to act with an orb, so holding it changes nothing by itself.
         expect(entryFormeSpecies({ species: 'Kyogre', moves: [], heldItem: 'blue_orb' })).toBe('Kyogre');
-        expect(townFormeOf('Kyogre', 'blue_orb')).toBe('Primal');
-        expect(townFormeOf('Dialga', 'adamant_crystal')).toBe('Origin');
-        expect(townFormeOf('Dialga', 'blue_orb')).toBe('');
+        expect(townFormeOf({ species: 'Kyogre', heldItem: 'blue_orb' })).toBe('Primal');
+        expect(townFormeOf({ species: 'Dialga', heldItem: 'adamant_crystal' })).toBe('Origin');
+        expect(townFormeOf({ species: 'Dialga', heldItem: 'blue_orb' })).toBe('');
         expect(townFormeSpecies('Dialga', 'Origin')).toBe('Dialga-Origin');
         expect(townFormeSpecies('Dialga', 'Primal')).toBeUndefined();
     });

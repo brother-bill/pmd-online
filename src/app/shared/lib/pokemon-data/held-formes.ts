@@ -25,6 +25,7 @@
  * Pure data and lookups: no dex read, no RNG, nothing on module load.
  */
 import type { TypeName } from '@pkmn/data';
+import { FUSIONS, fusionTownForme, suffixOf, type FusedEntry } from './fusions';
 
 export type HeldFormeChange = 'action' | 'held';
 
@@ -103,17 +104,23 @@ export function formeItemBoosting(formeSpecies: string, itemId: string | null | 
     return row?.boosts && same(row.forme, formeSpecies) ? row.itemName : undefined;
 }
 
-/** The suffix `species` shows in town for the item it holds ('Primal', 'Origin'), or '' for none. */
-export function townFormeOf(species: string, itemId: string | null | undefined): string {
-    const row = heldFormeByItem(itemId);
-    return row && same(row.species, species) ? row.forme.slice(row.species.length + 1) : '';
+/**
+ * The suffix a Pokémon shows in town for the item it holds ('Primal',
+ * 'Origin') or the partner it is fused with ('Black', doc 113), or '' for none.
+ */
+export function townFormeOf(entry: FusedEntry & { readonly heldItem?: string | null }): string {
+    const row = heldFormeByItem(entry.heldItem);
+    return row && same(row.species, entry.species) ? row.forme.slice(row.species.length + 1) : fusionTownForme(entry);
 }
 
-/** The forme species a town suffix names for `species` ('Origin' → 'Dialga-Origin'), or undefined. */
+/** The forme species a town suffix names for `species` ('Origin' → 'Dialga-Origin', 'Black' → 'Kyurem-Black'), or undefined. */
 export function townFormeSpecies(species: string | undefined, suffix: string | null | undefined): string | undefined {
     if (!species || !suffix) return undefined;
-    return HELD_FORMES.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme;
+    return HELD_FORMES.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme
+        ?? FUSIONS.find(row => same(row.base, species) && suffixOf(row) === suffix)?.forme;
 }
 
 /** Every suffix `townFormeOf` can give, '' apart: the closed set presence `tf` carries. */
-export const TOWN_FORMES: readonly string[] = [...new Set(HELD_FORMES.map(row => row.forme.slice(row.species.length + 1)))];
+export const TOWN_FORMES: readonly string[] = [
+    ...new Set([...HELD_FORMES.map(row => row.forme.slice(row.species.length + 1)), ...FUSIONS.map(suffixOf)]),
+];

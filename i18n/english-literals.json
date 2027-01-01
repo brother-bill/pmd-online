@@ -850,6 +850,10 @@
             "count": 2340,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
+        "src/app/shared/lib/pokemon-data/fusions.ts": {
+            "count": 14,
+            "reason": "data-known: the four fused forms' names and the moves they swap, English like a Mega's displayName and every move name (abilities, species and formes are #5348); nothing shows them yet"
+        },
         "src/app/shared/lib/pokemon-data/held-formes.ts": {
             "count": 11,
             "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"

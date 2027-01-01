@@ -81,6 +81,8 @@ export interface RosterRowsHost {
     drop(rows: readonly RosterRow[]): Promise<readonly string[]>;
     /** The server's rows were written into the roster: over `before`, or as a new Pokémon (null). */
     adopted(pairs: readonly RosterAdoption[]): Promise<void>;
+    /** A pull is in the roster whole: every row read, and every Pokémon that left gone. */
+    pulled(): void;
     /** Has the server said it holds rows after `since`? */
     behind(since: number): boolean;
     /** Rows are about to change the roster (`RosterRowsListener.pulling`). */
@@ -163,6 +165,10 @@ export class RosterRowsReplication {
     private adopting: Promise<void> = Promise.resolve();
     /** Every row up to here is on this device. */
     private since: number;
+    /** The highest row an answer to a push made this device take, ahead of the pull that reads the rest. */
+    private heard = 0;
+    /** A pull is being written: Pokémon that left are gone before the ones that arrived are in. */
+    private writing = false;
     /** The next pull asks, whether or not the server is known to hold more. */
     private asked = false;
     /** One more at each push request's start and at its end. */
@@ -244,6 +250,15 @@ export class RosterRowsReplication {
     /** Has this run ended? */
     get over(): boolean {
         return this.closed;
+    }
+
+    /**
+     * Is the roster here one the server held at one moment, give or take this
+     * device's own changes? Not while a pull is being written, nor after a
+     * single row won over a change from here and the rows beside it are unread.
+     */
+    whole(): boolean {
+        return !this.writing && this.heard <= this.since;
     }
 
     /** Nothing is waiting to be sent, and nothing being sent. */
@@ -526,6 +541,7 @@ export class RosterRowsReplication {
             this.backedAgain(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
+            if ('row' in result && result.row) this.heard = Math.max(this.heard, result.row.seq);
             const local = sent.get(id);
             const doc = withRosterLocal(settled.doc, local);
             await this.bases.adopted(doc, settled.server);
@@ -693,6 +709,7 @@ export class RosterRowsReplication {
         }
 
         const pulled = changed || gone.length > 0 ? await host.pulling() : null;
+        this.writing = pulled !== null;
         // Through the save, which fills a vacated leader slot.
         for (const { id } of gone) this.bases.gone(id);
         const stay = gone.length > 0 ? await host.drop(gone) : [];
@@ -718,7 +735,10 @@ export class RosterRowsReplication {
         if (pulled) {
             const left = new Set(gone.map(row => row.id).filter(id => !stay.includes(id)));
             void written.then(() => {
+                this.writing = false;
                 if (this.closed) return;
+                // After the party's slots are put right (`adopted`).
+                void this.adopting.then(() => host.pulled());
                 pulled(roster => mergeRoster(roster, arrived, left));
                 // Have the push see those deletes now, as nothing to send: only
                 // this page knows (`RosterBases.gone`), and the next would send them.

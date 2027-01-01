@@ -101,6 +101,22 @@ describe('AllyOrdersSaveService — switched-off moves are kept between runs', (
         expect(w.store.allyMovesOffFor(PARTNER)).toEqual(['Growl']);
     });
 
+    it('a fused partner keeps its switches through fusing and separating: the save names the plain move (doc 113 §2)', async () => {
+        const kyurem = { ...member(PARTNER, 1, ['Scary Face', 'Slash']), species: 'Kyurem' };
+        const w = setup([member(LEADER, 0, ['Tackle']), { ...kyurem, fusedWith: { id: 'z', species: 'Zekrom' } }]);
+        await w.startRun();
+        w.store.setAllyMoveOff(PARTNER, 'Fusion Bolt', true);
+        await w.settle();
+        expect(w.saved()?.allies).toEqual({ [PARTNER]: ['Scary Face'] });
+        await w.startRun();
+        expect(w.store.allyMovesOffFor(PARTNER)).toEqual(['Fusion Bolt']);
+        expect(w.saved()?.allies).toEqual({ [PARTNER]: ['Scary Face'] });
+
+        w.state.roster = [member(LEADER, 0, ['Tackle']), kyurem];
+        await w.startRun();
+        expect(w.store.allyMovesOffFor(PARTNER)).toEqual(['Scary Face']);
+    });
+
     it('a different Pokemon in the partner slot starts with every move on, and the old one is dropped', async () => {
         const w = setup([member(LEADER, 0, ['Tackle']), member(PARTNER, 1, ['Ember', 'Scratch'])]);
         await w.startRun();
