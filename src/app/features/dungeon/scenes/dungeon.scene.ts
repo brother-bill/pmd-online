@@ -16083,6 +16083,7 @@ export class DungeonScene extends BaseScene {
      * when the page closed, is finished first (`finishBagReturns`). One armed
      * to be resumed is over, so it is `'refused'`, and so is any entry while
      * that bag cannot be brought home: the entry save would write over it.
+     * So is an entry whose saved row cannot be read, for the same reason.
      *
      * Any other read or write that fails is reported and leaves the row as it was.
      */
@@ -16097,8 +16098,14 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/finish-bag-return')(error);
             return 'refused';
         }
+        let saved: PmdRunState | null;
         try {
-            const saved = await this.db.getRunState(id);
+            saved = await this.db.getRunState(id);
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
+            return 'refused';
+        }
+        try {
             if (!saved) return null;
             if (this.run.hasResume()) return (await this.walletHandedBack(saved)) ? null : 'refused';
             const decision = entryOverParked(saved, this.run.runSeed());
