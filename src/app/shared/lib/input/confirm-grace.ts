@@ -31,7 +31,8 @@ const ACTIVATING_KEYS: ReadonlySet<string> = new Set(['Enter', ' ']);
  *   (Space), because its keydown is the press.
  *
  * Pointer input is deliberately not gated: a click or tap is aimed at the
- * button it lands on, and nothing in play holds one down.
+ * button it lands on, and nothing in play holds one down. A question about
+ * the save is the exception, and has `PointerGrace` beside this.
  *
  * DOM-free and clock-free on purpose (the caller passes `now`), so the spec
  * can drive it press by press.
