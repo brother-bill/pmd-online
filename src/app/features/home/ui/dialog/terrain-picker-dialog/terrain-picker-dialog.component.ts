@@ -11,7 +11,6 @@ import {
     viewChildren,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -19,6 +18,7 @@ import type { BaseTerrainId } from '../../../../../shared/config/terrain-registr
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { campPicture } from '../../../../../shared/config/pack-seasons.config';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
 import { piecesPastLimit, yardPastLimit } from '../../../../../shared/lib/home-layout/camp-yard-limit';
 import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement';
@@ -231,11 +231,11 @@ interface TerrainRow {
     ],
 })
 export class TerrainPickerDialogComponent {
+    readonly t = injectText();
     readonly dialogRef = inject<DialogRef<BaseTerrainId | undefined>>(DialogRef);
     private readonly data = inject<TerrainPickerData | undefined>(DIALOG_DATA, {
         optional: true,
     });
-    private readonly trans = inject(TranslationService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly save = inject(SaveService);
 
@@ -316,11 +316,6 @@ export class TerrainPickerDialogComponent {
     /** This camp's picture did not load. */
     lost(id: string): void {
         this.noPicture.update(lost => new Set([...lost, id]));
-    }
-
-    t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

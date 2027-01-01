@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { Camp3dWalkService } from '../../services/camp-3d-walk.service';
 import { View2dOnlyService } from '../../services/view-2d-only.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -95,10 +95,10 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
     `],
 })
 export class Camp3dWalkHostComponent {
+    protected readonly t = injectText();
     protected readonly walk = inject(Camp3dWalkService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly trans = inject(TranslationService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
     private readonly document = inject(DOCUMENT);
@@ -134,9 +134,4 @@ export class Camp3dWalkHostComponent {
         const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
         return key ? key.toUpperCase() : null;
     });
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 }

@@ -38,6 +38,7 @@ import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
@@ -284,6 +285,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     `],
 })
 export class Camp3dViewComponent implements OnInit {
+    protected readonly t = injectText();
     /** The device lost the context, the camp could not be built, or a frame threw: back to 2D, the service's alert, nothing stored. */
     readonly lostContext = output<void>();
     /** The camp is built and drawing: its host may offer the one-time 2D hint. */
@@ -511,11 +513,6 @@ export class Camp3dViewComponent implements OnInit {
         if (pressView3dHudTool(command, { editor: this.home, songs: this.songs })) return;
         const known = camp3dCameraCommand(command);
         if (known) this.controls?.press(known);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

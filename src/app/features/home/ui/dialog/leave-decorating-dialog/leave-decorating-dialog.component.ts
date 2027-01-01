@@ -1,8 +1,8 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** What to do with a changed room before leaving it. Closed any other way, decorating goes on. */
@@ -38,11 +38,11 @@ export interface LeaveDecoratingData {
     ],
 })
 export class LeaveDecoratingDialogComponent {
+    private readonly words = injectText();
     protected readonly ref = inject<DialogRef<LeaveDecorating>>(DialogRef);
     protected readonly data = inject<LeaveDecoratingData>(DIALOG_DATA);
-    private readonly translations = inject(TranslationService);
 
     protected t(key: 'title' | 'body' | 'yardBody' | 'save' | 'discard' | 'stay'): string {
-        return this.translations.instant(`packRooms.leave.${key}`) as string;
+        return this.words(`packRooms.leave.${key}`);
     }
 }

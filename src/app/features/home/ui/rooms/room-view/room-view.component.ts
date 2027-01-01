@@ -15,7 +15,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../../../../core/services/asset.service';
 import { GraphicsAutoRun } from '../../../../../core/services/graphics/graphics-auto-run';
@@ -23,6 +22,7 @@ import { graphicsStepDownNotice } from '../../../../../core/services/graphics/gr
 import { ScreenNoticeService } from '../../../../../core/services/screen-notice/screen-notice.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { HeldInputService } from '../../../../../core/services/input/held-input.service';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
@@ -204,6 +204,7 @@ const PAD_BACK = 1;
     ],
 })
 export class RoomViewComponent {
+    protected readonly t = injectText();
     /** The room's name, for the status line and the picture. */
     readonly name = input.required<string>();
     /** What the button that takes the keys does, and which keys there are. */
@@ -286,7 +287,6 @@ export class RoomViewComponent {
     protected readonly still = this.ui.reduceMotion();
     private readonly dialogs = inject(DialogService);
     private readonly loadStage = inject(PACK_ROOM_STAGE_LOADER);
-    private readonly translations = inject(TranslationService);
     private readonly stageHost = viewChild.required<ElementRef<HTMLElement>>('stageHost');
     private readonly keys = viewChild.required<string, ElementRef<HTMLElement>>('keys', { read: ElementRef });
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -352,10 +352,6 @@ export class RoomViewComponent {
             pageBy: direction => this.stage?.zoom(direction === 1 ? -1 : 1),
         });
         inject(DestroyRef).onDestroy(unpage);
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     setTime(time: StageTime): void {
