@@ -129,9 +129,11 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  *   `title` (Settings does) or moving its heading into `[pmdDialogHeader]`
  *   puts the title beside it. That is a rule, not advice: the hub audit of
  *   2026-11-06 found the Bank, Play Together and the Quiz Tent's confirm
- *   spending a ~70px phone row on the X alone, and
- *   `dialog-close-affordance.spec.ts` now fails any closable frame whose
- *   heading is not a top-level `[pmdDialogHeader]` child or `title`.
+ *   spending a ~70px phone row on the X alone. A dialog with no X is held
+ *   to it too: on a phone the title row's band is drawn either way, over
+ *   whatever the body starts with (the save dialogs' titles, 2027-01-01).
+ *   `dialog-close-affordance.spec.ts` fails any frame whose heading is not
+ *   a top-level `[pmdDialogHeader]` child or `title`.
  *
  * ## Who gets the height
  *

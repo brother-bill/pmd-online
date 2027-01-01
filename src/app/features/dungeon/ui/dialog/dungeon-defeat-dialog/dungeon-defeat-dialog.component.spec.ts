@@ -85,7 +85,8 @@ describe('defeat dialog', () => {
         expect(pane().getAttribute('role')).toBe('dialog');
         expect(pane().getAttribute('aria-labelledby')).toBe('defeat-title');
         expect(pane().getAttribute('aria-describedby')).toBe('defeat-status');
-        expect(pane().querySelector('h2')?.textContent).toContain('Kecleon (Sucker Punch, 84 damage)');
+        // In the frame's header: on a phone its band hid a title in the body.
+        expect(pane().querySelector('.frame-head h2')?.textContent).toContain('Kecleon (Sucker Punch, 84 damage)');
         expect(pane().querySelector('#defeat-status')?.textContent).toContain('12/40');
         expect(pane().querySelector('#defeat-status')?.textContent).toContain('Paralysis');
         expect(named('Recent turns').getAttribute('aria-expanded')).toBe('false');
