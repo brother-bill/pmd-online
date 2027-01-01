@@ -231,6 +231,23 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
   in its preload, since the scene it took over from is stopped by then. Both
   used to lift onto a black picture under a live HUD, with no error anywhere
   (in-game reports 2026-12-29). A late arrival still lifts the card by itself.
+- **The square does not wait for its painting until the card asks.** The
+  square has a plain map to stand on, so its contract has 10 s to answer
+  (`squareV5AnswerLimitMs`), and its painting and houses may go 10 s without
+  one byte heard (`squareV5QuietLimitMs`). Then the plain map loads, and the
+  next entry asks for the painting again. Silence is what is bounded, never the
+  whole download. Measured on an emulated phone, 2027-01-01
+  (`scripts/measure-square-painting.cjs`, the slowest of two to five runs):
+
+  | Link | Painting whole after | Longest silence |
+  |---|---|---|
+  | slow 4G (1,440 kbit/s, 563 ms) | 1.6 s | 0.6 s |
+  | 3G (400 kbit/s, 2 s) | 3.9 s | 2.1 s |
+  | 200 kbit/s, 2 s | 5.8 s | 2.1 s |
+  | 100 kbit/s, 2.5 s | 18.2 s | 3.3 s |
+
+  A painting that never answers used to hold the card until its 30 s limit.
+  The plain map is up after 13 s now (`scripts/probe-black-town.cjs`).
 - **A scene that leaves before arriving takes its own curtain with it**
   (`abandonVisit` at shutdown), even when it leaves by a bare
   `scene.start`. A `restartVisit` rebuild keeps the curtain it put down.

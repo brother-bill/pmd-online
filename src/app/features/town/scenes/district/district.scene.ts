@@ -29,6 +29,7 @@ import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { overheadStackFor, type OverheadStack } from '../../../multiplayer/lib/chat/overhead-stack';
 import type Phaser from 'phaser';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
+import type { SceneLoadEnd } from '../../../../core/scenes/base/scene-load-visit';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -728,17 +729,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      *
      * Protected for the home room, which draws a camp it is not standing on
      * (the yard pane's ground, owner playtest 2026-10-07).
+     *
+     * `quietLimitMs` is for a map the scene has another one for: `quiet` when
+     * nothing was heard of its files for that long (`SceneLoadVisit.start`).
      */
-    protected async ensureDistrictAssets(descriptor: DistrictDescriptor): Promise<void> {
+    protected async ensureDistrictAssets(descriptor: DistrictDescriptor, quietLimitMs?: number): Promise<SceneLoadEnd> {
         const visit = new SceneLoadVisit(this);
         try {
             visit.check();
             this.queueDistrictAssets(descriptor);
-            if (this.load.list.size > 0) await visit.start();
+            const end = this.load.list.size > 0 ? await visit.start(quietLimitMs) : 'settled';
             visit.check();
             const entry = this.cache.tilemap.get(districtCacheKey(descriptor)) as { data?: TiledMapJson } | undefined;
             if (entry?.data) await this.ensureGroundSurfaceAssets(entry.data);
             visit.check();
+            return end;
         } finally { visit.close(); }
     }
 

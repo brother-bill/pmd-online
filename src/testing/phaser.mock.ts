@@ -160,6 +160,13 @@ export const PHASER_EVENTS = {
         // Phaser.Loader lifecycle states (src/loader/const.js), available before any spec extends the mock.
         LOADER_SHUTDOWN: 4,
         LOADER_DESTROYED: 5,
+        // …and a file's own states, verbatim: a quiet limit reads which files are still on their way.
+        FILE_PENDING: 10,
+        FILE_LOADING: 11,
+        FILE_LOADED: 12,
+        FILE_PROCESSING: 14,
+        FILE_ERRORED: 16,
+        FILE_COMPLETE: 17,
     },
     Animations: {
         Events: {

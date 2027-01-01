@@ -248,23 +248,31 @@ export function squareV5Layout(
 }
 
 /**
+ * What became of a layout's art: all of it is in the texture cache, some of it
+ * is not there, or nothing was heard of it and the wait was given up.
+ */
+export type SquareArrival = 'arrived' | 'missing' | 'unanswered';
+
+/**
  * Which square this entry stands in: v5 when it arrives, else the shipped one.
  *
  * `wanted` is `SquarePaintingService.wanted()`: false only once v5 is known
  * to be missing this session (or a test chose the shipped square). `load`
  * puts a layout's art in the texture cache and says whether ALL of it
- * arrived — the scene's `ensureDistrictAssets` plus a `textures.exists` per
+ * arrived: the scene's `ensureDistrictAssets` plus a `textures.exists` per
  * layer. A v5 that did not arrive (its contract or painting not on the CDN,
  * or not readable) is reported through `markAvailability` and the shipped
  * square loads instead, so the worst a missing v5 costs is one failed
- * request a session.
+ * request a session. Art nobody answered for proves nothing about the CDN:
+ * the shipped square this time, and the next entry asks again.
  */
 export async function pickSquareLayout(opts: {
     wanted: boolean;
     /** v5: its contract (null when it is not there), its atlas (null when there is none) and its paths' resolver. */
     v5: { contract(): Promise<SquareV5Contract | null>; atlas?(): Promise<SquareV5Atlas | null>; url(path: string): string };
-    load(layout: SquareLayout): Promise<boolean>;
+    load(layout: SquareLayout): Promise<SquareArrival>;
     markAvailability(available: boolean): void;
+    reportUnanswered(): void;
 }): Promise<SquareLayout> {
     if (!opts.wanted) return SQUARE_LAYOUT;
     const contract = await opts.v5.contract();
@@ -273,7 +281,8 @@ export async function pickSquareLayout(opts: {
         return SQUARE_LAYOUT;
     }
     const candidate = squareV5Layout(contract, opts.v5.url, (await opts.v5.atlas?.()) ?? null);
-    const arrived = await opts.load(candidate);
-    opts.markAvailability(arrived);
-    return arrived ? candidate : SQUARE_LAYOUT;
+    const arrival = await opts.load(candidate);
+    if (arrival === 'unanswered') opts.reportUnanswered();
+    else opts.markAvailability(arrival === 'arrived');
+    return arrival === 'arrived' ? candidate : SQUARE_LAYOUT;
 }

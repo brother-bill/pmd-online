@@ -142,8 +142,9 @@ describe('pickSquareLayout and v5', () => {
         const picked = await pickSquareLayout({
             wanted: true,
             v5: { contract: async () => contract(), url },
-            load: async () => true,
+            load: async () => 'arrived',
             markAvailability,
+            reportUnanswered: vi.fn(),
         });
         expect(picked.id).toBe('v5');
         expect(markAvailability).toHaveBeenCalledWith(true);
@@ -151,8 +152,8 @@ describe('pickSquareLayout and v5', () => {
 
     it('falls back to the shipped square with no contract, and says so', async () => {
         const markAvailability = vi.fn();
-        const load = vi.fn(async () => true);
-        const picked = await pickSquareLayout({ wanted: true, v5: { contract: async () => null, url }, load, markAvailability });
+        const load = vi.fn(async () => 'arrived' as const);
+        const picked = await pickSquareLayout({ wanted: true, v5: { contract: async () => null, url }, load, markAvailability, reportUnanswered: vi.fn() });
         expect(picked).toBe(SQUARE_LAYOUT);
         expect(load).not.toHaveBeenCalled();
         expect(markAvailability).toHaveBeenCalledWith(false);

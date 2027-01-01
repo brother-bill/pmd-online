@@ -9,8 +9,9 @@
  * Each case is a cold page with one thing wrong (a request that hangs or is
  * blocked, a small GPU limit, a lost context) and a fresh save walked into
  * the square. It prints the share of the canvas that is near black with the
- * HUD hidden, the loading card's words and what the page reported. It
- * asserts nothing. One browser, `PROBE_PAGES` pages at a time (2).
+ * HUD hidden, when the square came up (`upAfterMs`), the loading card's words
+ * and what the page reported. It asserts nothing. One browser, `PROBE_PAGES`
+ * pages at a time (2).
  * `PROBE_SHOTS=<dir>` also saves each case's picture, HUD included.
  */
 const { chromium } = require('@playwright/test');
@@ -93,6 +94,7 @@ const CASES = {
     'square manifest hangs': { route: ctx => ctx.route('**/square-v5/manifest.json*', hang), waitMs: LONG_MS },
     'square contract hangs': { route: ctx => ctx.route(/square-v5\/square-v5[^/]*\.json/, hang), waitMs: LONG_MS },
     'square painting hangs': { route: ctx => ctx.route(/square-v5\/base-[^/]*\.png/, hang), waitMs: LONG_MS },
+    'square houses hang': { route: ctx => ctx.route(/square-v5\/(atlas\/[^/]*|objects\/.*)\.png/, hang), waitMs: LONG_MS },
     'new square blocked': { route: ctx => ctx.route(V5, r => r.abort('blockedbyclient')) },
     'every square map blocked': {
         route: ctx => blockMaps(ctx),
@@ -165,7 +167,11 @@ async function run(browser, name) {
             await new Promise(r => setTimeout(r, 1500));
         }
         if (spec.after) await spec.after(page);
-        if (spec.waitMs) await new Promise(r => setTimeout(r, spec.waitMs));
+        let upAfterMs = (await up()) === null ? null : Date.now() - since;
+        for (const end = Date.now() + (spec.waitMs ?? 0); Date.now() < end;) {
+            await new Promise(r => setTimeout(r, Math.min(250, Math.max(0, end - Date.now()))));
+            if (upAfterMs === null && !spec.after && (await up()) !== null) upAfterMs = Date.now() - since;
+        }
         const box = await page.locator('#game-container').boundingBox();
         const dark = darkShare(await page.screenshot({ clip: box, style: ONLY_CANVAS, animations: 'allow' }));
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, '-')}.png`) });
@@ -177,7 +183,7 @@ async function run(browser, name) {
                 refused: [...new Set(window.__refused ?? [])].slice(0, 4),
             };
         });
-        console.log(JSON.stringify({ case: name, black: `${Math.round(dark * 100)}%`, afterMs: Date.now() - since, ...state, errors: errors.slice(0, 3) }));
+        console.log(JSON.stringify({ case: name, black: `${Math.round(dark * 100)}%`, afterMs: Date.now() - since, upAfterMs, ...state, errors: errors.slice(0, 3) }));
     } catch (error) {
         console.log(JSON.stringify({ case: name, failed: String(error.message).split('\n')[0], errors: errors.slice(0, 3) }));
     } finally {

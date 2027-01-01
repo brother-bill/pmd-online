@@ -259,6 +259,7 @@ import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../lib/ambient/plant-sway-layer';
 import type { PlantSwayReport, SheetSource } from '../../lib/ambient/plant-sway-layer';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
+import type { SceneLoadEnd } from '../../../../core/scenes/base/scene-load-visit';
 import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
@@ -776,17 +777,18 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // v5 ships no Tiled file: its map is built from the contract
                 // (v4's builder) and handed to the cache the loader would have filled.
                 if (candidate.v4) this.cacheV4Map(candidate);
-                await this.ensureDistrictAssets(candidate.descriptor);
+                const end = await this.ensureDistrictAssets(candidate.descriptor, BALANCE.squareV5QuietLimitMs);
+                // v5 names no above layer; a contract that did would need it here.
+                const painted =
+                    this.textures.exists(belowTextureKey(candidate.descriptor)) &&
+                    (!candidate.descriptor.imageAbove || this.textures.exists(aboveTextureKey(candidate.descriptor)));
+                if (!painted) return end === 'quiet' ? 'unanswered' : 'missing';
                 // v5's buildings and trees are its objects: in before the
                 // fade, so the square never shows without its houses.
-                await this.loadV5Objects(candidate);
-                // v5 names no above layer; a contract that did would need it here.
-                return (
-                    this.textures.exists(belowTextureKey(candidate.descriptor)) &&
-                    (!candidate.descriptor.imageAbove || this.textures.exists(aboveTextureKey(candidate.descriptor)))
-                );
+                return await this.loadV5Objects(candidate) === 'quiet' ? 'unanswered' : 'arrived';
             },
             markAvailability: available => this.squarePainting.markAvailability(available),
+            reportUnanswered: () => this.squarePainting.reportUnanswered(),
         });
         this.adoptLayout(layout);
         return layout.descriptor;
@@ -814,25 +816,30 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * own the object sheets it lacks. If the atlas does not arrive, the
      * objects are fetched one by one instead (the windows and plants fetch
      * theirs when they mount). An object whose sheet fails is one fewer object.
+     * `quiet` when nothing was heard of them for `BALANCE.squareV5QuietLimitMs`:
+     * the plain square, rather than the painting with no houses on it.
      */
-    private async loadV5Objects(layout: SquareLayout): Promise<void> {
+    private async loadV5Objects(layout: SquareLayout): Promise<SceneLoadEnd> {
         const v5 = layout.v5;
-        if (!v5) return;
+        if (!v5) return 'settled';
         const atlas = v5.atlas;
         const atlasKey = atlas ? squareV5AtlasKey(atlas) : null;
         const wantsAtlas = !!atlas && !!atlasKey && !this.textures.exists(atlasKey);
-        const ok = await this.loadV5Round(() => {
+        const end = await this.loadV5Round(() => {
             if (wantsAtlas) this.load.atlas(atlasKey, v5.url(atlas.image), { frames: atlas.frames, meta: {} });
             for (const object of v5.contract.objects) {
                 if (atlas?.frames[object.sheet]) continue;
                 this.loadV5ObjectSheet(object.id, v5.url(object.sheet));
             }
         });
-        if (!ok || !atlas || (atlasKey && this.textures.exists(atlasKey))) return;
+        if (atlasKey && this.textures.exists(atlasKey)) return 'settled';
+        if (end === 'quiet') return end;
+        if (end === 'cancelled' || !atlas) return 'settled';
         console.warn('[square v5] the atlas did not load; fetching the objects one by one');
-        await this.loadV5Round(() => {
+        const alone = await this.loadV5Round(() => {
             for (const object of v5.contract.objects) this.loadV5ObjectSheet(object.id, v5.url(object.sheet));
         });
+        return alone === 'quiet' ? alone : 'settled';
     }
 
     private loadV5ObjectSheet(id: string, url: string): void {
@@ -840,16 +847,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!this.textures.exists(key)) this.load.image(key, url);
     }
 
-    /** One loader visit for what `queue` asks; false when the visit was cancelled (the scene left). */
-    private async loadV5Round(queue: () => void): Promise<boolean> {
+    /** One loader visit for what `queue` asks; `cancelled` when the scene left. */
+    private async loadV5Round(queue: () => void): Promise<SceneLoadEnd | 'cancelled'> {
         const visit = new SceneLoadVisit(this);
         try {
             queue();
-            if (this.load.list.size > 0) await visit.start();
-            return true;
+            return this.load.list.size > 0 ? await visit.start(BALANCE.squareV5QuietLimitMs) : 'settled';
         } catch (error) {
             if (!(error instanceof SceneLoadCancelled)) throw error;
-            return false;
+            return 'cancelled';
         } finally {
             visit.close();
         }
