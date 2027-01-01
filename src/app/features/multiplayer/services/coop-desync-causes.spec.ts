@@ -373,6 +373,30 @@ describe('what an ordinary party used to lose its floor over', () => {
         await host.stop();
     });
 
+    it('the floor\'s host drops out of a party of three: back, it takes the floor the other two went on with', async () => {
+        const [host, second, third] = await party([HOST, GUEST, THIRD]);
+        for (const other of [GUEST, THIRD]) net.cut(HOST, other);
+        host.session.presence = [];
+        second.session.presence = on(THIRD);
+        third.session.presence = on(GUEST);
+        play(8, second, third);
+        await run(20);
+        expect([second, third].map(client => client.sync.round())).toEqual([8, 8]);
+        expect(host.sync.round()).toBe(3);
+
+        for (const other of [GUEST, THIRD]) net.heal(HOST, other);
+        host.session.presence = on(GUEST, THIRD);
+        second.session.presence = on(HOST, THIRD);
+        third.session.presence = on(HOST, GUEST);
+        await run(15);
+        for (const client of clients) expect(client.sync.round(), client.id).toBe(8);
+        play(10, host, second, third);
+        await run(10);
+        expect(host.sync.round()).toBe(10);
+        expect(host.sync.isHosting()).toBe(true);
+        expectInStep(host, second, third);
+    });
+
     it('a guest who reaches a detour room first is not given the floor the host is still on', async () => {
         const [host, guest] = await party([HOST, GUEST], 6);
         const room = { ...FIGHT, enemyId: 'enemy-7' };
