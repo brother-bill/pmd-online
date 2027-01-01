@@ -17,10 +17,10 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { LanternWall, LanternWord, LanternWordGroup, StoryLantern } from '@singularity/pmd-contracts';
 import { LANTERN_DIALOG } from '../../../../../core/dialogs/lantern.dialog';
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { LanternTownsfolkRow } from '../../../config/lantern-townsfolk.config';
 import {
@@ -208,11 +208,11 @@ type LanternView = 'wall' | 'groups' | 'words';
     ],
 })
 export class LanternDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = LANTERN_DIALOG;
 
     private readonly data = injectDialogData(LANTERN_DIALOG);
     private readonly ref = injectDialogRef(LANTERN_DIALOG);
-    private readonly trans = inject(TranslationService);
     private readonly lanterns = inject(LanternWallService);
     private readonly storyState = inject(StoryStateService);
     private readonly injector = inject(Injector);
@@ -240,10 +240,6 @@ export class LanternDialogComponent {
 
     constructor() {
         this.loaded = this.load();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected readonly title = computed(() =>
