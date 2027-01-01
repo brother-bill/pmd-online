@@ -36,6 +36,19 @@ const ANSWERS_ASLEEP: ReadonlySet<string> = new Set(['snore']);
  */
 const NEEDS_OTHERS_USED: ReadonlySet<string> = new Set(['lastresort']);
 
+/**
+ * The main series' conditions the Explorers games have no move for (doc 83
+ * §3.18): a terrain on the floor, an item in the target's hands, a type the
+ * user and the target share, and a target the user can lift.
+ */
+const NEEDS_TERRAIN: ReadonlySet<string> = new Set(['steelroller']);
+const NEEDS_TARGET_ITEM: ReadonlySet<string> = new Set(['poltergeist']);
+const NEEDS_SHARED_TYPE: ReadonlySet<string> = new Set(['synchronoise']);
+const LIFTS_TARGET: ReadonlySet<string> = new Set(['skydrop']);
+
+/** From this weight on, in kg, nothing can be lifted (Sky Drop). */
+const TOO_HEAVY_TO_LIFT_KG = 200;
+
 /** Always leaves the target at 1 HP or more (the False Swipe flag of `ApplyDamage`). */
 const LEAVES_ONE_HP: ReadonlySet<string> = new Set(['falseswipe']);
 
@@ -80,6 +93,46 @@ export function answersAsleep(moveIdOrName: string): boolean {
 /** Does the move wait until its user has used all its others (Last Resort)? */
 export function needsOthersUsed(moveIdOrName: string): boolean {
     return NEEDS_OTHERS_USED.has(toMoveId(moveIdOrName));
+}
+
+/** Does the move fail on a floor with no terrain (Steel Roller)? */
+export function needsTerrain(moveIdOrName: string): boolean {
+    return NEEDS_TERRAIN.has(toMoveId(moveIdOrName));
+}
+
+/** Does the move lift its target into the air (Sky Drop)? Gravity stops one outright. */
+export function liftsTarget(moveIdOrName: string): boolean {
+    return LIFTS_TARGET.has(toMoveId(moveIdOrName));
+}
+
+/** What a move that can fail on its target asks about the two bodies. */
+export interface TargetCondition {
+    readonly userTypes: readonly string[];
+    readonly targetTypes: readonly string[];
+    readonly targetHoldsItem: boolean;
+    /** Asked only of a move that lifts. */
+    readonly targetWeightKg: () => number;
+}
+
+/**
+ * Does the move fail on this target: Poltergeist on empty hands, Synchronoise
+ * on one that shares no type with the user, Sky Drop on a Flying type or a
+ * body of 200 kg and up?
+ */
+export function failsOnTarget(moveIdOrName: string, on: TargetCondition): boolean {
+    const id = toMoveId(moveIdOrName);
+    if (NEEDS_TARGET_ITEM.has(id)) return !on.targetHoldsItem;
+    if (NEEDS_SHARED_TYPE.has(id)) return !on.userTypes.some(type => on.targetTypes.includes(type));
+    return LIFTS_TARGET.has(id) && (on.targetTypes.includes('Flying') || on.targetWeightKg() >= TOO_HEAVY_TO_LIFT_KG);
+}
+
+/**
+ * The moves whose condition the damage calculator checks too, by name and
+ * without this game's floor, items and live types. The turn system has the
+ * answer, so the calculator is never asked (`pmd-damage.ts`).
+ */
+export function conditionIsTheTurnSystems(moveId: string): boolean {
+    return [NEEDS_TERRAIN, NEEDS_TARGET_ITEM, NEEDS_SHARED_TYPE, LIFTS_TARGET].some(moves => moves.has(moveId));
 }
 
 /** Can the move never knock its target out (False Swipe)? */

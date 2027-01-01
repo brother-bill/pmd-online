@@ -9,6 +9,7 @@
 import {
     FACADE_STATUSES,
     chargeDefenseSteps,
+    failsOnTarget,
     leavesOneHp,
     needsOppositeGender,
     needsSleepingTarget,
@@ -17,7 +18,9 @@ import type { MoveDamageRule, PMDDamageContext, PMDStatStages } from '../../../.
 import { hasActiveAbility, withAbilitiesSuppressed } from './ability-engine';
 import type { DungeonEntity } from './entity-types';
 import { isOppositeGender } from './gender';
+import { liveTypes } from './live-types';
 import { countsAsAsleep, hasStatus } from './status-engine';
+import { weightOf } from './strike-species';
 
 /**
  * Note that `body` cast `moveName` on this floor (`EntityStats.movesUsed`,
@@ -31,11 +34,30 @@ export function noteMoveUsed(body: DungeonEntity, moveName: string): void {
 }
 
 /**
- * Does `user`'s `moveName` do nothing at all to `target`: Dream Eater on one
+ * Does `user`'s `moveName` fail on `target` (`failsOnTarget`: Poltergeist,
+ * Synchronoise, Sky Drop)? The log says it failed, where a target
+ * `targetSparedBy` names for another reason "is not affected". A Mold
+ * Breaker's Sky Drop weighs a body without its Heavy Metal. A fighter of an
+ * old Colosseum bout (`oldMoveTypes`) fails nothing: it hits for 1.
+ */
+export function moveFailsOn(moveName: string, user: DungeonEntity, target: DungeonEntity): boolean {
+    if (user.oldMoveTypes) return false;
+    return failsOnTarget(moveName, {
+        userTypes: liveTypes(user),
+        targetTypes: liveTypes(target),
+        targetHoldsItem: !!target.heldItem,
+        targetWeightKg: () => withAbilitiesSuppressed(user, target, () => weightOf(target), moveName),
+    });
+}
+
+/**
+ * Does `user`'s `moveName` do nothing at all to `target`: one it fails on
+ * (`moveFailsOn`), Dream Eater on one
  * that is awake, Captivate on one that is not of the opposite gender or has
  * Oblivious (which a Mold Breaker's Captivate walks past)?
  */
 export function targetSparedBy(moveName: string, user: DungeonEntity, target: DungeonEntity): boolean {
+    if (moveFailsOn(moveName, user, target)) return true;
     if (needsSleepingTarget(moveName)) return !countsAsAsleep(target);
     if (!needsOppositeGender(moveName)) return false;
     return (

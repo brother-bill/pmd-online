@@ -107,7 +107,7 @@ import {
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
 import { castFails } from './cast-fails';
-import { chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { chargingStages, conditionContext, moveFailsOn, targetSparedBy, wastedOn } from './move-conditions';
 import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
@@ -1049,7 +1049,6 @@ function sureDamage(
             ...retypedContext(attacker, foe),
             attackerIq: attacker.stats.iq ?? 0,
             attackerHoldsItem: !!attacker.heldItem,
-            defenderHoldsItem: !!foe.heldItem,
         });
         return Math.min(...result.damageRolls, result.damage[0]) * fewestHitCount(hits);
     } catch {
@@ -2486,7 +2485,7 @@ export class EnemyAI {
         let foes = 0;
         let allies = 0;
         for (const t of caught) {
-            if (t.stats.hp <= 0 || t.id === entity.id) continue;
+            if (t.stats.hp <= 0 || t.id === entity.id || moveFailsOn(moveName, entity, t)) continue;
             const types = [...liveTypes(t)];
             const eff = types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), types, gen) : 1;
             if (areHostile(entity, t)) foes += eff;
