@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SparBettingService } from '../../../services/spar-betting.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
 import { PartySessionService } from '../../../services/party-session.service';
@@ -94,10 +94,10 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
     ],
 })
 export class SparBettingComponent {
+    protected readonly t = injectText();
     protected readonly betting = inject(SparBettingService);
     protected readonly dojo = inject(DojoSessionService);
     protected readonly session = inject(PartySessionService);
-    private readonly trans = inject(TranslationService);
     protected readonly rules = BALANCE.casino;
     protected readonly amount = signal<number>(BALANCE.casino.defaultBet);
     protected readonly busy = signal(false);
@@ -175,8 +175,5 @@ export class SparBettingComponent {
             bet: receipt.wager.amount,
             payout: receipt.payout,
         });
-    }
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }

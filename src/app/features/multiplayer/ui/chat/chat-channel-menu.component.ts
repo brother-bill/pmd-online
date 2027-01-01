@@ -21,8 +21,8 @@ import {
     LibGameMenuRowDirective,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { ChatLogFilter } from '../../../../core/services/ui-settings/ui-settings.service';
 import type { ChatChannel } from '../../lib/chat/chat-protocol';
 
@@ -266,7 +266,7 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
     ],
 })
 export class ChatChannelMenuComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly injector = inject(Injector);
     private readonly document = inject(DOCUMENT);
     private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
@@ -442,9 +442,5 @@ export class ChatChannelMenuComponent {
         // Tab has already moved focus on; Escape, B and the button leave it nowhere.
         const active = this.document.activeElement;
         if (!this.answered && (active === null || active === this.document.body)) this.dismissed.emit();
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -84,7 +84,7 @@ export type PartyInviteDialogData =
     ],
 })
 export class PartyInviteDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<PartyInviteAnswer>>(DialogRef);
     protected readonly data = inject<PartyInviteDialogData>(DIALOG_DATA);
 
@@ -98,10 +98,6 @@ export class PartyInviteDialogComponent {
 
     protected get fullMessage(): string {
         return this.data.kind === 'full' ? this.data.message : '';
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected answer(answer: PartyInviteAnswer): void {

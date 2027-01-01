@@ -31,7 +31,6 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
@@ -81,6 +80,7 @@ import type { PageDirection } from '../../../../core/services/input/dialog-page-
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -2110,6 +2110,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
     ],
 })
 export class ChatWidgetComponent {
+    protected readonly t = injectText();
     protected readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);
     protected readonly dialogService = inject(DialogService);
@@ -2117,7 +2118,6 @@ export class ChatWidgetComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly pitGate = inject(PitGateWaitService);
     private readonly scenes = inject(SceneService);
-    private readonly trans = inject(TranslationService);
     private readonly clock = inject(GAME_CLOCK);
     private readonly gamepad = inject(LibGamepadService);
     private readonly destroyRef = inject(DestroyRef);
@@ -3788,10 +3788,6 @@ export class ChatWidgetComponent {
         if (entry.peerId === 'self' || !this.chat.panelOpen()) return line;
         const muted = this.chat.isMuted(entry.name) ? ` (${this.t('story.chat.mutedChip')})` : '';
         return `${line}${muted} — ${this.t('story.chat.actions.open')}`;
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     /**

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PartySceneWaitService } from '../../services/party-scene-wait.service';
 
@@ -98,8 +98,8 @@ export const SCENE_WAIT_PAD_BUTTON = LibGamepadButton.Y;
     ],
 })
 export class PartySceneWaitComponent {
+    protected readonly t = injectText();
     protected readonly wait = inject(PartySceneWaitService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
@@ -131,9 +131,5 @@ export class PartySceneWaitComponent {
     /** Pad glyphs on the button, while a pad is what the player is holding. */
     protected padHints(): boolean {
         return this.inputDevice.device() === 'gamepad';
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }
