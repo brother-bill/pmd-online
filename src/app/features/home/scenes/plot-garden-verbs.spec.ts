@@ -71,7 +71,6 @@ function fixture(opts: {
         interiorOpen: false,
         yardRoom: () => yard,
         viewRoom: () => undefined,
-        refreshInterior: vi.fn(),
         refreshYard: vi.fn(async () => undefined),
         playWateringVfx: vi.fn(async () => undefined),
         waterFlower: vi.fn(async () => undefined),
@@ -198,7 +197,7 @@ describe('digging a flower up and setting it down (v2)', () => {
         const f = fixture({ shovel: true, pick: 'dig' });
         const item = flower('bloom', 'flowers_rose_1', 1, 1);
         await f.call('tendFlower', target(item), { x: 0, y: 0 });
-        expect(f.scene.digging).toMatchObject({ roomId: 'yard', instanceId: item.instanceId, interior: false });
+        expect(f.scene.digging).toMatchObject({ roomId: 'yard', instanceId: item.instanceId });
         expect(f.say).toHaveBeenLastCalledWith(['story.home.garden.done.carrying']);
         expect(f.garden.transplant).not.toHaveBeenCalled();
 
@@ -233,8 +232,8 @@ describe('digging a flower up and setting it down (v2)', () => {
     it('sends the interact key to the set-down while carrying', () => {
         const f = fixture();
         const setDown = vi.fn(async () => undefined);
-        Object.assign(f.scene, { digging: { roomId: 'yard', instanceId: 'a', furnitureId: 'flowers_rose_1', interior: false }, setDownDug: setDown,
-            departing: false, visitBusy: false, editor: { open: () => false } });
+        Object.assign(f.scene, { digging: { roomId: 'yard', instanceId: 'a', furnitureId: 'flowers_rose_1' }, setDownDug: setDown,
+            departing: false, visitBusy: false });
         f.call('interact');
         expect(setDown).toHaveBeenCalledOnce();
     });

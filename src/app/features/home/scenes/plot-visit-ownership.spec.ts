@@ -128,7 +128,7 @@ function plot() {
         loadSparkleArt: vi.fn(async () => undefined),
         rollGardenDay: vi.fn(async () => undefined),
         seedCampFlowers: vi.fn(async () => undefined),
-        loadAnimatedProps: vi.fn(() => yard.promise),
+        loadYardArt: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
         watchYardPieces: vi.fn(), watchGateBanner: vi.fn(),
         watchTable: vi.fn(),
@@ -150,7 +150,7 @@ function plot() {
         watchYard: ReturnType<typeof vi.fn>;
         scene: { restart: ReturnType<typeof vi.fn> };
         fadeOut: ReturnType<typeof vi.fn>;
-        loadAnimatedProps: ReturnType<typeof vi.fn>;
+        loadYardArt: ReturnType<typeof vi.fn>;
     };
 
     /** What `scene.restart` does to this instance: a shutdown, then a create. */
@@ -159,7 +159,7 @@ function plot() {
         subject['dialogBusy'] = false;
         scene.resetVisitState.call(subject);
         // The new stage's yard is not held; its set has not been built yet.
-        subject.loadAnimatedProps = vi.fn(async () => true);
+        subject.loadYardArt = vi.fn(async () => true);
         subject.yardSet = { refresh: vi.fn() };
     };
     /** A stage from the top of the ready hook, its yard draw parked. */
@@ -236,7 +236,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
             const f = plot();
             const staging = f.ready();
             await settle();
-            expect(f.subject.loadAnimatedProps).toHaveBeenCalledOnce();
+            expect(f.subject.loadYardArt).toHaveBeenCalledOnce();
             await f.store.begin(CHANSEY);
             const ended = outcome(staging);
             f.yard.resolve(true);
@@ -256,7 +256,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
             const f = plot();
             await f.store.begin(CHANSEY);
             f.restart();
-            f.subject.loadAnimatedProps = vi.fn(() => f.yard.promise);
+            f.subject.loadYardArt = vi.fn(() => f.yard.promise);
             const staging = f.ready();
             await settle();
             await f.store.begin(CHANSEY);
@@ -271,7 +271,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
             const f = plot();
             await f.store.begin(CHANSEY);
             f.restart();
-            f.subject.loadAnimatedProps = vi.fn(() => f.yard.promise);
+            f.subject.loadYardArt = vi.fn(() => f.yard.promise);
             const staging = f.ready();
             await settle();
             f.store.end();
@@ -295,7 +295,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
             f.receive(room);
             expect((await pending).status).toBe('ready');
             f.restart();
-            f.subject.loadAnimatedProps = vi.fn(() => f.yard.promise);
+            f.subject.loadYardArt = vi.fn(() => f.yard.promise);
             const staging = f.ready();
             await settle();
             f.receive({ ...room, tier: 1 });

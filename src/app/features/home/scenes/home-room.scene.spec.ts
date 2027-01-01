@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { homeCraftingOpening, resolveHomeInteract } from '../lib/home-interact';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { PlotScene } from './plot.scene';
 import { HomeRoomScene } from './home-room.scene';
@@ -7,17 +6,14 @@ import { DistrictScene } from '../../town/scenes/district/district.scene';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
-import { atRoomDoor } from './room-map';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
-import { handoffRoom, interactInRoom, roomInteractionCell } from './room-input';
+import { handoffRoom } from './room-input';
 
-const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{
-    instanceId: 'chair-1', furnitureId: 'chair_wood', x: 2, y: 2, rot: 0, layer: 'object',
-}] };
+const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
 
 // Exercise the scene's actual input/handoff helpers without importing the
 // Angular scene graph and Trystero into Vitest's shared module cache.
-describe('dedicated base room input', () => {
+describe('the way into and out of the room', () => {
     it('preserves the visit after fading and before transitioning', async () => {
         const order: string[] = [];
         await handoffRoom(
@@ -28,66 +24,6 @@ describe('dedicated base room input', () => {
         expect(order).toEqual(['fade', 'preserve', 'transition']);
     });
 
-    it('uses the walker for reach and reserves the cursor for decoration', () => {
-        const origin = { x: 0, y: 0 };
-        const cursor = { x: 6, y: 3 };
-        const cell = roomInteractionCell({ x: 24, y: 40 }, origin, cursor);
-        expect(cell).toEqual({ x: 1, y: 2 });
-        expect(resolveHomeInteract(room, cell, { readOnly: false })).toMatchObject({
-            kind: 'verb', target: { verb: { verb: 'sit' } },
-        });
-        expect(roomInteractionCell(undefined, origin, cursor)).toEqual(cursor);
-    });
-
-    it('does not leave on empty floor and dispatches nearby furniture', () => {
-        const leave = vi.fn();
-        const use = vi.fn();
-        for (const cell of [{ x: 1, y: 1 }, { x: 1, y: 2 }]) {
-            interactInRoom({ atDoor: atRoomDoor(room, cell), leave, talk: () => false,
-                useFurniture: () => {
-                    const interaction = resolveHomeInteract(room, cell, { readOnly: false });
-                    if (interaction) use(interaction);
-                },
-            });
-        }
-        expect(leave).not.toHaveBeenCalled();
-        expect(use).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'verb' }));
-    });
-
-    it('leaves only at the actual threshold before resolving other actions', () => {
-        const leave = vi.fn();
-        const talk = vi.fn();
-        const useFurniture = vi.fn();
-        interactInRoom({ atDoor: atRoomDoor(room, { x: 3, y: 5 }), leave, talk, useFurniture });
-        expect(leave).toHaveBeenCalledOnce();
-        expect(talk).not.toHaveBeenCalled();
-        expect(useFurniture).not.toHaveBeenCalled();
-    });
-
-    it('prioritizes a nearby resident over furniture', () => {
-        const useFurniture = vi.fn();
-        interactInRoom({ atDoor: false, leave: vi.fn(), talk: () => true, useFurniture });
-        expect(useFurniture).not.toHaveBeenCalled();
-    });
-
-    it('dispatches a walk-up to the Crafting Table as the craft verb, opening on its trade', () => {
-        // What `PlotScene.dispatch`'s `craft` case hands `CraftingDialogComponent`:
-        // the trade the pressed piece stands for.
-        const workshop: RoomLayout = { id: 'main', w: 8, h: 6, placed: [
-            { instanceId: 'bench-1', furnitureId: 'crafting_table', x: 3, y: 2, rot: 0, layer: 'object' },
-            { instanceId: 'loom-1', furnitureId: 'loom', x: 0, y: 0, rot: 0, layer: 'object' },
-        ] };
-        const use = vi.fn();
-        interactInRoom({ atDoor: atRoomDoor(workshop, { x: 4, y: 3 }), leave: vi.fn(), talk: () => false,
-            useFurniture: () => {
-                const interaction = resolveHomeInteract(workshop, { x: 4, y: 3 }, { readOnly: false });
-                if (interaction?.kind === 'verb' && interaction.target.verb.verb === 'craft') {
-                    use(homeCraftingOpening(interaction.target.def));
-                }
-            },
-        });
-        expect(use).toHaveBeenCalledExactlyOnceWith({ station: 'table' });
-    });
 });
 
 
@@ -104,7 +40,7 @@ const staging = PlotScene.prototype as unknown as {
     handoffInterior(fade: () => Promise<void>, preserve: () => void, transition: () => Promise<void>): Promise<void>;
     onDistrictCreate(): Promise<void>;
     onDistrictReady(): Promise<void>;
-    loadAnimatedProps(room: RoomLayout): Promise<boolean>;
+    loadRoomSurfaces(room: RoomLayout): Promise<boolean>;
     resetVisitState(): void;
     onShutdown(): void;
 };
@@ -131,7 +67,7 @@ function nextVisit(subject: { stagingGeneration: number }) {
 }
 
 describe('Plot/HomeRoom staging belongs to one visit', () => {
-    for (const stage of ['shadow', 'props', 'residents'] as const) {
+    for (const stage of ['surfaces', 'residents'] as const) {
         it(`awaits owned ${stage} work but does not continue or unlock the restarted room`, async () => {
             const wait = deferred();
             const subject = {
@@ -141,11 +77,10 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(),
                 viewRoom: () => room,
-                loadShadowArt: vi.fn(() => stage === 'shadow' ? wait.promise : Promise.resolve()),
-                loadAnimatedProps: vi.fn(() => stage === 'props' ? wait.promise : Promise.resolve()),
+                loadRoomSurfaces: vi.fn(() => stage === 'surfaces' ? wait.promise : Promise.resolve()),
                 spawnResidents: vi.fn(() => stage === 'residents' ? wait.promise : Promise.resolve()),
                 buildHouse: vi.fn(),
-                applyRoomEffects: vi.fn(), editor: { setInsideHouse: vi.fn() },
+                applyRoomLight: vi.fn(), editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
                 plainRoomNotice: { enter: vi.fn() }, teardownInterior: vi.fn(),
                 interiorOpen: false,
@@ -161,7 +96,6 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             await pending;
             expect(subject.player.inputLocked).toBe(true);
             expect(subject.plainRoomNotice.enter).not.toHaveBeenCalled();
-            if (stage === 'shadow') expect(subject.loadAnimatedProps).not.toHaveBeenCalled();
             if (stage !== 'residents') expect(subject.buildHouse).not.toHaveBeenCalled();
         });
     }
@@ -172,7 +106,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             ...WALK_HELPERS,
             stagingGeneration: 1, scene: { isActive: () => true },
             player: { inputLocked: false }, suspendOutdoorLighting: vi.fn(),
-            viewRoom: () => room, loadShadowArt: () => wait.promise,
+            viewRoom: () => room, loadRoomSurfaces: () => wait.promise,
             teardownInterior: vi.fn(), interiorOpen: true,
         };
         const pending = staging.mountRoom.call(subject);
@@ -218,14 +152,13 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             ...WALK_HELPERS,
             stagingGeneration: 1, scene: { isActive: () => true },
             loadSwatchSheets: () => wait.promise.then(() => true),
-            loadSwatchAtlases: vi.fn(), loadYardArt: vi.fn(),
+            loadSwatchAtlases: vi.fn(),
         };
-        const pending = staging.loadAnimatedProps.call(subject, { ...room, placed: [] });
+        const pending = staging.loadRoomSurfaces.call(subject, room);
         nextVisit(subject);
         wait.resolve();
         await expect(pending).resolves.toBe(true);
         expect(subject.loadSwatchAtlases).not.toHaveBeenCalled();
-        expect(subject.loadYardArt).not.toHaveBeenCalled();
     });
 
     it('invalidates visit identity when resetting the plot staging state', () => {
@@ -372,7 +305,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
     const yard: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
     const METHODS = ['innerDoor', 'atInnerDoor', 'maybeWalkIntoInnerDoor', 'walkThroughInnerDoor', 'interiorRooms', 'plotRooms', 'interact'];
 
-    /** The room scene's prototype over stand-ins: the house's three rooms, the walker on `cell`, the editor on `shown`. */
+    /** The room scene's prototype over stand-ins: the house's three rooms, the walker on `cell` of `shown`. */
     function subject(opts: { shown?: string; cell?: { x: number; y: number }; moving?: boolean; direction?: string; enteredAgo?: number } = {}) {
         const rooms = [main, back, yard];
         let active = rooms.findIndex(room => room.id === (opts.shown ?? 'main'));
@@ -386,16 +319,13 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             departing: false,
             dialogBusy: false,
             visitBusy: false,
-            sitting: undefined,
             digging: undefined,
             interiorEnteredAt: Date.now() - (opts.enteredAgo ?? 10_000),
             innerDoorWalk: 0,
             houseOrigin: { x: 0, y: 0 },
-            standingRoomId: rooms[active].id,
             viewRoom: () => rooms[active],
             visits: { readOnly: () => false, snapshot: () => null },
             editor: {
-                open: () => false,
                 rooms: () => rooms,
                 selectRoom: vi.fn((index: number) => { order.push(`select:${rooms[index].id}`); active = index; }),
             },
@@ -417,7 +347,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
                 this['pendingRoomSpawn'] = undefined;
             }),
             respawnResidents: vi.fn(async () => undefined),
-            applyRoomEffects: vi.fn(),
+            applyRoomLight: vi.fn(),
             roomAnnouncer: { announce: vi.fn(async () => undefined) },
             storyText: (key: string) => key,
             cursorCell: () => opts.cell ?? { x: 0, y: 4 },
@@ -427,8 +357,6 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             leaveInterior: vi.fn(async () => undefined),
             dialogService: { open: vi.fn() },
             talkToResidentUnderCursor: () => false,
-            dispatch: vi.fn(),
-            interiorInteraction: () => undefined,
         };
         const call = <T>(name: string, ...args: unknown[]): T => (s[name] as (...a: unknown[]) => T).apply(s, args);
         return { s, order, call, shown: () => rooms[active].id };
@@ -442,7 +370,6 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             'cover', 'covered', 'select:ext', 'stage:ext',
             `spawn:${JSON.stringify({ cell: { x: 3, y: 5 }, face: 'up' })}`, 'reveal',
         ]);
-        expect(f.s['standingRoomId']).toBe('ext');
         expect(f.s['departing']).toBe(false);
         await vi.waitFor(() => expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false));
         expect((f.s['roomAnnouncer'] as { announce: ReturnType<typeof vi.fn> }).announce).toHaveBeenCalledWith('story.home.room.ext', 'polite');
@@ -503,7 +430,6 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         await f.call('walkThroughInnerDoor');
         expect(f.shown()).toBe('main');
         expect(f.order).toContain(`spawn:${JSON.stringify({ cell: { x: 9, y: 1 }, face: 'down' })}`);
-        expect(f.s['standingRoomId']).toBe('main');
     });
 
     it('goes through when the walker walks INTO the door on its step, and not otherwise', async () => {
@@ -549,18 +475,19 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
     // In-game report 2026-12-24, on a build where only the door's own cell
     // answered: "I can't exit the house when I press E". The scene's own rule
     // here (`atDoor`), not the helper it reads (`room-map.spec.ts`).
-    it('[E] a step beside or in front of the front door leaves too, unless a piece or a resident there wants the key', () => {
-        const press = (cell: { x: number; y: number }, stands: { piece?: RoomLayout['placed'][number]; resident?: { x: number; y: number } } = {}) => {
+    it('[E] a step beside or in front of the front door leaves too, unless a resident there wants the key', () => {
+        const press = (cell: { x: number; y: number }, resident?: { x: number; y: number }) => {
             const f = subject({ shown: 'main', cell });
             const read = (name: string) => Reflect.get(PlotScene.prototype, name) as unknown;
-            const placed = stands.piece ? [stands.piece] : [];
+            const talk = vi.fn(() => true);
             Object.assign(f.s, {
-                atDoor: read('atDoor'), nearbyResident: read('nearbyResident'), interiorInteraction: read('interiorInteraction'),
-                viewRoom: () => ({ ...main, placed }),
-                residentAt: (x: number, y: number) => (stands.resident?.x === x && stands.resident.y === y ? { label: 'Eevee' } : undefined),
+                houseOpen: true, atDoor: read('atDoor'), nearbyResident: read('nearbyResident'), talkToResidentUnderCursor: talk,
+                residentAt: (x: number, y: number) => (resident?.x === x && resident.y === y ? { label: 'Eevee' } : undefined),
             });
             f.call('interact');
-            return (f.s['leaveInterior'] as ReturnType<typeof vi.fn>).mock.calls.length;
+            const left = (f.s['leaveInterior'] as ReturnType<typeof vi.fn>).mock.calls.length;
+            expect(talk.mock.calls.length, 'one press, one thing').toBe(1 - left);
+            return left;
         };
         // The House deed's 12x8 main room: its door is the bottom edge's middle.
         for (const cell of [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 6 }]) {
@@ -568,12 +495,9 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         }
         expect(press({ x: 7, y: 7 }), 'two steps off').toBe(0);
         expect(press({ x: 6, y: 6 }), 'a corner off').toBe(0);
-
-        const chair = { instanceId: 'chair-1', furnitureId: 'chair_wood', x: 7, y: 7, rot: 0, layer: 'object' } as const;
-        expect(press({ x: 6, y: 7 }, { piece: chair }), 'the chair beside them').toBe(0);
-        expect(press({ x: 6, y: 7 }, { resident: { x: 7, y: 7 } }), 'the resident beside them').toBe(0);
-        // On the door itself nothing takes the key from it.
-        expect(press({ x: 5, y: 7 }, { piece: { ...chair, x: 6 }, resident: { x: 4, y: 7 } })).toBe(1);
+        expect(press({ x: 6, y: 7 }, { x: 7, y: 7 }), 'the resident beside them').toBe(0);
+        // On the door itself nobody takes the key from it.
+        expect(press({ x: 5, y: 7 }, { x: 4, y: 7 })).toBe(1);
     });
 
     it('in the back room, [E] at its door goes back to the main room, never outside', async () => {
@@ -625,7 +549,6 @@ describe('the room sits in the middle of the view (home-back-room e2e screenshot
             houseOrigin: { x: 0, y: 16 },
             descriptor: { zoom: 8 },
             obstacles: undefined,
-            sitting: undefined,
             cameras: { main: camera },
             physics: {
                 world: { setBounds: vi.fn(), fixedStep: true },
@@ -635,7 +558,7 @@ describe('the room sits in the middle of the view (home-back-room e2e screenshot
             attachPlayerCollider: vi.fn(),
             placeLeader: vi.fn(),
         };
-        (Reflect.get(PlotScene.prototype, 'refreshRoomPhysics') as (this: unknown, room: RoomLayout, respawn?: boolean) => void).call(s, room, true);
+        (Reflect.get(PlotScene.prototype, 'refreshRoomPhysics') as (this: unknown, room: RoomLayout) => void).call(s, room);
         // Where the room's left and top edges land on the 1920x1080 game, and what is left after its far edges.
         const zoom = camera.zoomX;
         const b = camera._bounds!;

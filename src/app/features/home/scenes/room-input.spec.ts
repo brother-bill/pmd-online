@@ -30,20 +30,18 @@ describe('boundDoorStep: a step of a door walk that may not wait for good (#6016
 
 describe('doorPressRefusal: which guard refused a press on the front door', () => {
     it('names the guards, in the order they are asked', () => {
-        expect(DOOR_PRESS_GUARDS).toEqual(['departing', 'dialogBusy', 'visitBusy', 'editorOpen', 'uiCaptured', 'sitting']);
+        expect(DOOR_PRESS_GUARDS).toEqual(['departing', 'dialogBusy', 'visitBusy', 'uiCaptured']);
     });
 
     it('is the first guard that holds, and reads none after it', () => {
         const later = vi.fn(() => true);
         expect(doorPressRefusal({ departing: () => false, dialogBusy: () => true, uiCaptured: later })).toBe('dialogBusy');
         expect(later).not.toHaveBeenCalled();
-        // The editor is UI capture too: it is named as itself.
-        expect(doorPressRefusal({ editorOpen: () => true, uiCaptured: () => true })).toBe('editorOpen');
         for (const guard of DOOR_PRESS_GUARDS) expect(doorPressRefusal({ [guard]: () => true })).toBe(guard);
     });
 
     it('is null when every guard lets the press through, or none is asked', () => {
-        expect(doorPressRefusal({ departing: () => false, sitting: () => false })).toBeNull();
+        expect(doorPressRefusal({ departing: () => false, uiCaptured: () => false })).toBeNull();
         expect(doorPressRefusal({})).toBeNull();
     });
 

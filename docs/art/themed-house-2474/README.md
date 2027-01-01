@@ -98,11 +98,6 @@ After it:
 
 ## Captures
 
-`scripts/capture-house-v2.cjs` takes themed host and visitor examples at
-12:00 and 23:00. The 2D and 3D cameras are recorded unchanged, on an
-operator or CI box only (no fleet browser runs):
-
-```bash
-node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/hero-house/pikachu)" \
-    --art staged --starter Pikachu --expect hero:Pikachu --visit h1s02 --build-commit <sha>
-```
+The themed host and visitor examples were taken by
+`scripts/capture-house-v2.cjs`. It is gone with the old home's editor, whose
+yard it photographed (2027-01-01); the git history has it.

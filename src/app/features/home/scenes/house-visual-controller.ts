@@ -59,19 +59,13 @@ export type HouseVisualSprite = Pick<
     Phaser.GameObjects.Sprite, 'frame' | 'texture' | 'visible' | 'setFrame' | 'once' | 'off'
 > & { readonly active?: boolean };
 
-/** The two halves of `attach`: the two mounts both implement this. */
-export interface HouseVisualMounts {
-    /** Drive `sprite`'s frame from now on; the returned function lets it go. */
-    attach(sprite: HouseVisualSprite, visual: ResolvedHouseVisual): () => void;
-}
-
 interface Mount {
     readonly sprite: HouseVisualSprite;
     readonly visual: ResolvedHouseVisual;
     readonly release: () => void;
 }
 
-export class HouseVisualController implements HouseVisualMounts {
+export class HouseVisualController {
     private readonly mounts = new Set<Mount>();
     /** Every staging starts closed: only a return from the room stages it open. */
     private door: HouseDoorMotion = { from: 'closed', to: 'closed', startedAt: 0 };
