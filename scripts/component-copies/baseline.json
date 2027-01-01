@@ -189,7 +189,7 @@
         "src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts": {"rawColors":3},
         "src/app/shared/components/dialog/foreign-save-dialog/foreign-save-dialog.component.ts": {"rawColors":1},
         "src/app/shared/components/dialog/make-room-dialog/make-room-dialog.component.ts": {"rawColors":1},
-        "src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts": {"rawColors":22},
+        "src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts": {"rawColors":19},
         "src/app/shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component.ts": {"rawColors":4},
         "src/app/shared/components/dialog/save-conflict-dialog/save-conflict-dialog.component.ts": {"rawColors":1},
         "src/app/shared/components/dialog/sign-in-dialog/sign-in-dialog.component.ts": {"rawColors":2},

@@ -313,7 +313,11 @@ describe('dialog scroll ownership', () => {
                     it(`${name}: a windowed dialog keeps at most ONE prose region, scrolled by the directive in a scroll shell`, () => {
                         expect(marked).toHaveLength(1);
                         const tag = marked[0] ?? '';
-                        expect(tag).toMatch(/\sappAutoScrollOverflow[\s>]/);
+                        // Or bound, both on one condition: off, the region is plain content of the frame's column
+                        // (Set Out on a short screen).
+                        const bound = /\s\[appPmdDialogScroll\]="([^"]+)"/.exec(tag)?.[1];
+                        if (bound) expect(tag).toContain(`[appAutoScrollOverflow]="${bound}"`);
+                        else expect(tag).toMatch(/\sappAutoScrollOverflow[\s>]/);
                         expect(tag).toMatch(/\sautoScrollAxis="y"/);
                         const shellOpen = source.lastIndexOf('<app-pmd-scroll-shell', source.indexOf(tag));
                         expect(shellOpen).toBeGreaterThan(-1);
