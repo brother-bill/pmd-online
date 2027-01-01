@@ -144,7 +144,7 @@ interface WardrobeChoice {
         .hint { margin: 0; }
         .actions p { margin: 0; }
         .actions p:empty { display: none; }
-        .title { margin: 0; font-size: calc(16px * var(--ui-font-scale, 1)); }
+        .title { margin: 0; }
         p, button { font-size: calc(13px * var(--ui-font-scale, 1)); line-height: 1.2; }
         .choice { width: 100%; min-height: max(28px, var(--ui-target-min, 24px)); text-align: left; margin-bottom: 4px;
             display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }

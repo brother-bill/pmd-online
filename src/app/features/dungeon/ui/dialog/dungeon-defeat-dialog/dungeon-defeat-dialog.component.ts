@@ -53,7 +53,7 @@ import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
     `,
     styles: [`
         app-pmd-dialog-frame { width: 480px; }
-        .title { font-size: calc(20px * var(--ui-font-scale, 1)); color: #ffb3ad; margin: 0 0 12px; }
+        .title { color: #ffb3ad; margin: 0 0 12px; }
         p { font-size: calc(13px * var(--ui-font-scale, 1)); line-height: 1.3; }
         h3 { margin: 12px 0; }
         .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

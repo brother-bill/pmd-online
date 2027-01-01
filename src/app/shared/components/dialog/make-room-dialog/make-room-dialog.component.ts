@@ -339,7 +339,6 @@ const SOURCE_KEYS: Record<string, string> = {
 
             .title {
                 margin: 0 0 8px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .body,

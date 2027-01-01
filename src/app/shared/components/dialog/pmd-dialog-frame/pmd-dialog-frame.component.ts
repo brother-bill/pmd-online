@@ -822,10 +822,9 @@ export const PINNED_MAX_SHARE = 0.5;
                 height: 100%;
             }
 
+            /* Its size and weight are every window title's (styles.scss). */
             .frame-title {
                 margin: 0;
-                font-size: 18px;
-                font-weight: normal;
                 /* Screen space re-rounds 'normal' at every used size
                    (ui-scale.config.ts): state the box. */
                 line-height: 1.1;

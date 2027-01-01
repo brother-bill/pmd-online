@@ -448,7 +448,6 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .title {
                 flex: none;
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .table-level {

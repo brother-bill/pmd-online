@@ -86,7 +86,6 @@ let nextPromptId = 0;
 
             .title {
                 margin: 0 0 2px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .body {

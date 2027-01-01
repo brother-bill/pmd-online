@@ -826,7 +826,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             /* The day's three lines under the title. Screen space (a CDK

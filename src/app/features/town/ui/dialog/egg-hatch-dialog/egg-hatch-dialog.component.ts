@@ -98,7 +98,6 @@ const FRAME_W = EGG_ART.hatch.frameWidth * EGG_ART.hatch.scale;
 
             .title {
                 margin: 0 0 8px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .stage {

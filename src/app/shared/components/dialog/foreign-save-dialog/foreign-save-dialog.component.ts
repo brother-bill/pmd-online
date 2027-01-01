@@ -187,7 +187,6 @@ export type ForeignSaveChoice = 'adopt' | 'new';
 
             .title {
                 margin: 0 0 6px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .body {

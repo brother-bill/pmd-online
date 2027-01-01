@@ -223,7 +223,6 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
             .title {
                 margin: 0 0 4px;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .lede,

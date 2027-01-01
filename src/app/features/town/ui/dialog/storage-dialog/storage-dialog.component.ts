@@ -836,7 +836,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                :not(.size-full) rule to keep in step with the modifier. */
             .title {
                 margin: 0 0 var(--ui-space-4);
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .head-row {
