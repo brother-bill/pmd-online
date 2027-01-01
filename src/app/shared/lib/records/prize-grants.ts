@@ -23,9 +23,16 @@ type Town = {
     readonly fishing?: { readonly prizesOwned?: unknown };
 } | null | undefined;
 
+const wallOf = (grantId: string) => WALLS.find(({ prefix }) => grantId.startsWith(prefix));
+
+/** Is `grantId` a prize's, whose wall keeps the record of it in the save? */
+export function isPrizeGrant(grantId: string): boolean {
+    return wallOf(grantId) !== undefined;
+}
+
 /** Is `grantId` a prize's, and one the save with these town records does not have? */
 export function isPrizeNotHad(town: Town, grantId: string): boolean {
-    const wall = WALLS.find(({ prefix }) => grantId.startsWith(prefix));
+    const wall = wallOf(grantId);
     if (!wall) return false;
     const owned = wall.owned(town);
     return !Array.isArray(owned) || !owned.includes(grantId.slice(wall.prefix.length));
