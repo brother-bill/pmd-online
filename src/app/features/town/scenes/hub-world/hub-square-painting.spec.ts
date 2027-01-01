@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import type { SceneLoadEnd } from '../../../../core/scenes/base/scene-load-visit';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { HubWorldScene } from './hub-world.scene';
 import { SQUARE_LAYOUT, squareV5Layout } from './square-layout';
 import type { SquareLayout } from './square-layout';
@@ -31,28 +33,30 @@ interface SceneDouble {
     peersHere(): PeerPresence[];
 }
 
-function scene(opts: { wanted: boolean; arrives: boolean; contract?: SquareV5Contract | null; peers?: Partial<PeerPresence>[] }) {
+function scene(opts: { wanted: boolean; arrives: boolean; end?: SceneLoadEnd; objects?: SceneLoadEnd; contract?: SquareV5Contract | null; peers?: Partial<PeerPresence>[] }) {
     const loaded = new Set<string>();
     const ensureDistrictAssets = vi.fn(async (descriptor: DistrictDescriptor) => {
         if (opts.arrives) loaded.add(belowTextureKey(descriptor));
+        return opts.end ?? 'settled';
     });
     const markAvailability = vi.fn();
     const contract = vi.fn(async () => (opts.contract === undefined ? CONTRACT : opts.contract));
     const cacheV4Map = vi.fn();
-    const loadV5Objects = vi.fn(async () => undefined);
+    const loadV5Objects = vi.fn(async () => opts.objects ?? 'settled');
+    const reportUnanswered = vi.fn();
     const double = Object.assign(Object.create(HubWorldScene.prototype) as SceneDouble, {
         layout: SQUARE_LAYOUT,
         descriptor: HUB_DESCRIPTOR,
         stations: [...SQUARE_STATIONS, { key: 'visitor', x: 1, y: 1 }],
         hillPoint: { ...SQUARE_LAYOUT.hillPoint },
-        squarePainting: { wanted: () => opts.wanted, markAvailability, v5Contract: contract, v5Atlas: async () => null, v5Url: url },
+        squarePainting: { wanted: () => opts.wanted, markAvailability, reportUnanswered, v5Contract: contract, v5Atlas: async () => null, v5Url: url },
         ensureDistrictAssets,
         cacheV4Map,
         loadV5Objects,
         textures: { exists: (key: string) => loaded.has(key) },
         visiblePeersIn: () => (opts.peers ?? []) as PeerPresence[],
     });
-    return { double, ensureDistrictAssets, markAvailability, contract, cacheV4Map, loadV5Objects };
+    return { double, ensureDistrictAssets, markAvailability, reportUnanswered, contract, cacheV4Map, loadV5Objects };
 }
 
 describe('HubWorldScene: which square an entry stands on', () => {
@@ -74,10 +78,32 @@ describe('HubWorldScene: which square an entry stands on', () => {
     it("v5's painting did not arrive: the shipped square, exactly, and the session learns v5 is missing", async () => {
         const { double, ensureDistrictAssets, markAvailability } = scene({ wanted: true, arrives: false });
         await expect(double.resolveDescriptor()).resolves.toBe(HUB_DESCRIPTOR);
-        expect(ensureDistrictAssets).toHaveBeenCalledWith(expect.objectContaining({ image: url('base.png') }));
+        expect(ensureDistrictAssets).toHaveBeenCalledWith(expect.objectContaining({ image: url('base.png') }), BALANCE.squareV5QuietLimitMs);
         expect(double.layout).toBe(SQUARE_LAYOUT);
         expect(double.stations).toEqual(SQUARE_STATIONS);
         expect(markAvailability).toHaveBeenCalledWith(false);
+    });
+
+    it('nothing heard of the painting: the shipped square, its houses never asked for, and v5 asked again next time', async () => {
+        const { double, loadV5Objects, markAvailability, reportUnanswered } = scene({ wanted: true, arrives: false, end: 'quiet' });
+        await expect(double.resolveDescriptor()).resolves.toBe(HUB_DESCRIPTOR);
+        expect(loadV5Objects).not.toHaveBeenCalled();
+        expect(markAvailability).not.toHaveBeenCalled();
+        expect(reportUnanswered).toHaveBeenCalledOnce();
+    });
+
+    it('nothing heard of its houses: the shipped square, never the painting without them', async () => {
+        const { double, markAvailability, reportUnanswered } = scene({ wanted: true, arrives: true, objects: 'quiet' });
+        await expect(double.resolveDescriptor()).resolves.toBe(HUB_DESCRIPTOR);
+        expect(markAvailability).not.toHaveBeenCalled();
+        expect(reportUnanswered).toHaveBeenCalledOnce();
+    });
+
+    it('the painting arrived and only a file beside it went silent: v5 all the same', async () => {
+        const { double, markAvailability } = scene({ wanted: true, arrives: true, end: 'quiet' });
+        await double.resolveDescriptor();
+        expect(double.layout.id).toBe('v5');
+        expect(markAvailability).toHaveBeenCalledWith(true);
     });
 
     it('no contract: the shipped square, and nothing of v5 is loaded', async () => {

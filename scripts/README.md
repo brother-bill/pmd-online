@@ -235,6 +235,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 
 | File | Probes or captures |
 |---|---|
+| [`measure-square-painting.cjs`](measure-square-painting.cjs) | How long the square's painting takes on throttled phone links, and the longest silence in it: the source of `BALANCE.squareV5QuietLimitMs` |
 | [`probe-black-town.cjs`](probe-black-town.cjs) | Every known way the square can stay black with the HUD up, on an emulated phone |
 | [`probe-camp-3d-points.cjs`](probe-camp-3d-points.cjs) | The camp's 3D view at chosen walker points and camera stops |
 | [`probe-dialog-rows.cjs`](probe-dialog-rows.cjs) | How many list rows each dialog really shows, per viewport |
