@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store';
 
@@ -80,8 +80,8 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
     ],
 })
 export class RestaurantTutorialCoachComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(RestaurantTutorialCoachStore);
-    private readonly trans = inject(TranslationService);
     private readonly inputDevice = inject(InputDeviceService);
 
     /**
@@ -103,10 +103,5 @@ export class RestaurantTutorialCoachComponent {
         event.preventDefault();
         event.stopPropagation();
         this.store.dismiss();
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

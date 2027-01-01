@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { milestoneKey } from '../summary/restaurant-summary.model';
@@ -192,8 +192,8 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
     ],
 })
 export class RestaurantRecordsBoardComponent {
+    protected readonly t = injectText();
     protected readonly v = inject<RecordsBoardView>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly dialogs = inject(DialogService);
     /** The café's name (R18): the run's sign — the host's in a party — else this save's own. */
@@ -223,10 +223,5 @@ export class RestaurantRecordsBoardComponent {
         const key = milestoneKey(id);
         const name = this.t(key);
         return name === key ? id.replace(/[_-]+/g, ' ') : name;
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -10,7 +10,6 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldDirectory } from '@singularity/pmd-contracts';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
@@ -18,6 +17,7 @@ import { WorldDirectoryService } from '../../../../multiplayer/services/world-di
 import { WorldConfigService } from '../../../../multiplayer/services/world-config.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
 import { POPULATION_KEYS, populationStats } from '../../../../../shared/lib/population/population';
@@ -447,7 +447,7 @@ interface WorldCount {
     ],
 })
 export class ZosmaRowComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly session = inject(PartySessionService);
     private readonly consent = inject(OnlineConsentService);
     private readonly directory = inject(WorldDirectoryService);
@@ -546,10 +546,6 @@ export class ZosmaRowComponent {
                 untracked(() => this.refresh());
             }
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     /** "In Zosma: 23 of 50" and its spoken phrase, in the page's language. */

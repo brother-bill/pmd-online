@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { CafeSettings } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../../services/restaurant-records.service';
 import { ZosmaCafeMealService } from '../../../services/zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from '../../../services/zosma-cafe-prompts.service';
@@ -254,6 +254,7 @@ const TICK_MS = 500;
     ],
 })
 export class ZosmaCafeDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<ZosmaCafeDialogData>(DIALOG_DATA);
     protected readonly cafeSvc = inject(ZosmaCafeService);
     /** The crew's room and the shift that cooks the orders (doc 75 §3.2). */
@@ -263,7 +264,6 @@ export class ZosmaCafeDialogComponent {
     protected readonly meals = inject(ZosmaCafeMealService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
 
     protected readonly cafe = this.cafeSvc.cafe;
@@ -476,9 +476,5 @@ export class ZosmaCafeDialogComponent {
         // The same words twice in a row would not be re-read: clear first.
         this.spoken.set('');
         queueMicrotask(() => this.spoken.set(text));
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }

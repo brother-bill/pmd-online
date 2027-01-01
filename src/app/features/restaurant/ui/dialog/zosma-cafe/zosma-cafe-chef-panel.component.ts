@@ -14,9 +14,9 @@ import {
 import type { ElementRef } from '@angular/core';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { CAFE_LIMITS, type CafeSettings } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { ZOSMA_CAFE_THEMES, zosmaCafeTheme } from '../../../config/zosma-cafe.config';
@@ -257,7 +257,7 @@ export interface ChefPanelCrewEvent {
     ],
 })
 export class ZosmaCafeChefPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
 
     /** The café's settings as the relay has them now. */
@@ -391,9 +391,5 @@ export class ZosmaCafeChefPanelComponent {
 
     protected acceptCook(peer: string): void {
         if (!this.crewFull()) this.crewChange.emit({ action: 'accept', peer });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }
