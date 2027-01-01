@@ -151,6 +151,9 @@ import { GraphicsSettingsService } from '../../core/services/graphics/graphics-s
 import { gpuLimits } from '../../shared/lib/rendering/gpu-limits';
 import { requestSimpleGraphics, takeSimpleGraphicsRequest } from './simple-graphics-request';
 import { loopStoppedReport, watchGameLoop } from './game-loop-watch';
+import { raiseStoppedLoopCard } from './stopped-loop-card';
+import { uncaughtBefore } from '../../core/services/crash-report/recent-errors';
+import { DialogService } from '../../core/services/dialog/dialog.service';
 import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { webglRendererName } from '../../shared/lib/rendering/software-renderer';
 
@@ -226,6 +229,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
+    private readonly dialogs = inject(DialogService);
     private readonly figureSnapshots = inject(FigureSnapshotHost);
     private readonly graphics = inject(GraphicsSettingsService);
 
@@ -474,6 +478,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         );
 
         effect(() => this.reportStalledCard());
+        raiseStoppedLoopCard(this.sceneLoading, () => this.dialogs.hasOpenDialogs() || !!this.renderFailure());
 
         // Into or out of a portrait-fill scene: the box changes shape with the
         // host class, so re-fit once Angular has applied it.
@@ -786,19 +791,24 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     /**
      * Phaser's loop stopped stepping (`watchGameLoop`): a loading curtain
      * down now, or put down later, stalls with Reload instead of waiting on
-     * a scene that can never arrive, and the page reports it once.
+     * a scene that can never arrive, a scene already up gets the same card
+     * (`raiseStoppedLoopCard`), and the page reports it once, with the error
+     * thrown just before.
      */
     private onLoopStopped(game: Phaser.Game, stalledMs: number): void {
         if (game !== this.game) return;
         this.sceneLoading.loopStopped();
         if (this.loopStopReported) return;
         this.loopStopReported = true;
+        const steppedAt = performance.now() - stalledMs;
+        const thrown = uncaughtBefore(this.crashReports.uncaughtErrors(), steppedAt);
         const report = loopStoppedReport({
             stalledMs,
+            thrown: thrown && { error: thrown.error, beforeMs: steppedAt - thrown.at },
             scene: this.sceneService.currentScene()?.scene.key,
             curtain: this.sceneLoading.curtain()?.target,
         });
-        this.crashReports.captureDegradation(report.where, report.message, report.tags);
+        this.crashReports.captureDegradation(report.where, report.message, report.tags, 'warning', report.extra);
     }
 
     /** One handled report per program that would not build (`guardShaderPrograms`); the game plays on. */
@@ -992,7 +1002,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // …and a loop that stopped for good (a throw inside Phaser's frame
         // step ends its requestAnimationFrame chain) turns a loading curtain
         // into a stalled card with Reload, rather than one that lifts onto a
-        // frozen picture or waits on it forever (#6007, game-loop-watch.ts)
+        // frozen picture or waits on it forever (#6007, game-loop-watch.ts),
+        // and puts that card up over a scene that was already on screen
         this.releaseLoopWatch = watchGameLoop(game, {
             stopped: stalledMs => this.onLoopStopped(game, stalledMs),
             resumed: () => this.sceneLoading.loopResumed(),

@@ -32,6 +32,7 @@ import { parseStoryMarkup } from './story-markup';
 import { StoryVowPageComponent, VowPen } from './story-vow-page';
 import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { SceneLoadingService } from '../../../../../core/services/scene/scene-loading.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 
@@ -1426,6 +1427,18 @@ export class StoryTextDialogComponent {
             untracked(() => {
                 const hint = this.advanceHint()?.nativeElement;
                 if (hint && this.documentRef.activeElement !== hint) hint.focus();
+            });
+        });
+        // A box held open between two lines (`StorySayService.hold`) waits on
+        // the scene's clock. Once Phaser's loop has stopped the next line
+        // never comes, and the box has nothing to press and stands over the
+        // card that does (`raiseStoppedLoopCard`): read to its end, it goes.
+        const loading = inject(SceneLoadingService);
+        effect(() => {
+            if (!loading.stopped() || !this.idle()) return;
+            // A task of its own: closing takes this view away, which Angular cannot do from inside its effect.
+            queueMicrotask(() => {
+                if (this.idle()) this.dialogRef.close(this.picks);
             });
         });
         // A line cut off (StoryLine.cutOff) changes speaker at the cut, in

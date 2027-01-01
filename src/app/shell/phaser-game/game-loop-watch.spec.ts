@@ -119,8 +119,22 @@ describe('loopStoppedReport', () => {
         expect(loopStoppedReport({ stalledMs: 5_000.4, scene: 'DungeonScene', curtain: 'DungeonScene' })).toEqual({
             where: 'game-loop-stopped',
             message: 'The Phaser game loop stopped stepping',
-            tags: { stalledMs: '5000', scene: 'DungeonScene', curtain: 'DungeonScene' },
+            tags: { stalledMs: '5000', scene: 'DungeonScene', curtain: 'DungeonScene', error: 'none' },
+            extra: {},
         });
         expect(loopStoppedReport({ stalledMs: 6_000 }).tags).toMatchObject({ scene: 'none', curtain: 'none' });
+    });
+
+    it('names the error thrown just before the stop, how long before, and where', () => {
+        const error = new TypeError("Cannot read properties of null (reading 'cut')");
+        const report = loopStoppedReport({ stalledMs: 5_000, scene: 'HubWorldScene', thrown: { error, beforeMs: 312.6 } });
+        expect(report.tags).toMatchObject({
+            error: "TypeError: Cannot read properties of null (reading 'cut')",
+            error_before_ms: '313',
+        });
+        expect(report.extra['stack']).toBe(error.stack);
+        const long = loopStoppedReport({ stalledMs: 5_000, thrown: { error: 'x'.repeat(900), beforeMs: 0 } });
+        expect(long.tags['error']).toHaveLength(200);
+        expect(long.extra).toEqual({});
     });
 });

@@ -5,7 +5,7 @@ import { SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { CrashReportService, SENTRY_SDK_LOADER, type SentrySdk } from './crash-report.service';
 import { provideCrashReporting } from './crash-reporting-error-handler';
-import { RecentErrorRing, recentErrorMessage } from './recent-errors';
+import { RecentErrorRing, recentErrorMessage, uncaughtBefore } from './recent-errors';
 
 /**
  * The last few client errors and handled warnings, kept for the bug report's diagnostics (#6342):
@@ -166,6 +166,29 @@ describe('recent client errors (#6342)', () => {
                 ['save/roster', 'Error: same'],
                 ['unhandled', 'Error: thrown'],
             ]);
+        });
+
+        it('keeps every uncaught error with its time, one judged not the game\'s too', () => {
+            vi.useFakeTimers({ toFake: ['performance'], now: 0 });
+            try {
+                const reports = service();
+                const start = performance.now();
+                const foreign = new TypeError("undefined is not an object (evaluating 'window.ethereum.selectedAddress')");
+                reports.captureUnhandled(foreign);
+                vi.advanceTimersByTime(1_000);
+                const own = new Error('thrown');
+                reports.captureUnhandled(own);
+                expect(reports.recentErrors().map(entry => entry.message)).toEqual(['Error: thrown']);
+                const kept = reports.uncaughtErrors();
+                expect(kept.map(entry => entry.error)).toEqual([foreign, own]);
+                expect(uncaughtBefore(kept, start - 1)).toBeNull();
+                expect(uncaughtBefore(kept, start + 999)?.error).toBe(foreign);
+                expect(uncaughtBefore(kept, start + 1_000)?.error).toBe(own);
+                for (let i = 0; i < 50; i++) reports.captureUnhandled(new Error('thrown'));
+                expect(reports.uncaughtErrors()).toHaveLength(20);
+            } finally {
+                vi.useRealTimers();
+            }
         });
 
         it('a capture with no where tag is recorded as direct', () => {
