@@ -20,7 +20,6 @@ import {
     LibGameRangeDirective,
     copyText,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdTabStripComponent, type PmdTab } from '../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import {
     ASSET_BASE_OVERRIDE_KEY,
@@ -90,6 +89,7 @@ import { cafeCosmeticsFor, cafeStyle, getCafeCosmetic } from '../../../restauran
 import { cafeLevel, unlockedDishes } from '../../../restaurant/lib/economy/restaurant-records';
 import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-summary.model';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openModelViewer } from '../../services/open-model-viewer';
 import { openPackRoom, openWaresPreview } from '../../services/open-pack-room';
@@ -1234,6 +1234,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
     ],
 })
 export class DebugMenuComponent {
+    protected readonly t = injectText();
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
@@ -1254,7 +1255,6 @@ export class DebugMenuComponent {
     private readonly kitchenSession = inject(RestaurantSessionService);
     protected readonly tools = inject(DebugToolsService);
     private readonly dialogs = inject(DialogService);
-    private readonly translations = inject(TranslationService);
     protected readonly lighting = inject(TownLightingService);
     protected readonly storyDirector = inject(StoryDirectorService);
     protected readonly squareWeatherRows = SQUARE_WEATHER_ROWS;
@@ -1378,10 +1378,6 @@ export class DebugMenuComponent {
                 if (back?.isConnected) back.focus();
             });
         });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected close(): void {

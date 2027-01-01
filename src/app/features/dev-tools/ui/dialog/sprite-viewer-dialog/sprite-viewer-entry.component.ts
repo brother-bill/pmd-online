@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { openSpriteViewer } from '../../../services/open-sprite-viewer';
 
 /**
@@ -61,19 +61,15 @@ export const SPRITE_VIEWER_TOOL = {
     ],
 })
 export class SpriteViewerEntryComponent {
+    protected readonly t = injectText();
     protected readonly tools = inject(DebugToolsService);
     private readonly dialogs = inject(DialogService);
-    private readonly translations = inject(TranslationService);
     protected readonly tool = SPRITE_VIEWER_TOOL;
 
     /** Show the description under the button. */
     readonly hint = input(true);
     /** The viewer opened: the host may close or hide itself. */
     readonly opened = output<void>();
-
-    protected t(key: string): string {
-        return this.translations.instant(key) as string;
-    }
 
     protected async open(): Promise<void> {
         if (await openSpriteViewer(this.dialogs, this.tools)) this.opened.emit();

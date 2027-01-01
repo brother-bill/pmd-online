@@ -21,11 +21,11 @@ import {
     type LibGameMenuSelectEvent,
     LibRovingToolbarDirective,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ModelPrefetchService } from '../../../../../core/services/graphics/model-prefetch.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { STAGE_TIMES, type StageTime } from '../../../../../shared/lib/three/stage-time';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -306,6 +306,7 @@ type ViewerStatus =
     ],
 })
 export class ModelViewerDialogComponent {
+    protected readonly t = injectText();
     private readonly tools = inject(DebugToolsService);
     private readonly assets = inject(AssetService);
     private readonly dialogs = inject(DialogService);
@@ -313,7 +314,6 @@ export class ModelViewerDialogComponent {
     private readonly ui = inject(UiSettingsService);
     private readonly health = inject(ConnectionHealthService, { optional: true });
     private readonly loadStage = inject(MODEL_VIEWER_STAGE_LOADER);
-    private readonly translations = inject(TranslationService);
     private readonly data = inject<ModelViewerDialogData | null>(DIALOG_DATA, { optional: true });
 
     /** The gate, read once: a closed one renders the notice and builds nothing. */
@@ -477,10 +477,6 @@ export class ModelViewerDialogComponent {
             this.selectedId.set(first);
             afterNextRender(() => void this.choose(first));
         }
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     /** The row's display name: a furniture row's own, else its id. */

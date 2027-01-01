@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { GardenService } from '../../../home/services/garden.service';
 import type { GardenDebugRain, GardenRollReport, GardenWaterAllResult } from '../../../home/services/garden.service';
@@ -9,6 +8,7 @@ import { HomeVisitStore } from '../../../home/services/home-visit.store';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CROPS } from '../../../../shared/config/crops.config';
 import {
@@ -215,13 +215,13 @@ const RAIN_CHOICES: readonly { readonly id: GardenDebugRain; readonly label: str
     ],
 })
 export class DebugGardenPanelComponent {
+    protected readonly t = injectText();
     private readonly garden = inject(GardenService);
     private readonly editor = inject(HomeEditorStore);
     private readonly visits = inject(HomeVisitStore);
     private readonly save = inject(SaveService);
     private readonly scenes = inject(SceneService);
     private readonly clock = inject(ServerClock);
-    private readonly translations = inject(TranslationService);
 
     protected readonly rainChoices = RAIN_CHOICES;
     protected readonly busy = signal(false);
@@ -255,10 +255,6 @@ export class DebugGardenPanelComponent {
     /** "Grow +6 h": the F3 Garden panel's server-time step (#4607). */
     protected get growHoursLabel(): string {
         return this.t('devTools.home.gardenGrowHours', { hours: BALANCE.gardenGrowth.debugGrowHours });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected describe(row: GardenReadoutRow): string {
