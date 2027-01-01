@@ -88,6 +88,16 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
   so nothing new is sent. With a teammate on a build from before this, the
   lower id's floor wins after `floorSnapshotRequestHoldMs`, as it did. Not in
   a bout, where a lost link is a forfeit.
+  - **The same for a friend who reaches the floor late, for the first time**
+    (2027-01-01). They built it afresh from the run's seed, so the launcher
+    keeps hosting until it hears of a floor that went further, and the friend
+    takes the launcher's. Until they say anything they are still building it.
+  - **The same with three or more, when only some links went** (2027-01-01).
+    A player who follows a host keeps to that host's floor, whoever else is
+    back, until the host itself stands aside (it asks for a snapshot). Then
+    they go where it goes, as in a handover, with their intents renumbered.
+    A host that is asked for a snapshot drops the intents it holds of the
+    asker's past a hole: they may be numbered for the floor being left.
 - **A desync that need not stop the floor does not** (2026-12-29). A history
   the host cannot serve, or a snapshot at our own seq with another round,
   is healed by taking the host's floor while the floor stands; only a host
