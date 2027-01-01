@@ -132,7 +132,8 @@ describe('the gate’s Join follows the party’s run in progress (doc 50 §7a.5
         expect(h.run.startRun).toHaveBeenCalledTimes(1);
         expect(h.run.setJoiningInProgress).toHaveBeenCalledTimes(1);
         expect(h.run.setJoinFloor).toHaveBeenCalledWith(3);
-        expect(h.run.markFollowingParty).toHaveBeenCalledTimes(1);
+        // Late to it, so the save cannot tell it from a visit before (`save/runs-over.ts`)
+        expect(h.run.markFollowingParty).toHaveBeenCalledExactlyOnceWith(true);
         expect(h.scene['changeScene']).toHaveBeenCalledTimes(1);
     });
 

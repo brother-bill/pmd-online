@@ -2,9 +2,11 @@
 
 _Provenance: a plan written by fleet job 12685 on 2027-01-01 after the owner's
 words of 2026-12-31. **The owner approved all of it on 2027-01-01**, every
-recommendation of §9, White Kyurem at full strength. **Steps 1, 3 and 4 of §8
-are built** (fleet jobs 12698 and 12711; §12 and §13 say how). Fusing works in
-town, and nobody can get an item that does it: nothing drops one yet.
+recommendation of §9, White Kyurem at full strength. **Steps 1 and 3 to 7 of §8
+are built** (fleet jobs 12698, 12711 and 12728; §12 to §14 say how). Fusing works
+in town, and nobody can get an item that does it: the drops are **switched off**
+(`BALANCE.fusions.dropsEnabled`), and turning them on is the owner's. §7 has the
+numbers for that.
 The game was read at pmd-online `3daa825e8`, the shared library at pmd-shared
 `f429afb`, the server at api-time `3a127597`, and the art on the asset host the
 same day. What the plan settles itself is marked **(decided)**; the owner can
@@ -223,43 +225,65 @@ from the same moment.
 
 ## §7 Strength: the Pit
 
-**Measured already, as a first look** (2027-01-01, on a scratch copy of
-`pnpm sim:pit-formes`, not committed): 27 runs a row, three partners on nine
-seeds, rest floors healed, stats, types and ability of the form.
+**Measured on the built forms** (fleet job 12728, 2027-01-01), the way
+[doc 114 §5.4](114-zygarde-complete-and-mega.md) measured Mega Zygarde: 126 runs a
+row, three partners on 42 seeds, rest floors healed to full, and a player who picks
+moves by the better attacking stat. A fused Pokémon has the stats, types, ability
+and signature moves of its form, and gains levels as its form, as in the game. "±"
+is the 95% margin.
 
-| Leader | Mean floor | Half get to | Past floor 50 | Past floor 100 | Against the plain one |
-|---|---|---|---|---|---|
-| Kyurem | 92.1 | 92 | 100% | 11% | |
-| Kyurem with a Special Band | 98.3 | 95 | 100% | 19% | +6.2 ± 3.1 |
-| Black Kyurem | 92.1 | 92 | 100% | 26% | +0.1 ± 3.7 |
-| Black Kyurem with a Power Band | 92.6 | 93 | 100% | 22% | +0.6 ± 3.4 |
-| **White Kyurem** | **114.3** | **114** | **100%** | **93%** | **+22.2 ± 3.2** |
-| **White Kyurem with a Special Band** | **117.9** | **119** | **100%** | **89%** | **+25.9 ± 3.5** |
-| Necrozma | 54.9 | 52 | 59% | 0% | |
-| Dusk Mane | 76.2 | 76 | 100% | 4% | +21.3 ± 3.9 |
-| Dusk Mane with a Power Band | 83.6 | 80 | 100% | 11% | +28.7 ± 4.4 |
-| Dawn Wings | 67.8 | 68 | 85% | 0% | +12.9 ± 3.0 |
-| Dawn Wings with a Special Band | 72.3 | 70 | 96% | 0% | +17.4 ± 3.0 |
-| _Primal Groudon_ | 84.2 | 83 | 100% | 7% | +25.1 ± 5.6 |
-| _Mega Rayquaza_ | 99.5 | 100 | 100% | 33% | +19.3 ± 4.1 |
+| Leader | Mean floor | Best tenth from | Deepest | Past floor 50 | Past floor 100 | Against the plain one |
+|---|---|---|---|---|---|---|
+| Kyurem | 93.3 ± 1.4 | 101 | 117 | 100% | 10% | |
+| Kyurem with a Special Band | 98.3 ± 1.4 | 108 | 124 | 100% | 29% | +5.1 ± 1.3 |
+| Black Kyurem | 88.8 ± 1.3 | 99 | 106 | 100% | 2% | −4.5 ± 1.3 |
+| Black Kyurem with a Power Band | 89.5 ± 1.4 | 98 | 107 | 100% | 6% | −3.8 ± 1.3 |
+| **White Kyurem** | **113.1 ± 1.4** | **124** | **132** | **100%** | **88%** | **+19.8 ± 1.4** |
+| **White Kyurem with a Special Band** | **116.5 ± 1.5** | **128** | **137** | **100%** | **96%** | **+23.2 ± 1.6** |
+| Necrozma | 55.4 ± 1.6 | 68 | 77 | 51% | 0% | |
+| Necrozma with a Special Band | 60.8 ± 1.6 | 72 | 89 | 71% | 0% | +5.4 ± 2.0 |
+| Dusk Mane | 77.3 ± 1.6 | 91 | 101 | 100% | 1% | +21.9 ± 1.9 |
+| Dusk Mane with a Power Band | 80.1 ± 1.5 | 91 | 100 | 100% | 0% | +24.7 ± 1.9 |
+| Dawn Wings | 68.0 ± 1.6 | 78 | 91 | 90% | 0% | +12.6 ± 1.9 |
+| Dawn Wings with a Special Band | 72.8 ± 1.6 | 82 | 100 | 96% | 0% | +17.4 ± 2.2 |
+| _Rayquaza_ | 82.1 ± 1.9 | 99 | 103 | 98% | 1% | |
+| _Mega Rayquaza, as it levels today_ | 86.0 ± 1.6 | 100 | 103 | 100% | 1% | +3.9 ± 2.0 |
+| _Mega Rayquaza with its full numbers at every level_ | 97.6 ± 1.4 | 106 | 120 | 100% | 15% | +15.5 ± 2.0 |
+| _Zygarde_ | 63.4 ± 1.4 | 74 | 91 | 89% | 0% | |
+| _Mega Zygarde (216 Sp. Atk), once it is Complete_ | 87.9 ± 1.8 | 100 | 118 | 100% | 6% | +24.5 ± 2.0 |
+| _Mega Zygarde (216), from the first floor_ | 93.2 ± 1.9 | 104 | 121 | 100% | 13% | +29.8 ± 2.0 |
+| _Mega Zygarde with 180 Sp. Atk, once it is Complete_ | 82.5 ± 2.0 | 96 | 111 | 98% | 3% | +19.0 ± 2.2 |
+| _Mega Zygarde with 180, from the first floor_ | 81.7 ± 2.0 | 96 | 113 | 100% | 2% | +18.3 ± 2.3 |
 
-- **White Kyurem sets a new depth.** It gains about what Primal Groudon does, but
-  from a Pokémon that is already deep. Nearly every run passes floor 100, whose
-  trial gives a registered prize.
-- **Black Kyurem gains nothing** on average here. Kyurem's learnset is mostly
-  special moves.
-- **Dusk Mane and Dawn Wings stay below Mega Rayquaza.**
-- **With the signature moves of §2 swapped in,** a second run moved no mean by
-  more than 1.5 floors.
-- Compare rows only with each other. The simulator has no belly, traps or
-  corridors, and its numbers are higher than doc 109's of 2026-12-29 because the
-  game has changed since.
+The rows in italics were run again beside the others and came out exactly as in doc
+114, so the two tables can be read together.
 
-**How it is measured before anything can be earned:** step 5 of §8 adds these
-rows to `sim:pit-formes` and runs them on the built forms, nine seeds, with and
-without a band. The table replaces this one, and the owner sees it before the
-switch `BALANCE.fusions.dropsEnabled` goes on. Until then no boss drops an item
-and the wiki says nothing. Ordinary dungeons and bosses are not measured.
+- **White Kyurem is the deepest leader measured, by far.** It gets 27.1 ± 1.8 floors
+  deeper than Mega Rayquaza as players have it today, and 19.9 ± 1.8 deeper than Mega
+  Zygarde at its best. Nearly nine runs in ten pass floor 100, whose trial gives a registered
+  prize. The owner chose full strength for it knowing the first look's 93%
+  (Q2, §9), so no number was changed.
+- **Black Kyurem is a little weaker than plain Kyurem here.** Kyurem learns almost only
+  special attacks, and Black Kyurem trades 10 base Sp. Atk for 40 Attack. Its
+  signature moves are not the cause: without them it is at 89.0, with them at 88.5
+  (42 runs each). A player who teaches it physical TMs may do better, which was not
+  measured.
+- **Dusk Mane gains most of the four, and is no problem:** Necrozma starts low. Even
+  with a band it ends 6.0 ± 1.9 floors short of Mega Rayquaza as it levels today.
+- **Dawn Wings** ends 18.0 ± 1.9 floors short of it.
+- **Against the first look** of 27 runs a row, whose player did not weigh the
+  attacking stat, White Kyurem's mean moved by about one floor and Black Kyurem's
+  by three.
+- **PP runs out.** About a third of a deep run's attacks are Struggle, in every row
+  looked at, so the numbers say less about a 5 PP signature move than about stats.
+- **Not modeled:** belly, traps and corridors, and a fused Pokémon as a partner or
+  in a party of several players. Ordinary dungeons and bosses were not measured.
+
+To run it again: `PIT_SIM_WEIGHS_STATS=1 PIT_SIM_LEADERS=Kyurem,Necrozma
+PIT_SIM_SEEDS=42 PIT_SIM_LAST_FLOOR=200 pnpm sim:pit-formes`. `PIT_SIM_SHARD` splits it.
+
+**The switch** `BALANCE.fusions.dropsEnabled` stays off until the owner has seen this
+table. Until then no boss drops an item and the wiki says nothing.
 
 ## §8 Build steps
 
@@ -271,9 +295,9 @@ S is one small pull request with its tests, M is one of ordinary size.
 | 2 | `fusion-server` | api-time, pmd-world | Take step 1's library and go live. A test that the field survives a whole save and a one-Pokémon sync | S | 1 |
 | 3 | `fusion-rule` (built) | game | `FUSIONS`, the form everywhere, the move swap, the save schema step, the check of §4 and its four traps. All four forms, with the two doll rows of §10. No way to get one | M | 1 |
 | 4 | `fusion-town` (built) | game | The three items; Fuse and Separate in town and at the team desk; what a fused pair may not do; the words in English, Spanish and Japanese | M | 3 |
-| 5 | `fusion-pit` | game | The measurement of §7 | S | 3 |
-| 6 | `fusion-drops` | game | The drops, the wiki, and the switch, off | S | 4 |
-| 7 | `fusion-lists` | pmd-shared, then api-time | The server's item lists, made anew from the game's code | S | 6 |
+| 5 | `fusion-pit` (built, §7) | game | The measurement of §7 | S | 3 |
+| 6 | `fusion-drops` (built, off) | game | The drops, the wiki, and the switch, off | S | 4 |
+| 7 | `fusion-lists` (built in pmd-shared) | pmd-shared, then api-time | The server's item lists, made anew from the game's code | S | 6 |
 | 8 | `fusion-on` | game | The switch | S | 2, 5 and 7 live, the owner's yes to the table |
 | 9 | `fusion-calyrex` | all three | §11, later | M | 8 |
 
@@ -407,9 +431,28 @@ bosses of dungeons 91, 89 and 90. What they add:
 - **The three icons** wait on `PENDING_UPLOAD`, with no stand-in, as Ogerpon's
   masks do.
 
+## §14 As built: the drops, and a tool that cannot be lost (2027-01-01)
+
+- **The drops are doc 109's** (`forme-item-drop.ts`): the same odds, count and party
+  roll. Each `FUSIONS` row names its `boss`, and `formeItemDropsOn` asks the fusions'
+  own switch for it. Kyurem has one item for its two fusions.
+- **The wiki's page** is `fusionTopics`, with the two abilities' holders. Both wait
+  for the same switch.
+- **Could a tool be lost in a dungeon? Yes, in three ways.** Driven through the real
+  turn engine: thrown, it was spent on whoever it hit or lay on a floor the team then
+  left; put down with Place; or left on the tile in a swap with a full bag. It could
+  also be given to a Pokémon to hold, where it does nothing.
+- **Now none of them works for the three tools.** `staysInBag` counts them with the
+  Egg, and the log says the line the Egg has: "You hold on to the DNA Splicers."
+- **The orbs, the Origin items, the masks and the Zygardite have no such guard.** A
+  player may throw one, put it down or leave it, "just like any other held item"
+  (owner, 2027-01-01). Thieves, traps, Kecleon, Swalot and a collapse still leave them
+  alone (`isFormeItem`).
+- `client-box-ways-out.spec.ts` tries every way out for all twelve items.
+
 ## Open items
 
 - none (no ticket yet: step 2 of §8, api-time and pmd-world on the new library, before the game)
-- none (no ticket yet: steps 5 to 8 of §8)
+- #8422 (turn the drops on, step 8 of §8: after the owner's yes to the table of §7, and with a server that knows the three items)
 - none (no ticket yet: §11, Calyrex)
 - none (no ticket yet: the art of §10, which SpriteCollab or an artist has to draw)

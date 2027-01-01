@@ -299,6 +299,57 @@ describe('hashed names from the manifest (#7222)', () => {
     });
 });
 
+describe('a CDN that takes the request and never answers (in-game reports 2026-12-29)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        // The browser's own timer, on the fake clock.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+            const controller = new AbortController();
+            setTimeout(() => controller.abort(new DOMException('signal timed out', 'TimeoutError')), ms);
+            return controller.signal;
+        });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    /** A fetch whose `hangs` URLs settle only by their signal. */
+    function hanging(hangs: (url: string) => boolean, answer: (url: string) => Response) {
+        return vi.fn((url: string, init?: RequestInit) => hangs(url)
+            ? new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)))
+            : Promise.resolve(answer(url)));
+    }
+    const notThere = () => new Response(null, { status: 404 });
+
+    it.each<[string, (url: string) => boolean]>([
+        ['the manifest', url => url.includes('/manifest.json')],
+        ['the contract', url => url === CONTRACT_URL],
+    ])('gives up on %s, so the square stands on the shipped painting, and the next entry asks again', async (_what, hangs) => {
+        vi.stubGlobal('fetch', hanging(hangs, notThere));
+        const service = make();
+        let answer: unknown = 'waiting';
+        void service.v5Contract().then(contract => { answer = contract; });
+        await vi.advanceTimersByTimeAsync(BALANCE.squareV5AnswerLimitMs);
+        expect(answer).toBeNull();
+        service.markAvailability(false);
+        expect(service.wanted()).toBe(true);
+    });
+
+    it('gives up on a body that stops half way the same', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => url === CONTRACT_URL
+            ? { ok: true, text: () => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error))) }
+            : notThere()));
+        const service = make();
+        let answer: unknown = 'waiting';
+        void service.v5Contract().then(contract => { answer = contract; });
+        await vi.advanceTimersByTimeAsync(BALANCE.squareV5AnswerLimitMs);
+        expect(answer).toBeNull();
+        service.markAvailability(false);
+        expect(service.wanted()).toBe(true);
+    });
+});
+
 describe('the e2e hook', () => {
     it('pins v5 to a folder for the session, in memory only, and null lifts the pin', () => {
         const service = make();

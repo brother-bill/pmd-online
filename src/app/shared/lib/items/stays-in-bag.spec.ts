@@ -1,4 +1,4 @@
-import { EGG_ITEM_ID } from '../../config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY } from '../../config/item-registry';
 import { isHeldForClient, staysInBag } from './stays-in-bag';
 
 const BOX = 'box_deluxe';
@@ -25,5 +25,12 @@ describe('what stays in the run bag', () => {
         expect(staysInBag(BOX, [own, stuck], [BOX])).toBe(false);
         expect(staysInBag(BOX, [own, own], [BOX, BOX])).toBe(true);
         expect(staysInBag(BOX, [own, own, own], [BOX, BOX])).toBe(false);
+    });
+
+    it('is a fusion tool, and no other item that gives a form (owner 2027-01-01)', () => {
+        const kept = Object.values(ITEM_REGISTRY)
+            .filter(item => item.formeFor && staysInBag(item.id, [{ itemKey: item.id, count: 1 }]))
+            .map(item => item.id);
+        expect(kept).toEqual(['dna_splicers', 'n_solarizer', 'n_lunarizer']);
     });
 });

@@ -18,6 +18,7 @@ import { IssueSummaryService } from '../../../multiplayer/services/issue-summary
 import { MpEventLogService } from '../../../multiplayer/services/mp-event-log.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { MpLogEntry } from '../../../../shared/lib/net/mp-event-log';
+import { PictureFactsService } from './picture-facts.service';
 import { BugReportService, ISSUE_REPORT_NO_MESSAGE, type BugReportPreviewRow } from './bug-report.service';
 
 /**
@@ -74,6 +75,7 @@ describe('BugReportService (#6342)', () => {
     let runActive: boolean;
     let connection: () => Promise<BugReportConnection | null>;
     let eventLog: MpLogEntry[];
+    let facts: RecentClientError[];
     let reported: { where: string; error: unknown }[];
 
     function setup(online = true): BugReportService {
@@ -91,7 +93,8 @@ describe('BugReportService (#6342)', () => {
                         sessionChangedElsewhere$: sessionElsewhere,
                     },
                 },
-                { provide: BuildVersionService, useValue: { version: () => '2026.12.12+abc1234', revision: () => ({ singularity: 'a'.repeat(40), app: 'b'.repeat(40) }) } },
+                { provide: BuildVersionService, useValue: { version: () => '2026.12.12+abc1234', runningMain: () => 'main-ABC.js', revision: () => ({ singularity: 'a'.repeat(40), app: 'b'.repeat(40) }) } },
+                { provide: PictureFactsService, useValue: { read: async () => facts } },
                 {
                     provide: CrashReportService,
                     useValue: {
@@ -123,6 +126,7 @@ describe('BugReportService (#6342)', () => {
     }
 
     beforeEach(() => {
+        facts = [];
         signedIn = signal(false);
         user = signal(null);
         version = signal(1);

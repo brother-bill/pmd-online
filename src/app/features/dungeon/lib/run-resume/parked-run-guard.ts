@@ -111,7 +111,8 @@ export async function returnParkedGoods(
 ): Promise<{ items: number; money: number }> {
     const items = parkedItemCount(state) + ownHandItems(state).length;
     const money = parkedRunPoke(state);
-    if (items > 0) await port.returnParkedItems(state);
+    // An empty bag too: the save lists the run as over there (`save/runs-over.ts`)
+    await port.returnParkedItems(state);
     if (money > 0) await port.creditParkedRunMoney(state);
     await port.clearRunState(state.dungeonId);
     return { items, money };

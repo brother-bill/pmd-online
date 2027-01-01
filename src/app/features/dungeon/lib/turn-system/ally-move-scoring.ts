@@ -68,27 +68,43 @@ import {
     pmdGenerations,
     PMD_VARIABLE_DAMAGE,
     recoilDamage,
+    strikeDamageFactor,
     weatherSkipsCharge,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDMove } from '../../../../shared/lib/pokemon-data';
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityAbsorbs,
+    abilityBlocksCrit,
     abilityBlocksMoveFlag,
     abilityBlocksStatus,
     abilityIgnoresRecoil,
+    abilityRollsPower,
+    abilitySurvivesOHKO,
     abilityTeamAccuracyScalar,
+    abilityWondersGuard,
+    withAbilitiesSuppressed,
 } from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
-import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
-import { burnWeakens, landedDamage } from './landed-damage';
+import { iqBlocksCrit, iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
+import { burnWeakens, landedDamage, type LandedDamageLayers } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { castFails } from './cast-fails';
 import { targetSparedBy } from './move-conditions';
-import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
+import { FLING_MOVE } from './move-support';
+import {
+    blocksIncomingCrits,
+    floatsOverGround,
+    hasStatus,
+    isCharged,
+    isEnduring,
+    screenScalarFor,
+    setDamageOf,
+    wideOpenScalarFor,
+} from './status-engine';
 import { exclusiveDamageDealtScalar, exclusiveDamageTakenScalar } from '../exclusive/exclusive-mechanics';
 import {
     strikeDamageContext,
@@ -179,6 +195,101 @@ function useVariants(rule: MoveDamageRule | undefined, move: PMDMove, attacker: 
     return [{ use: {}, weight: 1 }];
 }
 
+/** What the draws of a strike came to, for a reader that wants one case of them. */
+interface StrikeLuck {
+    isCritical: boolean;
+    /** Huge Power / Pure Power's third (`abilityRollsPower`). */
+    powerAbilityFired: boolean;
+}
+
+/** Everything one strike is worked out from, before any roll is picked. */
+interface StrikeRead {
+    /** The damage rolls of each variable input (`useVariants`), with its odds. */
+    variants: { rolls: readonly number[]; weight: number }[];
+    layers: LandedDamageLayers;
+    /** The move's accuracy before stages (`strikeMoveAccuracy`). */
+    accuracy: number;
+    effectType: string | undefined;
+    effectiveness: number;
+}
+
+/**
+ * The inputs of `attacker`'s strike at `target`, as the resolver reads them:
+ * `'immune'` when it turns the move away whatever it would have dealt, null
+ * when this file cannot model the move. `luck` settles the draws that change
+ * the damage calc (`estimateStrike` weighs neither).
+ */
+function readStrike(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    moveName: string | undefined,
+    context: TurnEngineContext,
+    luck: StrikeLuck = { isCritical: false, powerAbilityFired: false },
+): StrikeRead | 'immune' | null {
+    const typeless = moveName === undefined;
+    const name = moveName ?? REGULAR_ATTACK_MOVE;
+    const move = moveOrNull(name);
+    if (!move) return null;
+    const rule = moveDamageRule(move.id);
+    // Branched by name in the resolver (Beat Up, Fling, Bide…): no formula to read.
+    if (rule === 'resolver') return null;
+
+    const { effectType, conditions } = strikeMoveType(attacker, move, context, typeless);
+    // What the resolver turns away before or after the roll, whatever it
+    // would have dealt: an absorbing ability, Magnet Rise, Soundproof.
+    if (!typeless) {
+        if (abilityAbsorbs(target, effectType)) return 'immune';
+        if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return 'immune';
+        if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return 'immune';
+        // Dream Eater on a foe that is awake.
+        if (targetSparedBy(name, attacker, target)) return 'immune';
+    }
+
+    // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
+    const accuracy = typeless
+        ? (move.accuracy ?? 100)
+        : strikeMoveAccuracy(move, attacker, target, context.getWeather?.());
+    if (accuracy === null) return 'immune';
+
+    const layers: LandedDamageLayers = {
+        flat: rule === 'fixed' || rule === 'ohko',
+        burnWeakened: burnWeakens(attacker, move),
+        enemyTuning: null,
+        // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
+        // before its own hit lands, so it is never halved by them.
+        screenScalar:
+            !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker),
+        floorScalar: floorConditionDamageScale(conditions, effectType, name, attacker, target),
+        // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
+        wideOpenScalar: wideOpenScalarFor(target),
+        // The bag's exclusive items on either side (doc 88 §8 EX-6a).
+        bagDealtScalar: exclusiveDamageDealtScalar(attacker, target),
+        bagTakenScalar: exclusiveDamageTakenScalar(target, move.category),
+    };
+
+    const variants: StrikeRead['variants'] = [];
+    let effectiveness = 1;
+    for (const { use, weight } of useVariants(rule, move, attacker)) {
+        // Present's other gift heals the target: worth nothing as damage.
+        if (rule === 'present' && use.presentPower === 0) {
+            variants.push({ rolls: [], weight });
+            continue;
+        }
+        try {
+            const result = calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(target), name, {
+                ...strikeDamageContext(attacker, target, name, use, context, luck.isCritical, typeless),
+                ...(luck.powerAbilityFired ? { powerAbilityFired: true } : {}),
+            });
+            if (result.typeEffectiveness === 0) return 'immune';
+            effectiveness = result.typeEffectiveness;
+            variants.push({ rolls: result.damageRolls, weight });
+        } catch {
+            return null;
+        }
+    }
+    return { variants, layers, accuracy, effectType, effectiveness };
+}
+
 /**
  * What `attacker`'s `moveName` (undefined: the typeless regular attack) is
  * expected to do to `target` per use, or null when this scorer cannot
@@ -190,93 +301,101 @@ export function estimateStrike(
     moveName: string | undefined,
     context: TurnEngineContext,
 ): StrikeEstimate | null {
-    const typeless = moveName === undefined;
-    const name = moveName ?? REGULAR_ATTACK_MOVE;
-    const move = moveOrNull(name);
-    if (!move) return null;
-    const rule = moveDamageRule(move.id);
-    // Branched by name in the resolver (Beat Up, Fling, Bide…): no formula to read.
-    if (rule === 'resolver') return null;
-    const immune: StrikeEstimate = { landed: 0, hitChance: 0, expected: 0, effectiveness: 0 };
-
-    const { effectType, conditions } = strikeMoveType(attacker, move, context, typeless);
-    // What the resolver turns away before or after the roll, whatever it
-    // would have dealt: an absorbing ability, Magnet Rise, Soundproof.
-    if (!typeless) {
-        if (abilityAbsorbs(target, effectType)) return immune;
-        if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return immune;
-        if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return immune;
-        // Dream Eater on a foe that is awake.
-        if (targetSparedBy(name, attacker, target)) return immune;
-    }
-
-    // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
-    const weather = context.getWeather?.();
-    const ownAccuracy = typeless ? (move.accuracy ?? 100) : strikeMoveAccuracy(move, attacker, target, weather);
-    if (ownAccuracy === null) return immune;
-
-    const flat = rule === 'fixed' || rule === 'ohko';
-    const burnWeakened = burnWeakens(attacker, move);
-    // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
-    // before its own hit lands, so it is never halved by them.
-    const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);
-    const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
-    // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
-    const open = wideOpenScalarFor(target);
-    // The bag's exclusive items on either side (doc 88 §8 EX-6a).
-    const bagDealt = exclusiveDamageDealtScalar(attacker, target);
-    const bagTaken = exclusiveDamageTakenScalar(target, move.category);
+    const read = readStrike(attacker, target, moveName, context);
+    if (read === null) return null;
+    if (read === 'immune') return { landed: 0, hitChance: 0, expected: 0, effectiveness: 0 };
 
     let total = 0;
     let weights = 0;
-    let effectiveness = 1;
-    for (const { use, weight } of useVariants(rule, move, attacker)) {
+    for (const { rolls, weight } of read.variants) {
         weights += weight;
-        // Present's other gift heals the target: worth nothing as damage.
-        if (rule === 'present' && use.presentPower === 0) continue;
-        let rolls: number[];
-        try {
-            const result = calculatePMDDamage(
-                strikeSpeciesOf(attacker),
-                strikeSpeciesOf(target),
-                name,
-                strikeDamageContext(attacker, target, name, use, context, false, typeless),
-            );
-            if (result.typeEffectiveness === 0) return immune;
-            effectiveness = result.typeEffectiveness;
-            rolls = result.damageRolls;
-        } catch {
-            return null;
-        }
         if (rolls.length === 0) continue;
         let sum = 0;
-        for (const roll of rolls) {
-            sum += landedDamage(roll, {
-                flat,
-                burnWeakened,
-                enemyTuning: null,
-                screenScalar: screen,
-                floorScalar: floor,
-                wideOpenScalar: open,
-                bagDealtScalar: bagDealt,
-                bagTakenScalar: bagTaken,
-            }).landed;
-        }
+        for (const roll of rolls) sum += landedDamage(roll, read.layers).landed;
         total += (sum / rolls.length) * weight;
     }
     const perStrike = weights > 0 ? total / weights : 0;
     const hitChance = strikeHitChance(
-        ownAccuracy,
+        read.accuracy,
         attacker,
         target,
-        weather,
-        typeless ? undefined : move.id,
+        context.getWeather?.(),
+        moveName === undefined ? undefined : moveOrNull(moveName)?.id,
         abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []),
     );
     let landed = perStrike * expectedStrikes(moveName, hitChance);
     // False Swipe stops at 1 HP: it is worth what it can take, never a knockout.
-    if (!typeless && leavesOneHp(name)) landed = Math.min(landed, Math.max(0, target.stats.hp - 1));
-    return { landed, hitChance, expected: landed * hitChance, effectiveness };
+    if (moveName !== undefined && leavesOneHp(moveName)) landed = Math.min(landed, Math.max(0, target.stats.hp - 1));
+    return { landed, hitChance, expected: landed * hitChance, effectiveness: read.effectiveness };
+}
+
+/**
+ * The MOST one use of `moveName` (undefined: the regular attack) can deal to
+ * `target`: the highest roll, a critical hit unless the target turns those
+ * away, Huge Power's third, a spent Charged and every strike of a multi-hit
+ * move. Read for what a Destiny Bond would pass on (`spare-bonded-foe.ts`),
+ * so a hit is counted in full past the target's last HP, as the resolver
+ * passes it on. Fling deals its own flat number. Infinity for a move whose
+ * damage only the resolver works out (Comeuppance, Bide), which nobody can
+ * bound here. The stages Spectral Thief steals as it strikes are not
+ * counted. Draws no RNG.
+ */
+export function highestStrike(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    moveName: string | undefined,
+    context: TurnEngineContext,
+): number {
+    if (moveName === FLING_MOVE) return BALANCE.flingDamage;
+    const move = moveOrNull(moveName ?? REGULAR_ATTACK_MOVE);
+    if (!move || move.category === 'Status') return 0;
+    if (moveDamageRule(move.id) === 'resolver') return Infinity;
+    // A Mold Breaker's strike meets no Sturdy, no Battle Armor and no absorber.
+    return withAbilitiesSuppressed(attacker, target, () => highestUse(attacker, target, move, moveName, context), moveName);
+}
+
+function highestUse(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    move: PMDMove,
+    moveName: string | undefined,
+    context: TurnEngineContext,
+): number {
+    const typeless = moveName === undefined;
+    const hits = typeless ? null : getMoveMechanics(moveName).hits;
+    const strikes = Array.from({ length: hits?.max ?? 1 }, (_, strike) => strikeDamageFactor(hits, strike));
+    /** Each strike of the use at its hardest. */
+    let landed: number[] = strikes.map(() => 0);
+
+    const setDamage = setDamageOf(attacker);
+    if (setDamage !== null) {
+        landed = strikes.map(() => setDamage);
+    } else {
+        const powerAbilityFired = (typeless || move.category === 'Physical') && abilityRollsPower(attacker);
+        const critable = !abilityBlocksCrit(target) && !iqBlocksCrit(target) && !blocksIncomingCrits(target);
+        for (const isCritical of critable ? [false, true] : [false]) {
+            const read = readStrike(attacker, target, moveName, context, { isCritical, powerAbilityFired });
+            if (read === null) return Infinity;
+            if (read === 'immune' || abilityWondersGuard(target, read.effectiveness, typeless)) return 0;
+            const rolls = read.variants.flatMap(variant => variant.rolls);
+            if (rolls.length === 0) continue;
+            const charge = isCharged(attacker) && read.effectType === 'Electric' ? BALANCE.abilities.chargedPowerScalar : 1;
+            landed = landed.map((most, strike) => {
+                const floorScalar = read.layers.floorScalar * charge * strikes[strike];
+                return Math.max(most, landedDamage(Math.max(...rolls), { ...read.layers, floorScalar }).landed);
+            });
+        }
+    }
+
+    const total = landed.reduce((sum, one) => sum + one, 0);
+    const left = Math.max(0, target.stats.hp - 1);
+    // False Swipe stops at 1 HP, and so does one hit at a Sturdy or Enduring foe.
+    if (!typeless && leavesOneHp(moveName)) return Math.min(total, left);
+    const holdsOn =
+        (abilitySurvivesOHKO(target) && target.stats.hp === target.stats.maxHp) || (isEnduring(target) && left > 0);
+    if (landed.length === 1) return holdsOn ? Math.min(total, left) : total;
+    // A use ends at the strike that fells the target, which counts in full.
+    return Math.min(total, left + Math.max(...landed));
 }
 
 /** How much more this partner cares about `target` than any other foe (its IQ). */
@@ -372,7 +491,7 @@ function ppLeft(entity: DungeonEntity, moveName: string | undefined, context: Tu
 }
 
 /** May the scorer offer this move at all (before any facing is tried)? */
-function damagingCandidate(entity: DungeonEntity, moveName: string, context: TurnEngineContext): boolean {
+export function damagingCandidate(entity: DungeonEntity, moveName: string, context: TurnEngineContext): boolean {
     if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
     const move = moveOrNull(moveName);
     if (!move || move.category === 'Status') return false;

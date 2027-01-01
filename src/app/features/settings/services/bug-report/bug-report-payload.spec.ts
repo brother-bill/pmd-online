@@ -70,6 +70,15 @@ describe('bug report payload (#6342)', () => {
         expect(diagnostics.errors.length).toBeLessThanOrEqual(BUG_REPORT_LIMITS.recentErrorsMax);
     });
 
+    it('always carries the facts, in the place of the oldest errors', () => {
+        const at = '2026-12-12T10:01:00.000Z';
+        const errors = Array.from({ length: 5 }, (_, i) => ({ at: `2026-12-12T10:00:0${i}.000Z`, where: `w${i}`, message: `m${i}` }));
+        const facts = [{ at, where: 'state/picture', message: 'context ok' }, { at, where: 'state/player', message: 'leader 0004 base' }];
+        const diagnostics = buildBugReportDiagnostics(input({ errors, facts }));
+        expect(diagnostics.errors.map(e => e.where)).toEqual(['w2', 'w3', 'w4', 'state/picture', 'state/player']);
+        expect(BugReportDiagnosticsSchema.safeParse(diagnostics).success).toBe(true);
+    });
+
     it('has no user id anywhere, and no raw user-agent string', () => {
         const request = buildBugReportRequest('bug', 'it broke', buildBugReportDiagnostics(input({ signedIn: true })));
         const json = JSON.stringify(request);
@@ -160,6 +169,10 @@ describe('bug report payload (#6342)', () => {
         expect(browserFamily(SAFARI_IPHONE)).toBe('Safari 18');
         expect(osFamily(SAFARI_IPHONE)).toBe('iOS 18');
         expect(osFamily('curl/8')).toBe('unknown');
+        const yandex = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 YaBrowser/25.12.0.0 Mobile Safari/537.36';
+        expect(browserFamily(yandex)).toBe('Yandex 25 (Chromium 142)');
+        // Chromium writes this whatever Android the phone runs.
+        expect(osFamily(yandex)).toBe('Android 10 or later');
         expect(formFactor({ coarse: false, viewport: { w: 400, h: 800 } })).toBe('desktop');
         expect(formFactor({ coarse: true, viewport: { w: 412, h: 915 } })).toBe('phone');
         expect(formFactor({ coarse: true, viewport: { w: 1180, h: 820 } })).toBe('tablet');

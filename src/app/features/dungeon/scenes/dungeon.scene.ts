@@ -4644,6 +4644,7 @@ export class DungeonScene extends BaseScene {
                 new DungeonLoadRecovery('resumed', DungeonScene.loadRecoveryHost(this)).actions().exit();
                 throw new SceneLoadCancelled();
             }
+            await DungeonScene.noteLateEntry(this);
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
@@ -16140,6 +16141,18 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
             return 'refused';
         }
+    }
+
+    /**
+     * Late to a party's run: said in the save before the run's first own save,
+     * so the two are never apart (`save/runs-over.ts`). Before the home bag is
+     * carried in, so an entry that fails here has moved nothing.
+     */
+    private static async noteLateEntry(scene: DungeonScene): Promise<void> {
+        const def = scene.run.dungeon?.();
+        if (!def || !scene.run.isLateToParty?.()) return;
+        const { coatSalt } = scene.run.coatRecord(1);
+        await scene.saveService.noteRunsNameless([{ dungeonId: savedRunIdFor(scene.run, def), runSeed: scene.run.runSeed(), coatSalt }]);
     }
 
     /** The wallet a saved run holds is the player's again (`SosWalletReturnService`). False: the run must not be entered. */

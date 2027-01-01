@@ -1,7 +1,7 @@
 /**
  * `pnpm sim:pit-formes`: how deep a team gets in the Pit with its leader in a
- * held-item forme and without it (doc 109 §6), on the same seeds, partner,
- * bag and floors (`PitRunSim`, `leaderForm`). The Pit takes a team's own held
+ * held-item forme or a fusion and without it (doc 109 §6, doc 113 §7), on the
+ * same seeds, partner, bag and floors (`PitRunSim`, `leaderForm`). The Pit takes a team's own held
  * items along, so a Primal's orb goes down with it; the owner asked for this
  * before the drops are switched on (2026-12-29).
  *
@@ -75,6 +75,23 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
         'Hearthflame Mask': { species: 'Ogerpon-Hearthflame', heldItem: 'hearthflame_mask' },
         'Cornerstone Mask': { species: 'Ogerpon-Cornerstone', heldItem: 'cornerstone_mask' },
     },
+    // Two Pokémon that stand as one (doc 113): the form gains levels as itself, and its hands are free for a band
+    Kyurem: {
+        Kyurem: {},
+        'Kyurem, Special Band': { heldItem: 'special_band' },
+        'Black Kyurem': { species: 'Kyurem-Black' },
+        'Black Kyurem, Power Band': { species: 'Kyurem-Black', heldItem: 'power_band' },
+        'White Kyurem': { species: 'Kyurem-White' },
+        'White Kyurem, Special Band': { species: 'Kyurem-White', heldItem: 'special_band' },
+    },
+    Necrozma: {
+        Necrozma: {},
+        'Necrozma, Special Band': { heldItem: 'special_band' },
+        'Dusk Mane': { species: 'Necrozma-Dusk-Mane' },
+        'Dusk Mane, Power Band': { species: 'Necrozma-Dusk-Mane', heldItem: 'power_band' },
+        'Dawn Wings': { species: 'Necrozma-Dawn-Wings' },
+        'Dawn Wings, Special Band': { species: 'Necrozma-Dawn-Wings', heldItem: 'special_band' },
+    },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };
 
@@ -83,7 +100,7 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / Math.max
 const margin = (xs: readonly number[]) => 1.96 * Math.sqrt(mean(xs.map(x => (x - mean(xs)) ** 2)) / Math.max(1, xs.length));
 
 function table(all: Floors): string {
-    const lines = ['| Leader | runs | mean floor | median | best tenth from | past 50 | past 100 | against the plain leader |', '|---|---|---|---|---|---|---|---|'];
+    const lines = ['| Leader | runs | mean floor | median | best tenth from | deepest | past 50 | past 100 | against the plain leader |', '|---|---|---|---|---|---|---|---|---|'];
     for (const rows of Object.values(all)) {
         const base = Object.values(rows)[0]!;
         for (const [name, floors] of Object.entries(rows)) {
@@ -91,7 +108,7 @@ function table(all: Floors): string {
             const past = (floor: number) => `${Math.round((100 * floors.filter(f => f > floor).length) / floors.length)}%`;
             const gained = floors.map((floor, i) => floor - base[i]!);
             const against = floors === base ? '' : `${mean(gained) >= 0 ? '+' : ''}${mean(gained).toFixed(1)} ± ${margin(gained).toFixed(1)}`;
-            lines.push(`| ${[name, floors.length, `${mean(floors).toFixed(1)} ± ${margin(floors).toFixed(1)}`, sorted[Math.floor(sorted.length / 2)], sorted[Math.floor(0.9 * sorted.length)], past(PIT_BOSS_INTERVAL), past(2 * PIT_BOSS_INTERVAL), against].join(' | ')} |`);
+            lines.push(`| ${[name, floors.length, `${mean(floors).toFixed(1)} ± ${margin(floors).toFixed(1)}`, sorted[Math.floor(sorted.length / 2)], sorted[Math.floor(0.9 * sorted.length)], sorted.at(-1), past(PIT_BOSS_INTERVAL), past(2 * PIT_BOSS_INTERVAL), against].join(' | ')} |`);
         }
     }
     return lines.join('\n');

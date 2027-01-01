@@ -13,7 +13,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { merge } from 'rxjs';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
-import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { BuildVersionService, DEV_BUILD_VERSION } from '../../../../core/services/build-version/build-version.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { readInputHolds } from '../../../../core/scenes/base/input-holds';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -36,6 +36,7 @@ import {
     type BugReportDeviceInput,
     type BugReportInput,
 } from './bug-report-payload';
+import { PictureFactsService } from './picture-facts.service';
 
 /**
  * The rows the report dialog shows before Send, one per part of what is
@@ -147,6 +148,7 @@ export class BugReportService {
     private readonly turns = inject(DungeonTurnStore);
     private readonly summaries = inject(IssueSummaryService);
     private readonly eventLog = inject(MpEventLogService);
+    private readonly picture = inject(PictureFactsService);
     private readonly translation = inject(TranslationService);
     private readonly online = inject(ONLINE_FEATURES);
     private readonly window = inject(DOCUMENT).defaultView;
@@ -157,12 +159,13 @@ export class BugReportService {
     /**
      * The report as the game stands now, and the rows the dialog shows for
      * it. Awaits the connection section (the party's links are read for
-     * their ICE routes); everything else is read after it, at one moment.
+     * their ICE routes) and the picture's facts (the loop is watched for a
+     * moment); everything else is read after them, at one moment.
      */
     async prepare(kind: BugReportKind, text: string): Promise<PreparedBugReport> {
-        const connection = await this.readConnection();
+        const [connection, facts] = await Promise.all([this.readConnection(), this.picture.read()]);
         const owner = this.readOwner();
-        const request = buildBugReportRequest(kind, text, buildBugReportDiagnostics(this.readInput(owner, connection)));
+        const request = buildBugReportRequest(kind, text, buildBugReportDiagnostics({ ...this.readInput(owner, connection), facts }));
         return { request, preview: previewRows(request, owner), owner };
     }
 
@@ -254,7 +257,7 @@ export class BugReportService {
         const runActive = this.run.isActive();
         const whereabouts = this.party.localWhereabouts();
         return {
-            version: this.build.version(),
+            version: this.readVersion(),
             revision: revision?.app ?? revision?.singularity ?? null,
             sceneKey: this.scenes.getCurrentScene()?.scene.key ?? null,
             location: whereabouts.location,
@@ -276,6 +279,16 @@ export class BugReportService {
             device: this.readDevice(),
             connection,
         };
+    }
+
+    /**
+     * The release, or the main bundle this page runs when `version.json` was
+     * never read: `dev` alone said nothing about which build it was.
+     */
+    private readVersion(): string {
+        const version = this.build.version();
+        const main = this.build.runningMain();
+        return version === DEV_BUILD_VERSION && main ? `${version} (${main})` : version;
     }
 
     private readDevice(): BugReportDeviceInput {

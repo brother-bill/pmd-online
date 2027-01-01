@@ -24,7 +24,7 @@ interface BagSlot {
  *
  * - `missing`: no loose copy left in the bag (eaten, thrown, stolen since).
  * - `stuck`: only a sticky pile of it is left (doc 30 §1.4).
- * - `kept`: the Egg or a client's box, never put down (`staysInBag`).
+ * - `kept`: the Egg, a fusion tool or a client's box, never put down (`staysInBag`).
  * - `stairs`: no floor item lies on a staircase (#5850, `tileRefusesFloorItem`).
  * - `occupied`: something already lies here; one item to a tile.
  */

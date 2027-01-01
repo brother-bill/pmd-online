@@ -8,6 +8,7 @@ vi.mock('phaser', async () =>
 
 import { TestBed } from '@angular/core/testing';
 import { TREASURE_HUNT_BOX_ID } from '@singularity/pmd-contracts';
+import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 import { DungeonStateManager } from '../dungeon-state';
@@ -24,6 +25,10 @@ import { TurnEngine } from './turn-engine';
  * is open (doc 05 §1), and the player's own Deluxe Box keeps all of them.
  * Each way runs the real engine, floor state and run store. Which boxes are a
  * client's is `TreasureHunts`' to say (`treasure-hunt.spec.ts`).
+ *
+ * A fusion tool has none either (doc 113 §14). The other items that give a
+ * form go by hand as any held item does (owner 2027-01-01), and by nothing
+ * else: the last two blocks here.
  */
 
 const BOX = TREASURE_HUNT_BOX_ID;
@@ -47,13 +52,13 @@ interface Bag {
     clients: number;
 }
 
-function setup(bag: Bag, party: boolean, again = false) {
+function setup(bag: Bag, party: boolean, again = false, item = BOX) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
     const store = TestBed.inject(DungeonTurnStore);
     store.startDungeon();
     store.setBagCap(16);
-    for (let i = 0; i < bag.own + bag.clients; i++) store.addToInventory(BOX, 1);
+    for (let i = 0; i < bag.own + bag.clients; i++) store.addToInventory(item, 1);
     store.setClientBoxes(Array.from({ length: bag.clients }, () => BOX));
 
     const actions: EntityAction[] = [];
@@ -88,13 +93,13 @@ function setup(bag: Bag, party: boolean, again = false) {
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();
     return {
-        store, engine, player, state,
+        store, engine, player, state, item,
         /** The leader's turns on one run of the engine, which does not start twice: `again` repeats the action. */
         act: async (action: EntityAction) => {
             actions.push(action, ...(again ? [{ ...action }] : []));
             await engine.run();
         },
-        boxes: () => store.inventory().reduce((n, slot) => (slot.itemKey === BOX ? n + slot.count : n), 0),
+        boxes: () => store.inventory().reduce((n, slot) => (slot.itemKey === item ? n + slot.count : n), 0),
         said: () => store.messages().map(line => line.key),
     };
 }
@@ -109,9 +114,9 @@ const swalot = (offer: 'swap' | 'sell') => (game: Game) => {
 };
 
 const WAYS: { way: string; line: string; go: (game: Game) => Promise<void> | void }[] = [
-    { way: 'placed underfoot', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'placeItem', itemKey: BOX }) },
-    { way: 'thrown', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'throwItem', itemKey: BOX }) },
-    { way: 'given to hold', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'giveItem', itemKey: BOX, targetId: 'player' }) },
+    { way: 'placed underfoot', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'placeItem', itemKey: game.item }) },
+    { way: 'thrown', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'throwItem', itemKey: game.item }) },
+    { way: 'given to hold', line: 'dungeon.log.egg.kept', go: game => game.act({ type: 'giveItem', itemKey: game.item, targetId: 'player' }) },
     {
         way: 'left for another item with a full bag',
         line: 'dungeon.log.egg.kept',
@@ -129,7 +134,7 @@ const WAYS: { way: string; line: string; go: (game: Game) => Promise<void> | voi
         go: game => {
             Object.assign(game.player.position, CARPET);
             game.engine.onShopSellPrompt = () => Promise.resolve(true);
-            return game.act({ type: 'sellItem', itemKey: BOX });
+            return game.act({ type: 'sellItem', itemKey: game.item });
         },
     },
     {
@@ -196,6 +201,48 @@ for (const party of [false, true]) {
         });
     });
 }
+
+const FORME_ITEMS = Object.values(ITEM_REGISTRY).filter(item => item.formeFor).map(item => [item.name, item] as const);
+const BY_HAND = ['placed underfoot', 'thrown', 'given to hold', 'left for another item with a full bag'];
+
+describe.each(FORME_ITEMS.filter(([, item]) => item.formeFusion))('%s, a fusion tool', (_name, item) => {
+    for (const party of [false, true]) {
+        it.each(WAYS)(`is not $way${party ? ', in a party' : ''}`, async ({ line, go }) => {
+            const game = setup({ own: 1, clients: 0 }, party, false, item.id);
+            await go(game);
+            expect(game.boxes()).toBe(1);
+            expect(game.player.heldItem).toBeNull();
+            expect(game.said()).toContain(line);
+        });
+    }
+});
+
+describe.each(FORME_ITEMS.filter(([, item]) => !item.formeFusion))('%s, a held item that gives a form', (_name, item) => {
+    for (const party of [false, true]) {
+        it.each(WAYS)(`goes by hand only: $way${party ? ', in a party' : ''}`, async ({ way, line, go }) => {
+            const byHand = BY_HAND.includes(way);
+            const game = setup({ own: 1, clients: 0 }, party, false, item.id);
+            await go(game);
+            expect(game.boxes()).toBe(byHand ? 0 : 1);
+            expect(game.said().includes(line)).toBe(!byHand);
+        });
+    }
+});
+
+describe.each(FORME_ITEMS)('%s, which gives a form', (_name, item) => {
+    it('is on no row of Swalot’s', () => {
+        const game = setup({ own: 1, clients: 0 }, false, false, item.id);
+        for (const offer of ['swap', 'sell'] as const) swalot(offer)(game);
+        expect(bazaarSheet('trade', 'Swalot', game.store, PARTY, 7, 10).offers).toEqual([]);
+        expect(game.boxes()).toBe(1);
+    });
+
+    it('is still there after Use', async () => {
+        const game = setup({ own: 1, clients: 0 }, false, false, item.id);
+        await game.act({ type: 'useItem', itemKey: item.id });
+        expect(game.boxes()).toBe(1);
+    });
+});
 
 it('a new run keeps nothing for the last one', () => {
     const { store } = setup({ own: 0, clients: 1 }, false);

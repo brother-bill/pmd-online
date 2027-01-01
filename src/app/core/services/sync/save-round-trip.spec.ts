@@ -3,6 +3,7 @@ import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION, type PmdSaveBlob } from '@singu
 import { DatabaseService } from '../database/database.service';
 import { SAVE_SAMPLES } from '../database/save-samples.testing';
 import { SaveService } from '../save/save.service';
+import { RunsThere } from '../save/runs-over';
 import { SyncService } from './sync.service';
 import { recordShopSale, shopSalesRecordOf, soldThrough } from '../../../features/town/services/shop-sales';
 import { ShopRefreshService } from '../../../features/town/services/shop-refresh.service';
@@ -136,7 +137,8 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
             await save.updateRosterEntry(id, { heldItem: 'power_band' });
 
-            await sync['adoptCloudRuns']([parkedRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set());
+            await sync['adoptCloudRuns']([parkedRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set(),
+                new RunsThere([], await save.getProfile()));
             await save.settleParkedHands();
             expect(await db.store['pmdRunState'].findOne(activity).exec()).not.toBeNull();
             expect(await heldBy(id)).toBe('power_band');

@@ -5,6 +5,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { downloadTextFile } from '../../../shared/lib/page/download-text-file';
 import { AppUpdateService } from '../../../core/services/app-update/app-update.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
+import { noteEndedTold } from '../../../core/services/save/ended-here';
+import { runsOverNames } from '../../../core/services/save/runs-over';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { readSetAsideSave } from '../../../core/services/sync/save-owner';
 import {
@@ -64,6 +66,8 @@ export class SaveFileService {
             return { name, signed: true };
         }
         const blob = await this.sync.buildSaveBlob();
+        // A file can be loaded on another device, whose save goes up from there
+        noteEndedTold(runsOverNames(blob.profile.settings));
         const name = saveFileName(blob.profile.teamName, now);
         downloadTextFile(this.document, serializeSaveFile(blob, now), name, BALANCE.saveFileUrlRevokeMs);
         return { name, signed: false };
@@ -92,6 +96,7 @@ export class SaveFileService {
     downloadSetAside(now: Date = new Date()): Promise<string> {
         const copy = this.setAside();
         if (!copy) return Promise.reject(new Error('No set-aside save in this slot'));
+        noteEndedTold(runsOverNames(copy.blob.profile.settings));
         const name = saveFileName(copy.teamName, now);
         downloadTextFile(this.document, serializeSaveFile(copy.blob, now), name, BALANCE.saveFileUrlRevokeMs);
         return Promise.resolve(name);

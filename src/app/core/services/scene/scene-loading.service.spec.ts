@@ -345,6 +345,37 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         });
     });
 
+    describe('a scene whose picture is still dark at the time limit (in-game reports 2026-12-29)', () => {
+        it('keeps the card, with Try again and Main menu, and lifts it when the scene is ready after all', async () => {
+            let dark = true;
+            loading.begin('HubWorldScene', { retry: vi.fn(), exit: vi.fn() });
+            loading.markCreated('HubWorldScene', () => dark);
+            await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+            expect(loading.curtain()).toMatchObject({ stalled: true, revealing: false, canRetry: true, canExit: true });
+            expect(loading.status()).toBe('stalled');
+
+            dark = false;
+            void loading.arrive('HubWorldScene');
+            await vi.advanceTimersByTimeAsync(LIMITS.fadeInMs);
+            expect(loading.curtain()).toBeNull();
+        });
+
+        it('still gives the screen to one that has shown its picture', async () => {
+            loading.begin('RestaurantScene', { exit: vi.fn() });
+            loading.markCreated('RestaurantScene', () => false);
+            await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+            expect(loading.curtain()?.revealing).toBe(true);
+        });
+
+        it('keeps the card over a scene that has started but is still fetching its first files', async () => {
+            // The scene it took over from is already stopped: there is nothing under the card.
+            loading.begin('HubWorldScene', { retry: vi.fn(), exit: vi.fn() });
+            loading.markStarted('HubWorldScene');
+            await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+            expect(loading.curtain()).toMatchObject({ stalled: true, canRetry: true });
+        });
+    });
+
     describe('Phaser\'s loop stopped under the card (loopStopped)', () => {
         it('stalls the card at once with Reload, and no timer lifts it', async () => {
             loading.begin('DungeonScene', { retry: vi.fn(), exit: vi.fn() });

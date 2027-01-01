@@ -503,6 +503,27 @@ const idle = { sys: { isActive: () => false, isTransitioning: () => false, setti
             expect(inputRestored()).toBe(true);
         });
 
+        it('timeout: a square whose camera is still shut keeps the card, never a black picture', async () => {
+            const square = leaveRun();
+            Object.assign(square, { cameras: { main: { alpha: 0 } } });
+            let built!: () => void;
+            square.creation = new Promise(resolve => { built = resolve; });
+            square.create();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            expect(loading.status()).toBe('stalled');
+            expect(loading.curtain()).toMatchObject({ target: Scenes.HubWorld, canRetry: true, revealing: false });
+            // The last file came after all: the card lifts by itself.
+            built();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
+            expect(inputRestored()).toBe(true);
+        });
+
+        it('timeout: a square still in its preload keeps the card: the floor behind it is gone', async () => {
+            leaveRun();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+            expect(loading.status()).toBe('stalled');
+        });
+
         it('failure: a square that throws offers Try again, and the curtain still clears at the limit', async () => {
             const square = leaveRun();
             square.creation = Promise.reject(new Error('square map 404'));

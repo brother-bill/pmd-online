@@ -65,6 +65,10 @@ import { lootRoundOf, runLootKey } from './run-loot-round';
  * device. A cloud copy from a client before the field says nothing about
  * runs, so every keepable run stays on the device whatever it holds.
  *
+ * That word is about moments of a run. What a cloud save says of the run
+ * itself, at whichever moment the device has it, goes by its name
+ * (`RunByName`, `runs-over.ts`).
+ *
  * The bottom of this file is that server copy's wire form: the state Rest
  * and leave uploads (`suspendedRunState`) and the parked row a device with no
  * copy of its own rebuilds from what the server kept (`parkedRunOf`).
@@ -335,6 +339,14 @@ export function blobSuspendedRunKeys(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): 
     return (blobSuspendedRuns(blob) ?? []).map(suspendedRunKey);
 }
 
+/** What a cloud save says of one of the device's runs, at whichever moment the device has it (`runs-over.ts`). */
+export interface RunByName {
+    /** It is over there, its bag is home in that save, and this device's copy is a second one. */
+    readonly over: (row: PmdRunState) => boolean;
+    /** That save has it at a later moment, which takes the place of this one. */
+    readonly later: (row: PmdRunState) => boolean;
+}
+
 /**
  * A same-account restore's runs: the device's rows it leaves in place
  * (`keep`), and the cloud copy's rows it writes (`adopt`).
@@ -351,15 +363,19 @@ export function blobSuspendedRunKeys(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): 
  *   device never heard that upload was stored. What is home of a bag on its
  *   way is left out of the cloud's row (`homeward-upload.ts`), and the
  *   device's would bring it home a second time.
+ * - So is the same run by name (`byName`): over there, its bag is home in the
+ *   cloud copy, and at a later moment there, it is in the cloud's row.
  * - Every cloud run of an activity the device keeps no run of is written.
  */
 export function mergeSuspendedRuns(
     local: readonly PmdRunState[],
     server: readonly PmdRunState[] | null,
     accepted: ReadonlySet<string>,
+    byName?: RunByName,
 ): { readonly keep: PmdRunState[]; readonly adopt: PmdRunState[] } {
     if (server === null) return { keep: suspendedRunsToKeep(local), adopt: [] };
-    const keep = suspendedRunsToKeep(local, new Set([...accepted, ...server.map(suspendedRunKey)]));
+    const keep = suspendedRunsToKeep(local, new Set([...accepted, ...server.map(suspendedRunKey)]))
+        .filter(row => !byName?.over(row) && !byName?.later(row));
     const kept = new Set(keep.map(row => row.dungeonId));
     return { keep, adopt: server.filter(row => !kept.has(row.dungeonId)) };
 }
@@ -377,19 +393,22 @@ export function mergeSuspendedRuns(
  * Never one this device has had itself (`seen`, `runs-seen.ts`), as it was
  * parked: it has ended or been played on here since, and writing it back would
  * hand its bag out twice under "Keep this device's save". Whether the device
- * heard that the upload was stored makes no difference. And never over a row
- * that is not a plain parked run (a rescue, the tutorial's).
+ * heard that the upload was stored makes no difference. Nor one this save has
+ * ended, at whichever moment the cloud has it (`endedHere`,
+ * `endedInThisSave`). And never over a row that is not a plain parked run (a
+ * rescue, the tutorial's).
  */
 export function cloudRunsToAdopt(
     local: readonly PmdRunState[],
     server: readonly PmdRunState[] | null,
     accepted: ReadonlySet<string>,
     seen: ReadonlySet<string> = accepted,
+    endedHere: (run: PmdRunState) => boolean = () => false,
 ): PmdRunState[] {
     if (server === null) return [];
     const byActivity = new Map(local.map(row => [row.dungeonId, row]));
     return server.filter(run => {
-        if (accepted.has(suspendedRunKey(run)) || seen.has(suspendedRunKey(run))) return false;
+        if (accepted.has(suspendedRunKey(run)) || seen.has(suspendedRunKey(run)) || endedHere(run)) return false;
         const own = byActivity.get(run.dungeonId);
         if (!own) return true;
         return isKeepableSuspendedRun(own) && accepted.has(suspendedRunKey(own)) && suspendedRunKey(own) !== suspendedRunKey(run);
@@ -399,9 +418,10 @@ export function cloudRunsToAdopt(
 /**
  * What "Use the cloud save" does to one of the device's parked runs, by the
  * rules of `mergeSuspendedRuns`: `kept` (its own, or the cloud copy's version
- * of the same run), `ended` (the server was told about it and the cloud copy
- * no longer holds it: it ended on another device), or `lost` (the save on the
- * device is not this account's, and is replaced whole).
+ * of the same run), `ended` (the cloud copy says so by the run's name, or the
+ * server was told about it and the cloud copy no longer holds it: it ended on
+ * another device), or `lost` (the save on the device is not this account's,
+ * and is replaced whole).
  */
 export function suspendedRunFate(
     row: PmdRunState,
@@ -409,9 +429,11 @@ export function suspendedRunFate(
         readonly sameAccount: boolean;
         readonly server: readonly PmdRunState[] | null;
         readonly accepted: ReadonlySet<string>;
+        readonly byName?: RunByName;
     },
 ): 'kept' | 'ended' | 'lost' {
     if (!context.sameAccount) return 'lost';
+    if (context.byName?.over(row)) return 'ended';
     if (context.server === null || !context.accepted.has(suspendedRunKey(row))) return 'kept';
     return context.server.some(run => run.dungeonId === row.dungeonId) ? 'kept' : 'ended';
 }

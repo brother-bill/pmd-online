@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { HELD_FORMES } from '../../../shared/lib/pokemon-data';
+import { FUSIONS, HELD_FORMES } from '../../../shared/lib/pokemon-data';
 import { formeItemDrops, formeItemMissFlag, formeItemRoll, formeItemsOfBoss, pickFormeItem, settleFormeItem, type FormeItemHost } from './forme-item-drop';
 
 /**
@@ -16,11 +16,14 @@ const maskSwitch = BALANCE.ogerponMasks as { dropsEnabled: boolean };
 const shippedMasks = maskSwitch.dropsEnabled;
 const megaSwitch = BALANCE.zygardeMega as { dropsEnabled: boolean };
 const megaShipped = megaSwitch.dropsEnabled;
-beforeEach(() => void (switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = true));
+const fusionSwitch = BALANCE.fusions as { dropsEnabled: boolean };
+const fusionShipped = fusionSwitch.dropsEnabled;
+beforeEach(() => void (switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = fusionSwitch.dropsEnabled = true));
 afterEach(() => {
     switches.dropsEnabled = shipped;
     maskSwitch.dropsEnabled = shippedMasks;
     megaSwitch.dropsEnabled = megaShipped;
+    fusionSwitch.dropsEnabled = fusionShipped;
 });
 
 const CAVERN = { dungeonId: 'magma-cavern', species: 'Groudon' };
@@ -144,6 +147,51 @@ describe('the Zygardite (doc 114 §4)', () => {
         const seeds = missingSeeds(10, SOUTHERN.dungeonId);
         for (const seed of seeds.slice(0, 9)) expect(await s.win(seed, [], SOUTHERN)).toBeNull();
         expect(await s.win(seeds[9], [], SOUTHERN)).toBe('zygardite');
+    });
+});
+
+describe('the fusion tools (doc 113 §3)', () => {
+    const BOSSES = [
+        ['Kyurem', 'vast-ice-mountain', 'dna_splicers'],
+        ['Solgaleo', 'solar-cave', 'n_solarizer'],
+        ['Lunala', 'moonlit-courtyard', 'n_lunarizer'],
+    ] as const;
+
+    it.each(BOSSES)('%s, the boss of one dungeon, drops one item', (species, dungeonId, itemId) => {
+        expect(formeItemsOfBoss(species)).toEqual([itemId]);
+        expect(DUNGEON_REGISTRY.filter(def => def.boss.species === species).map(def => def.id)).toEqual([dungeonId]);
+    });
+
+    it('come from no other boss: not from the partners’ own, nor from Necrozma', () => {
+        expect(new Set(FUSIONS.map(row => row.itemId))).toEqual(new Set(BOSSES.map(([, , itemId]) => itemId)));
+        for (const species of ['Zekrom', 'Reshiram', 'Necrozma']) expect(formeItemsOfBoss(species), species).toEqual([]);
+    });
+
+    it.each(BOSSES)('ship off behind a switch of their own, and off, a win over %s drops and counts nothing', async (species, dungeonId) => {
+        expect(fusionShipped).toBe(false);
+        fusionSwitch.dropsEnabled = false;
+        expect(formeItemsOfBoss(species)).toEqual([]);
+        expect(formeItemsOfBoss('Groudon')).toEqual(['red_orb']);
+        const s = save();
+        for (const hit of [true, false]) expect(await s.win(seedWhere(dungeonId, hit), [], { dungeonId, species })).toBeNull();
+        expect([s.ledger.size, s.flags()]).toEqual([0, ['some.other.flag']]);
+    });
+
+    it('need no other switch', () => {
+        switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = false;
+        for (const [species, , itemId] of BOSSES) expect(formeItemsOfBoss(species)).toEqual([itemId]);
+    });
+
+    it.each(BOSSES)('on, %s’s drops on a hit, and on the tenth win without one, and then no more', async (species, dungeonId, itemId) => {
+        const where = { dungeonId, species };
+        expect(await save().win(seedWhere(dungeonId, true), [], where)).toBe(itemId);
+        const s = save();
+        const seeds = missingSeeds(10, dungeonId);
+        for (const seed of seeds.slice(0, 9)) expect(await s.win(seed, [], where)).toBeNull();
+        expect(await s.win(seeds[9], [], where)).toBe(itemId);
+        s.deliver();
+        expect(await s.win(seedWhere(dungeonId, true), [], where)).toBeNull();
+        expect(s.flags()).toEqual(['some.other.flag']);
     });
 });
 
