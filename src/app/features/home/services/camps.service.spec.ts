@@ -5,7 +5,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { FakeCollection } from '../../../core/services/database/database.testing';
-import { campAskedFlag, campOwnedFlag } from '../../../shared/lib/camp-housing/camp-housing';
+import { campAskedFlag, campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaPrice } from '../../../shared/lib/camp-housing/camps.config';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -115,6 +115,28 @@ describe('CampsService.views: residents newest first (doc 65)', () => {
         TestBed.resetTestingModule();
         const second = setup([hero(), dratini(), lapras()], owned());
         expect(await lakeResidents(second.camps)).toEqual(one);
+    });
+});
+
+describe('CampsService: the partner inside a fusion (doc 113 §3)', () => {
+    const fused = () => entry({ id: 'kyurem', species: 'Kyurem', origin: 'boss', fusedWith: { id: 'zekrom', species: 'Zekrom' } });
+    const zekrom = () => entry({ id: 'zekrom', species: 'Zekrom', origin: 'boss', recruitedAt: '2026-10-01T00:00:00.000Z' });
+    const where = async (camps: CampsService, id: string) =>
+        (await camps.views()).filter(({ residents, waiting }) => [...residents, ...waiting].some(row => row.id === id)).length;
+
+    it('stands in no camp, waits for none and asks for none, until the two are separated', async () => {
+        const owned = habitatOf('Zekrom');
+        const { save, camps } = setup([hero(), fused(), zekrom()], profile({ storyFlags: { [campOwnedFlag(owned)]: true, 'camp.ledger': true } }));
+        expect(await where(camps, 'zekrom')).toBe(0);
+        expect(await where(camps, 'kyurem')).toBe(1);
+        await save.setFusedWith('kyurem', null);
+        expect((await camps.residentsOf(owned)).map(row => row.id)).toContain('zekrom');
+    });
+
+    it('never comes to the square to ask for a home', async () => {
+        const { camps } = setup([hero(), fused(), zekrom()], profile({ storyFlags: { 'camp.ledger': true, [campAskedFlag('kyurem')]: true } }));
+        expect(await camps.nextPlea()).toBeNull();
+        expect(await where(camps, 'zekrom')).toBe(0);
     });
 });
 

@@ -1676,6 +1676,17 @@ export const BALANCE = {
         dropsEnabled: false as boolean,
     },
     /**
+     * The fusion tools: the DNA Splicers, the N-Solarizer and the N-Lunarizer
+     * (doc 113 §3).
+     *
+     * - `dropsEnabled`: the switch, off until the owner has seen the Pit's
+     *   numbers (§7). Off, nothing hands a tool out and no public page names
+     *   one. Separating never asks it.
+     */
+    fusions: {
+        dropsEnabled: false as boolean,
+    },
+    /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
      * - `dropsEnabled`: the switch, on since 2026-12-29. Off,

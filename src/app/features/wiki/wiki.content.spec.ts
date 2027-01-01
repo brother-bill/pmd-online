@@ -61,6 +61,7 @@ import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter'
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { createEntityStats } from '../dungeon/lib/turn-system/entity-stats-factory';
+import { fusionLinks } from '../../shared/lib/pokemon-data/fusions';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -2237,10 +2238,10 @@ describe('the Guild Register, step by step (#6139 audit)', () => {
         expect(SEAL_TABLE.rows.some(row => /Trade Post/.test(row[0]))).toBe(false);
         const anchors = { heroRosterId: 'hero', partnerRosterId: 'partner' };
         const base = { id: 'x', registered: true, partySlot: -1, heldItem: null } as unknown as Parameters<typeof minecraftSendBlock>[0];
-        expect(minecraftSendBlock(base, anchors)).toBeNull();
-        expect(minecraftSendBlock({ ...base, id: 'hero' }, anchors)).toBe('anchor');
-        expect(minecraftSendBlock({ ...base, partySlot: 0 }, anchors)).toBe('in-party');
-        expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
+        expect(minecraftSendBlock(base, anchors, fusionLinks([]))).toBeNull();
+        expect(minecraftSendBlock({ ...base, id: 'hero' }, anchors, fusionLinks([]))).toBe('anchor');
+        expect(minecraftSendBlock({ ...base, partySlot: 0 }, anchors, fusionLinks([]))).toBe('in-party');
+        expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors, fusionLinks([]))).toBe('holding');
     });
 
     it('keeps a day\'s places and the last day to register from the registration config', () => {

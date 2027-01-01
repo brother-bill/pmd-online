@@ -43,7 +43,7 @@ describe('HELD_FORMES', () => {
     });
 
     it('has a row for every forme item, and one item a row', () => {
-        const items = Object.values(ITEM_REGISTRY).filter(item => item.formeFor).map(item => item.id);
+        const items = Object.values(ITEM_REGISTRY).filter(item => item.formeFor && !item.formeFusion).map(item => item.id);
         expect(items.sort()).toEqual(HELD_FORMES.map(row => row.itemId).sort());
         expect(new Set(items).size).toBe(HELD_FORMES.length);
     });

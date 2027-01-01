@@ -57,9 +57,10 @@ describe('craft-recipes.config', () => {
         expect(refining.map(recipe => recipe.id).sort())
             .toEqual(['cloth', 'compost', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
         // The sixteen crafting tools, the two better watering cans and the
-        // Lucky Charm; the plain can is bought, never made.
+        // Lucky Charm; the plain can is bought, never made, and
+        // no recipe makes a fusion tool (doc 113).
         const tools = Object.values(ITEM_REGISTRY)
-            .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
+            .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID && !def.formeFusion)
             .map(def => def.id)
             .sort();
         expect(tools).toHaveLength(19);

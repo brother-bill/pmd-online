@@ -356,6 +356,17 @@ describe('BrobotTransferService (doc 46)', () => {
             expect(await save.getRosterCount()).toBe(1);
         });
 
+        it('keeps both of a fusion here until they are separated, and never asks the server (doc 113 §3)', async () => {
+            const other = '0b6b2c1e-7f0e-4d0c-9a56-1f2f3a4b5c6d';
+            await db.collections.pmdRoster.insert({ ...rosterEntry({ species: 'Zekrom' }) });
+            await db.collections.pmdRoster.insert({ ...rosterEntry({ id: other, species: 'Kyurem', fusedWith: { id: REGISTER_ID, species: 'Zekrom' } }) });
+            for (const registerId of [REGISTER_ID, other]) {
+                expect(await service.sendBack(travelling({ state: 'here', registerId }))).toEqual({ ok: false, reason: 'fused' });
+            }
+            expect(calls).toHaveLength(0);
+            expect(await save.getRosterCount()).toBe(2);
+        });
+
         it('keeps the entry when brobot cannot be reached', async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
             answers.push(json(502, { code: TRANSFER_ERRORS.brobotUnavailable }));

@@ -1289,7 +1289,7 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
-export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
+export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool' && !i.formeFor);
 
 /**
  * Which egg items a hatchling hands over now (doc 91 §6, doc 88 §8 EX-1a):
@@ -1878,7 +1878,7 @@ export const CRAFT_STATION_TABLE: WikiTable = {
 
 /** Tools no recipe asks for yet. The Watering Can is the garden's. */
 export const UNUSED_TOOLS: readonly string[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID)
+    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID && !item.formeFor)
     .filter(item => !RECIPES_OFFERED.some(recipe => recipe.tools?.includes(item.id)))
     .map(item => item.name)
     .sort((a, b) => a.localeCompare(b));

@@ -127,6 +127,8 @@ export {
     FUSIONS,
     endedFusions,
     fusedFormeSpecies,
+    fusedWithWhom,
+    fusionLinks,
     inFusionMoves,
     moveInForme,
     plainMoves,
