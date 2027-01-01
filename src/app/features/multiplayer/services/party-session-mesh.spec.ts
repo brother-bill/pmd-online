@@ -189,6 +189,22 @@ describe('party mesh — a member a teammate reaches and this device does not', 
         expect(session.meshGaps().map(gap => gap.peerId)).toEqual([cId]);
     });
 
+    it('a link nobody else has to C either is closed once nothing comes over it, and A is kept', async () => {
+        // C's page froze: A lost it too, so no report names C and the ladder has no gap to work on.
+        const closed = { a: vi.fn(), c: vi.fn() };
+        net.link('peer-a', { close: closed.a, dispatchEvent: () => true });
+        net.link('peer-c', { close: closed.c, dispatchEvent: () => true });
+        net.deliver('presence', presence('Team C', 'Squirtle'), 'peer-c');
+        for (let t = 0; t < BALANCE.partyPingStaleMs + BALANCE.partyPingProbeMs; t += BALANCE.partyPresenceIntervalMs) {
+            net.deliver('presence', presence('Team A', 'Pikachu'), 'peer-a');
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+        }
+        expect(closed.c).toHaveBeenCalled();
+        expect(closed.a).not.toHaveBeenCalled();
+        expect(session.peers().map(peer => peer.peerId)).toEqual(['peer-a']);
+        expect(meshLog()).toEqual([]);
+    });
+
     it('a gap reported by a teammate who then leaves goes with them', async () => {
         fromA();
         expect(session.meshGaps()).toHaveLength(1);

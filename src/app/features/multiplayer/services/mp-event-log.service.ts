@@ -700,6 +700,17 @@ export class MpEventLogService {
         this.push({ room: 'party', dir: 'sys', kind: 'send-stall', peer: this.aliases.alias(peerId), detail: channel });
     }
 
+    /**
+     * The party let `peerId` go because nothing came from it any more
+     * (`PartySessionService.letSilentPeerGo`): a `stalled` link too, seen
+     * from the receiving end.
+     */
+    noteLinkSilent(peerId: string): void {
+        if (!this.linkedPeers.has(peerId)) return;
+        this.stalledLinks.add(peerId);
+        this.push({ room: 'party', dir: 'sys', kind: 'link-silent', peer: this.aliases.alias(peerId) });
+    }
+
     /** An admitted party peer arrived: a peer that dropped within the window has recovered. */
     private notePeerAdmitted(peerId: string): void {
         this.noteFirstPeer(peerId);
