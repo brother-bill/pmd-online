@@ -44,6 +44,7 @@ export {
     inferVfxAnchor,
     pmdGenerations,
     userMoveDetails,
+    userMoveEffect,
 } from './pmd-move-adapter';
 // The dex behind `pmdGenerations` is a chunk the front door awaits (PMD-04).
 export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
