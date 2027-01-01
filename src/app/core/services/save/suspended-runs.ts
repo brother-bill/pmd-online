@@ -25,6 +25,7 @@ import {
     type PmdRunState,
     type PmdRunStoryGuest,
 } from '../database/database.service';
+import { runLootKey } from './run-loot-round';
 
 /**
  * Suspended runs across a cloud restore (Discord report 2026-12-09, user 696:
@@ -168,6 +169,20 @@ export function withBagHomeward(flags: Flags, row: Pick<PmdRunState, 'dungeonId'
 export function withBagHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
     const done = new Set(homewardFlags(flags, row).filter(({ way }) => way.round === null).map(({ flag }) => flag));
     return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !done.has(flag))), [parkedRunItemsFlag(row)]: true };
+}
+
+/**
+ * The flags of an uploaded copy whose row still holds what had no room
+ * (`runsWithoutWhatIsHome`): its bag is on its way again, not all home.
+ */
+export function withBagOwed(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
+    const { [parkedRunItemsFlag(row)]: _home, ...open } = flags;
+    return bagWayHome(open, row) ? open : { ...open, [bagHomewardFlag(row, { to: 'bag', round: null })]: true };
+}
+
+/** What the grant ledger owes one item of a returning bag under, when it has no room. */
+export function bagOwedId(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'> & Partial<Pick<PmdRunState, 'runSeed'>>, round: number | null, item: string): string {
+    return `loot:${round === null ? suspendedRunKey(row) : runLootKey(row.dungeonId, row.runSeed ?? 0, round)}:${item}`;
 }
 
 /** The flags once a played run's row is deleted: every run ends, so nothing of its return may pile up. */
