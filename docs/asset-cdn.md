@@ -250,6 +250,17 @@ no real CORS implementation does) and broke every non-apex origin — dev AND
 Worker route / Snippet on `assets.tahatime.com/*`) ever reappears, delete it;
 the bucket policy is the single source of truth.
 
+## Files nothing asks for any more
+
+`scripts/assets/unused-assets.json` lists the files on the host, and a few in
+this repository, that lost their last user, each with its size and what used
+it last. `pnpm run test` fails when a change leaves a model, an object sheet or
+a map unused and unlisted, and when a listed file is used again.
+`pnpm run audit:asset-refs` compares the list with the live manifests, and
+`-- --write` updates it. Nothing deletes a file: that needs the owner's yes,
+and the old homes' art waits for one in
+[audit/unused-home-art.md](audit/unused-home-art.md), which also has the steps.
+
 ## Debugging checklist ("assets don't load")
 
 ```bash

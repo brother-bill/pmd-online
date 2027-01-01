@@ -12,7 +12,7 @@
  *    (`scanAssetRefs`: string literals and resolvable template literals
  *    under a CDN root, comments and `shipped: false` rows left out);
  *  - objects: every furniture piece's sheet (`baseTexture`,
- *    `rotatedTexture`), every story prop (`STORY_PROPS`), and the square's
+ *    `rotatedTexture`, `turnaround`), every story prop (`STORY_PROPS`), and the square's
  *    old well and cracked bell, which load through `objects/manifest.json`
  *    (`objectSheetFor`), so for those the manifest must list them too;
  *  - models: every `shipped` row of `MODEL_REGISTRY`: a tiered row must be
@@ -25,6 +25,14 @@
  *  - battle: every battle sound's MP3 (`BATTLE_SFX_KEYS`, through the
  *    game's own `battleSfxPath`), whose path `BattleSfxService` builds at
  *    run time.
+ *
+ * It also reports the reverse: files the host's own manifests, `public/maps/`
+ * and `cdn-keys.json` name and nothing in the game asks for any more
+ * (`scripts/assets/unused-assets.ts`), against the list in
+ * `scripts/assets/unused-assets.json`. A new one is a warning, not a failure:
+ * it costs storage and breaks nothing. A listed file the game asks for again
+ * IS a failure, because that list is what the owner deletes from. This
+ * script deletes nothing.
  *
  * Paths on `PENDING_UPLOAD` (asked for today, staged on the owner's machine,
  * waiting on an upload only the owner can run) are reported as pending and do
@@ -42,7 +50,9 @@
  *   pnpm run audit:asset-refs -- --base http://localhost:8788
  *   pnpm run audit:asset-refs -- --site https://pmd-online.com
  *   pnpm run audit:asset-refs -- --write    also rewrite scripts/assets/cdn-keys.json
- *                                           (the offline list the unit check reads)
+ *                                           (the offline list the unit check reads) and
+ *                                           scripts/assets/unused-assets.json (new unused files
+ *                                           in, deleted ones out; each listed file is HEAD-checked)
  * Env: ASSET_BASE_URL (what `--base` overrides), SKIP_CDN=1 to skip.
  * Part of `validate:content`, so the deploy runs it.
  *
@@ -75,6 +85,23 @@ import {
     serializeCdnKeyList,
     siteRootsOf,
 } from './assets/asset-refs.ts';
+
+import {
+    NEW_GROUP_ID,
+    UNUSED_LIST_PATH,
+    clientNames,
+    describeSize,
+    listedFiles,
+    readPublicMaps,
+    readUnusedList,
+    serializeUnusedList,
+    sheetFiles,
+    unusedModels,
+    unusedSheets,
+    updateUnusedList,
+    type HostSheet,
+    type PublicMaps,
+} from './assets/unused-assets.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -121,11 +148,12 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
     return out;
 }
 
-/** The Tiled maps in public/maps: every CDN image their tilesets and image layers name. */
-function mapImages(publicDir: string): Probe[] {
+/** The Tiled maps in public/maps that something loads: every CDN image their tilesets and image layers name. */
+function mapImages(publicDir: string, maps: PublicMaps): Probe[] {
     const dir = join(publicDir, 'maps');
     const probes: Probe[] = [];
     for (const name of readdirSync(dir).filter(file => file.endsWith('.json')).sort()) {
+        if (maps.unloaded.includes(`public/maps/${name}`)) continue;
         const map: unknown = JSON.parse(readFileSync(join(dir, name), 'utf8'));
         const found = new Set<string>();
         const walk = (node: unknown): void => {
@@ -167,7 +195,8 @@ function modelProbes(manifest: Readonly<Record<string, Readonly<Record<string, n
 function objectProbes(): Probe[] {
     const probes: Probe[] = [];
     for (const { id, baseTexture } of FURNITURE_PIECES) {
-        for (const texture of [baseTexture, getFurnitureDef(id)?.rotatedTexture]) {
+        const def = getFurnitureDef(id);
+        for (const texture of [baseTexture, def?.rotatedTexture, def?.turnaround?.sheet]) {
             if (texture) probes.push({ key: `objects/${texture}.png`, group: 'objects', why: `furniture ${id}` });
         }
     }
@@ -209,7 +238,10 @@ async function main(): Promise<void> {
     }
 
     const paths = appPaths(APP);
-    const scan = scanAssetRefs(clientSourceFiles(paths.src), APP, siteRootsOf(paths.publicDir));
+    const sources = clientSourceFiles(paths.src);
+    const scan = scanAssetRefs(sources, APP, siteRootsOf(paths.publicDir));
+    const names = clientNames(sources);
+    const maps = readPublicMaps(paths.publicDir, names);
     const failures: string[] = [];
     const pendingSeen: string[] = [];
 
@@ -226,7 +258,7 @@ async function main(): Promise<void> {
 
     // Manifests the client reads before it asks for a model or an object sheet.
     const modelManifest = (await json(`${base}/models/manifest.json`)) as { models: Record<string, Record<string, number>> };
-    const objectsManifest = (await json(`${base}/objects/manifest.json`)) as { sheets: { key: string }[] };
+    const objectsManifest = (await json(`${base}/objects/manifest.json`)) as { sheets: HostSheet[] };
     const objectNames = new Set(objectsManifest.sheets.map(sheet => sheet.key));
     const models = modelProbes(modelManifest.models);
     for (const id of models.unlisted) {
@@ -252,7 +284,7 @@ async function main(): Promise<void> {
     const battleProbes = BATTLE_SFX_KEYS.map(
         (key): Probe => ({ key: battleSfxPath(key), group: 'battle', why: 'BATTLE_SFX_KEYS (src/app/shared/config/battle-sfx-keys.ts)' }),
     );
-    [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir), ...battleProbes].forEach(add);
+    [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir, maps), ...battleProbes].forEach(add);
 
     const answers = await mapLimit(probes, 12, probe => head(`${base}/${probe.key}`));
     const live = new Set<string>();
@@ -289,20 +321,74 @@ async function main(): Promise<void> {
         for (const line of pendingSeen) console.log(`  … ${line}`);
     }
 
+    // ── The reverse: what is there and nothing asks for ──
+    const listed = readCdnKeyList(paths.keyList).keys;
+    const unusedPath = join(APP, UNUSED_LIST_PATH);
+    const unusedList = readUnusedList(unusedPath);
+    const held = listedFiles(unusedList, 'host');
+    const unusedNow = new Set([
+        ...unusedSheets(objectsManifest.sheets, names, maps).flatMap(sheetFiles),
+        ...unusedModels(Object.keys(modelManifest.models)).flatMap(id => Object.keys(modelManifest.models[id]).map(tier => `models/${id}.${tier}.glb`)),
+        ...maps.paintings,
+        ...listed.filter(key => !seen.has(key)),
+    ]);
+    for (const key of [...unusedNow]) if (seen.has(key)) unusedNow.delete(key);
+    for (const key of held.keys()) {
+        if (seen.has(key)) failures.push(`unused-assets.json  ${key}: listed as unused, and the game asks for it; take it off the list`);
+    }
+    const unlisted = [...unusedNow].filter(key => !held.has(key)).sort();
+    console.log(`\nOn the host and asked for by nothing: ${describeSize(held.values())} on ${UNUSED_LIST_PATH} (nothing is deleted without the owner's yes)`);
+    for (const group of unusedList.groups.filter(row => row.where === 'host')) {
+        console.log(`  · ${group.title}: ${describeSize(Object.values(group.files))}`);
+    }
+    if (unlisted.length > 0 && !write) {
+        console.log(`::warning title=pmd-online unused assets::${unlisted.length} file(s) on the asset host lost their last user and are not listed yet; run \`pnpm run audit:asset-refs -- --write\``);
+        for (const key of unlisted) console.log(`  + ${key}`);
+    }
+
     if (write && unchecked.size > 0) {
         // A key that only went unanswered would drop off the list as if the CDN had lost it.
         failures.push(`--write: ${unchecked.size} path(s) not checked, so ${paths.keyList} was left as it is; run it again`);
     } else if (write) {
         const cdnKeys = [...new Set(scan.refs.filter(ref => ref.where === 'cdn' && live.has(ref.key)).map(ref => ref.key))];
         const today = new Date().toISOString().slice(0, 10);
-        writeFileSync(paths.keyList, serializeCdnKeyList({ checkedOn: today, base, keys: cdnKeys }));
-        console.log(`\nwrote ${paths.keyList}: ${cdnKeys.length} keys that answered 200`);
+        // The unused list first: a key that leaves the key list is only known from it.
+        if (await writeUnusedList(base, today, [...new Set([...held.keys(), ...unusedNow])])) {
+            writeFileSync(paths.keyList, serializeCdnKeyList({ checkedOn: today, base, keys: cdnKeys }));
+            console.log(`wrote ${paths.keyList}: ${cdnKeys.length} keys that answered 200`);
+        }
     } else {
         // The offline list must not hold a key the CDN no longer has.
-        const listed = readCdnKeyList(paths.keyList).keys;
         for (const key of listed) {
             if (seen.has(key) && !live.has(key) && !unchecked.has(key)) failures.push(`cdn-keys.json  ${key}: listed, but the CDN no longer answers 200`);
         }
+    }
+
+    /** HEAD every unused file for its size today; one that is gone leaves the list, one with no answer stops the write. False when nothing was written. */
+    async function writeUnusedList(hostBase: string, checkedOn: string, keys: readonly string[]): Promise<boolean> {
+        const found = new Map<string, number>();
+        const leave = new Set<string>();
+        const silent: string[] = [];
+        const sizes = await mapLimit(keys, 12, key => head(`${hostBase}/${key}`));
+        sizes.forEach((answer, i) => {
+            const key = keys[i];
+            if (answer.kind === 'ok') {
+                const bytes = Number(answer.response.headers.get('content-length'));
+                if (bytes > 0 && !seen.has(key)) found.set(key, bytes);
+            } else if (isUnchecked(answer)) silent.push(key);
+            else leave.add(key);
+        });
+        for (const key of keys) if (seen.has(key)) leave.add(key);
+        if (silent.length > 0) {
+            failures.push(`--write: ${silent.length} unused file(s) not checked, so both lists were left as they are; run it again`);
+            return false;
+        }
+        const next = updateUnusedList(unusedList, found, leave, { checkedOn, base: hostBase });
+        writeFileSync(unusedPath, serializeUnusedList(next));
+        const fresh = Object.keys(next.groups.find(group => group.id === NEW_GROUP_ID)?.files ?? {});
+        console.log(`wrote ${unusedPath}: ${describeSize(listedFiles(next, 'host').values())}, ${leave.size} taken off`);
+        if (fresh.length > 0) console.log(`  ${fresh.length} under "${NEW_GROUP_ID}": say what they were and what used them last, in a group of their own`);
+        return true;
     }
 
     if (failures.length > 0) {
