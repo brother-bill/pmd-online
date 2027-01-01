@@ -115,6 +115,7 @@ import {
     type SuspendedRunNote,
 } from '../save/suspended-runs';
 import { withSettledHands } from '../save/parked-hands';
+import { runsWithoutWhatIsHome, withoutLanded } from '../save/homeward-upload';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
@@ -990,7 +991,8 @@ export class SyncService {
     async buildSaveBlob(): Promise<PmdSaveBlob> {
         // A finished run's bag is all in its run or all home: a save read
         // half way through its return would carry some of it in both, without
-        // the receipts that tell. One that cannot be finished holds up no save.
+        // the receipts that tell. One that cannot be finished holds up no save:
+        // what of it is home is left out of the run it goes up with, below.
         await this.save.finishBagReturns().catch((error: unknown) => this.crashReports.reportRejection('sync/finish-bag-return')(error));
         // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
         const parkedBefore = await this.parkedRunsForBlob();
@@ -999,19 +1001,20 @@ export class SyncService {
                 this.save.getProfile(),
                 this.save.getRoster(),
                 // All of it: what the upload leaves out is gone at the next restore.
-                this.save.getBag({ converted: true, moving: true }),
-                this.save.getStorage({ converted: true, restocks: true, moving: true }),
+                this.save.getBag({ converted: true, moving: true, homeward: true }),
+                this.save.getStorage({ converted: true, restocks: true, moving: true, homeward: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
                 this.save.getSyncExtra('townRecords'),
             ]);
         const parked = await this.db.listRunStates();
+        const uploaded = await runsWithoutWhatIsHome(suspendedRunsToKeep(parked), wallet.storyFlags, [...bag, ...storage], id => this.save.owedGrant(id));
         // A run waiting on an SOS stays on this device, and a restore clears
         // it. So the cloud copy counts the wallet a run holds as still in the
         // purse, from the SOS until the resume: restoring it can never lose
         // that Poké, nor pay it twice (`SaveService.mergeRunStates`).
-        const profile = { ...wallet, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
+        const profile = { ...wallet, storyFlags: uploaded.storyFlags, money: wallet.money + this.sosWalletOf(wallet, parkedBefore, parked) };
         // The slot's lineage stamp (`verified-base.ts`), copied forward as it
         // is: local play never changes it.
         const verifiedBase = readVerifiedBase(this.slot);
@@ -1025,13 +1028,13 @@ export class SyncService {
         const blob: PmdSaveBlob = {
             profile,
             roster: roster.map(rosterEntryForWire),
-            bag,
-            storage: storageWithRestocksBack(storage, parked),
+            bag: withoutLanded(bag),
+            storage: withoutLanded(storageWithRestocksBack(storage, parked)),
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords: townRecordsForSave(townRecords) }),
-            suspendedRuns: suspendedRunsForBlob(parked),
+            suspendedRuns: suspendedRunsForBlob(uploaded.runs),
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
             // newer than it is against every other device's.

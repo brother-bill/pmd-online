@@ -132,6 +132,21 @@ export function ownHandItems({ pitParty = [] }: Pick<Hands, 'pitParty'>): string
     return pitParty.flatMap(({ handOwn, heldItem, fallenHands = [] }) => [...(handOwn && heldItem ? [heldItem] : []), ...fallenHands]);
 }
 
+/** The copies with `home` of their own hands' items taken out of them: how many of each item storage has. */
+export function withoutOwnHands(party: PitParty, home: ReadonlyMap<string, number>): PmdPitPartyMember[] {
+    const left = new Map(home);
+    const taken = (itemId: string): boolean => {
+        const count = left.get(itemId) ?? 0;
+        if (count > 0) left.set(itemId, count - 1);
+        return count > 0;
+    };
+    return party.map(member => ({
+        ...member,
+        ...(member.handOwn && member.heldItem && taken(member.heldItem) ? { heldItem: null } : {}),
+        ...(member.fallenHands ? { fallenHands: member.fallenHands.filter(itemId => !taken(itemId)) } : {}),
+    }));
+}
+
 /**
  * The same settling for a save coming in, whose runs and roster belong
  * together: it can have been sent up in the middle of a floor. On the way in

@@ -19,6 +19,7 @@ import type {
     PmdHome,
     PmdMissionDoc,
     PmdMissionStatus,
+    PmdPendingGrant,
     PmdProfile,
     PmdRunState,
     PmdRosterEntry,
@@ -28,6 +29,7 @@ import type {
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
 import { boostReturnReceipt, boostReturnsMarked, copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { landedOf, type LandedRow } from './homeward-upload';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -206,8 +208,9 @@ import { retryFailedRead } from '../database/failed-save-read';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
-import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix, runLootKey } from './run-loot-round';
+import { lootRoundOf, rememberedLootRound, runLootFlag, runLootFlagPrefix } from './run-loot-round';
 import {
+    bagOwedId,
     bagWayHome,
     blobSuspendedRuns,
     mergeSuspendedRuns,
@@ -3170,23 +3173,28 @@ export class SaveService {
      * the copies a move to storage has taken out of the bag and not yet put in
      * storage (`moveBagExtrasToStorage`, stopped by a closed tab), which are
      * otherwise in neither list.
+     *
+     * `homeward`, for that copy too: each row also names what it has received
+     * of a returning run's bag (`LandedRow`), a row with none left included.
      */
-    async getBag({ converted = false, moving = false } = {}): Promise<BagRow[]> {
+    async getBag({ converted = false, moving = false, homeward = false } = {}): Promise<(BagRow & LandedRow)[]> {
         const collections = await this.db.collections();
         const docs = (await collections.pmdBag.find().exec()).filter(d => converted || !isConvertedFurniture(d.itemId));
+        const landed = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (homeward ? landedOf(d.tutorialSkipReceipts) : {});
         if (moving) {
-            const rows: BagRow[] = [];
+            const rows: (BagRow & LandedRow)[] = [];
             for (const doc of docs) {
                 let qty = doc.qty;
                 for (const { receipt, copies } of leftBagMoves(doc.tutorialSkipReceipts)) {
                     const stored = await collections.pmdStorage.findOne(doc.itemId).exec();
                     if (!hasReceipt(stored?.tutorialSkipReceipts, receipt)) qty += copies;
                 }
-                if (qty > 0) rows.push({ itemId: doc.itemId, qty, stickyQty: doc.stickyQty ?? 0 });
+                const home = landed(doc);
+                if (qty > 0 || home.landed) rows.push({ itemId: doc.itemId, qty, stickyQty: doc.stickyQty ?? 0, ...home });
             }
             return rows;
         }
-        return docs.filter(d => d.qty > 0).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
+        return docs.filter(d => d.qty > 0 || landed(d).landed).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0, ...landed(d) }));
     }
 
     /** Distinct-stack cap from the current rank tier (doc 04). */
@@ -3587,8 +3595,9 @@ export class SaveService {
      * the cloud copy (`storageWithRestocksBack`). `moving`, also for the copy
      * that leaves this device: count the copies a refill has taken out and not
      * yet put in the bag (`refillBagOwned`, stopped by a closed tab).
+     * `homeward`: as in `getBag`.
      */
-    async getStorage({ converted = false, restocks = false, moving = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
+    async getStorage({ converted = false, restocks = false, moving = false, homeward = false } = {}): Promise<({ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] } & LandedRow)[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         const onTheWay = moving ? await this.refillsNotLanded(docs) : null;
@@ -3598,9 +3607,10 @@ export class SaveService {
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
         const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
-        return docs.filter(d => (qtyOf(d) > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: qtyOf(d), lockedQty: d.lockedQty ?? 0,
+        const landed = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (homeward ? landedOf(d.tutorialSkipReceipts) : {});
+        return docs.filter(d => (qtyOf(d) > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0 || landed(d).landed) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: qtyOf(d), lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
-            ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
+            ...(out(d).length > 0 ? { restocks: out(d) } : {}), ...landed(d) }));
     }
 
     /**
@@ -4615,6 +4625,11 @@ export class SaveService {
         return true;
     }
 
+    /** What a returning bag's item with no room became, by `bagOwedId`: still owed, or settled. Null when it was never owed. */
+    owedGrant(id: string): Promise<Pick<PmdPendingGrant, 'qty' | 'status'> | null> {
+        return this.grants.get(id);
+    }
+
     /** The run parked under `dungeonId`, or null. */
     async parkedRun(dungeonId: string): Promise<PmdRunState | null> {
         return (await this.db.listRunStates()).find(row => row.dungeonId === dungeonId) ?? null;
@@ -4703,13 +4718,12 @@ export class SaveService {
                     patch: { storyFlags: withBagHomeward(current.storyFlags, state, asked) }, result: null,
                 }));
             }
-            const owedAs = round === null ? suspendedRunKey(state) : runLootKey(state.dungeonId, state.runSeed ?? 0, round);
             for (const [itemId, { loose, stuck }] of goods) {
                 if (stuck > 0) await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
                 // Read for each item: `landed` counts copies an earlier, stopped pass placed
                 const space = await readGrantSpace(this);
                 const landed = loose > 0
-                    ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, `loot:${owedAs}:${itemId}`, () => true)
+                    ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, bagOwedId(state, round, itemId), () => true)
                     : { toBag: 0, toStorage: 0, owed: 0 };
                 if (!landed) continue;
                 if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
@@ -4718,7 +4732,7 @@ export class SaveService {
             }
             for (const [itemId, qty] of held) {
                 const landed = await this.returnItemOwned(
-                    await readGrantSpace(this), { itemId, qty, receipt: `${receipt}:held`, to: 'storage' }, `loot:${owedAs}:held:${itemId}`, () => true);
+                    await readGrantSpace(this), { itemId, qty, receipt: `${receipt}:held`, to: 'storage' }, bagOwedId(state, round, `held:${itemId}`), () => true);
                 const stored = split.toStorage.find(row => row.itemId === itemId);
                 if (stored) stored.qty += landed?.toStorage ?? 0;
                 else if (landed) split.toStorage.push({ itemId, qty: landed.toStorage });
