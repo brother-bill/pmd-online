@@ -543,8 +543,8 @@ describe('hub menu — Sort on the Bag page', () => {
     ];
     const SORTED = ['nectar', 'oran_berry', 'escape_orb', 'power_band'];
 
-    async function open(pad = new Subject<{ type: string; action: string }>()) {
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, bag: SAVED });
+    async function open(pad = new Subject<{ type: string; action: string }>(), extra: Provider[] = []) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, bag: SAVED, extra });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
@@ -598,6 +598,23 @@ describe('hub menu — Sort on the Bag page', () => {
             view.key('Escape');
             await view.openBag();
             expect(view.ids()).toEqual(SORTED);
+        } finally {
+            view.fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('a held Y sorts once: it does not go on to say the bag is already in order', async () => {
+        const view = await open(undefined, [{ provide: LibGamepadService, useClass: LibGamepadService }]);
+        try {
+            await view.openBag();
+            const said = new Set<string | undefined>();
+            holdPadButton(TestBed.inject(LibGamepadService), LibGamepadButton.Y, () => {
+                view.fixture.detectChanges();
+                said.add(view.status());
+            });
+            expect(view.ids()).toEqual(SORTED);
+            expect([...said]).toEqual(['story.bag.sort.done']);
         } finally {
             view.fixture.destroy();
             TestBed.resetTestingModule();

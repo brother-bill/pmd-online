@@ -7814,6 +7814,7 @@ export class DungeonScene extends BaseScene {
         // that lands after this floor was built still counts. The same
         // actions are buttons in the hub (`devAction`), switch or no switch.
         // (The dev server's build opens the gate with no flag, so it binds too.)
+        // A held key is one press: N would skip a floor on every repeat.
         const devHotkeys = devFlag() || this.debugTools.canUseDevTools();
         const debugPress = (id: 'generatorKey' | 'floorSkipKeys'): boolean =>
             this.debugTools.isOn(id) && !this.dialogService.hasOpenDialogs();
@@ -7822,11 +7823,11 @@ export class DungeonScene extends BaseScene {
         // ground-menu component owns that binding); with "Generator on ESC"
         // on, the dungeon-generator dialog instead.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-ESC', () => {
+            this.input.keyboard?.on('keydown-ESC', (event?: KeyboardEvent) => {
                 // Never stack on an already-open dialog (ESC both closes CDK
                 // dialogs and reaches Phaser — without the guard one press
                 // closed the old dialog AND opened a fresh generator)
-                if (!debugPress('generatorKey')) return;
+                if (event?.repeat || !debugPress('generatorKey')) return;
                 this.openDungeonGenerator();
             });
         }
@@ -7836,8 +7837,8 @@ export class DungeonScene extends BaseScene {
         // press did both). It opens a tool and changes nothing on the floor,
         // so it needs the gate and no switch, like F3.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-V', () => {
-                if (!this.debugTools.canUseDevTools() || this.dialogService.hasOpenDialogs()) return;
+            this.input.keyboard?.on('keydown-V', (event?: KeyboardEvent) => {
+                if (event?.repeat || !this.debugTools.canUseDevTools() || this.dialogService.hasOpenDialogs()) return;
                 this.devAction('spriteViewer');
             });
         }
@@ -7845,12 +7846,12 @@ export class DungeonScene extends BaseScene {
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-N', () => {
-                if (!debugPress('floorSkipKeys')) return;
+            this.input.keyboard?.on('keydown-N', (event?: KeyboardEvent) => {
+                if (event?.repeat || !debugPress('floorSkipKeys')) return;
                 this.devAction('nextFloor');
             });
-            this.input.keyboard?.on('keydown-G', () => {
-                if (!debugPress('floorSkipKeys')) return;
+            this.input.keyboard?.on('keydown-G', (event?: KeyboardEvent) => {
+                if (event?.repeat || !debugPress('floorSkipKeys')) return;
                 this.devAction('bossFloor');
             });
         }

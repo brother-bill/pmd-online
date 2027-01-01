@@ -33,6 +33,7 @@ import {
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { burnWeakens, landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
+import { moveFailsOn } from '../../dungeon/lib/turn-system/move-conditions';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
 import { screenScalarFor, wideOpenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
 import { CALCULATOR_SECTION_ID } from './calculator-link';
@@ -226,6 +227,8 @@ function paperBody(id: string, who: CalcFighter, statuses: EntityStatus[], isPla
         stats,
         statuses,
         moves: [],
+        // Poltergeist asks whether the target holds one.
+        heldItem: who.item || null,
         isPlayer,
         isAlly: false,
         waitForAction: () => Promise.resolve({ type: 'wait' }),
@@ -319,7 +322,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         attackerIq: 0,
         // Facade reads the burn the inputs asked for. Wake-Up Slap and
         // Smelling Salts show a target with neither condition, and Dream Eater
-        // a sleeper.
+        // a sleeper, as Steel Roller shows a floor with a terrain.
         attackerFacadeStatus: inputs.burned,
         movePpFraction: rule === 'pp' ? 1 : undefined,
         hitsOverride: hits ? 1 : undefined,
@@ -369,7 +372,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
-    // The resolver's order: a one-hit KO's boss and level rule (doc 83 §4.5),
+    // The resolver's order: a target the move fails on (Poltergeist,
+    // Synchronoise, Sky Drop) or a one-hit KO's boss and level rule (doc 83 §4.5),
     // an absorbing ability, then a 0× match-up, then Wonder Guard.
     const moveType = trace.moveType as TypeName;
     const ohkoRefused = rule === 'ohko' && ohkoRefusal(
@@ -382,7 +386,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         : abilitySmotheredType([attackerBody, defenderBody], inputs.weather);
     const noDamage: NoDamageReason | null = smothered?.type === moveType
         ? `smothered-${smothered.weather}`
-        : ohkoRefused
+        : ohkoRefused || moveFailsOn(inputs.move, attackerBody, defenderBody)
         ? 'no-effect'
         : abilityAbsorbs(defenderBody, moveType)
         ? 'absorbed'
