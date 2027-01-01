@@ -116,6 +116,8 @@ export interface SpeciesSpawns {
     readonly friendArea: FriendAreaHome;
     /** Its IQ group, 'A' to 'J' (`wikiIqGroup`). */
     readonly iqGroup: string;
+    /** Its base stats added up, null while nothing in the game reads it (`wikiSpeciesTotal`). */
+    readonly speciesTotal: number | null;
     /** True when the partner list offers it, the one place the index says it can be a starter (always housed). */
     readonly starter: boolean;
 }

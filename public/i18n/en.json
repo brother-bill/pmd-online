@@ -10441,7 +10441,8 @@
             "iq-skills": {
                 "none": "No other IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
                 "off": "(off)"
-            }
+            },
+            "species-total": "Base stats added up: {{total}}. A higher total is a stronger species."
         },
         "wiki": {
             "votes": {
@@ -10621,7 +10622,8 @@
                         "smothered-rain": "With Primordial Sea on the floor, a damaging Fire-type move fails in rain, so this one does nothing.",
                         "smothered-sunny": "With Desolate Land on the floor, a damaging Water-type move fails in sun, so this one does nothing."
                     },
-                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
+                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}.",
+                    "giant-toppler": "{{defender}} is a stronger species than {{attacker}}, and Giant Toppler gives ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -10646,7 +10648,8 @@
                     "unknown": "???"
                 },
                 "wide-open": "The defender is Wide Open (it used Glaive Rush)",
-                "grounded": "The defender is grounded (Smack Down hit it)"
+                "grounded": "The defender is grounded (Smack Down hit it)",
+                "giant-toppler": "The attacker knows Giant Toppler (IQ skill)"
             },
             "moveTypes": {
                 "title": "Moves by type"
@@ -10659,7 +10662,8 @@
             "iqGroup": {
                 "label": "IQ group",
                 "skills": "IQ skills by group",
-                "list": "Open the list under this part to see every Pokémon of each group. To check a single Pokémon, look it up under “Where Pokémon live”. The IQ skills table below says which groups learn each skill."
+                "list": "Open the list under this part to see every Pokémon of each group. To check a single Pokémon, look it up under “Where Pokémon live”. The IQ skills table below says which groups learn each skill.",
+                "species-total": "Base stats added up"
             },
             "ownRules": {
                 "pit": {
@@ -21009,7 +21013,9 @@
                 "acute-sniffer-one": "Your nose twitches. 1 item on this floor!",
                 "acute-sniffer-many": "Your nose twitches. {{count}} items on this floor!",
                 "deep-breather": "{{name}} took a deep breath. {{move}} regained 1 PP!",
-                "rose": "{{name}}'s IQ rose by {{amount}}!"
+                "rose": "{{name}}'s IQ rose by {{amount}}!",
+                "berry-booster": "{{name}}'s Berry Booster made it stronger!",
+                "big-hit-softener": "{{name}} softened the big hit!"
             },
             "ability": {
                 "affected": "{{name}} was affected by {{source}}'s {{ability}}!",

@@ -158,7 +158,6 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
             }
             .title {
                 margin: 0;
-                font-size: 1.125rem;
             }
             /* One column, or on a wide panel two: how it went, and the numbers. */
             .body {

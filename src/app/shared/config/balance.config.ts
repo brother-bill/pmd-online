@@ -1703,6 +1703,28 @@ export const BALANCE = {
         dropsEnabled: true as boolean,
     },
     /**
+     * The last IQ skills at 900 IQ (doc 112, the owner's yes of 2027-01-01):
+     * Giant Toppler, Sly Dodger, Big-Hit Softener and Berry Booster.
+     *
+     * - `enabled`: the one switch for all four, read through
+     *   `lastIqSkillsOn`. Off, no Pokémon learns one, no list and no wiki page
+     *   names one, and none does anything. IQ and a saved choice to keep one
+     *   switched off stay as they are. In a party a skill works when both its
+     *   owner's game and the floor host's have it on. IQ counts in the Daily
+     *   Descent, so turn it on or off between two game days.
+     * - `giantTopplerScalar`: its damage to a foe of a stronger species.
+     * - `slyDodgerHitScalar`: a stronger species' chance to hit it.
+     * - `bigHitMaxHpFraction`: the most of its maximum HP one hit takes.
+     * - `berryBoosterStages`: what the floor's first berry adds to each stat.
+     */
+    lastIqSkills: {
+        enabled: false as boolean,
+        giantTopplerScalar: 1.2,
+        slyDodgerHitScalar: 0.75,
+        bigHitMaxHpFraction: 0.5,
+        berryBoosterStages: 1,
+    },
+    /**
      * The Pit's dungeons in another order every day (doc 106).
      *
      * - `enabled`: the switch, on since 2026-12-27. It says which order a NEW

@@ -45,6 +45,8 @@ export interface LandedDamageLayers {
      * limit (`screenAndItemScalar`).
      */
     bagTakenScalar?: number;
+    /** The attacker's Giant Toppler IQ (`iqDamageDealtScalar`), absent or 1 without it. */
+    iqDealtScalar?: number;
 }
 
 /** One roll through each layer: the number after each, the last one landing. */
@@ -75,7 +77,8 @@ export function landedDamage(roll: number, layers: LandedDamageLayers): LandedDa
     const floor = layers.flat ? 1 : layers.floorScalar;
     const open = layers.flat ? 1 : layers.wideOpenScalar;
     const dealt = layers.flat ? 1 : (layers.bagDealtScalar ?? 1);
-    const factor = guard * floor * open * dealt;
+    const iq = layers.flat ? 1 : (layers.iqDealtScalar ?? 1);
+    const factor = guard * floor * open * dealt * iq;
     const landed = factor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * factor));
     return { roll: rolled, afterBurn, afterTuning, landed };
 }

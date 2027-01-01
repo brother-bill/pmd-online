@@ -127,6 +127,9 @@ export type StatusSheetPart = 'full' | 'stats';
                         }
                     </ul>
                 </div>
+                @if (report().speciesTotal; as total) {
+                <p class="quiet" data-testid="status-species-total">{{ t('story.status.species-total', { total }) }}</p>
+                }
             </section>
 
             <!-- The bag's exclusive items that help this Pokémon (owner

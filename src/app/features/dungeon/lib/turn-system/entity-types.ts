@@ -530,6 +530,12 @@ export interface EntityStats {
      */
     ballFetched?: boolean;
     /**
+     * Berry Booster IQ (doc 112): set once a berry has raised the holder's
+     * stats on this floor, so a second one does not. Kept and cleared with
+     * the stat stages it raised.
+     */
+    berryBoosted?: boolean;
+    /**
      * Ability swaps (#6486, part 17): the one ability this body holds in
      * place of both of its own (`ability`, `secondAbility`) for the rest of
      * the floor, which Mummy, Lingering Aroma, Wandering Spirit, Receiver

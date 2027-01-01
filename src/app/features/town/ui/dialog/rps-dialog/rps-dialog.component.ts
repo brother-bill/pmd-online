@@ -183,7 +183,6 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
             }
             .title {
                 margin: 0 0 4px;
-                font-size: calc(14px * var(--ui-font-scale, 1));
             }
             .speaker {
                 margin: 0 0 8px;

@@ -309,7 +309,6 @@ type ResidentSide = 'here' | 'waiting';
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .count {

@@ -58,7 +58,6 @@ export const PLANTING_GUIDE_WIKI_SECTION = 'flowers';
 
             h2.title {
                 margin: 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .intro,

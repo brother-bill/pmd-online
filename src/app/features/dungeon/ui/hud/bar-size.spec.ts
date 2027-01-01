@@ -128,6 +128,16 @@ describe('BarSizer', () => {
         expect(bar.width()).toBeCloseTo(width, 1);
     });
 
+    it('gives up its width, not its place, when dragged back to its own', () => {
+        const { bar, settings } = sizer();
+        const place = { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } as const;
+        settings.setHudPiece('move-bar', { place });
+        drag(bar, 300);
+        expect(settings.hudPiece('move-bar')).toEqual({ widthEm: expect.any(Number), place });
+        drag(bar, -5000);
+        expect(settings.hudPiece('move-bar')).toEqual({ place });
+    });
+
     it('has no handle and no width of its own on a phone or in the slim row', () => {
         const { bar, shape } = sizer();
         drag(bar, 5000);

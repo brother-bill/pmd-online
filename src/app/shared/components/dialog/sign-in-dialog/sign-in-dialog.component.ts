@@ -161,7 +161,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
 
             .title {
                 margin: 0;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .body {

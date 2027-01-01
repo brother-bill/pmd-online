@@ -3,6 +3,7 @@ import type { DungeonEntity, EntityAction, EntityStats, EntityStatus } from './e
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, reformStats } from './entity-stats-factory';
 import { applyIqStatTrades } from './iq-skills';
+import { statsSpeciesOf } from './species-strength';
 import { boundTeammateStats, boundedBonuses, type TeammateBody } from './boost-ceiling';
 import { carriedForme } from './leader-switch';
 import {
@@ -10,7 +11,6 @@ import {
     clampMoveRank,
     isBattleFormeOf,
     megaFormeByDisplayName,
-    megaFormeByName,
     moveRankKey,
 } from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';
@@ -255,11 +255,11 @@ export function applyPeerPresenceToMirror(
     if (peer.fm !== undefined) {
         const forme = mirrorForme(mirror, peer.fm);
         if (forme !== mirror.formeSpecies) {
-            const from = mirrorStatsSpecies(mirror);
+            const from = statsSpeciesOf(mirror);
             mirror.formeSpecies = forme;
             // Presence sends no speed: Complete Zygarde is slower than its own form.
-            mirror.stats.speed = reformStats(mirror.stats, from, mirrorStatsSpecies(mirror)).speed;
-            const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), mirror.stats.level);
+            mirror.stats.speed = reformStats(mirror.stats, from, statsSpeciesOf(mirror)).speed;
+            const rebuilt = createEntityStats(statsSpeciesOf(mirror), mirror.stats.level);
             mirror.stats.types = rebuilt.types;
             delete mirror.stats.typeShift;
             mirror.stats.traversal = rebuilt.traversal;
@@ -324,9 +324,9 @@ function setMirrorMega(
     carried: Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>> = {},
 ): boolean {
     if (mega === mirror.megaForme) return false;
-    const from = mirrorStatsSpecies(mirror);
+    const from = statsSpeciesOf(mirror);
     mirror.megaForme = mega;
-    const to = mirrorStatsSpecies(mirror);
+    const to = statsSpeciesOf(mirror);
     if (to === from) return true;
     const stats = mirror.stats;
     const reformed = reformStats(stats, from, to);
@@ -358,7 +358,7 @@ export function megaEvolveMirror(mirror: RemotePeerEntity, displayName: string):
     const forme = megaFormeByDisplayName(mirror.speciesName, displayName);
     if (!forme || mirror.megaForme === forme.forme) return false;
     const stats = mirror.stats;
-    const reformed = reformStats(stats, mirrorStatsSpecies(mirror), forme.megaSpecies);
+    const reformed = reformStats(stats, statsSpeciesOf(mirror), forme.megaSpecies);
     stats.maxHp = reformed.maxHp;
     stats.hp = reformed.hp;
     setMirrorMega(mirror, forme.forme);
@@ -412,16 +412,10 @@ function mirrorForme(mirror: RemotePeerEntity, claimed: string | undefined): str
 function teammateBody(mirror: RemotePeerEntity): TeammateBody {
     return {
         species: mirror.speciesName,
-        standsAs: mirrorStatsSpecies(mirror),
+        standsAs: statsSpeciesOf(mirror),
         heldItem: mirror.heldItem ?? null,
         stats: mirror.stats,
     };
-}
-
-/** The species the mirror's numbers and types are built from: its Mega's, its move forme's, or its own. */
-function mirrorStatsSpecies(mirror: RemotePeerEntity): string {
-    const mega = mirror.megaForme ? megaFormeByName(mirror.speciesName, mirror.megaForme) : undefined;
-    return mega?.megaSpecies ?? mirror.formeSpecies ?? mirror.speciesName;
 }
 
 /**
@@ -553,7 +547,7 @@ export function applyCombatSheet(
     // The body the species and forme (a Mega's, or a move's) say, at the
     // level it resolves at: the source of the types always, and of the
     // numbers when capped.
-    const rebuilt = createEntityStats(mirrorStatsSpecies(mirror), level);
+    const rebuilt = createEntityStats(statsSpeciesOf(mirror), level);
     stats.types = rebuilt.types;
     delete stats.typeShift;
     shiftBodyType(stats, pokemonType(sheet.typeShift));

@@ -416,7 +416,9 @@ export function durationBucket(ms: number): DurationBucket {
  *    like any other;
  *  - `stalled`: WE let it go, because its data channel stopped draining
  *    and nothing sent to it got through (`PartySessionService.peerSendFailed`,
- *    PMD-ONLINE-1K). Never read off the transitions: the event log is told.
+ *    PMD-ONLINE-1K), or because nothing came from it any more
+ *    (`letSilentPeerGo`; the log says `link-silent` before the drop). Never
+ *    read off the transitions: the event log is told.
  */
 export type LinkDropCause = 'graceful' | 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled';
 

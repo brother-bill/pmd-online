@@ -52,7 +52,7 @@ export const SHINY_PATH = '/wiki/shiny/';
 export const EVOLUTION_PATH = '/wiki/evolution/';
 import { evolutionLine, type EvolutionLine } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 import { learnedMoves, MOVE_TYPES, speciesMoves, type Learnset, type MoveFacts, type SpeciesMove } from '../../../../src/app/features/wiki/lib/move-facts.ts';
-import { IQ_GROUP_TEXT, IQ_SKILLS_PAGE_HREF, wikiIqGroup } from '../../../../src/app/features/wiki/lib/iq-groups.ts';
+import { IQ_GROUP_TEXT, IQ_SKILLS_PAGE_HREF, wikiIqGroup, wikiSpeciesTotal } from '../../../../src/app/features/wiki/lib/iq-groups.ts';
 import { friendAreaHome } from '../../../../src/app/features/wiki/lib/friend-area-home.ts';
 import {
     FRIEND_AREAS_PAGE_PATH,
@@ -332,6 +332,13 @@ export function friendAreaCell(species: SpeciesFacts, site: SiteContext): Html {
     return html`${site.link(FRIEND_AREAS_PAGE_PATH, home.name)}, ${friendAreaPriceText(home)}.${species.partner ? ` ${STARTER_HOUSED_NOTE}` : ''}`;
 }
 
+/** Its base stats added up, once the last IQ skills are in the game. */
+function speciesTotalRow(species: SpeciesFacts): Html | '' {
+    const total = wikiSpeciesTotal(species.name);
+    return total === null ? '' : html`<tr><th scope="row">${englishWords(IQ_GROUP_TEXT.speciesTotal)}</th><td>${total}</td></tr>
+`;
+}
+
 function speciesBody(species: SpeciesFacts, learnset: Learnset, moves: readonly SpeciesMove[], line: EvolutionLine | null) {
     return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
 ${portrait(species)}<table>
@@ -344,7 +351,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
 <tr><th scope="row">Friend Area</th><td>${friendAreaCell(species, site)}</td></tr>
 <tr><th scope="row">${englishWords(IQ_GROUP_TEXT.label)}</th><td>${wikiIqGroup(species.name)}. ${site.link(IQ_SKILLS_PAGE_HREF, englishWords(IQ_GROUP_TEXT.skills))}</td></tr>
-</tbody>
+${speciesTotalRow(species)}</tbody>
 </table>
 ${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, moves, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
 `;

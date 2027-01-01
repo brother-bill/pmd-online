@@ -8539,7 +8539,8 @@
             "iq-skills": {
                 "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
                 "off": "(desactivada)"
-            }
+            },
+            "species-total": "Suma de características base: {{total}}. Cuanto más alta es, más fuerte es la especie."
         },
         "wiki": {
             "votes": {
@@ -8719,7 +8720,8 @@
                         "smothered-rain": "Con Mar del Albor en el piso, los ataques de tipo Fuego fallan bajo la lluvia, así que este no hace nada.",
                         "smothered-sunny": "Con Tierra del Ocaso en el piso, los ataques de tipo Agua fallan bajo el sol, así que este no hace nada."
                     },
-                    "wide-open": "{{defender}} está desprotegido: ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}."
+                    "wide-open": "{{defender}} está desprotegido: ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
+                    "giant-toppler": "{{defender}} es de una especie más fuerte que {{attacker}}, y Giant Toppler da ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -8744,7 +8746,8 @@
                     "unknown": "???"
                 },
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
-                "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
+                "grounded": "El defensor está derribado (lo golpeó Antiaéreo)",
+                "giant-toppler": "El atacante tiene Giant Toppler (habilidad de CI)"
             },
             "moveTypes": {
                 "title": "Movimientos por tipo"
@@ -8757,7 +8760,8 @@
             "iqGroup": {
                 "label": "Grupo de CI",
                 "skills": "Habilidades de CI por grupo",
-                "list": "Abre la lista al final de este apartado para ver todos los Pokémon de cada grupo. Para consultar un solo Pokémon, búscalo en «Where Pokémon live». La tabla de habilidades de CI, más abajo, dice qué grupos aprenden cada habilidad."
+                "list": "Abre la lista al final de este apartado para ver todos los Pokémon de cada grupo. Para consultar un solo Pokémon, búscalo en «Where Pokémon live». La tabla de habilidades de CI, más abajo, dice qué grupos aprenden cada habilidad.",
+                "species-total": "Suma de características base"
             },
             "ownRules": {
                 "pit": {
@@ -20399,7 +20403,9 @@
                 "acute-sniffer-one": "Te tiembla la nariz. ¡Hay 1 objeto en este piso!",
                 "acute-sniffer-many": "Te tiembla la nariz. ¡Hay {{count}} objetos en este piso!",
                 "deep-breather": "{{name}} respiró hondo. ¡{{move}} recuperó 1 PP!",
-                "rose": "¡El IQ de {{name}} subió {{amount}}!"
+                "rose": "¡El IQ de {{name}} subió {{amount}}!",
+                "berry-booster": "¡Berry Booster hizo más fuerte a {{name}}!",
+                "big-hit-softener": "¡{{name}} amortiguó el gran golpe!"
             },
             "ability": {
                 "affected": "¡{{name}} se vio afectado por {{ability}} de {{source}}!",

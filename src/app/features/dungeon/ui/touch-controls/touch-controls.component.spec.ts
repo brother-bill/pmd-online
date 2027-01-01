@@ -20,6 +20,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { claimCanvasTouches, virtualGamepad } from '../../../../shared/lib/input/virtual-pad';
+import { SidewaysTrialService } from '../../services/sideways-trial/sideways-trial.service';
 import {
     NOTCH_VECTORS,
     applyStickDeadZone,
@@ -986,6 +987,30 @@ describe('TouchControlsComponent story band', () => {
         deck.holdStick('test', false);
         TestBed.tick();
         expect(sides()).toEqual(['142px', '180px']);
+        fixture.destroy();
+    });
+
+    it('measures itself again when the layout on trial moves START and ! (sideways-trial.service.ts)', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(794);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(305);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        vi.spyOn(host.querySelector('.stick-base')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(24, 183, 110, 110));
+        let top = 253;
+        for (const [selector, x, width] of [['.report', 323, 44], ['.start', 427, 84]] as const) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockImplementation(() => new DOMRect(x, top, width, 44));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        const foot = () => html.style.getPropertyValue('--pmd-touch-bar-bottom');
+        expect(foot()).toBe('60px');
+        top = 4;
+        TestBed.inject(SidewaysTrialService).buttonsAt.set(72);
+        TestBed.tick();
+        expect(foot()).toBe('0px');
         fixture.destroy();
     });
 });

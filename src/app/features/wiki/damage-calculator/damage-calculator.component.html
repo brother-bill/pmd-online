@@ -98,6 +98,13 @@
                 (change)="setFlag('grounded', $any($event.target).checked)" />
             {{ t('story.wiki.calculator.grounded') }}
         </label>
+        @if (lastIqSkills && current.side === 'team') {
+            <label libGameChoice>
+                <input type="checkbox" libGameCheckbox data-calc="giant-toppler" [checked]="current.giantToppler"
+                    (change)="setFlag('giantToppler', $any($event.target).checked)" />
+                {{ t('story.wiki.calculator.giant-toppler') }}
+            </label>
+        }
         <div class="calc-actions">
             <button type="button" libGameBtn variant="secondary" data-calc="swap" (click)="swap()">
                 {{ t('story.wiki.calculator.swap') }}

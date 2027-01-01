@@ -477,6 +477,11 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    has died keeps the floor until Trystero gives up on it. That takes the
    5 s close in item 5, after however long ICE takes to call the link
    `disconnected`.
+   _Update 2027-01-01: a link ICE never calls `disconnected` is bounded too.
+   One over which nothing arrives for 15 to 20 s is closed by this side
+   (`PartySessionService.letSilentPeerGo`, doc 10 §4), and counts as
+   `stalled` in the drop telemetry, beside the sends that stall; the event
+   log tells the two apart (`link-silent` or `send-stall` before the drop)._
 7. **The hard-coded pool costs 40 allocations per client.** That is 20
    pooled offers × 2 TURN URLs, flat across party sizes 1, 2 and 4 (measured
    2026-09-30, audit §6). `poolSize` is a module constant, and Trystero

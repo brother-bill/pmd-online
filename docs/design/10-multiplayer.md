@@ -655,6 +655,22 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     names another one (`FloorSyncService.inAnotherDungeon`) takes no seat, is
     not elected, sends no intents here and is swept as `other-floor`. A build
     that names no dungeon is taken at its floor. `party-two-dungeons.spec.ts`.
+  - **A link that is up and silent is let go** (player report on the build of
+    2026-12-31: a two-player run that stands still on floor 1). The sweep
+    reads presence, and a friend's last presence stays for as long as their
+    link does, so a friend whose page froze, or whose link came out of an ICE
+    restart one way, kept their seat for good. Each round then ran out a
+    whole turn clock for them, and when their id made them the floor's host
+    nobody ordered a turn at all. `PartySessionService.letSilentPeerGo`
+    closes a link over which nothing has come for longer than three pings go
+    unanswered (`partyPingStaleMs`, read each `partyPingProbeMs`, so 15 to
+    20s), the way it closes one whose sends stall. From there it is an
+    ordinary drop: swept in about 6s, the host plays on alone, the banner says
+    the connection was lost, and the two pages pair again once both are
+    there. An AFK friend is heard every 3s and is never let go. In a party of
+    three or more, a link a teammate still reports is the mesh ladder's
+    (`party-mesh.ts`). `party-silent-friend.spec.ts`, over two real clients
+    (`src/testing/party-pair.harness.ts`).
   - The same event puts one line in every remaining player's log when the
     peer is gone from the session (`dungeon.log.party.left-game`, owner
     2026-12-31): "{{name}} left the game." A peer in town or on another floor

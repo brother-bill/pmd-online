@@ -218,6 +218,8 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         pinchWarped: undefined,
         // Ball Fetch's once-a-floor mark, the same.
         ballFetched: undefined,
+        // Berry Booster's, the same: the stages it raised are back at 0.
+        berryBoosted: undefined,
         // An ability Mummy, Trace and the rest gave it lasts the floor
         // (#6486, part 17): the next one starts with its own.
         abilityOverride: undefined,

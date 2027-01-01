@@ -14,7 +14,7 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
     FOOD_TABLE, formeItemTopics, fusionTopics, genderItemTopics, zygardeTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
-    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
+    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, strongerSpeciesParagraphs, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -100,7 +100,7 @@ import { stacksOnlyInStorage } from '../../shared/lib/items/storage-pools';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { LAST_IQ_SKILL_ROWS, listedIqSkills } from '../../shared/lib/pokemon-data/pmd-iq';
 import { STATUS_META } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
@@ -707,8 +707,8 @@ describe('player wiki derived tables', () => {
     });
 
     it('names only real IQ skills on the curated lists, each on one list', () => {
-        expect(IQ_TABLE.rows).toHaveLength(IQ_SKILLS.length);
-        const known = new Set(IQ_SKILLS.map(skill => skill.name));
+        expect(IQ_TABLE.rows).toHaveLength(listedIqSkills().length);
+        const known = new Set(listedIqSkills().map(skill => skill.name));
         const lists = [WIKI_CURATED.iqSkillsInert, WIKI_CURATED.iqSkillsAlreadyCovered, WIKI_CURATED.iqSkillsAdapted,
             WIKI_CURATED.iqSkillsStatOnly].map(list => Object.keys(list));
         const all = lists.flat();
@@ -721,6 +721,13 @@ describe('player wiki derived tables', () => {
         const sentence = iqGapSentence();
         expect(sentence).toContain(String(IQ_COUNTS.total));
         expect(sentence).not.toMatch(/\b0 of them/);
+    });
+
+    it('names a last IQ skill (doc 112) only while their switch is on', () => {
+        const named = LAST_IQ_SKILL_ROWS.filter(({ name }) => JSON.stringify(WIKI_SECTIONS).includes(name));
+        expect(named).toHaveLength(BALANCE.lastIqSkills.enabled ? LAST_IQ_SKILL_ROWS.length : 0);
+        expect(strongerSpeciesParagraphs(false)).toEqual([]);
+        for (const { name } of LAST_IQ_SKILL_ROWS) expect(strongerSpeciesParagraphs(true).join()).toContain(name);
     });
 
     it('groups the recruit level bonus from recruitLevelBand itself', () => {

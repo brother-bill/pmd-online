@@ -41,6 +41,23 @@ export function visibleHeight(box: HTMLElement): number {
 }
 
 /**
+ * Scroll `region`, and only it, until `target` is in what it shows.
+ * `scrollIntoView` would move every ancestor that scrolls as well: a phone's
+ * dialog is one scrolling column, and a list or a rail inside it that brings
+ * its own row into view would take the column off what the player is at.
+ */
+export function revealInRegion(region: HTMLElement, target: Element): void {
+    const box = region.getBoundingClientRect();
+    const at = target.getBoundingClientRect();
+    // Rects are screen px; scrollTop is the pane's own, before its zoom.
+    const zoom = region.clientHeight > 0 && box.height > 0 ? box.height / region.clientHeight : 1;
+    const pinned = pinnedInsets(region);
+    const top = box.top + pinned.top * zoom;
+    const over = at.top < top ? at.top - top : Math.max(0, at.bottom - (box.bottom - pinned.bottom * zoom));
+    if (over !== 0) region.scrollTop += over / zoom;
+}
+
+/**
  * The frame's accessible name, handed down to its scroll region. The frame
  * PROVIDES this (so a projected `appPmdDialogScroll` in a consumer's template
  * reaches it through the element injector, the same way a cursor list
