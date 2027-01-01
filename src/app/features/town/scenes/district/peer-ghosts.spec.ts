@@ -326,6 +326,32 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
         f.layer.reset();
     });
 
+    it('a walker whose late report lands a frame before the next one is not thrown forward', async () => {
+        const f = await setup();
+        const dt = 1000 / 30;
+        const xAt = (sentMs: number) => (BALANCE.walkerWalkPxPerSecond * sentMs) / 1000;
+        const walker = { ...peer, x: 0, y: 100, dir: 'right', mv: 1 } satisfies PeerPresence;
+        f.layer.render([walker], dt);
+        f.complete(f.manager);
+        await f.pending;
+        // A report every 200 ms (six frames); the tenth is held up five of them.
+        const landsOn = (n: number) => 6 * n + (n === 10 ? 5 : 0);
+        const xs: number[] = [];
+        let n = 0;
+        for (let frame = 0; frame <= 120; frame++) {
+            while (landsOn(n + 1) <= frame) n++;
+            f.layer.render([{ ...walker, x: xAt(200 * n), lastSeen: landsOn(n) }], dt);
+            xs.push(f.layer.drawn('peer')!.x);
+        }
+        // What `home-visit-glide` allows a 33 ms frame: 2.5 sprints, 20.5 px with its rounding.
+        const allowed = (BALANCE.walkerRunPxPerSecond * 2.5 * dt) / 1000;
+        for (let i = 1; i < xs.length; i++) {
+            expect(xs[i]).toBeGreaterThanOrEqual(xs[i - 1]);
+            expect(xs[i] - xs[i - 1]).toBeLessThanOrEqual(allowed);
+        }
+        f.layer.reset();
+    });
+
     it('re-dresses and re-labels only when the record changes', async () => {
         const labelFor = vi.fn((p: PeerPresence) => ({ text: p.name, colour: '#fff' }));
         const setAccessories = vi
