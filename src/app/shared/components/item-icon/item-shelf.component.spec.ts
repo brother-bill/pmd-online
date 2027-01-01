@@ -300,7 +300,11 @@ describe('PmdItemShelfComponent', () => {
             return {
                 back, closed, detail, dialogs, tick, OverDialog,
                 focus: (selector: string) => document.querySelector<HTMLElement>(selector)!.focus(),
-                pressB: () => { pad.next({ action: 'pmdDialogCancel', type: 'down' }); tick(); },
+                pressB: () => {
+                    pad.next({ action: 'pmdDialogCancel', type: 'down' });
+                    pad.next({ action: 'pmdDialogCancel', type: 'up' });
+                    tick();
+                },
             };
         }
 
