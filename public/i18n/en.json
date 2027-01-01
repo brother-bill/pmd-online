@@ -138,11 +138,11 @@
         "dismiss": "Hide this notice"
     },
     "boot_notice": {
-        "slow": "Still loading: your connection to our servers is slow",
+        "slow": "Still loading. This can take a little longer after an update.",
         "host_failed": "Still loading: no answer from {{host}}, the server the game's files come from",
         "host_hint": "Your connection may be fine: something may be blocking that one server, such as a network filter or a firewall, or the server may be down. Another network may get through.",
         "progress": "{{step}} {{percent}}%",
-        "stuck": "This is taking much longer than it should.",
+        "stuck": "This is taking too long. Press Reload to get a fresh copy of the game. Your save will not be touched.",
         "retry": "Try again",
         "reload": "Reload",
         "status_link": "What's going on?",
@@ -8277,6 +8277,14 @@
                     "hint": "Where X, Y, A and B sit on the touch buttons. Each button keeps its letter and what it does.",
                     "nintendo": "Nintendo (X on top)",
                     "xbox": "Xbox (Y on top)"
+                },
+                "touchSize": {
+                    "label": "Touch button size",
+                    "hint": "How big the stick or D-pad and the A, B, X and Y buttons are. On a small screen they grow only as far as there is room."
+                },
+                "touchSwap": {
+                    "label": "Swap sides",
+                    "hint": "On: the stick or D-pad is on the right, and A, B, X and Y are on the left. L and R stay where they are."
                 },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
@@ -22825,7 +22833,10 @@
             "offlineTitle": "Couldn't load your save",
             "offlineBody": "The server did not answer, so your cloud save could not be checked. Try again, or play offline: a new game started now stays on this device and never replaces your cloud save.",
             "playOffline": "Play offline",
-            "tryAgain": "Try again"
+            "tryAgain": "Try again",
+            "unreadableTitle": "Couldn't read your save",
+            "unreadableBody": "The game couldn't read the save on this device, and the server did not answer. Nothing was deleted. Reload the game, or try again in a moment.",
+            "reload": "Reload"
         },
         "play": {
             "loading": "Opening the game…",

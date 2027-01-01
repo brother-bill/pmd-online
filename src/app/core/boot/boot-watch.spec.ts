@@ -136,18 +136,21 @@ describe("index.html's inline boot notice", () => {
 
     const advance = (ms: number) => vi.advanceTimersByTime(ms);
 
-    it('says the connection is slow at 8s, and offers Reload at 30s, while a chunk hangs', () => {
+    it('says it is still loading at 8s, and offers Reload at 30s, while a chunk hangs', () => {
         advance(TIMES.slowAfterMs - TIMES.tickMs);
         expect(notice()?.hidden).toBe(true);
 
         advance(TIMES.tickMs);
         expect(notice()?.hidden).toBe(false);
-        expect(part('.slow')?.textContent).toBe('Still loading: your connection to our servers is slow');
+        expect(part('.slow')?.textContent).toBe('Still loading. This can take a little longer after an update.');
         expect(part('.step')?.textContent).toBe('Downloading the game…');
         expect(visible(part('.reload'))).toBe(false);
 
         advance(TIMES.stuckAfterMs - TIMES.slowAfterMs);
         expect(visible(part('.stuck'))).toBe(true);
+        expect(part('.stuck')?.textContent).toBe(
+            'This is taking too long. Press Reload to get a fresh copy of the game. Your save will not be touched.',
+        );
         expect(visible(part('.reload'))).toBe(true);
         expect(part('.reload')?.textContent).toBe('Reload');
         expect(part('.status')?.getAttribute('href')).toBe('/status.html');

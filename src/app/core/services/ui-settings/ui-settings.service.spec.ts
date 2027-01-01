@@ -11,6 +11,7 @@ import {
     UiSettingsService,
     type OnScreenControls,
     type TouchFaceLayout,
+    type TouchButtonSize,
     type TouchPad,
 } from './ui-settings.service';
 
@@ -381,6 +382,43 @@ describe('Touch controls (stick or D-pad) persistence', () => {
         service.setTouchPad('dpad');
         service.setTouchPad('wheel' as TouchPad);
         expect(service.touchPad()).toBe('dpad');
+    });
+});
+
+describe('Touch button size and sides persistence', () => {
+    const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+
+    it('is 100 with the stick on the left until the player picks, and writes neither while it is', () => {
+        const service = freshService();
+        expect([service.touchButtonSize(), service.touchSidesSwapped()]).toEqual([100, false]);
+        service.setScale(1.25);
+        expect(stored()).not.toHaveProperty('touchButtonSize');
+        expect(stored()).not.toHaveProperty('touchSidesSwapped');
+    });
+
+    it('survives a reload, each beside the other, and goes when the usual one is back', () => {
+        const service = freshService();
+        service.setTouchButtonSize(130);
+        service.setTouchSidesSwapped(true);
+        const reloaded = freshService();
+        expect([reloaded.touchButtonSize(), reloaded.touchSidesSwapped()]).toEqual([130, true]);
+        reloaded.setTouchButtonSize(100);
+        expect(stored()).toMatchObject({ touchSidesSwapped: true });
+        reloaded.setTouchSidesSwapped(false);
+        expect(stored()).not.toHaveProperty('touchButtonSize');
+        expect(stored()).not.toHaveProperty('touchSidesSwapped');
+    });
+
+    it('takes only one of the four sizes and a real true, from storage and from the setter', () => {
+        for (const bad of ['130', 0, 1.3, 90, 1000, true, null, [], {}]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, touchButtonSize: bad, touchSidesSwapped: bad === true ? 'true' : bad }));
+            const service = freshService();
+            expect([service.touchButtonSize(), service.touchSidesSwapped()], JSON.stringify(bad)).toEqual([100, false]);
+        }
+        const service = freshService();
+        service.setTouchButtonSize(85);
+        service.setTouchButtonSize(200 as TouchButtonSize);
+        expect(service.touchButtonSize()).toBe(85);
     });
 });
 

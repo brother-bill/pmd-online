@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, Injector, computed, effect, inject, signal } fr
 import { Scenes } from '../../../shared/enums/scenes';
 import { PORTRAIT_FILL_SCENES } from '../../components/phaser-game/game-aspect';
 import { SceneService } from '../scene/scene.service';
+import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { TouchDeckService } from './touch-deck.service';
 import { TouchDeviceService } from './touch-device.service';
 import { sidewaysView, uprightPlan, type UprightPlace, type UprightScreen } from './upright-layout';
@@ -34,6 +35,7 @@ export class UprightLayoutService {
     private readonly touch = inject(TouchDeviceService);
     private readonly deck = inject(TouchDeckService);
     private readonly scenes = inject(SceneService);
+    private readonly settings = inject(UiSettingsService);
 
     private readonly screen = signal<UprightScreen | null>(null, {
         equal: (a, b) => a?.width === b?.width && a?.height === b?.height,
@@ -48,7 +50,7 @@ export class UprightLayoutService {
     });
 
     readonly plan = computed(() =>
-        this.touch.isPortraitTouch() ? uprightPlan(this.place(), this.screen()) : null,
+        this.touch.isPortraitTouch() ? uprightPlan(this.place(), this.screen(), this.settings.touchButtonSize() / 100) : null,
     );
 
     /** What this phone shows turned on its side; null while it is not upright. */

@@ -12,6 +12,7 @@ import {
     TOUCH_DECK_BAND,
     barBand,
     coveredControls,
+    deckSides,
     dockRoom,
     endBand,
     publishBarBand,
@@ -440,6 +441,68 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
         expect(hud.slice(at, at + 700)).toMatch(/\$deck-bar-left[\s\S]*\$deck-bar-right[\s\S]*\$deck-bar-bottom/);
         for (const name of [BAR_BAND_VARS.shoulderRoom, BAR_BAND_VARS.edgeRoom]) expect(hud).toContain(`var(${name}, 50vh)`);
         expect(hud).toContain(`var(${BAR_BAND_VARS.edgeLane}, 0px)`);
+    });
+});
+
+/**
+ * Settings, Swap sides (doc 116 §6): the stick under R and the diamond under
+ * L. The rects are Chromium's, phone emulation, 2027-01-01, at the usual size
+ * and, on the wider screen, at 130%.
+ */
+describe('with the sides swapped', () => {
+    const SWAPPED: Record<string, Measured> = {
+        '640x360': {
+            viewport: [640, 360],
+            L: [62, 144, 134, 188], report: [246, 308, 290, 352], start: [350, 308, 434, 352], R: [525, 144, 597, 188],
+            stick: [506, 238, 616, 348], faces: [24, 200, 172, 348], dock: [12, 12, 628, 60],
+        },
+        '844x390': {
+            viewport: [844, 390],
+            L: [62, 174, 134, 218], report: [348, 338, 392, 382], start: [452, 338, 536, 382], R: [729, 174, 801, 218],
+            stick: [710, 268, 820, 378], faces: [24, 230, 172, 378], dock: [12, 12, 832, 67.8],
+        },
+        '844x390 at 130%': {
+            viewport: [844, 390],
+            L: [83.6, 130.8, 155.6, 174.8], report: [348, 338, 392, 382], start: [452, 338, 536, 382], R: [712.5, 130.8, 784.5, 174.8],
+            stick: [677, 235, 820, 378], faces: [24, 186.8, 215.2, 378], dock: [12, 12, 832, 67.8],
+        },
+    };
+
+    it.each(Object.keys(SWAPPED))('%s: both bands touch no control', size => {
+        const m = SWAPPED[size];
+        const deck = deckOf(m);
+        const [width, height] = m.viewport;
+        const b = barBand(deck)!;
+        const free = [
+            band(storyBandInsets(deck)!, m.viewport),
+            { left: b.left, top: 0, right: width - b.right, bottom: height - b.bottom },
+            // Down the left edge, and down either half, as far as each says.
+            { left: 0, top: 0, right: b.edgeLane, bottom: b.edgeRoom },
+            { left: 0, top: 0, right: width, bottom: b.shoulderRoom },
+        ];
+        for (const [name, control] of controlsOf(m)) {
+            for (const box of free) expect(intersects(box, control), `${JSON.stringify(box)} covers ${name}`).toBe(false);
+        }
+    });
+
+    it('gives each edge what stands there: the diamond on the left, the stick on the right', () => {
+        const m = SWAPPED['844x390'];
+        const deck = deckOf(m);
+        expect(deckSides(deck)).toEqual({ left: [rect(m.L), rect(m.faces)], right: [rect(m.R), rect(m.stick)] });
+        const b = barBand(deck)!;
+        expect(b.left).toBe(m.faces[2] + TOUCH_DECK_BAND.gap);
+        expect(b.right).toBe(844 - m.stick[0] + TOUCH_DECK_BAND.gap);
+        expect(b.edgeRoom).toBe(m.faces[1] - TOUCH_DECK_BAND.gap);
+        expect(endBand(deck)).toBe(844 - Math.min(m.R[0], m.stick[0]) + TOUCH_DECK_BAND.gap);
+    });
+
+    it('is the usual deck the other way round', () => {
+        const deck = deckOf(SWAPPED['844x390']);
+        const mirror = ({ left, top, right, bottom }: DeckRect): DeckRect => ({ left: 844 - right, top, right: 844 - left, bottom });
+        const usual = { ...deck, shoulderL: mirror(deck.shoulderR!), shoulderR: mirror(deck.shoulderL!), stick: mirror(deck.stick!), faces: mirror(deck.faces!) };
+        expect(barBand(deck)!.left).toBe(barBand(usual)!.right);
+        expect(barBand(deck)!.right).toBe(barBand(usual)!.left);
+        expect(storyBandInsets(deck)).toEqual(storyBandInsets(usual));
     });
 });
 

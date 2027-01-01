@@ -86,26 +86,21 @@ describe('TouchDeckYieldService', () => {
     });
 
     it.each([
-        ['START and !', 'start-yielded', 'startYielded', '.start, .report'],
-        ['the stick and L', 'stick-yielded', 'stickYielded', '.shoulder-l, .stick-base'],
+        ['START and !', 'start-yielded', 'startYielded', ['.deck.start-yielded :is(.start, .report)']],
+        ['L and what stands under it', 'stick-yielded', 'stickYielded', [
+            '.deck.stick-yielded .shoulder-l', '.deck.stick-yielded:not(.swapped) .stick-base', '.deck.stick-yielded.swapped .diamond',
+        ]],
+        ['R and what stands under it', 'end-yielded', 'endYielded', [
+            '.deck.end-yielded .shoulder-r', '.deck.end-yielded:not(.swapped) .diamond', '.deck.end-yielded.swapped .stick-base',
+        ]],
     ])('the deck hides %s in landscape only while they are held', (_, name, signal, parts) => {
         const deck = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf-8');
         expect(deck).toContain(`[class.${name}]="deckYield.${signal}()"`);
-        const rule = `.deck.${name} :is(${parts}) {`;
+        const rule = `${parts.join(',\n                ')} {`;
         expect(deck.split(rule)).toHaveLength(2);
         const at = deck.indexOf(rule);
         expect(at).toBeGreaterThan(deck.lastIndexOf('@media (orientation: landscape) {'));
         expect(deck.lastIndexOf('@media (orientation: landscape) {')).toBeGreaterThan(deck.lastIndexOf('@media (orientation: portrait) {'));
-        expect(deck.slice(at, deck.indexOf('}', at))).toContain('visibility: hidden;');
-    });
-
-    it('the deck hides R and the diamond, in landscape only, while yielded', () => {
-        const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8');
-        const deck = read('src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts');
-        expect(deck).toContain('[class.end-yielded]="deckYield.endYielded()"');
-        const at = deck.indexOf('.deck.end-yielded :is(.shoulder-r, .diamond) {');
-        expect(at).toBeGreaterThan(deck.lastIndexOf('@media (orientation: landscape) {', at));
-        expect(deck.lastIndexOf('@media (orientation: landscape) {', at)).toBeGreaterThan(-1);
         expect(deck.slice(at, deck.indexOf('}', at))).toContain('visibility: hidden;');
     });
 });

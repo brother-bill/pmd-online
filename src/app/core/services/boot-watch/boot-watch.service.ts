@@ -10,10 +10,18 @@ export const BOOT_WATCH_CLOCK = new InjectionToken<() => number>('BOOT_WATCH_CLO
     factory: () => () => performance.now(),
 });
 
-/** How the notice leaves the page; specs pass their own. */
+/**
+ * How the notice leaves the page; specs pass their own. The notice says
+ * Reload gets a fresh copy of the game, so it is the page's `reloadFresh`
+ * (without the offline copy, saves untouched), which outlives the hand-over.
+ */
 export const BOOT_WATCH_RELOAD = new InjectionToken<() => void>('BOOT_WATCH_RELOAD', {
     providedIn: 'root',
-    factory: () => () => window.location.reload(),
+    factory: () => () => {
+        const fresh = inlineBootFallback()?.reloadFresh;
+        if (fresh) fresh();
+        else window.location.reload();
+    },
 });
 
 /** The step shown between Angular coming up and the loading screen's first. */
@@ -25,8 +33,8 @@ export const BOOT_WATCH_FIRST_STEP = 'boot_notice.step_start';
  * fallback, hears the loading screen's steps, and says, through
  * `BootNoticeComponent`:
  *
- * - from `slowAfterMs`: "Still loading: your connection to our servers is
- *   slow", with the step and how far it has got;
+ * - from `slowAfterMs`: "Still loading. This can take a little longer after
+ *   an update.", with the step and how far it has got;
  * - from `stuckAfterMs`: Try again (when something is waiting to be retried)
  *   and Reload.
  *
