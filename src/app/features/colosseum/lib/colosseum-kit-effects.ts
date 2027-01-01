@@ -1,6 +1,6 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
-import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpecies, getPMDSpriteInfo, pmdGenerations, userMoveDetails } from '../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { kitEffects } from './colosseum-kit';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide, KitPiece } from './colosseum-types';
@@ -166,15 +166,16 @@ const TERA_TYPES: readonly TypeName[] = [
 /**
  * The Tera Shard's type for `side`: the one type that takes the least from
  * the other side's damaging moves, each move counted once per fighter that
- * knows it. Ties go to the first in the list (Normal first), so it is fixed
- * for a matchup.
+ * knows it, as the type its card shows (`userMoveDetails`: an Ogerpon stored
+ * in a mask's form). A mask only held changes nothing here. Ties go to the
+ * first in the list (Normal first), so it is fixed for a matchup.
  */
 export function teraTypeFor(matchup: ColosseumMatchup, side: ColosseumSide): TypeName {
     const counts = new Map<string, number>();
     for (const f of matchup[otherSide(side)]) {
         for (const move of f.moves) {
             try {
-                const m = getPMDMove(move);
+                const m = userMoveDetails(move, f);
                 if (m.category !== 'Status') counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
             } catch {
                 // not a move the dex knows: it deals nothing

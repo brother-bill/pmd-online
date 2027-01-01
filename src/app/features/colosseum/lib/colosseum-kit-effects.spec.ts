@@ -6,6 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumSim, formationArea, spawnTiles } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup, KitPiece, KitRarity } from './colosseum-types';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
+import { FORME_MOVES } from '../../../../testing/forme-move-cases';
 
 const f = (species: string, level: number, moves: string[]): ColosseumFighterSpec => ({ species, level, moves });
 const times = (n: number, spec: ColosseumFighterSpec) => Array.from({ length: n }, () => ({ ...spec, moves: [...spec.moves] }));
@@ -150,6 +151,19 @@ describe('kit effects in the bout', () => {
         expect(tera).toBe('Water');
         const sim = new ColosseumSim(m, { seed: 1, kits: { red: [piece('teraShard', 'rare')] } });
         for (const e of sim.entities.filter(x => sim.sideOf(x.id) === 'red')) expect(e.stats.types).toEqual([tera]);
+    });
+
+    it.each(FORME_MOVES)('Tera Shard counts $move of a stored $forme as $type, and a held mask changes nothing', c => {
+        // Surf beside it, so that Grass and each mask's type have different answers.
+        const against = (species: string, move: string, heldItem?: string) =>
+            teraTypeFor(matchup([CHARMANDER], [{ ...f(species, 20, [move, 'Surf']), ...(heldItem ? { heldItem } : {}) }]), 'red');
+        // A move of each type that no form changes, for the type it must count as.
+        const same: Record<string, string> = { Water: 'Surf', Fire: 'Flamethrower', Rock: 'Rock Slide', Grass: 'Energy Ball' };
+        const plain = against(c.species, c.move);
+        expect(plain).toBe(against('Mew', same[c.plain]!));
+        expect(against(c.forme, c.move)).toBe(against('Mew', same[c.type]!));
+        expect(against(c.forme, c.move)).not.toBe(plain);
+        expect(against(c.species, c.move, c.itemId)).toBe(plain);
     });
 
     it('Focus Sash leaves a knocked-out fighter at 1 HP once, and the log adds up', () => {
