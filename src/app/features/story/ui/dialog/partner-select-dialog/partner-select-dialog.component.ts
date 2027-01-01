@@ -150,35 +150,13 @@ interface PartnerCard {
             app-pmd-dialog-frame {
                 --partner-cell-w: calc(84px * var(--ui-font-scale, 1));
                 --partner-cell-h: calc(88px * var(--ui-font-scale, 1));
-                --partner-gap: calc(6px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(6px * var(--ui-font-scale, 1));
             }
 
             /* size="full" for the residents dialog's reason: a grid of
                portraits is a workspace, and at 1920x1080 (pane zoom 3) the
                old 440px-wide, 72dvh frame left the body room for ONE row of
                cards. Full gives it two rows of six, and pages the rest. */
-
-            /* The grid host. No flex or overflow here: the directive
-               host-binds flex 1 1 0, min-height 0 and overflow hidden, so
-               the measured box is what the frame body had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--partner-gap);
-            }
-
-            /* Uniform and never wrapping: a wrapped row is a row of a
-               different height, which desynchronises the measured window
-               from what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--partner-gap);
-                flex: 0 0 auto;
-            }
 
             /* A FIXED box, which is what makes the column count measurable.
                Padding 0: the cell delegates its tab stop to the card and

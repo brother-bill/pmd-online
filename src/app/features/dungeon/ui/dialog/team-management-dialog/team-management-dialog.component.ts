@@ -1371,52 +1371,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 line-height: 1.2;
             }
 
-            .box-grid {
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Uniform by arithmetic, and it must NEVER wrap: a wrapped row is
-               a row of a different height, and one of those desynchronises
-               the measured window from what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* A box the grid sizes, counted off its minimum (appPmdIconGrid's
-               markup contract). No padding: a gridcell carries tabindex="-1", which the
-               styles.scss ring-clearance floor matches, and the cell never
-               takes the ring itself while it holds a widget — the button
-               inside it does, and keeps the floor. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 

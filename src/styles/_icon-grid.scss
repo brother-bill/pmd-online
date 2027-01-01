@@ -1,0 +1,63 @@
+// The rows and cells of a measured icon grid: `appPmdIconGrid` puts
+// `.pmd-icon-grid` on its host. A consumer states two lengths and no rule:
+//
+// - `--pmd-icon-gap`, between rows and between cells. Every grid states it.
+// - `--pmd-icon-cell`, the least a cell may be, for a grid whose cells FILL
+//   the row. A grid of fixed cells (the item tiles) leaves it unset, so the
+//   cell is as wide as what is in it.
+//
+// The host's own flex, min-height and overflow are the directive's host
+// bindings, not here: see its header.
+//
+// Every selector weighs two classes, as the component's own rule did: a rule
+// a component still writes for its cells comes later and wins.
+.pmd-icon-grid[role='grid'] {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    row-gap: var(--pmd-icon-gap);
+}
+
+.pmd-icon-grid {
+    // Uniform by arithmetic, and it must NEVER wrap: a wrapped row is a row of
+    // a different height, and one of those desynchronises the measured window
+    // from what it measured (doc 29 §6.1).
+    > [role='row'] {
+        display: flex;
+        flex-wrap: nowrap;
+        column-gap: var(--pmd-icon-gap);
+        flex: 0 0 auto;
+        // Centred once the cells stopped growing.
+        margin-inline-start: var(--pmd-icon-inset, 0);
+    }
+
+    [role='gridcell'] {
+        display: block;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        // At least the minimum, and the row shared out once measured: the
+        // column count is taken off min-width, so the filled width cannot feed
+        // back into it. With `--pmd-icon-cell` unset these three are `auto`.
+        min-width: var(--pmd-icon-cell);
+        width: var(--pmd-icon-fill, var(--pmd-icon-cell));
+        height: var(--pmd-icon-fill, var(--pmd-icon-cell));
+        // Stated, and it has to be: a gridcell carries tabindex="-1", which
+        // styles.scss's ring-clearance floor matches. The cell never takes the
+        // ring itself while it holds a widget (it delegates its tab stop), so
+        // the clearance belongs to the button inside it.
+        padding: 0;
+    }
+
+    // …except the EMPTY cell, which holds no widget and therefore IS the focus
+    // target. It keeps the floor.
+    [role='gridcell'].empty {
+        width: auto;
+        min-width: 0;
+        height: auto;
+        flex: 1 1 auto;
+        padding: var(--lib-game-ring-clearance);
+        font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    }
+}

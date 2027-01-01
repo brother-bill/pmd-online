@@ -337,66 +337,8 @@ type ResidentSide = 'here' | 'waiting';
                 display: none;
             }
 
-            /* The grid host. No flex or overflow here: the directive
-               host-binds flex: 1 1 0, min-height: 0 and
-               overflow: hidden, so the measured box is what the pane had
-               left rather than what the cells add up to. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Uniform by arithmetic, and it must NEVER wrap: a wrapped row is
-               a row of a different height, and one of those desynchronises
-               the measured window from what it measured (doc 29 §6.1). The
-               overflow is the grid host's, so a row that is one cell too wide
-               for a hair of rounding clips rather than reflowing. */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* A box the grid sizes: the column count is taken off its
-               minimum, never off the width the row shares out to it, so
-               the two cannot feed each other (appPmdIconGrid's contract). */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                /* Stated, and it has to be: a gridcell carries tabindex="-1",
-                   which styles.scss's zero-specificity ring-clearance floor
-                   matches — 6px of padding inside a fixed 44px box, twice
-                   over (cell and button), would leave 14px of art. The cell
-                   never takes the ring itself while it holds a widget (it
-                   delegates its tab stop), so the clearance belongs to the
-                   button inside it, which takes the floor untouched. */
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 

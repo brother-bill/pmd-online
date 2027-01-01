@@ -1,5 +1,5 @@
 {
-    "exactCopies": 233,
+    "exactCopies": 192,
     "files": {
         "src/app/features/colosseum/ui/army-picker/colosseum-army-picker.component.ts": {"rawColors":9},
         "src/app/features/colosseum/ui/champion/colosseum-champion.component.ts": {"rawColors":10},

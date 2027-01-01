@@ -2,7 +2,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    ElementRef,
     Injectable,
     Injector,
     afterNextRender,
@@ -31,6 +30,7 @@ import { ItemIconComponent } from '../../../../../../shared/components/item-icon
 import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { PmdPointerMediaService } from '../../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -279,7 +279,7 @@ export class MarketCounterState {
 
         <!-- The shelf and its pane: the ONE item-shelf layout the Kecleon
              counters and Kangaskhan Storage share. -->
-        <app-pmd-item-shelf class="market-shelf" [detail]="panelDetail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="market-shelf" [detail]="panelDetail()" (back)="shelfFocus.back()">
             @if (listings().length > 0) {
             <ul
                 class="grid"
@@ -315,8 +315,8 @@ export class MarketCounterState {
                             [tone]="blocked(listing) ? 'blocked' : 'plain'"
                             [active]="slot.active"
                             [attr.aria-label]="cellLabel(listing)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
                             <app-pokemon-icon
                                 class="art"
@@ -485,38 +485,6 @@ export class MarketCounterState {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               them, so the measured box is what the shelf had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of another height, which
-               desynchronises the measured window (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* Only the tile's wrapper: the tile is a FIXED box the fit
-               directive sizes. Padding stated, for the shop's reason (a
-               gridcell matches the ring-clearance floor, and the clearance
-               belongs to the button inside it). */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
             /* The empty state takes the shelf's whole box and centers in
                it, rather than one line at the top-left over ~500px of
                blank panel at 1440p. ngx-ui's tokens restated for the
@@ -595,7 +563,6 @@ export class MarketCounterComponent {
     private readonly state = inject(MarketCounterState);
     private readonly market = this.store.market;
     private readonly injector = inject(Injector);
-    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
     private readonly media = inject(PmdPointerMediaService);
     /** A phone held sideways (`UI_SHORT_SCREEN_QUERY`): the empty state's one row. */
@@ -636,6 +603,7 @@ export class MarketCounterComponent {
 
     /** The one icon grid: what it points at is what the pane shows. */
     private readonly grid = viewChild<PmdIconGridDirective<Listing>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.grid(), cursor: () => this.cursor });
 
     /**
      * The ONE pager's host for each grid the shelf has drawn, and for none
@@ -905,44 +873,6 @@ export class MarketCounterComponent {
 
     // ─── the cursor and the pane ───
 
-    /** Every way of reaching a cell ends here, so one cursor serves all of them. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed: select it, and put focus on the pane's Buy so the
-     * next press buys. A listing that cannot be bought keeps focus on its
-     * cell, because a disabled control cannot hold it; the pane says why.
-     * In the READ phase, for the shop's reason: ngGrid puts focus back on its
-     * active cell in an afterRenderEffect of the same render.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        afterNextRender(
-            {
-                read: () => {
-                    this.host.nativeElement
-                        .querySelector<HTMLElement>('.panel-actions button:not([disabled])')
-                        ?.focus();
-                },
-            },
-            { injector: this.injector },
-        );
-    }
-
-    /** Focus back on the cursor's cell: Escape from the pane, or after a buy. */
-    protected returnToShelf(): void {
-        const index = this.cursor();
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    private panelHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
-    }
-
     // ─── sorting / paging / filters ───
 
     /**
@@ -989,7 +919,7 @@ export class MarketCounterComponent {
     private rewind(): Promise<void> {
         this.trail.set([]);
         this.nextCursor.set(null);
-        this.point(0);
+        this.shelfFocus.point(0);
         return this.store.reload();
     }
 
@@ -1058,7 +988,7 @@ export class MarketCounterComponent {
     protected async buy(listing: Listing): Promise<void> {
         if (this.acting || !this.signedIn() || this.frozen() || this.blocked(listing)) return;
         this.acting = true;
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
         let bought = false;
         try {
             this.summaryFor(listing, { text: this.t('story.market.summary.review'), tone: 'waiting' });
@@ -1093,7 +1023,7 @@ export class MarketCounterComponent {
             if (fromPanel && !this.destroyRef.destroyed) {
                 const now = this.selected();
                 const canPressAgain = !bought && now?.id === listing.id && !this.blocked(now) && !this.frozen();
-                if (!canPressAgain) this.returnToShelf();
+                if (!canPressAgain) this.shelfFocus.back();
             }
         }
     }

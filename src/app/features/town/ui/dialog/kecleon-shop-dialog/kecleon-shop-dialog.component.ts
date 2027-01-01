@@ -34,13 +34,13 @@ import { PmdItemTileFitDirective } from '../../../../../shared/components/item-i
 import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { clampQty } from '../../../../../shared/lib/items/storage-quantity';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { tmLearners, tmLearnersCellPhrase, tmLearnersLine, tmMoveOf, type TmLearners } from '../../../lib/tm-learners';
 import { ShopCounter, costOf } from './shop-counter';
-
 
 /**
  * One counter CELL, whichever tab it came from.
@@ -562,8 +562,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (focus)="point(slot.index)"
-                                (click)="openPanel(slot.index)">
+                                (focus)="shelfFocus.point(slot.index)"
+                                (click)="shelfFocus.open(slot.index)">
                                 @if (isPictured(item.key)) {
                                 <app-furniture-picture class="art" [itemId]="item.key" />
                                 } @else if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
@@ -922,55 +922,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 display: none;
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
-               measured box is what the pane had left rather than what the
-               cells add up to. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of a different height, and
-               one of those desynchronises the measured window from what it
-               measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* The grid's cell is only the tile's wrapper: the tile
-               (appPmdItemTile) is a FIXED box the fit directive sizes, and
-               the icon grid counts its columns off the drawn cell. So no
-               min-width here, which the grid would read as a cell that
-               fills. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* Stated, and it has to be: a gridcell carries tabindex="-1",
-                   which styles.scss's zero-specificity ring-clearance floor
-                   matches. The cell never takes the ring itself while it
-                   holds a widget (it delegates its tab stop), so the
-                   clearance belongs to the button inside it. */
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -1300,6 +1253,11 @@ export class KecleonShopDialogComponent extends ShopCounter {
 
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({
+        grid: () => this.grid(),
+        cursor: () => this.cursor,
+        enter: () => this.enterPanel(),
+    });
 
     /**
      * Who of the player's Pokémon can learn each TM on show, by move
@@ -1846,12 +1804,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         return tab === 'workshop' || tab === 'ground' || wareKindKey(key) === 'story.shop.kind.gardenTool';
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all three. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
     /**
      * Tabs share one grid, so the cursor has to come home with them: left
      * where it was it points into a shorter shelf, and the window is derived
@@ -1870,43 +1822,28 @@ export class KecleonShopDialogComponent extends ShopCounter {
     // ─── the Buy panel ───
 
     /**
-     * A cell was pressed (a click, a tap, Enter, Space or the pad's A): select
-     * it, and put focus on the panel's button so the next press buys. A ware
-     * whose action is refused (sold out, every copy stuck) keeps focus on its
-     * cell, because a disabled control cannot hold it; the panel says why.
+     * Focus on the panel's button, so the next press buys. A ware whose
+     * action is refused (sold out, every copy stuck) keeps focus on its cell,
+     * because a disabled control cannot hold it; the panel says why.
      */
-    protected openPanel(index: number): void {
-        this.point(index);
-        // The READ phase, the last of a render: ngGrid puts focus back on its
-        // active cell in an afterRenderEffect of the same render a press
-        // causes, and a hook that ran before it lost the focus to it (a mouse
-        // click left focus on the cell, measured in Chromium 2026-11-13).
-        afterNextRender(
-            {
-                read: () => {
-                    const action = this.actionButton();
-                    if (!action || !this.sellsMany || !this.media.phone()) return action?.focus();
-                    // Where the column scrolls, the whole pane comes into
-                    // view, its item's name first, and not only the button.
-                    action.focus({ preventScroll: true });
-                    action.closest('.panel')?.scrollIntoView({ block: 'start' });
-                },
-            },
-            { injector: this.injector },
-        );
+    private enterPanel(): void {
+        const action = this.actionButton();
+        if (!action || !this.sellsMany || !this.media.phone()) return action?.focus();
+        // Where the column scrolls, the whole pane comes into view, its
+        // item's name first, and not only the button.
+        action.focus({ preventScroll: true });
+        action.closest('.panel')?.scrollIntoView({ block: 'start' });
     }
 
-    /** Focus back on the selected cell: Escape from the panel, or after a trade. */
+    /**
+     * Focus back on the selected cell: Escape from the panel, or after a
+     * trade. Not under the terrain picker, which has the focus while it is open.
+     */
     protected returnToShelf(): void {
         const index = this.cursor();
         afterNextRender(() => {
             if (!this.terrainPickerOpen()) this.grid()?.restoreCursor(index);
         }, { injector: this.injector });
-    }
-
-    private panelHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
     }
 
     // ─── trading ───
@@ -1936,7 +1873,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         if (this.counter() === 'loading') return;
         if (this.counter() === 'closed' && !this.tabs().some(({ key }) => key === this.tab())) return;
         this.acting = true;
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
         const count = all ? this.sellAllCount(row) : Math.max(1, this.qty());
         try {
             if (await this.trade(row, count, all)) this.picked.set(1);

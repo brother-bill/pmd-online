@@ -1384,7 +1384,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         const el = await openWorkshop();
         const shop = fixture.componentInstance as unknown as {
             rows(): { key: string; name: string }[];
-            point(index: number): void;
+            shelfFocus: { point(index: number): void };
         };
         const saveRows = workshopShelf({ ownedStations: new Set(), ownedTools: new Set() });
         expect(shop.rows().map(row => row.key)).toEqual([
@@ -1401,7 +1401,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
 
         for (const row of scrollRows) {
             const at = shop.rows().findIndex(shelfRow => shelfRow.key === row.itemKey);
-            shop.point(at);
+            shop.shelfFocus.point(at);
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
@@ -2381,11 +2381,11 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
     async function select(el: HTMLElement, emoteId: string): Promise<HTMLElement> {
         const shop = fixture.componentInstance as unknown as {
             rows(): { key: string }[];
-            point(index: number): void;
+            shelfFocus: { point(index: number): void };
         };
         const at = shop.rows().findIndex(row => row.key === emoteId);
         expect(at, `${emoteId} is not on the shelf`).toBeGreaterThanOrEqual(0);
-        shop.point(at);
+        shop.shelfFocus.point(at);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();

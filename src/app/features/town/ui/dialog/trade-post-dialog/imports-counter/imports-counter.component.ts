@@ -4,8 +4,6 @@ import {
     DestroyRef,
     ElementRef,
     Injectable,
-    Injector,
-    afterNextRender,
     computed,
     effect,
     inject,
@@ -30,6 +28,7 @@ import { ItemIconComponent } from '../../../../../../shared/components/item-icon
 import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import type { TradeSummaryStatus } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
@@ -179,7 +178,7 @@ export class ImportsCounterState {
         </div>
         }
 
-        <app-pmd-item-shelf class="imports-shelf" [detail]="detail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="imports-shelf" [detail]="detail()" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -210,8 +209,8 @@ export class ImportsCounterState {
                             [tone]="blocked(good) ? 'blocked' : 'plain'"
                             [active]="slot.active"
                             [attr.aria-label]="cellLabel(good)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                         </button>
                     </span>
                     }
@@ -312,44 +311,8 @@ export class ImportsCounterState {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               them, so the measured box is what the shelf had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of another height, which
-               desynchronizes the measured window (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* Only the tile's wrapper: the tile is a FIXED box the fit
-               directive sizes, and the ring clearance belongs to the button
-               inside it. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
-            /* The empty cell holds no widget, so it IS the focus target and
-               keeps the clearance floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -442,7 +405,6 @@ export class ImportsCounterComponent {
     private readonly dialogService = inject(DialogService);
     private readonly state = inject(ImportsCounterState);
     private readonly market = this.store.market;
-    private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -475,6 +437,7 @@ export class ImportsCounterComponent {
     private readonly result = signal<{ signature: string; ok: boolean } | null>(null);
 
     private readonly goodsGrid = viewChild<PmdIconGridDirective<ImportGood>>('goodsGrid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.goodsGrid(), cursor: () => this.cursorSignal() });
     private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
 
     /** The day's stock, as tiles. */
@@ -771,43 +734,6 @@ export class ImportsCounterComponent {
         this.mode.set(mode);
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all of them. */
-    protected point(index: number): void {
-        this.cursorSignal().set(index);
-        this.goodsGrid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed: select it, and put focus on the pane's first
-     * control. A good with nothing to do (sold out, frozen, a wallet short of
-     * one) keeps focus on its cell; the pane says why. In the READ phase, for
-     * the shop's reason: ngGrid puts focus back on its active cell in an
-     * afterRenderEffect of the same render.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
-    private focusPane(): void {
-        const pane = this.host.nativeElement.querySelector('.panel-actions');
-        const target =
-            pane?.querySelector<HTMLElement>('lib-game-stepper [role="spinbutton"]') ??
-            pane?.querySelector<HTMLElement>('button.action');
-        target?.focus();
-    }
-
-    /** Focus back on the cursor's cell: Escape from the pane, or after a trade. */
-    protected returnToShelf(): void {
-        const index = this.cursorSignal()();
-        afterNextRender(() => this.goodsGrid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    private panelHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
-    }
-
     // ─── how many ───
 
     protected setQty(qty: number): void {
@@ -836,7 +762,7 @@ export class ImportsCounterComponent {
         if (this.acting || !good || price === null || !this.canTrade()) return;
         this.acting = true;
         const buying = this.mode() === 'buy';
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
         try {
             const qty = clamp(this.pickQty(), 1, this.bound().max);
             const total = price * qty;
@@ -858,7 +784,7 @@ export class ImportsCounterComponent {
             await this.store.afterWrite();
         } finally {
             this.acting = false;
-            if (fromPanel && !this.destroyRef.destroyed) this.returnToShelf();
+            if (fromPanel && !this.destroyRef.destroyed) this.shelfFocus.back();
         }
     }
 

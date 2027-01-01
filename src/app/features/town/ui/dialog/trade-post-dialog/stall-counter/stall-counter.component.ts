@@ -4,8 +4,6 @@ import {
     DestroyRef,
     ElementRef,
     Injectable,
-    Injector,
-    afterNextRender,
     computed,
     effect,
     inject,
@@ -39,6 +37,7 @@ import { ItemIconComponent } from '../../../../../../shared/components/item-icon
 import { PmdItemTileComponent } from '../../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import { PokemonIconComponent } from '../../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
@@ -238,7 +237,7 @@ export class StallCounterState {
         </div>
 
         @if (mode() === 'listings') {
-        <app-pmd-item-shelf class="stall-shelf" [detail]="listingDetail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="stall-shelf" [detail]="listingDetail()" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -269,8 +268,8 @@ export class StallCounterState {
                             [tone]="listing.status === 'active' ? 'plain' : 'blocked'"
                             [active]="slot.active"
                             [attr.aria-label]="listingCellLabel(listing)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
                             <app-pokemon-icon
                                 class="art"
@@ -313,7 +312,7 @@ export class StallCounterState {
             </ng-container>
         </app-pmd-item-shelf>
         } @else {
-        <app-pmd-item-shelf class="stall-shelf" [detail]="pickDetail()" (back)="returnToShelf()">
+        <app-pmd-item-shelf class="stall-shelf" [detail]="pickDetail()" (back)="shelfFocus.back()">
             <ul
                 class="grid"
                 ngGrid
@@ -342,8 +341,8 @@ export class StallCounterState {
                             detailTone="note"
                             [active]="slot.active"
                             [attr.aria-label]="pickCellLabel(pick)"
-                            (focus)="point(slot.index)"
-                            (click)="openPanel(slot.index)">
+                            (focus)="shelfFocus.point(slot.index)"
+                            (click)="shelfFocus.open(slot.index)">
                             @if (pick.kind === 'pokemon') {
                             <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                             }
@@ -524,44 +523,8 @@ export class StallCounterState {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               them, so the measured box is what the shelf had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of another height, which
-               desynchronises the measured window (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* Only the tile's wrapper: the tile is a FIXED box the fit
-               directive sizes, and the ring clearance belongs to the button
-               inside it. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
-            /* The empty cell holds no widget, so it IS the focus target and
-               keeps the clearance floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -632,7 +595,6 @@ export class StallCounterComponent {
     private readonly dialogService = inject(DialogService);
     private readonly state = inject(StallCounterState);
     private readonly market = this.store.market;
-    private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -672,6 +634,7 @@ export class StallCounterComponent {
 
     private readonly listingGrid = viewChild<PmdIconGridDirective<Listing>>('listingGrid');
     private readonly pickGrid = viewChild<PmdIconGridDirective<VaultPick>>('pickGrid');
+    protected readonly shelfFocus = injectShelfFocus({ grid: () => this.activeGrid(), cursor: () => this.cursorSignal() });
     private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
     private readonly priceStepper = viewChild<LibGameStepperComponent>('priceStepper');
 
@@ -940,43 +903,6 @@ export class StallCounterComponent {
         return this.mode() === 'listings' ? this.state.listingCursor : this.state.pickCursor;
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all of them. */
-    protected point(index: number): void {
-        this.cursorSignal().set(index);
-        this.activeGrid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed: select it, and put focus on the pane's first
-     * control. A good with nothing to do (a closed listing, a frozen
-     * account) keeps focus on its cell; the pane says why. In the READ
-     * phase, for the shop's reason: ngGrid puts focus back on its active
-     * cell in an afterRenderEffect of the same render.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
-    private focusPane(): void {
-        const pane = this.host.nativeElement.querySelector('.panel-actions');
-        const target =
-            pane?.querySelector<HTMLElement>('lib-game-stepper [role="spinbutton"]') ??
-            pane?.querySelector<HTMLElement>('button.action:not([disabled])');
-        target?.focus();
-    }
-
-    /** Focus back on the cursor's cell: Escape from the pane, or after a write. */
-    protected returnToShelf(): void {
-        const index = this.cursorSignal()();
-        afterNextRender(() => this.activeGrid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    private panelHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
-    }
-
     // ─── the form ───
 
     private resetForm(pick: VaultPick): void {
@@ -1067,7 +993,7 @@ export class StallCounterComponent {
         const quote = this.quote();
         if (this.acting || !quote || !this.canList()) return;
         this.acting = true;
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
         let listedId: number | null = null;
         try {
             const good = this.listedGood(pick, quote.qty);
@@ -1114,12 +1040,12 @@ export class StallCounterComponent {
             if (listedId !== null && !this.destroyRef.destroyed) {
                 const index = Math.max(0, this.myListings().findIndex(row => row.id === listedId));
                 this.state.listingCursor.set(index);
-                if (fromPanel) this.returnToShelf();
+                if (fromPanel) this.shelfFocus.back();
             } else if (fromPanel && !this.destroyRef.destroyed) {
                 // Refused, and what the Post answered took the good or the
                 // right to list it: the List button is another good's now, or
                 // disabled, and cannot hold focus.
-                if (this.selectedPick()?.key !== pick.key || !this.canList()) this.returnToShelf();
+                if (this.selectedPick()?.key !== pick.key || !this.canList()) this.shelfFocus.back();
             }
         }
     }
@@ -1127,7 +1053,7 @@ export class StallCounterComponent {
     protected async cancelListing(listing: Listing): Promise<void> {
         if (this.acting || listing.status !== 'active') return;
         this.acting = true;
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
         try {
             const good = this.listingLabel(listing);
             const confirmed = await this.dialogService.confirm({
@@ -1150,7 +1076,7 @@ export class StallCounterComponent {
             await this.store.afterWrite();
         } finally {
             this.acting = false;
-            if (fromPanel && !this.destroyRef.destroyed) this.returnToShelf();
+            if (fromPanel && !this.destroyRef.destroyed) this.shelfFocus.back();
         }
     }
 }

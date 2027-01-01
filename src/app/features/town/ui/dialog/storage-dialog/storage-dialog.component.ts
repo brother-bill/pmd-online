@@ -44,6 +44,7 @@ import { PmdItemTileComponent } from '../../../../../shared/components/item-icon
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { ITEM_TILE_GAP, ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import {
     bagRoomFor,
@@ -534,7 +535,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 <app-pmd-item-shelf
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
-                    (back)="returnToShelf()">
+                    (back)="shelfFocus.back()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the pane beside
                      the grid already shows the cursor's pile, and a card
@@ -587,8 +588,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (focus)="point(slot.index)"
-                                (click)="openPanel(slot.index)"></button>
+                                (focus)="shelfFocus.point(slot.index)"
+                                (click)="shelfFocus.open(slot.index)"></button>
                         </span>
                         }
                     </li>
@@ -920,56 +921,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 display: none;
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
-               measured box is what the pane had left rather than what the
-               cells add up to. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of a different height, and
-               one of those desynchronises the measured window from what it
-               measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* The grid's cell is only the tile's wrapper: the tile
-               (appPmdItemTile) is a FIXED box the fit directive sizes, and
-               the icon grid counts its columns off the drawn cell. So no
-               min-width here, which the grid would read as a cell that
-               fills (the old icons grew to fill the row, which is what made
-               them too large beside the shop's, owner 2026-11-20). */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* Stated, and it has to be: a gridcell carries tabindex="-1",
-                   which styles.scss's zero-specificity ring-clearance floor
-                   matches. The cell never takes the ring itself while it
-                   holds a widget (it delegates its tab stop), so the
-                   clearance belongs to the button inside it. */
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -1558,6 +1511,11 @@ export class StorageDialogComponent {
     private readonly cursor = signal(0);
 
     private readonly grid = viewChild<PmdIconGridDirective<StorageCell>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({
+        grid: () => this.grid(),
+        cursor: () => this.cursor,
+        enter: () => this.focusMoves(),
+    });
 
     /**
      * The pile the detail pane shows: the CURSOR's, so the arrows, the
@@ -1892,28 +1850,6 @@ export class StorageDialogComponent {
         return this.t('story.storage.actions-label', { item: cell.name });
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all three. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed (a click, a tap, Enter, Space or the pad's A):
-     * select it, and put focus on the pane's first move so the next press
-     * moves. A pile whose moves are all refused (every copy stuck) puts it
-     * on the favorite star, the one thing left to press; the pane says why.
-     * With no star either, focus stays on the cell.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        // The READ phase, the last of a render: ngGrid puts focus back on its
-        // active cell in an afterRenderEffect of the same render a press
-        // causes, and a hook that ran before it lost the focus to it (a mouse
-        // click left focus on the cell, measured in Chromium 2026-11-13).
-        afterNextRender({ read: () => this.focusMoves() }, { injector: this.injector });
-    }
-
     /** Focus on the pane's first enabled move, or on the star when it has none. */
     private focusMoves(): void {
         const el = this.host.nativeElement;
@@ -1970,28 +1906,14 @@ export class StorageDialogComponent {
         this.favorites.set(next);
         if (!shown) return;
         this.keepPointing(shown);
-        // The read phase, for the reason `openPanel` gives.
+        // The read phase, for the reason `injectShelfFocus` gives.
         if (starHeldFocus) afterNextRender({ read: () => this.starButton()?.focus() }, { injector: this.injector });
     }
 
     /** The list changed under the cursor: put it back on the pile it was on. */
     private keepPointing(shown: StorageCell | null): void {
         const index = shown ? this.cells().findIndex(cell => cellKey(cell) === cellKey(shown)) : -1;
-        if (index >= 0) this.point(index);
-    }
-
-    /**
-     * Focus back on the cursor's cell — not the first cell of the page
-     * (doc 29 §6b): Escape or B from the pane, or a move that emptied it.
-     */
-    protected returnToShelf(): void {
-        const index = this.cursor();
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    private paneHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
+        if (index >= 0) this.shelfFocus.point(index);
     }
 
     /**
@@ -2189,7 +2111,7 @@ export class StorageDialogComponent {
         // would move the same copies twice from a stale cell.
         if (this.moving) return;
         this.moving = true;
-        const fromPane = this.paneHoldsFocus();
+        const fromPane = this.shelfFocus.inPane();
         try {
             if (isEggItem(cell.itemId)) await this.leaveEggHere();
             else if (this.side() === 'bag') await this.deposit(cell, qty);
@@ -2428,7 +2350,7 @@ export class StorageDialogComponent {
             () => {
                 if (this.focusLeftPane()) return;
                 if (toShelf) this.grid()?.restoreCursor(index);
-                else if (!this.paneHoldsFocus()) this.focusMoves();
+                else if (!this.shelfFocus.inPane()) this.focusMoves();
             },
             { injector: this.injector },
         );
@@ -2455,7 +2377,7 @@ export class StorageDialogComponent {
     /** Focus is on another control of this window: not in the pane, and not lost with a control that went. */
     private focusLeftPane(): boolean {
         const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && this.host.nativeElement.contains(active) && !this.paneHoldsFocus();
+        return !!active && this.host.nativeElement.contains(active) && !this.shelfFocus.inPane();
     }
 
     /**
