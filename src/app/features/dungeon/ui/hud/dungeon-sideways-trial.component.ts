@@ -28,7 +28,7 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
                 /* In the HUD, where one CSS px is its own design px */
                 .hud-frame.sideways {
                     --trial-text: max(28px, calc(14 * var(--ui-real-px, 1px)));
-                    --trial-line: max(calc(24 * var(--ui-real-px, 1px)), calc(1.5 * var(--trial-text)));
+                    --trial-line: max(calc(24 * var(--ui-real-px, 1px)), calc(1.6 * var(--trial-text)));
                     --trial-card: clamp(calc(46 * var(--ui-real-px, 1px)), 96px, calc(54 * var(--ui-real-px, 1px)));
                     --trial-target: calc(44 * var(--ui-real-px, 1px));
                     --trial-gap: calc(3 * var(--ui-real-px, 1px));
@@ -50,10 +50,6 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
                 .hud-frame.sideways .bottom-bar {
                     align-items: flex-end;
                     gap: var(--trial-gap);
-                }
-
-                app-dungeon-move-cards.slim .card {
-                    font-size: var(--trial-text);
                 }
 
                 /* Items and Bag beside each other, a finger wide each */
@@ -82,6 +78,17 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
                     gap: var(--trial-gap);
                 }
 
+                /* The opened items end left of Y, which the row runs under */
+                app-dungeon-quick-items.slim .strip {
+                    right: calc(52 * var(--ui-real-px, 1px));
+                }
+
+                /* The three buttons are part of the party's column, so HP and
+                   Belly keep right of them and wrap where that is too narrow */
+                .hud-frame.sideways .party-region {
+                    margin-right: calc(192 * var(--ui-real-px, 1px));
+                }
+
                 app-touch-controls .with-log :is(.log, .report, .start) {
                     top: calc(4px + env(safe-area-inset-top, 0px));
                     right: auto;
@@ -102,9 +109,12 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
                     left: calc(var(--trial-deck-start) + 100px);
                 }
 
+                /* Right of them, or under them where HP and Belly wrap and the
+                   line is that low (the * 1000 is a switch) */
                 .log-strip {
-                    left: calc(var(--trial-deck-start) + 192px);
-                    width: calc(100vw - var(--trial-deck-start) - 192px - var(--hud-side-log-end, 50vw) - 8px);
+                    --beside: clamp(0px, calc((44px - var(--hud-pill-block-end, 30px)) * 1000), 192px);
+                    left: calc(var(--trial-deck-start) + var(--beside));
+                    width: calc(100vw - var(--trial-deck-start) - var(--beside) - var(--hud-side-log-end, 50vw) - 8px);
                 }
             }
 
@@ -160,6 +170,11 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
             }
 
             html:not(#_)[data-sideways-trial='b'] {
+                /* Four names on one line need the smallest text there may be */
+                app-dungeon-move-cards.slim .card {
+                    font-size: var(--trial-text);
+                }
+
                 app-dungeon-quick-items.slim .sys {
                     position: relative;
                     height: var(--trial-line);
@@ -183,6 +198,11 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
             }
 
             html:not(#_)[data-sideways-trial='c'] {
+                /* A little left of the middle: Items and Bag stand beside them */
+                app-touch-controls .with-log :is(.log, .report, .start) {
+                    margin-inline: -20px 20px;
+                }
+
                 .hud-frame.sideways .bottom-bar {
                     justify-content: space-between;
                 }
@@ -194,7 +214,8 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
                     justify-content: flex-end;
                     gap: var(--trial-gap);
                     position: absolute;
-                    bottom: 0;
+                    bottom: calc(5 * var(--ui-real-px, 1px));
+                    height: auto;
                 }
 
                 app-dungeon-move-cards.slim .card {
@@ -209,7 +230,7 @@ const PARTY_END_VAR = '--sideways-trial-party-end';
             /* Right of START, which stays in the middle */
             html:not(#_)[data-sideways-trial='c'] app-dungeon-quick-items.slim {
                 position: fixed;
-                left: calc((50vw + 122px) / var(--ui-scale, 1));
+                left: calc((50vw + 18px + max(84px, 40px * var(--ui-magnification, 3))) / var(--ui-scale, 1));
                 bottom: calc((8px + env(safe-area-inset-bottom, 0px)) / var(--ui-scale, 1));
             }
         `,

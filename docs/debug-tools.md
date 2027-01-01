@@ -85,6 +85,13 @@ to a small **Dev tools** tab on the left edge (top right on a phone held
 upright) and hands the keys and the pad back to the game; the tab, or F3,
 opens it again. **Close** takes the tab away too.
 
+### The move cards on a phone on its side, on trial
+
+`?dev&sideways-moves=a`, `b` or `c` draws one of three layouts for the move
+cards on a floor of a phone on its side with the touch buttons up, behind the
+same gate (`SidewaysTrialService`). Without the query, or behind a shut gate,
+nothing changes.
+
 ### The map browser and its banner
 
 Dev tools → Maps → Map browser lists every non-dungeon map by kind: town,
