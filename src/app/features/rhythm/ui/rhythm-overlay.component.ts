@@ -11,9 +11,9 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import type {
     RhythmLobby,
@@ -1443,9 +1443,9 @@ function rowGone(status: RhythmRowStatus): boolean {
     ],
 })
 export class RhythmOverlayComponent {
+    protected readonly t = injectText();
     protected readonly rhythm = inject(RhythmService);
     protected readonly inputDevice = inject(InputDeviceService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
 
     /**
@@ -2291,10 +2291,6 @@ export class RhythmOverlayComponent {
         if (deltaMs === undefined || judgement === undefined) return '';
         if (judgement === 'perfect') return '';
         return deltaMs < 0 ? 'story.rhythm.ui.early' : 'story.rhythm.ui.late';
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params);
     }
 
     /**
