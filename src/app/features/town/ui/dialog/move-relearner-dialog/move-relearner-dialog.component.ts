@@ -12,6 +12,7 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
@@ -143,6 +144,8 @@ let nextDetailsId = 0;
  * dialog's walk, which skips the menu's `tabindex="-1"` rows, took every
  * Down from the first row straight to Back: no other row could be reached
  * by the arrow keys. Left/Right hand focus back to that walk (`onListKey`).
+ * B and Escape go back a page (`injectDialogPageBack`), and close the
+ * counter from the first.
  * A move the player cannot take (already known, or beyond the purse) is
  * `disabled` on the option rather than missing from it, and the reason rides
  * the row's own label — a price you cannot pay is information, and a row
@@ -212,8 +215,7 @@ let nextDetailsId = 0;
                         [gamepadEnabled]="false"
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
-                        (selected)="onSelected($event)"
-                        (back)="onMenuBack()">
+                        (selected)="onSelected($event)">
                         <!-- A move page's row is app-move-row (doc 85 §3);
                              the option's aria-label says it in words. Every
                              other page keeps its label. -->
@@ -479,6 +481,7 @@ export class MoveRelearnerDialogComponent {
     protected readonly onTmStock = computed(() => this.page() === 'tm' && this.step() === 'move');
 
     constructor() {
+        injectDialogPageBack(() => this.step() !== 'member', () => this.goBack());
         void this.reload();
         effect(() => {
             const move = this.page() === 'tm' ? this.shownMove() : null;
@@ -942,11 +945,6 @@ export class MoveRelearnerDialogComponent {
                 this.showStep('confirm');
                 return;
         }
-    }
-
-    /** The menu's Escape, unless that Escape was the wiki's, closing over this dialog. */
-    protected onMenuBack(): void {
-        if (!this.dialogs.escapeWasForAnother(this.dialogRef)) this.goBack();
     }
 
     /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */

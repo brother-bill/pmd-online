@@ -1661,6 +1661,10 @@ export class HubMenuComponent {
             .subscribe(event => {
                 if (event.type !== 'down') return;
                 if (this.dialogService.hasOpenDialogs() || this.taking) return;
+                // …nor the press that has just closed one. This menu's rows
+                // close it before they open theirs, but a party invite or
+                // another question can come up over it.
+                if (this.dialogService.handledPadPress(event)) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -1715,8 +1719,11 @@ export class HubMenuComponent {
             gamepad: { buttons: [LibGamepadButton.A] },
             repeat: false,
         });
+        // One press, one step back: held, it went on through every page, or
+        // from the dialog it had just closed into the menu under it.
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },
+            repeat: false,
         });
         // Sort's buttons are the player's binding, so a remap re-registers it
         effect(() => {
