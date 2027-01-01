@@ -26,6 +26,7 @@ import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-pag
 import { DIALOG_REGISTRATIONS, loadedDialog } from './dialog-key';
 import type { DialogKey, DialogRegistration, KeyedDialogArgs } from './dialog-key';
 import { InputBindingsService } from '../input/input-bindings.service';
+import { SaveQuestionLayer } from './save-question-layer';
 
 /**
  * A panel that owns the pad while it is showing — an anchored row menu lifted
@@ -104,6 +105,14 @@ export interface PmdDialogOptions {
      * under whatever the player was pressing.
      */
     prompt?: boolean;
+    /**
+     * A question about the player's save, raised by the game rather than by a
+     * press: it stays the top layer and keeps the focus, the keys and the pad
+     * until it is answered, whatever opens after it (`SaveQuestionLayer`).
+     * Every such question passes this; none handles its own layer. Opened
+     * with `disableClose`, since nothing under it can be reached meanwhile.
+     */
+    saveQuestion?: boolean;
 }
 
 /**
@@ -251,6 +260,7 @@ export class DialogService {
     private readonly documentRef = inject(DOCUMENT);
     private readonly bindings = inject(InputBindingsService);
     private readonly pageInput = inject(DialogPageInputService);
+    private readonly saveQuestions = inject(SaveQuestionLayer);
     /** False in the community build, where an online-only dialog opens as its notice. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly onlineStandIn = inject(ONLINE_UNAVAILABLE_DIALOG);
@@ -259,7 +269,7 @@ export class DialogService {
         (inject(DIALOG_REGISTRATIONS, { optional: true }) ?? []).map(registration => [registration.key, registration]),
     );
 
-    /** Open refs, oldest → newest; the last entry is the top dialog. */
+    /** Open refs, oldest → newest, save questions after the rest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
     /** Panels that have taken the pad off the dialog, oldest → newest. */
     private readonly inputClaims: DialogInputClaim[] = [];
@@ -483,15 +493,38 @@ export class DialogService {
         if (options?.prompt) {
             this.confirmGraces.set(ref as DialogRef<unknown>, new ConfirmGrace(Date.now(), this.padConfirmHeld));
         }
-        this.openRefs.push(ref as DialogRef<unknown>);
+        if (options?.saveQuestion) {
+            this.openRefs.push(ref as DialogRef<unknown>);
+            this.saveQuestions.hold(ref.overlayRef);
+        } else {
+            this.openRefs.splice(this.openRefs.length - this.saveQuestions.count, 0, ref as DialogRef<unknown>);
+            this.saveQuestions.slipUnder(ref.overlayRef);
+        }
         this.openCount.set(this.openRefs.length);
         ref.closed.subscribe(() => {
             const index = this.openRefs.indexOf(ref as DialogRef<unknown>);
             if (index >= 0) this.openRefs.splice(index, 1);
+            if (options?.saveQuestion) {
+                this.saveQuestions.release(ref.overlayRef);
+                this.focusAfterSaveQuestion();
+            }
             this.openCount.set(this.openRefs.length);
             this.lastClosedAt = Date.now();
         });
         return ref;
+    }
+
+    /**
+     * The last save question is answered: a surface that opened under it asked
+     * for the focus then and was refused, so it gets it now. With nothing
+     * under it the focus is the CDK's to restore, or the menu's to take.
+     */
+    private focusAfterSaveQuestion(): void {
+        if (this.saveQuestions.count > 0) return;
+        const wanted = this.saveQuestions.takeTurnedAway();
+        if (!wanted || !this.driving() || this.inPanes(this.documentRef.activeElement)) return;
+        const target = this.inPanes(wanted) && !this.isPane(wanted) ? wanted : (this.focusables()[0] ?? this.topPane());
+        target?.focus();
     }
 
     /**
@@ -542,8 +575,9 @@ export class DialogService {
             DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
             'data'
         >,
+        options?: Pick<PmdDialogOptions, 'saveQuestion'>,
     ): Promise<boolean> {
-        return this.ask(data, config).answer;
+        return this.ask(data, config, options).answer;
     }
 
     /**
@@ -560,6 +594,7 @@ export class DialogService {
             DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
             'data'
         >,
+        options?: Pick<PmdDialogOptions, 'saveQuestion'>,
     ): { readonly ref: DialogRef<boolean, ConfirmDialogComponent>; readonly answer: Promise<boolean> } {
         const ref = this.open<ConfirmDialogComponent, ConfirmData, boolean>(
             ConfirmDialogComponent,
@@ -571,7 +606,7 @@ export class DialogService {
                 ...config,
                 data,
             },
-            { prompt: true },
+            { ...options, prompt: true },
         );
         return { ref, answer: firstValueFrom(ref.closed).then(answer => answer === true) };
     }
@@ -741,12 +776,14 @@ export class DialogService {
      * prompt raised over it afterwards (the pond's make-room panel) is on top
      * of it on screen and must get the pad too —
      * before, the d-pad walked the surface underneath the prompt.
+     * Never over a save question, which a later claim does not cover.
      */
     private claimOnTop(): boolean {
         const claim = this.inputClaims[this.inputClaims.length - 1];
         if (!claim) return false;
         const top = this.openRefs[this.openRefs.length - 1];
         if (!top) return true;
+        if (this.saveQuestions.has(top.overlayRef)) return false;
         return (this.arrival.get(claim) ?? 0) > (this.arrival.get(top) ?? 0);
     }
 

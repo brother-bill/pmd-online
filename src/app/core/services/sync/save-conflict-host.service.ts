@@ -28,6 +28,9 @@ import type { ForeignSaveOffer, SaveConflict } from './sync.service';
  * this tab's or another's, made it moot) closes its dialog unanswered, and
  * whatever is open after that is shown next.
  *
+ * Either can come up before the main menu has loaded, so both are opened as
+ * a `saveQuestion`: nothing that opens later covers them or takes the focus.
+ *
  * `installHost()` is called once from `AppComponent`. Injecting this service
  * is also what constructs `SyncService` at boot, which is what starts the
  * reconciliation in the first place.
@@ -86,7 +89,7 @@ export class SaveConflictHostService {
                 role: 'alertdialog',
                 disableClose: true,
                 data: conflict,
-            }),
+            }, { saveQuestion: true }),
         );
         if (choice === 'server') {
             await this.sync.keepServerSave();
@@ -103,7 +106,7 @@ export class SaveConflictHostService {
                 role: 'alertdialog',
                 disableClose: true,
                 data: offer,
-            }),
+            }, { saveQuestion: true }),
         );
         if (choice === 'adopt') {
             await this.sync.adoptForeignSave();
