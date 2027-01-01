@@ -261,7 +261,7 @@ describe('PmdItemShelfComponent', () => {
     describe('the pad’s B', () => {
         /** The shelf in a real dialog beside another control, and a pad the test presses. */
         function open() {
-            const pad = new Subject<{ action: string; type: 'down' }>();
+            const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
             const back = vi.fn();
             const detail = signal<ItemShelfDetail | null>({ label: 'About Apple', title: 'Apple', sub: '', description: '' });
             @Component({
