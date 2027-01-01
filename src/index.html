@@ -229,10 +229,6 @@
             #pmd-boot-notice a {
                 pointer-events: auto;
             }
-            #pmd-boot-notice[hidden],
-            #pmd-boot-notice [hidden] {
-                display: none;
-            }
             #pmd-boot-notice p {
                 margin: 0 0 6px;
             }
@@ -252,6 +248,12 @@
             }
             #pmd-boot-notice a {
                 color: #f8d030;
+            }
+            /* Last, so it wins over .actions' display, which has the same
+               specificity: before it, Reload showed at 8 seconds, not 30. */
+            #pmd-boot-notice[hidden],
+            #pmd-boot-notice [hidden] {
+                display: none;
             }
         </style>
         <!--
