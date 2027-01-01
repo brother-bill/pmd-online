@@ -18,6 +18,7 @@ import { SyncService } from './sync.service';
 import { VERIFIED_BASE_KEY, readVerifiedBase, writeVerifiedBase } from './verified-base';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 
 /**
  * The lineage stamp and the signed export, as the sync sees them (parent
@@ -123,7 +124,7 @@ describe('SyncService lineage stamp and signed export', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: () => Promise.resolve(fresh),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);

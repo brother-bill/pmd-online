@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, afterRenderEffect, computed, effect, inject, input, untracked, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ElementRef, computed, effect, inject, input, untracked, viewChildren } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { ColosseumHudStore, type ItemTargetView } from '../services/colosseum-hud.store';
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -327,14 +328,14 @@ export class ColosseumItemPanelComponent {
             });
         });
         // ...and the cursor goes to its first choice.
-        let focusedKey = '';
-        afterRenderEffect(() => {
-            const key = this.promptKey();
-            const choices = this.choices();
-            if (!key || key === focusedKey || choices.length === 0) return;
-            focusedKey = key;
-            choices[0]?.nativeElement.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => {
+                const key = this.promptKey();
+                if (!key) return null;
+                return this.choices().length > 0 ? [key] : undefined;
+            },
+            () => this.choices()[0]?.nativeElement.focus({ preventScroll: true }),
+        );
     }
 
     private promptKey(): string {

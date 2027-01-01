@@ -17,6 +17,15 @@
  */
 export type ReceiptBook = Readonly<Record<string, boolean>> | undefined;
 
+/**
+ * The receipt of an owed grant's delivery. It names the row's present debt
+ * (`qty`), so once the row says less is owed, a receipt a dead tab left behind
+ * speaks for nothing.
+ */
+export function grantReceipt({ id, createdAt, qty }: { id: string; createdAt: string; qty: number }): string {
+    return `grant:${id}:${createdAt}:${qty}`;
+}
+
 /** The count of a part receipt's key, or null when the key is not one of this delivery's. */
 function partOf(key: string, receipt: string): number | null {
     if (!key.startsWith(`${receipt}#`)) return null;

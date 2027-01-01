@@ -341,7 +341,8 @@ let nextPickerId = 0;
                             class="move"
                             lang="en"
                             [attr.data-move]="move"
-                            [appMovePreview]="move">
+                            [appMovePreview]="move"
+                            [movePreviewUser]="card.fighter">
                             {{ move }}
                         </button>
                     </li>

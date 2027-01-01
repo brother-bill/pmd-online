@@ -20,11 +20,13 @@ import { lateNumberOf, numberAskDayOf } from '../../../shared/lib/registry/late-
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
+    type PmdPendingGrant,
     type PmdPitPartyMember,
     type PmdRunPartyMember,
     type PmdRunState,
     type PmdRunStoryGuest,
 } from '../database/database.service';
+import { lootRoundOf, runLootKey } from './run-loot-round';
 
 /**
  * Suspended runs across a cloud restore (Discord report 2026-12-09, user 696:
@@ -170,6 +172,38 @@ export function withBagHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | '
     return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !done.has(flag))), [parkedRunItemsFlag(row)]: true };
 }
 
+/**
+ * The flags of an uploaded copy whose row still holds what had no room
+ * (`runsWithoutWhatIsHome`): its bag is on its way again, not all home.
+ */
+export function withBagOwed(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
+    const { [parkedRunItemsFlag(row)]: _home, ...open } = flags;
+    return bagWayHome(open, row) ? open : { ...open, [bagHomewardFlag(row, { to: 'bag', round: null })]: true };
+}
+
+/** What the grant ledger owes one item of a returning bag under, when it has no room. */
+export function bagOwedId(row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'> & Partial<Pick<PmdRunState, 'runSeed'>>, round: number | null, item: string): string {
+    return `loot:${round === null ? suspendedRunKey(row) : runLootKey(row.dungeonId, row.runSeed ?? 0, round)}:${item}`;
+}
+
+/**
+ * Is a ledger row from the return of this run's bag, now that a restore has
+ * brought the run back? `flags` are the restored save's.
+ *
+ * - Its bag is on its way there too: what that return owes. Nothing when the
+ *   save says all of it is home, since the run then brings nothing, and what
+ *   is owed here stays owed.
+ * - It is a run there still: whatever its end here owed since it was parked.
+ */
+export function returnOf(row: PmdRunState, flags: Flags): (grant: Pick<PmdPendingGrant, 'id' | 'createdAt'>) => boolean {
+    if (flags[parkedRunItemsFlag(row)]) return () => false;
+    const way = bagWayHome(flags, row);
+    const owed = bagOwedId(row, way?.round ?? null, '');
+    if (way) return ({ id }) => id.startsWith(owed);
+    return ({ id, createdAt }) => id.startsWith(owed)
+        || (id.startsWith(`loot:${row.dungeonId}:`) && lootRoundOf(id, row.runSeed) !== null && createdAt >= row.updatedAt);
+}
+
 /** The flags once a played run's row is deleted: every run ends, so nothing of its return may pile up. */
 export function withoutBagReturn(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
     const mine = new Set([parkedRunItemsFlag(row), parkedRunMoneyFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
@@ -313,6 +347,10 @@ export function blobSuspendedRunKeys(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): 
  * - A device row the server WAS told about is the cloud copy's word: its
  *   run of that activity replaces it, and none ends it (it ended on another
  *   device, whose save the restore brings).
+ * - So is one the cloud copy holds itself, by `suspendedRunKey`, though the
+ *   device never heard that upload was stored. What is home of a bag on its
+ *   way is left out of the cloud's row (`homeward-upload.ts`), and the
+ *   device's would bring it home a second time.
  * - Every cloud run of an activity the device keeps no run of is written.
  */
 export function mergeSuspendedRuns(
@@ -321,7 +359,7 @@ export function mergeSuspendedRuns(
     accepted: ReadonlySet<string>,
 ): { readonly keep: PmdRunState[]; readonly adopt: PmdRunState[] } {
     if (server === null) return { keep: suspendedRunsToKeep(local), adopt: [] };
-    const keep = suspendedRunsToKeep(local, accepted);
+    const keep = suspendedRunsToKeep(local, new Set([...accepted, ...server.map(suspendedRunKey)]));
     const kept = new Set(keep.map(row => row.dungeonId));
     return { keep, adopt: server.filter(row => !kept.has(row.dungeonId)) };
 }
@@ -331,25 +369,29 @@ export function mergeSuspendedRuns(
  * question is raised (owner direction 2026-12-09), so that neither answer
  * can lose them and the expedition board offers the rejoin meanwhile:
  *
- * - a run of an activity the device holds no row of, unless the server was
- *   told about it (`accepted`): then this device ended it since, and writing
- *   it back would hand its bag out twice under "Keep this device's save";
+ * - a run of an activity the device holds no row of;
  * - a run replacing the device's own of the same activity, when the server
  *   was told about the device's (it is the cloud copy's word on that run,
  *   played on since on another device).
  *
- * Never over a row that is not a plain parked run (a rescue, the tutorial's).
+ * Never one this device has had itself (`seen`, `runs-seen.ts`), as it was
+ * parked: it has ended or been played on here since, and writing it back would
+ * hand its bag out twice under "Keep this device's save". Whether the device
+ * heard that the upload was stored makes no difference. And never over a row
+ * that is not a plain parked run (a rescue, the tutorial's).
  */
 export function cloudRunsToAdopt(
     local: readonly PmdRunState[],
     server: readonly PmdRunState[] | null,
     accepted: ReadonlySet<string>,
+    seen: ReadonlySet<string> = accepted,
 ): PmdRunState[] {
     if (server === null) return [];
     const byActivity = new Map(local.map(row => [row.dungeonId, row]));
     return server.filter(run => {
+        if (accepted.has(suspendedRunKey(run)) || seen.has(suspendedRunKey(run))) return false;
         const own = byActivity.get(run.dungeonId);
-        if (!own) return !accepted.has(suspendedRunKey(run));
+        if (!own) return true;
         return isKeepableSuspendedRun(own) && accepted.has(suspendedRunKey(own)) && suspendedRunKey(own) !== suspendedRunKey(run);
     });
 }

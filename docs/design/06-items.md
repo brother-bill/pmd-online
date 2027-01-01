@@ -768,8 +768,9 @@ plain damage today:
     #7114 and on sale since 2026-12-21, below). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; cleared by
     #7114 on 2026-12-19 and on sale since 2026-12-21, below). Supercell Slam (no crash damage on a miss, #6485;
-    cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
-    fails; no category owns it).
+    cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hit a
+    target that holds no item, where the mainline fails; cleared 2027-01-01,
+    its disc not on sale yet, below).
 
 The rule needs no second owner decision for these: a held move joins the
 list once its doc-83 row reads `same`.
@@ -992,15 +993,16 @@ Open item below.
   status lands on a target whose stats rose this turn (2026-12-19, doc 83
   §3.11), and they are sold since 2026-12-21: their Scarlet and Violet rows,
   the pmd-shared regeneration and the pointer bump landed together, and the
-  names came out of `AWAITING_CONTRACTS`. `AWAITING_CONTRACTS` is empty.
+  names came out of `AWAITING_CONTRACTS`.
 - #6485 done: Supercell Slam's check reads `same` since crash damage on a
   miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
   and Violet row, `pnpm run generate:market-items` into pmd-shared and the
   pointer bump landed together, and the name came out of
   `AWAITING_CONTRACTS`.
-- none (no category ticket owns it; a ticket is filed when a kit or disc
-  first needs the move) Poltergeist is held: it should fail against a
-  target with an empty hand, and plays as plain damage.
+- none (new on 2027-01-01, no ticket yet: Poltergeist reads `same` since it
+  fails on a target with empty hands, doc 83 §3.18, so the rule admits its
+  disc. It waits in `AWAITING_CONTRACTS`: its Scarlet and Violet row, `pnpm run
+  generate:market-items` into pmd-shared and the pointer bump land together.)
 - #6499 done: the rule keeps Agility, Air Slash and Bug Buzz on sale, as
   Scarlet and Violet TMs.
 - #6508 done: the band stays as it is, and every new disc is in its unique

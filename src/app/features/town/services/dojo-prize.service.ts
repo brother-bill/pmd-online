@@ -70,6 +70,7 @@ export class DojoPrizeService {
         const prize = getDojoPrize(prizeId);
         if (!prize) return { ok: false, reason: 'unknown', record: await this.ledger(), short: 0 };
 
+        await this.save.forgetPrizeNotHad(dojoPrizeGrantId(prize.id));
         const now = this.clock.now();
         const claim = await this.save.mutateTownRecords<Claim>(current => {
             const stored = storedDojo(current);
@@ -114,6 +115,7 @@ export class DojoPrizeService {
             id: dojoPrizeGrantId(prize.id),
             itemId: prize.furnitureId,
             source: 'dojo',
+            everyVisit: true,
         });
         if (placed === 'bag' || placed === 'storage') {
             if (!isConvertedFurniture(prize.furnitureId)) return placed;

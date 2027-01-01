@@ -1,5 +1,6 @@
 import type { ConsoleMessage, Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { answerSaveQuestion } from '../helpers/save-question';
 
 /**
  * The browser deletes the save while the game is opening it (PMD-ONLINE-14
@@ -298,7 +299,7 @@ async function expectClosedSave(page: Page, sent: () => string[]): Promise<strin
  * out a 60s wait with the dialog and the report already right.
  */
 async function expectReloadToFreshSave(page: Page, dialog: Locator, sent: () => string[]): Promise<void> {
-    await Promise.all([page.waitForEvent('load'), dialog.getByRole('button', { name: 'Reload' }).click()]);
+    await Promise.all([page.waitForEvent('load'), answerSaveQuestion(dialog.getByRole('button', { name: 'Reload' }))]);
     await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 0 });
     const fresh = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;

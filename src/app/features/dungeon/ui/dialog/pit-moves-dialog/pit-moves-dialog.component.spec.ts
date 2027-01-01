@@ -12,12 +12,14 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { PIT_ENTRY_LEVEL } from '../../../../../shared/config/pit-config';
 import { MAX_MOVES } from '../../../../../shared/types/pokemon';
 import { EN_PACK, enInstant } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { PitGateWaitService } from '../../../../multiplayer/services/pit-gate-wait.service';
 import { relearnableMoves } from '../../../lib/progression';
 import { readPitMovePick, writePitMovePick } from '../../../lib/progression/pit-move-picks';
 import { pitCopyOf } from '../../../lib/progression/run-copy';
 import { getDefaultMoveset } from '../../../lib/turn-system/entity-stats-factory';
+import type { PitMoveSheet } from './pit-move-sheet';
 import { PitMovesDialogComponent } from './pit-moves-dialog.component';
 
 /**
@@ -118,10 +120,12 @@ describe('PitMovesDialogComponent', () => {
 
     const tick = () => TestBed.inject(ApplicationRef).tick();
 
-    async function open(): Promise<void> {
+    async function open(sheet?: PitMoveSheet): Promise<void> {
         const ref = TestBed.inject(DialogService).open(PitMovesDialogComponent);
         tick();
-        await (ref.componentInstance as unknown as { ready: Promise<void> }).ready;
+        const dialog = ref.componentInstance as unknown as { ready: Promise<void>; sheets: { set(sheets: Map<string, PitMoveSheet>): void } };
+        await dialog.ready;
+        if (sheet) dialog.sheets.set(new Map(party.map(({ id }) => [id, sheet])));
         tick();
         await Promise.resolve();
         tick();
@@ -325,5 +329,14 @@ describe('PitMovesDialogComponent', () => {
         press(saveButton()!);
         expect(status()).toBe(t('not_kept'));
         expect(text('[data-pit-moves-count]')).toContain(t('is_usual'));
+    });
+
+    // No such move is known by the Pit's entry level today, so the sheet is handed one.
+    it.each(FORME_MOVES)('$move of $forme is $type in the row, its name and the details', async c => {
+        party = [member({ id: 'pika', species: c.species, heldItem: c.itemId })];
+        await open({ learnable: [c.move, 'Growl'], usual: [c.move, 'Growl'], pick: null });
+        expect(row(c.move).querySelector('app-type-icon')!.getAttribute('data-type')).toBe(c.type);
+        expect(row(c.move).getAttribute('aria-label')!.split(', ')[1]).toBe(c.type);
+        expect(text('app-move-details app-type-chip')).toBe(c.type);
     });
 });

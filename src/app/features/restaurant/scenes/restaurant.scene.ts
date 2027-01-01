@@ -2375,7 +2375,10 @@ export class RestaurantScene extends DistrictScene {
         // Read (and so consume) Escape every frame, captured or not: a
         // JustDown left over from the Escape that closed a dialog would
         // otherwise open the pause the frame after.
-        const escPressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
+        // Nor is a repeat a press: that Escape never reached Phaser, so held
+        // on, its first repeat is the first this `Key` hears of it.
+        const escPressed = !!this.pauseKey && Phaser.Input.Keyboard.JustDown(this.pauseKey) &&
+            !this.pauseKey.originalEvent.repeat;
         // The HUD's coffee-cup button (taken every frame, like Escape, so a stale press never fires later).
         const menuPressed = this.hud.takeMenuRequest();
         const now = performance.now();

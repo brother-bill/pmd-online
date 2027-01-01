@@ -101,9 +101,9 @@ describe.each(MASKS.map(row => [row.itemName, row] as const))('%s (doc 109 §11)
         const weak = { Water: 'Charmander', Fire: 'Bulbasaur', Rock: 'Pidgey' }[type as 'Water' | 'Fire' | 'Rock'];
         expect(result(masked(), weak).typeEffectiveness).toBeGreaterThan(1);
         expect(result(body('Ogerpon'), weak).typeEffectiveness).toBeLessThan(1);
-        expect(liveDetails('Ivy Cudgel', masked(), []).type).toBe(type);
-        expect(liveDetails('Ivy Cudgel', body('Ogerpon'), []).type).toBe('Grass');
-        expect(liveDetails('Wood Hammer', masked(), []).type).toBe('Grass');
+        expect(liveDetails('Ivy Cudgel', masked(), { weather: null, conditions: [] }).type).toBe(type);
+        expect(liveDetails('Ivy Cudgel', body('Ogerpon'), { weather: null, conditions: [] }).type).toBe('Grass');
+        expect(liveDetails('Wood Hammer', masked(), { weather: null, conditions: [] }).type).toBe('Grass');
         // An Ogerpon another game stored in the mask is always in it.
         expect(strikeMoveType(body(row.forme), cudgel, context).effectType).toBe(type);
     });

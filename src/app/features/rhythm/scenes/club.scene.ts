@@ -693,17 +693,7 @@ export class ClubScene extends BaseScene {
 
         this.music.play(CLUB_BGM, { loop: true, fadeInMs: 600 });
 
-        // Keyboard. The overlay owns the arrows while a run is up, and the
-        // walker owns them the rest of the time; these only ever fire on the
-        // club floor (see `canInteract`). E and SPACE are the districts'
-        // interact keys, spelled the same way here — and the left/right
-        // selector they replaced is GONE, because A/D are now the walker's.
-        this.input.keyboard?.on('keydown-E', () => void this.activate());
-        this.input.keyboard?.on('keydown-SPACE', () => void this.activate());
-        // Enter too, but only at a walk-up: away from one it opens chat, as
-        // everywhere else (player report 2026-12-06). `updatePrompts` holds
-        // the claim the chat widget reads, so the two never both act.
-        this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
+        this.installInteractKeys();
         // No Escape here: it opens the town menu in this room as in every
         // other (owner 2026-12-01, one menu key for the game). The doorway
         // is the way out.
@@ -2318,6 +2308,25 @@ export class ClubScene extends BaseScene {
     private setNearestTarget(target: ClubTarget | null): void {
         this.nearestTarget = target;
         this.enterClaim.set(this, target !== null);
+    }
+
+    private installInteractKeys(): void {
+        // A held key is one press: its repeats would use a walk-up it is
+        // carried to, or ask again what the same Enter just answered.
+        const onKey = (event: KeyboardEvent) => {
+            if (!event.repeat) void this.activate();
+        };
+        // Keyboard. The overlay owns the arrows while a run is up, and the
+        // walker owns them the rest of the time; these only ever fire on the
+        // club floor (see `canInteract`). E and SPACE are the districts'
+        // interact keys, spelled the same way here — and the left/right
+        // selector they replaced is GONE, because A/D are now the walker's.
+        this.input.keyboard?.on('keydown-E', onKey);
+        this.input.keyboard?.on('keydown-SPACE', onKey);
+        // Enter too, but only at a walk-up: away from one it opens chat, as
+        // everywhere else (player report 2026-12-06). `updatePrompts` holds
+        // the claim the chat widget reads, so the two never both act.
+        this.input.keyboard?.on('keydown-ENTER', onKey);
     }
 
     private async activate(): Promise<void> {

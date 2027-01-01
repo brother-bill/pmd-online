@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
 import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
@@ -96,6 +97,22 @@ describe('PitTutorDialogComponent', () => {
         expect(close).not.toHaveBeenCalled();
         await pick('Growl');
         expect(close).toHaveBeenCalledExactlyOnceWith({ memberId: 'player', move: 'Ember', forget: 'Growl' });
+    });
+
+    it.each(FORME_MOVES)('$move on sale to, and known by, $forme is $type in the row, its name and the details', async c => {
+        const moves = [c.move, 'Growl', 'Scratch', 'Tackle'];
+        const stock = [{ move: c.move, known: true, tooStrong: true }, { move: 'Ember', known: false, tooStrong: false }];
+        await open({ members: [{ id: 'player', name: 'Cinder', level: 20, moves, stock, user: { species: c.species, formeSpecies: c.forme } }] });
+        const shown = () => [
+            row(c.move).querySelector('app-type-icon')!.getAttribute('data-type'),
+            row(c.move).getAttribute('aria-label')!.split(', ')[1],
+            el().querySelector('app-move-details app-type-chip')!.textContent!.trim(),
+        ];
+        await pick('Cinder');
+        expect(shown()).toEqual([c.type, c.type, c.type]);
+        await pick('Ember');
+        await pick(TEACH);
+        expect(shown()).toEqual([c.type, c.type, c.type]);
     });
 
     it('asks nothing to be forgotten where a slot is free', async () => {

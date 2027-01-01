@@ -1668,6 +1668,8 @@ export class DebugMenuComponent {
     onToggle(event: Event): void {
         if (!this.tools.canUseDevTools()) return;
         event.preventDefault(); // browser default F3 = find
+        // A held F3 is one press
+        if (event instanceof KeyboardEvent && event.repeat) return;
         this.tools.toggleHub();
     }
 

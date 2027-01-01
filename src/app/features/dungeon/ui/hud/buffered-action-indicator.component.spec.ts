@@ -6,6 +6,10 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { BufferedActionIndicatorComponent, bufferedActionPicture } from './buffered-action-indicator.component';
 import type { EntityAction } from '../../lib/turn-system/entity-types';
 import { enText } from '../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
+import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 
 /**
  * The buffered action on screen (owner, 2026-10-06): what is queued, that it
@@ -173,7 +177,7 @@ describe('BufferedActionIndicatorComponent', () => {
         });
 
         it('is drawn round the move’s type or the item’s own picture, and a glyph for the rest', () => {
-            expect(picks.map(bufferedActionPicture)).toEqual([
+            expect(picks.map(action => bufferedActionPicture(action))).toEqual([
                 { kind: 'move', type: 'Electric' },
                 { kind: 'glyph', name: 'combat' },
                 { kind: 'item', itemId: 'oran_berry' },
@@ -182,6 +186,42 @@ describe('BufferedActionIndicatorComponent', () => {
                 { kind: 'glyph', name: 'menu' },
                 { kind: 'glyph', name: 'menu' },
             ]);
+        });
+
+        it.each(FORME_MOVES)('$move queued by $forme is drawn $type, live, and $plain once the item is off', c => {
+            const view = render('ring');
+            const store = TestBed.inject(DungeonTurnStore);
+            const stand = (formeSpecies?: string) => {
+                store.syncEntities([{
+                    id: 'player', speciesName: c.species, ...(formeSpecies ? { formeSpecies } : {}), pokemonId: '0000',
+                    position: { x: 1, y: 1 }, direction: 'down', stats: createEntityStats(c.species, 5),
+                    moves: [c.move], moveSlots: [], isPlayer: true, isAlly: false,
+                } satisfies DungeonEntitySnapshot]);
+                view.update();
+            };
+            const drawn = () => view.host.querySelector('app-type-icon.picture')!.getAttribute('data-type');
+            stand(c.forme);
+            view.actions.park({ type: 'attack', moveName: c.move });
+            view.update();
+            expect(drawn()).toBe(c.type);
+            stand();
+            expect(drawn()).toBe(c.plain);
+        });
+
+        it('a queued Weather Ball is drawn as the sky’s type, and follows the sky while it waits', () => {
+            const view = render('ring');
+            const store = TestBed.inject(DungeonTurnStore);
+            store.syncEntities([{
+                id: 'player', speciesName: 'Castform', pokemonId: '0000', position: { x: 1, y: 1 }, direction: 'down',
+                stats: createEntityStats('Castform', 5), moves: ['Weather Ball'], moveSlots: [], isPlayer: true, isAlly: false,
+            } satisfies DungeonEntitySnapshot]);
+            view.actions.park({ type: 'attack', moveName: 'Weather Ball' });
+            view.update();
+            const drawn = () => view.host.querySelector('app-type-icon.picture')!.getAttribute('data-type');
+            expect(drawn()).toBe('Normal');
+            store.setWeather('rain', 5);
+            view.update();
+            expect(drawn()).toBe('Water');
         });
 
         it('draws the bag when the item’s picture does not load', () => {

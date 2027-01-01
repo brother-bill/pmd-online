@@ -16,8 +16,8 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 - **760** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **566** are in an enemy, boss or dojo kit; **110** reach a starter or partner by level 20.
-- **217** carry a risk flag: 80 can chain-disable, 120 can one-shot, 32 reach past walls.
-- **620** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **0** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket owns, and **0** are candidates not yet checked against Bulbapedia.
+- **219** carry a risk flag: 80 can chain-disable, 122 can one-shot, 32 reach past walls.
+- **621** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **0** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -685,7 +685,7 @@ None today.
 | Springtide Storm |  | stat-stages | side stages rule | L2 | boss: Enamorus |   |   | same |
 | Steam Eruption |  | status-chance |   | L1 |   |   |   |   |
 | Steel Beam |  | recoil-drain, self-ko | HP cost rule | TM |   |   | KO 60% HP | same |
-| Steel Roller |  |   |   | L1 |   |   |   |   |
+| Steel Roller |  |   |   | L1 |   |   | KO 56% HP | same |
 | Steel Wing | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L6 E33 TM | Fletchinder, Fletchling, Talonflame |   |   | same |
 | Stockpile | ✓ |   | accuracy eos, range eos | L33 E41 | Arbok, Carnivine, Cradily +6 | Munchlax |   | same |
 | Stomp | ✓ | flinch | range eos, cringe chance eos | L57 E27 | Cufant, Dracozolt, Exploud +16 |   | chain cringe | same |
@@ -717,7 +717,7 @@ None today.
 | Sweet Scent | ✓ | stat-stages, range | stages eos, range eos | L68 E18 | Bayleef, Bellsprout, Bounsweet +11 |   | wall room | same |
 | Swift | ✓ |   | accuracy eos, range eos | L53 E14 TM | Azelf, Buizel, Cinccino +14; boss: Ho-Oh, Jirachi +3 | Eevee |   | same |
 | Swords Dance | ✓ | stat-stages | accuracy eos, stages eos, range eos | L82 E23 TM | Absol, Axew, Bibarel +40 |   |   | same |
-| Synchronoise |  |   | range eos | L2 E19 | Chatot, Kecleon; boss: Magearna |   |   | same |
+| Synchronoise |  |   | range eos | L2 E19 | Chatot, Kecleon; boss: Magearna |   | KO 53% HP | same |
 | Synthesis | ✓ |   | accuracy eos, range eos | L61 E38 | Bulbasaur, Dartrix, Exeggcute +16 | Chikorita |   | same |
 | Syrup Bomb |  | stat-stages | side stages rule | L2 | Dipplin |   |   | same |
 | Tachyon Cutter |  | multi-hit |   | L1 |   |   |   |   |

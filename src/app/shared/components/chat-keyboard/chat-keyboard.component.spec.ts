@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import type { LibAnalogState } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
+import { holdPadButton } from '../../../../testing/hold-pad-button';
 import { driveInputDevice } from '../../../../testing/input-device-drive';
 import { setVirtualPadEnabled, setVirtualStick } from '../../lib/input/virtual-pad';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
@@ -103,5 +104,37 @@ describe('ChatKeyboardComponent on-screen stick', () => {
         push(1, 0);
         expect(steps).toEqual(['ArrowRight']);
         fixture.destroy();
+    });
+});
+
+describe('ChatKeyboardComponent under a held A', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+        TestBed.resetTestingModule();
+    });
+
+    it('flips Shift once, and goes on typing a letter', () => {
+        TestBed.configureTestingModule({
+            imports: [ChatKeyboardComponent],
+            providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+        });
+        const fixture = TestBed.createComponent(ChatKeyboardComponent);
+        document.body.append(fixture.nativeElement);
+        fixture.detectChanges();
+        TestBed.tick();
+        const host = fixture.nativeElement as HTMLElement;
+        const pad = TestBed.inject(LibGamepadService);
+        const shift = host.querySelector<HTMLButtonElement>('[data-edit-key="shift"]')!;
+        const states = new Set<string | null>();
+        shift.focus();
+        holdPadButton(pad, LibGamepadButton.A, () => {
+            fixture.detectChanges();
+            states.add(shift.getAttribute('aria-pressed'));
+        });
+        expect([...states]).toEqual(['true']);
+
+        host.querySelector<HTMLButtonElement>('button')!.focus();
+        holdPadButton(pad, LibGamepadButton.A);
+        expect(fixture.componentInstance.text()).toMatch(/^A{3,}$/);
     });
 });

@@ -42,7 +42,8 @@ import {
 import { waitOrSkip } from '../../../core/boot/retry-with-backoff';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../core/scenes/base/scene-load-visit';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { keeperSceneAnimations, warmPortraitsBounded } from './cutscene-assets';
+import { keeperSceneAnimations } from './cutscene-assets';
+import { warmPortraitsBounded } from '../../../shared/lib/portraits/warm-portraits';
 import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './floor-staging';
 import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
@@ -601,6 +602,7 @@ import {
     megaOffer,
     PRIMAL_FORME,
     primalSpeciesOf,
+    bodyMoveUser,
     inFusionMoves,
     plainMoves,
     withoutFusion,
@@ -983,6 +985,8 @@ export class DungeonScene extends BaseScene {
     }
     /** Which of this save's runs on its seed this one is (`settleLootRound`). */
     private runLootRound = 1;
+    /** What to ask for that round with again, when the entry could not read it (`settleLootRound`). */
+    private lootRoundUnread: Parameters<SaveService['runLootRound']>[0] | null = null;
 
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
@@ -7810,6 +7814,7 @@ export class DungeonScene extends BaseScene {
         // that lands after this floor was built still counts. The same
         // actions are buttons in the hub (`devAction`), switch or no switch.
         // (The dev server's build opens the gate with no flag, so it binds too.)
+        // A held key is one press: N would skip a floor on every repeat.
         const devHotkeys = devFlag() || this.debugTools.canUseDevTools();
         const debugPress = (id: 'generatorKey' | 'floorSkipKeys'): boolean =>
             this.debugTools.isOn(id) && !this.dialogService.hasOpenDialogs();
@@ -7818,11 +7823,11 @@ export class DungeonScene extends BaseScene {
         // ground-menu component owns that binding); with "Generator on ESC"
         // on, the dungeon-generator dialog instead.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-ESC', () => {
+            this.input.keyboard?.on('keydown-ESC', (event?: KeyboardEvent) => {
                 // Never stack on an already-open dialog (ESC both closes CDK
                 // dialogs and reaches Phaser — without the guard one press
                 // closed the old dialog AND opened a fresh generator)
-                if (!debugPress('generatorKey')) return;
+                if (event?.repeat || !debugPress('generatorKey')) return;
                 this.openDungeonGenerator();
             });
         }
@@ -7832,8 +7837,8 @@ export class DungeonScene extends BaseScene {
         // press did both). It opens a tool and changes nothing on the floor,
         // so it needs the gate and no switch, like F3.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-V', () => {
-                if (!this.debugTools.canUseDevTools() || this.dialogService.hasOpenDialogs()) return;
+            this.input.keyboard?.on('keydown-V', (event?: KeyboardEvent) => {
+                if (event?.repeat || !this.debugTools.canUseDevTools() || this.dialogService.hasOpenDialogs()) return;
                 this.devAction('spriteViewer');
             });
         }
@@ -7841,12 +7846,12 @@ export class DungeonScene extends BaseScene {
         // Debug floor-skip hotkeys (testing boss cutscenes without the
         // grind): N = next floor, G = jump straight to the boss floor.
         if (devHotkeys) {
-            this.input.keyboard?.on('keydown-N', () => {
-                if (!debugPress('floorSkipKeys')) return;
+            this.input.keyboard?.on('keydown-N', (event?: KeyboardEvent) => {
+                if (event?.repeat || !debugPress('floorSkipKeys')) return;
                 this.devAction('nextFloor');
             });
-            this.input.keyboard?.on('keydown-G', () => {
-                if (!debugPress('floorSkipKeys')) return;
+            this.input.keyboard?.on('keydown-G', (event?: KeyboardEvent) => {
+                if (event?.repeat || !debugPress('floorSkipKeys')) return;
                 this.devAction('bossFloor');
             });
         }
@@ -8921,6 +8926,13 @@ export class DungeonScene extends BaseScene {
             // doc 30 §1.4), whatever the way out: a clear, an escape or a
             // collapse. The held items are freed with the save below.
             inventory = unstickReturnedRows(inventory);
+            // Which run of its seed it is, when the entry could not tell. One
+            // that still cannot be read settles nothing: the run is as it was
+            // last saved, and a reload resumes it.
+            if (this.lootRoundUnread) {
+                this.runLootRound = await this.saveService.runLootRound(this.lootRoundUnread);
+                this.lootRoundUnread = null;
+            }
             // Only THIS activity's parked run — others stay on the board.
             // Must match the id quicksaveRun parked under, or the run state
             // outlives the run and blocks the next entry. With an id, the
@@ -16143,18 +16155,23 @@ export class DungeonScene extends BaseScene {
      * Which of this save's runs on its seed this is, before the run can owe
      * anything (`run-loot-round.ts`): what it owes at the end is then never
      * taken for an earlier run's. Before the entry save, whose row says when a
-     * resumed run was last saved. A read or write that fails is reported, and
-     * the run is taken for its seed's first.
+     * resumed run was last saved. A read or write that fails is reported and
+     * made again when the run settles (`returnToHub`): taken for its seed's
+     * first, its loot was refused as an earlier run's, already paid, and lost.
      */
     private async settleLootRound(resumed: boolean): Promise<void> {
         this.runLootRound = 1;
+        this.lootRoundUnread = null;
         const def = this.run.dungeon();
         if (!def || !this.run.isActive() || this.run.isTutorial?.()) return;
         const activityId = savedRunIdFor(this.run, def);
+        // A parked row that cannot be read was last saved before now, and the entry save is about to date it anew
+        const asked = { activityId, runSeed: this.run.runSeed(), savedAt: resumed ? new Date().toISOString() : null };
         try {
-            const savedAt = resumed ? ((await this.db.getRunState(activityId))?.updatedAt ?? '') : null;
-            this.runLootRound = await this.saveService.runLootRound({ activityId, runSeed: this.run.runSeed(), savedAt });
+            if (resumed) asked.savedAt = (await this.db.getRunState(activityId))?.updatedAt ?? '';
+            this.runLootRound = await this.saveService.runLootRound(asked);
         } catch (error) {
+            this.lootRoundUnread = asked;
             this.crashReports.reportRejection('dungeon/loot-round')(error);
         }
     }
@@ -18883,6 +18900,7 @@ export class DungeonScene extends BaseScene {
                 speciesName: entityName(entity),
                 newMove,
                 currentMoves: [...currentMoves],
+                user: bodyMoveUser(entity),
                 ...(home ? { home } : {}),
             },
             // The role lives on the CDK container, not the frame

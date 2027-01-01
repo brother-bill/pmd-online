@@ -55,6 +55,7 @@ import { waresStockFixture } from '../../../../../../testing/wares-stock.fixture
 import { PendingGrantStore } from '../../../../../core/services/grant/pending-grant.store';
 import { WardrobeOwnershipService } from '../../../../../core/services/wardrobe/wardrobe-ownership.service';
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
+import { withSaleToShop } from '../../../../../shared/lib/records/shop-buyback';
 import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { WATERING_CAN_ID, describeItem, getItemDef } from '../../../../../shared/config/item-registry';
@@ -934,6 +935,23 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         expect(save.town.shopRefreshes!.counts.items).toBe(2);
     });
 
+    it('does not call the Buy back tab empty while it cannot be read, then shows what was sold', async () => {
+        const sold = OVERLAP.morning[0].itemKey;
+        save.town = { ...save.town, shopRefreshes: { dateUtc: '', counts: {}, buyback: withSaleToShop(undefined, OVERLAP.day, 'items', sold, 10) } };
+        const readable = unreadable(save);
+        const el = await open();
+        [...el.querySelectorAll<HTMLButtonElement>('.tab')].find(tab => tab.textContent!.trim() === 'story.shop.tab.buyback')!.click();
+        fixture.detectChanges();
+        expect(cellButtons(el)).toEqual([]);
+        expect(el.querySelector('.cell.empty')!.textContent).toContain('story.shop.loading');
+
+        readable();
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(stockOf(el, sold)).toBe(1);
+        }, READ_AGAIN);
+    });
+
     it('shows no shelf while the day\'s sales cannot be read, then the shelf less what was sold', async () => {
         const ware = OVERLAP.morning[0];
         let el = await open();
@@ -1791,6 +1809,17 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         } finally {
             usePacks(false);
         }
+    });
+
+    it('fills the shelves it builds from the save once that can be read', async () => {
+        const readable = unreadable(save);
+        const el = await open();
+        readable();
+        openShelf(el, 'story.shop.tab.workshop');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(labels(el).length).toBeGreaterThan(0);
+        }, READ_AGAIN);
     });
 
     it('shows no shelf while what it sold today cannot be read, then the shelf less that', async () => {

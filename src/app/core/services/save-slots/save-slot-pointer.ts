@@ -23,7 +23,8 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
  *
  * A few notes the game keeps beside the save in localStorage describe the
  * save they were written next to, and are scoped per slot through
- * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the save's owner,
+ * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the parked runs it
+ * has had (`pmd.sync.runsSeen`), the save's owner,
  * the save revision it was last adopted at (`pmd.sync.revision`: since the
  * player can reset one slot, ticket 5290), the gift accept ledger
  * (`pmd.gifts.accepting`), the guild night rewards being collected

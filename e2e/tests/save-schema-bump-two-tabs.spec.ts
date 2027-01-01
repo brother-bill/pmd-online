@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
 import { HUB_ASSET, assetsReachable, openApp, playFromMenu } from '../helpers/boot';
+import { answerSaveQuestion } from '../helpers/save-question';
 
 /**
  * A tab left open on the previous build while a deploy that bumps a schema
@@ -122,7 +123,7 @@ test('a newer build migrating the save tells the old tab at once, and its Reload
 
         // A's Reload loads the new build (as the deploy's would) and finds its save.
         await asNewerBuild(a);
-        await Promise.all([a.waitForEvent('load'), reload.click()]);
+        await Promise.all([a.waitForEvent('load'), answerSaveQuestion(reload)]);
         await a.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 60_000 });
         expect(await money(a)).toBe(kept);
         await expect(closedPrompt(a)).toHaveCount(0);

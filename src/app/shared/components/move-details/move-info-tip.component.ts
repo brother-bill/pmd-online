@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibInfoTipComponent } from '@singularity/ngx-ui';
-import { moveDetails, moveRankGains } from '../../lib/pokemon-data';
+import { moveRankGains, userMoveDetails, type MoveUser } from '../../lib/pokemon-data';
 import { moveCategoryKey, moveRangeKey, moveTargetKey } from './move-details.component';
 
 /**
@@ -120,8 +120,10 @@ export class MoveInfoTipComponent {
     readonly move = input.required<string>();
     /** The team's rank points for it (0 for a move the team never used). */
     readonly points = input(0);
+    /** Whose move it is, for the type its forme gives the move; absent, the move's own. */
+    readonly user = input<MoveUser | null | undefined>(null);
 
-    protected readonly details = computed(() => moveDetails(this.move()));
+    protected readonly details = computed(() => userMoveDetails(this.move(), this.user()));
     protected readonly gains = computed(() => moveRankGains(this.move(), this.points()));
     protected readonly categoryKey = computed(() => moveCategoryKey(this.details().category));
     protected readonly rangeKey = computed(() => moveRangeKey(this.details().range));

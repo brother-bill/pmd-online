@@ -3536,29 +3536,54 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
 };
 
 /**
+ * Liquid Voice and Galvanize, which convert a move's type as Refrigerate does
+ * but have no row above: the calculator converted for them by itself, and
+ * the dex's own line already says what they do. Liquid Voice turns every sound
+ * move Water, whatever type it was, and adds no power.
+ */
+const CALC_TYPE_CONVERSIONS: Readonly<Partial<Record<string, { readonly from: TypeName | 'sound'; readonly to: TypeName }>>> = {
+    Galvanize: { from: 'Normal', to: 'Electric' },
+    'Liquid Voice': { from: 'sound', to: 'Water' },
+};
+
+/** A move's type as an ability converted it. `stronger`: with the fifth more power Liquid Voice alone does not add. */
+export interface ConvertedMoveType {
+    readonly type: TypeName;
+    readonly ability: string;
+    readonly stronger: boolean;
+}
+
+/**
  * The type `abilities` make a move of `type` this use (`convertMoveType`):
  * Refrigerate's Ice for a Normal move. Undefined when none converts it: no
  * such ability, a move of another type, or one whose type comes from
  * something else (`TYPE_CONVERSION_EXEMPT_MOVES`). The turn engine
  * (`abilityConvertedMoveType`) and pmd-damage both ask here, so the two agree.
+ * `old` leaves out `CALC_TYPE_CONVERSIONS` (`DungeonEntity.oldMoveTypes`).
  */
 export function convertedMoveType(
     abilities: readonly string[],
     moveId: string,
     type: string | undefined,
-): { type: TypeName; ability: string } | undefined {
+    old = false,
+): ConvertedMoveType | undefined {
     if (type === undefined || TYPE_CONVERSION_EXEMPT_MOVES.has(moveId)) return undefined;
     for (const ability of abilities) {
         for (const mechanic of getPMDAbilityMechanics(ability)) {
-            if (mechanic.kind === 'convertMoveType' && mechanic.from === type) return { type: mechanic.to, ability };
+            if (mechanic.kind === 'convertMoveType' && mechanic.from === type) return { type: mechanic.to, ability, stronger: true };
         }
+        const calc = old ? undefined : CALC_TYPE_CONVERSIONS[ability];
+        if (!calc) continue;
+        if (calc.from === type) return { type: calc.to, ability, stronger: true };
+        if (calc.from === 'sound' && pmdGenerations.get(9).moves.get(moveId)?.flags.sound) return { type: calc.to, ability, stronger: false };
     }
     return undefined;
 }
 
-/** Does `ability` convert a move's type (`convertMoveType`)? */
-export function convertsMoveType(ability: string): boolean {
-    return getPMDAbilityMechanics(ability).some(mechanic => mechanic.kind === 'convertMoveType');
+/** Does `ability` convert a move's type (`convertedMoveType`, `old` as there)? */
+export function convertsMoveType(ability: string, old = false): boolean {
+    return (!old && !!CALC_TYPE_CONVERSIONS[ability]) ||
+        getPMDAbilityMechanics(ability).some(mechanic => mechanic.kind === 'convertMoveType');
 }
 
 /** The order `highestStatOf` reads a body's stats in: the first wins a tie. */

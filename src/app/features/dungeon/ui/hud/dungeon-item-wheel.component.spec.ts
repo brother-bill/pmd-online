@@ -152,6 +152,24 @@ describe('the item wheel on its own (fakes around it)', () => {
         return { send, actionFor, registered, pressed, flag, groundMenuOpen, pagerFocused, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
     }
 
+    it('a held trigger keeps its wheel open: the pad\'s repeats neither shut it nor bring it back after a pick', async () => {
+        const view = setup({ slots: [BERRY], bag: [{ itemKey: BERRY, count: 3 }] });
+        for (const [hold, open] of [['itemWheelHold', view.itemOpen], ['moveWheelHold', view.moveOpen]] as const) {
+            for (let i = 0; i < 5; i++) {
+                view.send(hold, 'down');
+                expect(open(), `${hold} ${i}`).toBe(true);
+            }
+            view.send(hold, 'up');
+            expect(open(), hold).toBe(false);
+        }
+        view.send('itemWheelHold', 'down');
+        view.send(view.actionFor(LibGamepadButton.Y)!, 'down');
+        await flush();
+        for (let i = 0; i < 5; i++) view.send('itemWheelHold', 'down');
+        expect(view.itemOpen()).toBe(false);
+        expect(view.pressed).toHaveLength(1);
+    });
+
     it('names a spoke in the language on screen, through a switch with the wheel open (#7288)', () => {
         const pack = switchablePack('es');
         const view = setup({ slots: [BERRY], bag: [{ itemKey: BERRY, count: 3 }], extra: pack.providers });

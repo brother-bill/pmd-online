@@ -6,7 +6,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService, type ItemSpendStep } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PermanentStat } from '../../../../shared/config/item-registry';
-import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
 import { boostCopiesThatCount, countedBoost } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
@@ -249,7 +249,7 @@ export class StatItemFeedService {
     private async askForget(member: PmdRosterEntry, move: string): Promise<string | null> {
         const ref = this.dialogs.openDialog(
             MOVE_REPLACE_DIALOG,
-            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves] } },
+            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves], user: entryMoveUser(member) } },
             // The A that picked the Pokémon may still be down when it opens.
             { prompt: true },
         );

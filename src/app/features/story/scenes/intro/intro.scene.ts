@@ -49,11 +49,14 @@ export class IntroScene extends BaseScene {
         // below; the one-shot runs whichever lands first.
         this.video.onSkip(() => this.finish.fire('skip'));
 
+        // Skipping takes a press made here, on the keys or the pad: not the
+        // one that started the film, still held.
+        this.padWasDown = true;
         // Generic 'keydown' rather than Phaser's per-key events: this binds
         // no key and captures none, so nothing here can preventDefault a key
         // the page needed (see CLAUDE.md on the keyboard scope).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-            if (['Enter', ' ', 'Spacebar', 'Escape'].includes(event.key)) {
+            if (!event.repeat && ['Enter', ' ', 'Spacebar', 'Escape'].includes(event.key)) {
                 this.finish.fire('skip');
             }
         });

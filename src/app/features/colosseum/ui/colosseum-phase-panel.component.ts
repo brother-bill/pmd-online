@@ -2,7 +2,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     type ElementRef,
-    afterRenderEffect,
     computed,
     inject,
     input,
@@ -13,6 +12,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { takeWhenNoDialog } from '../../../core/services/dialog/take-when-no-dialog';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumRunService } from '../services/colosseum-run.service';
@@ -596,14 +596,10 @@ export class ColosseumPhasePanelComponent {
     constructor() {
         // A new step's primary control takes focus (keyboard and pad users
         // land on what the panel is asking for).
-        let lastKey = '';
-        afterRenderEffect(() => {
-            const key = `${this.store.stage()}:${this.phaseKey()}:${this.receipt()?.rev ?? -1}`;
-            const el = this.primary()?.nativeElement;
-            if (!el || key === lastKey) return;
-            lastKey = key;
-            el.focus({ preventScroll: true });
-        });
+        takeWhenNoDialog(
+            () => (this.primary() ? [this.store.stage(), this.phaseKey(), this.receipt()?.rev] : undefined),
+            () => this.primary()?.nativeElement.focus({ preventScroll: true }),
+        );
     }
 
     protected fmt(n: number): string {

@@ -10,8 +10,12 @@ import {
     generateDailyBoard,
 } from '@singularity/pmd-contracts';
 import { FAVORITE_ITEMS_MAX_LENGTH, FAVORITE_ITEMS_SETTING, withFavoriteItem } from '../../../core/services/save/favorite-items';
+import { OWED_COUNTED_MAX, OWED_FLAGS_KEPT, PAID_FLAGS_KEPT } from '../../../core/services/save/owed-upload';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { DOJO_PRIZES } from '../../../shared/config/dojo/dojo.config';
+import { fishingOwnables } from '../../../shared/config/fishing/fishing.config';
+import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
@@ -26,6 +30,9 @@ import {
     type LedgerDocLike,
 } from '../../../shared/lib/mission-ledger/claimed-history';
 import { postedJobIds } from '../../../shared/lib/records/daily-board';
+import { formeItemsOfBoss } from '../../dungeon/lib/forme-item-drop';
+import { BOARD_NOTICES } from '../../town/config/board-notices';
+import { YARD_PRIZES } from '../../town/config/yard-prizes';
 import { STORY_QUESTS, storyQuestToMission } from '../../story/config/story-quests';
 
 /**
@@ -67,6 +74,32 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             expect(dungeonIds.size).toBe(DUNGEON_REGISTRY.length);
             expect(dungeonIds.size * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
             expect(REGIONS.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
+        });
+
+        it('story flags: every one the game defines, a full roster\'s and what a copy adds fit, with room over', () => {
+            const formeBosses = DUNGEON_REGISTRY.filter(({ boss }) => boss && formeItemsOfBoss(boss.species).length > 0).length;
+            const everVisit = YARD_PRIZES.length + DOJO_PRIZES.length + fishingOwnables().length;
+            const most = {
+                // `StoryStateService.markBeat` mirrors each beat to a flag. The contract's worst save has 1,024 beats.
+                beats: 1_024,
+                // Met, its reward paid, its first clear's rank points paid
+                dungeons: 3 * DUNGEON_REGISTRY.length,
+                formeMisses: formeBosses * BALANCE.formeItems.certainByWin,
+                ranks: 2 * RANK_TIERS.length,
+                quests: 2 * STORY_QUESTS.flatMap(quest => quest.setsFlags).length,
+                camps: FRIEND_AREA_SLUGS.length,
+                notices: BOARD_NOTICES.length,
+                // Single flags with a name of their own (`*_FLAG`), and what one unfinished claim or run has up
+                named: 128,
+                // A Pokémon asks for its camp once, and a Lycanroc's form is fixed once
+                roster: 2 * REGISTER_CONFIG.rosterCap,
+                copy: OWED_COUNTED_MAX + OWED_FLAGS_KEPT + PAID_FLAGS_KEPT + everVisit,
+            };
+            const all = Object.values(most).reduce((sum, count) => sum + count, 0);
+            console.info(`[save-keepers] story flags, the most of each: ${JSON.stringify(most)} = ${all} of ${SAVE_LIMITS.recordEntriesMax}`);
+            // Under the limit with every bounded kind full: what is left is for receipts that only grow,
+            // and a copy leaves the oldest of those out before it goes over (`flag-room.ts`)
+            expect(all).toBeLessThan(SAVE_LIMITS.recordEntriesMax);
         });
 
         it('switched-off IQ skills: every skill off at once is at most half of what one Pokémon may name', () => {

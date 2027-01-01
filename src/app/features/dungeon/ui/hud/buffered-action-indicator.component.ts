@@ -10,7 +10,9 @@ import { HudIconComponent, type HudIconName } from '../../../../shared/component
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { TypeIconComponent } from '../../../../shared/components/type-icon/type-icon.component';
 import { hasItemIcon } from '../../../../shared/lib/items/item-icon';
-import { moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { userMoveDetails, type MoveUser } from '../../../../shared/lib/pokemon-data';
+import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { liveMoveUser } from '../../lib/turn-system/strike-inputs';
 
 /** The one picture in the waiting ring. */
 export type BufferedActionPicture =
@@ -20,12 +22,13 @@ export type BufferedActionPicture =
 
 /**
  * What the ring is drawn around: a move's type, as on its card (a move has no
- * picture of its own), an item's own picture, or a glyph for the rest.
+ * picture of its own), an item's own picture, or a glyph for the rest. `user`
+ * is whose turn it waits for: its forme, and the floor, can change the move's type.
  */
-export function bufferedActionPicture(action: EntityAction): BufferedActionPicture {
+export function bufferedActionPicture(action: EntityAction, user?: MoveUser): BufferedActionPicture {
     if (action.type === 'attack') {
         return action.moveName
-            ? { kind: 'move', type: moveDetails(action.moveName).type }
+            ? { kind: 'move', type: userMoveDetails(action.moveName, user).type }
             : { kind: 'glyph', name: 'combat' };
     }
     if (action.type === 'fish') return { kind: 'glyph', name: 'fish' };
@@ -248,6 +251,7 @@ export class BufferedActionIndicatorComponent {
     protected readonly t = injectText();
     private readonly actions = inject(DungeonActionService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly store = inject(DungeonTurnStore);
 
     /** `chip`: the words, in the panel. `ring`: the button beside it, and the live region. */
     readonly form = input<'chip' | 'ring'>('chip');
@@ -261,11 +265,17 @@ export class BufferedActionIndicatorComponent {
         return action ? this.line(action) : null;
     });
 
+    /** What the buffered action is drawn as: the same object until that changes, however often the leader does. */
+    private readonly drawnAs = computed(
+        () => {
+            const action = this.actions.buffered();
+            return action ? bufferedActionPicture(action, liveMoveUser(this.store.playerEntity(), this.store.strikeFloor())) : null;
+        },
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    );
+
     /** The ring's picture; a glyph once an item's own fails to load. */
-    protected readonly picture = linkedSignal(() => {
-        const action = this.actions.buffered();
-        return action ? bufferedActionPicture(action) : null;
-    });
+    protected readonly picture = linkedSignal(() => this.drawnAs());
 
     protected noPicture(): void {
         this.picture.set({ kind: 'glyph', name: 'bag' });

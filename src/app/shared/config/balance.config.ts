@@ -2708,12 +2708,13 @@ export const BALANCE = {
     },
 
     /**
-     * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
-     * party stood frozen ~15 s before a Keeper's intro on a slow link).
+     * A cutscene's wait on its assets (owner playtest 2026-11-04: the party
+     * stood frozen ~15 s before a Keeper's intro on a slow link). The town's
+     * story scenes, which hold the walker, wait for their portraits as long.
      */
     cutsceneAssets: {
         /**
-         * How long the intro waits for its speakers' portraits before it
+         * How long the scene waits for its speakers' portraits before it
          * plays on with whatever arrived. The rest keep loading behind the
          * scene, and a line whose face is not in yet loads it itself
          * (`StoryTextDialogComponent.loadPortrait`). Measured on the live
@@ -7769,7 +7770,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '1be1eab7' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

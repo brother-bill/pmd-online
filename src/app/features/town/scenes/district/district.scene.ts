@@ -60,6 +60,7 @@ import type { InputAction } from '../../../../shared/config/input-bindings.confi
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { warmPortraitsBounded } from '../../../../shared/lib/portraits/warm-portraits';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
@@ -4204,8 +4205,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // tick the line changes (`applyPortraitSync`). Awaited on
             // purpose, and before the first `say()`: a warm that is still in
             // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
-            // "every emotion" half of that.
-            await this.portraits.preloadPortraitsFor(portraitDexNos);
+            // "every emotion" half of that. But the walker is held for it, so
+            // on a slow link the story starts after
+            // `BALANCE.cutsceneAssets.portraitWaitMs` with the faces it has.
+            await warmPortraitsBounded(this.portraits, portraitDexNos);
             if (!ownsVisit()) return lost();
 
             // "You look different today" is about the ORIGINAL pair: said
@@ -4223,7 +4226,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                             ? cast.current
                             : { hero: cast.current.hero, partner: cast.original.partner };
                     // Not necessarily in the scene's declaration — warm it too.
-                    await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
+                    await warmPortraitsBounded(this.portraits, [witness.partner.dexNo]);
                     if (!ownsVisit()) return lost();
                     await this.sayStory([
                         new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),

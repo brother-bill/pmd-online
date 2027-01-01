@@ -14,7 +14,7 @@ import type { Direction8 } from '../../../shared/types/grid';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { spriteVariantFor, spriteVariantKey, type SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
-import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { getPMDMove, userMoveEffect } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
 import { emitMoveVfx, emitStrikeSfx, type MoveVfxHit, type StrikeSfx } from '../../dungeon/lib/turn-system/combat-vfx';
 import { impactDelayMs } from '../../dungeon/lib/turn-system/combat-resolver';
 import { AttackTimeline } from '../../dungeon/lib/turn-system/attack-timeline';
@@ -868,7 +868,10 @@ export class ColosseumPresenter {
             f.dir = strike.dir;
             let move: ReturnType<typeof getPMDMove> | undefined;
             try {
-                move = getPMDMove(strike.move);
+                move = userMoveEffect(getPMDMove(strike.move), {
+                    species: f.species,
+                    ...(strike.type ? { strikeType: strike.type } : {}),
+                });
             } catch {
                 move = undefined;
             }

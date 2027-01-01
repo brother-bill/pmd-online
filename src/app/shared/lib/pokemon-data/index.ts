@@ -35,7 +35,7 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export type { MoveDetails, MoveTextTranslate } from './pmd-move-adapter';
+export type { MoveDetails, MoveTextTranslate, StrikeUser } from './pmd-move-adapter';
 export {
     getPMDMove,
     describeMove,
@@ -43,6 +43,8 @@ export {
     classifyMove,
     inferVfxAnchor,
     pmdGenerations,
+    userMoveDetails,
+    userMoveEffect,
 } from './pmd-move-adapter';
 // The dex behind `pmdGenerations` is a chunk the front door awaits (PMD-04).
 export { isPmdDexLoaded, loadPmdDex, warmPmdDex } from './pmd-generations';
@@ -101,18 +103,21 @@ export {
 // Formes a move switches (Relic Song: Meloetta's Aria and Pirouette), or an
 // ability (Schooling, Shields Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift,
 // Disguise, Ice Face, Gulp Missile)
-export type { AbilityFormePair, BattleForme, BattleFormePair, BattleFormeToggle } from './battle-formes';
+export type { AbilityFormePair, BattleForme, BattleFormePair, BattleFormeToggle, MoveUser } from './battle-formes';
 export {
     abilityFormePair,
     abilityFormeTarget,
     abilityFormeTo,
     formeMoveType,
+    oldFormeMoveType,
     isAbilityFormeOf,
     battleFormeDisplayName,
     battleFormeName,
     battleFormeSpecies,
+    bodyMoveUser,
     currentFormeSpecies,
     entryFormeSpecies,
+    entryMoveUser,
     heldFormeTarget,
     formeAfterMove,
     isBattleFormeOf,
@@ -235,11 +240,14 @@ export {
     FACADE_STATUSES,
     answersAsleep,
     chargeDefenseSteps,
+    failsOnTarget,
     leavesOneHp,
     liftedFromTarget,
+    liftsTarget,
     needsOppositeGender,
     needsOthersUsed,
     needsSleepingTarget,
+    needsTerrain,
 } from './move-rules/conditional';
 export { EOS_CRINGE_MOVES, EOS_CRINGE_PERCENT } from './move-rules/flinch';
 export type { GuardedAttack } from './move-rules/protection';

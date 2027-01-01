@@ -8,6 +8,7 @@ import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest, type SaveApiServer } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { answeredAccount, isAccountMismatch, isOtherAccount } from './save-account';
@@ -94,7 +95,7 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);

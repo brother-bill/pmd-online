@@ -64,6 +64,7 @@ function render(inBlast: number, answer: boolean) {
                 runMoney: () => 0,
                 inventory: signal([]),
                 looseCount: () => 0,
+                strikeFloor: signal({ weather: null, conditions: [] }),
                 playerEntity: signal(leader(inBlast)),
                 allyEntities: signal([]),
                 downedTeammates: signal([]),

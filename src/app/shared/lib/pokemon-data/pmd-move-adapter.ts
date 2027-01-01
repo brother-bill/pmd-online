@@ -5,6 +5,7 @@ import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
+import { formeMoveType, type MoveUser } from './battle-formes';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { getChosenMoveRange } from './pmd-chosen-ranges';
 import { moveRangeShortKey } from './move-range-tiles';
@@ -158,22 +159,39 @@ export function inferVfxAnchor(input: {
 }
 
 /**
+ * Real moves of the main series that `pmdGenerations` holds out of every
+ * generation: Let's Go's partner moves, the Team Star Torques, and a move the
+ * dex lists ahead of its game (Nihil Light). Nothing teaches one, so they
+ * stay out of every move list; asked for by name, each is still itself. A
+ * G-Max move and a fan-made one are not among them.
+ */
+const HELD_OUT: ReadonlySet<string> = new Set(['LGPE', 'Unobtainable', 'Future']);
+
+/**
+ * The dex's own row for a move by name, or undefined when no main-series game
+ * has it. A move the latest generation calls 'Unobtainable' (Cut, Hold Back,
+ * Burn Up, V-create) is not in that generation's list, so this walks back to
+ * the newest one that knows it, then asks for the ones held out of all.
+ */
+export function dexMove(moveName: string, genNum = 9): Move | undefined {
+    for (let g = genNum; g >= 3; g--) {
+        const move = gens.get(g).moves.get(moveName);
+        if (move) return move;
+    }
+    const heldOut = gens.get(genNum).dex.moves.get(moveName);
+    return heldOut.exists && HELD_OUT.has(heldOut.isNonstandard ?? '') ? (heldOut as unknown as Move) : undefined;
+}
+
+/**
  * Resolve a move name to a full PMDMove.
- * Falls back to Tackle behavior if the move is not found in @pkmn/data.
+ * Falls back to Tackle behavior if the dex has no such move (`dexMove`).
  *
  * @param moveName - The move name to look up
  * @param genNum - Generation number (default: 9 for latest)
  */
 export function getPMDMove(moveName: string, genNum = 9): PMDMove {
-    // Some legacy moves are 'Unobtainable' (not 'Past') in the latest gen —
-    // e.g. Cut in gen 9 — which the existence filter drops. PMD keeps every
-    // real move, so walk back through generations until one knows it.
-    for (let g = genNum; g >= 3; g--) {
-        const moveData = gens.get(g).moves.get(moveName);
-        if (moveData) return adaptMove(moveData);
-    }
-    // Unknown move → Tackle fallback
-    return createTackleFallback(moveName);
+    const move = dexMove(moveName, genNum);
+    return move ? adaptMove(move) : createTackleFallback(moveName);
 }
 
 /**
@@ -265,8 +283,9 @@ function adaptMove(move: Move): PMDMove {
 
         animationType,
         particleKey: override?.particleKey ?? inferParticleKey(move),
-        // Carried even when the key is hand-authored: an authored key can
-        // rot (a renamed sheet) and the cost of the extra string is nil.
+        // `particleFallbackKey` is carried even when the key is
+        // hand-authored: an authored key can rot (a renamed sheet) and the
+        // cost of the extra string is nil.
         particleFallbackKey: fallbackParticleKeyForType(type),
         // Beams (doc 30 §3.3, A5). `beamKey` always draws; `beamFallbackKey`
         // only stands in for the type BURST when the move's own particle key
@@ -341,6 +360,72 @@ export function moveDetails(moveName: string, genNum = 9): MoveDetails {
         range: m.range,
         target: m.target,
         description,
+    };
+}
+
+/**
+ * The type `user` itself gives the move `moveId`, whatever floor it stands on:
+ * its forme's or breed's (`formeMoveType`: Ivy Cudgel has the worn mask's,
+ * Raging Bull the Tauros breed's), or its first type for Revelation Dance.
+ * Undefined when nothing about the user decides it.
+ */
+function userOwnMoveType(moveId: string, user: MoveUser): TypeName | undefined {
+    if (PMD_MOVE_OVERRIDES[moveId]?.damageRule === 'user-type') {
+        return gens.get(9).species.get(user.formeSpecies ?? user.species)?.types[0];
+    }
+    return formeMoveType(user.species, user.formeSpecies, moveId);
+}
+
+/**
+ * `moveDetails` as `user` uses the move. On a floor the type is the one its
+ * next strike would have (`MoveUser.typeNow`: Weather Ball has the sky's,
+ * Terrain Pulse the terrain's); off one it is what the user alone decides
+ * (`userOwnMoveType`). With no user it is the move's own. Every screen that
+ * shows a move of one Pokémon reads this.
+ */
+export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveDetails {
+    const details = moveDetails(moveName);
+    if (!user) return details;
+    const type = user.typeNow?.(moveName) ?? userOwnMoveType(getPMDMove(moveName).id, user);
+    return type ? { ...details, type } : details;
+}
+
+/** The user of one strike: whose move it is, and the type the strike has where a floor has settled it. */
+export interface StrikeUser extends MoveUser {
+    /**
+     * The type this use hits as (the turn system's `strikeMoveType`): the
+     * weather's for Weather Ball, the terrain's for Terrain Pulse, the user's
+     * live type for Revelation Dance, an ability's or Ion Deluge's for a
+     * Normal move. Absent, only what the user's species decides is known.
+     */
+    readonly strikeType?: TypeName;
+}
+
+/**
+ * `move` as it is drawn when `user` uses it: its type's effect is the one of
+ * the type the strike has, so Hangry Mode's Aura Wheel is a Dark burst and not
+ * a bolt, and a Fire type's Revelation Dance is embers. A move with a sheet of
+ * its own still draws that sheet. Only the effect: `type` stays the dex's,
+ * which the damage roll reads beside the strike's (`strikeMoveType`).
+ * Everything that draws a strike asks this, so the attacker's screen and its
+ * teammates' show one effect.
+ */
+export function userMoveEffect(move: PMDMove, user?: StrikeUser | null): PMDMove {
+    // No strike to ask (a teammate's moves, fetched ahead): what the user alone decides.
+    const type = user ? (user.strikeType ?? userOwnMoveType(move.id, user)) : undefined;
+    if (!type) return move;
+    // Weather Ball's sheets are one per sky: the plain ball, the fire, the
+    // water. Its bare name plays all of them at once. A sky with no sheet
+    // (rock, ice) misses on purpose and draws the type's effect.
+    const drawn = move.id === 'weatherball'
+        ? { ...move, particleKey: type === move.type ? 'Weather_Ball.None' : `Weather_Ball_${type}` }
+        : move;
+    if (type === move.type) return drawn;
+    return {
+        ...drawn,
+        // The type's own beam, never the move's: a Thunder Shock that hits as Normal is no bolt.
+        particleFallbackKey: fallbackParticleKeyForType(type),
+        beamFallbackKey: fallbackBeamKeyForType(type),
     };
 }
 

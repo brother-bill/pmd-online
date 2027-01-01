@@ -260,7 +260,7 @@ import {
     isHealBlockedMove,
     isSoundMove,
     strikesOnCast,
-    TERRAIN_ENDING_MOVE,
+    TERRAIN_ENDING_MOVES,
     TERRAINS,
     TOGGLED_CONDITIONS,
     WEATHER_SETTING_MOVES,
@@ -7295,6 +7295,7 @@ export class TurnEngine implements TurnEngineContext {
             statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
+            ...this.gasOver(this.playerAdapter),
             ...this.mapRevealsOf(this.playerAdapter),
         });
 
@@ -7346,11 +7347,17 @@ export class TurnEngine implements TurnEngineContext {
                 statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
+                ...this.gasOver(ally),
                 ...this.mapRevealsOf(ally),
             });
         }
 
         return snapshots;
+    }
+
+    /** The floor's Neutralizing Gas, for a team body's snapshot: a move card under one shows no converted type. */
+    private gasOver({ neutralizingGas }: DungeonEntity): Pick<DungeonEntitySnapshot, 'neutralizingGas'> {
+        return neutralizingGas ? { neutralizingGas } : {};
     }
 
     /** Frisk, for a team body's snapshot: nothing at all when its ability shows nothing. */
@@ -9462,6 +9469,7 @@ export class TurnEngine implements TurnEngineContext {
     /** Set from the run's dungeon (dungeon.scene); Hidden Power reads it. */
     setDungeonId(id: string | undefined): void {
         this.dungeonId = id;
+        this.store.setDungeonId?.(id);
     }
 
     getDungeonId(): string | undefined {
@@ -12726,12 +12734,14 @@ export class TurnEngine implements TurnEngineContext {
      * Dungeon moves 2/2: lay the floor condition a move names, on the same
      * paths the weather moves take (every screen on a shared floor runs this
      * for every cast it sees). A room already standing ENDS instead (Gates to
-     * Infinity); a terrain replaces any other terrain, and Ice Spinner ends it.
+     * Infinity); a terrain replaces any other terrain, and Ice
+     * Spinner and Steel Roller end it.
      */
     private checkFloorConditionMove(moveName: string): void {
-        // Ice Spinner (main series, in no Mystery Dungeon game) ends the
-        // terrain, on the same cast-level path as the moves that lay one.
-        if (moveName === TERRAIN_ENDING_MOVE) {
+        // Ice Spinner and Steel Roller (main series, in no Mystery Dungeon
+        // game) end the terrain, on the same cast-level path as the moves that
+        // lay one.
+        if (TERRAIN_ENDING_MOVES.has(moveName)) {
             const terrain = activeTerrain(this.getFloorConditions());
             if (terrain) {
                 this.store.clearFloorCondition(terrain);

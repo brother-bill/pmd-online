@@ -6,6 +6,7 @@ import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { makeElementsVisible } from '../../../../testing/fakes/offset-parent';
 import { enTranslation } from '../../../../testing/fakes/translation';
+import { FORME_MOVES } from '../../../../testing/forme-move-cases';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -102,6 +103,15 @@ describe('ColosseumScoutComponent: both teams before a bout', () => {
         undo();
         TestBed.resetTestingModule();
         document.body.innerHTML = '';
+    });
+
+    it.each(FORME_MOVES)('$move of a $forme is $type in the card beside its moves', async c => {
+        const { settle } = await mount(bout([fighter(c.forme, { moves: [c.move] })], [fighter('Aerodactyl')]));
+        rows('red')[0].click();
+        await settle();
+        document.querySelector<HTMLButtonElement>('button.move')!.focus();
+        await settle();
+        expect(document.querySelector('app-move-preview app-type-chip')!.textContent!.trim()).toBe(c.type);
     });
 
     it('one a side: your army first, each with its face, name, level and types, and no count', async () => {

@@ -2,6 +2,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { Injectable, inject } from '@angular/core';
 import { DatabaseService, tutorialSkipGrantOwner, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
 import { localRows } from '../database/local-rows';
+import { hadReward, owedFlag } from '../save/owed-upload';
 
 /**
  * The owed-grant ledger (`pmdLocal` kind `grant`, the `pmdPendingGrants`
@@ -77,6 +78,8 @@ export class PendingGrantStore {
         const existing = await localRows(collections.pmdLocal, 'grant').findOne(grant.id);
         if (!owned()) return 'settled';
         if (existing) return existing.status === 'settled' ? 'settled' : 'duplicate';
+        if (await this.hadElsewhere(grant.id)) return 'settled';
+        if (!owned()) return 'settled';
         if (tutorialSkipGrantOwner(grant.id) !== null && !(await this.db.tutorialSkipGrantCanEnqueue({ ...grant, qty }))) return 'settled';
         if (!owned()) return 'settled';
         const row: PmdPendingGrant = {
@@ -123,10 +126,22 @@ export class PendingGrantStore {
         return (await localRows(collections.pmdLocal, 'grant').find()).map(doc => doc.toJSON());
     }
 
+    /**
+     * The row under `id`. A reward this save had on another device, whose
+     * ledger has the row, reads as settled in storage (`hadReward`), which is
+     * where the copy that came here has it or had it.
+     */
     async get(id: string): Promise<PmdPendingGrant | null> {
         const collections = await this.db.collections();
         const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
-        return doc ? (doc.toJSON() as PmdPendingGrant) : null;
+        if (doc) return doc.toJSON() as PmdPendingGrant;
+        return (await this.hadElsewhere(id)) ? { id, itemId: '', qty: 1, status: 'settled', outcome: 'storage', createdAt: '' } : null;
+    }
+
+    /** Does the save itself say it has had this reward, with no row of it here? */
+    private async hadElsewhere(id: string): Promise<boolean> {
+        const profile = await (await this.db.collections()).pmdProfile.findOne('main').exec();
+        return hadReward(profile?.storyFlags ?? {}, id);
     }
 
     /**
@@ -245,6 +260,43 @@ export class PendingGrantStore {
             const missionId = /^mission:(story-.+):reward$/.exec(doc.id)?.[1];
             if (missionId && !claimed.has(missionId)) await doc.remove();
         }
+    }
+
+    /** Forget every row, owed or settled, that `over` names: a restore brought back what it speaks for. The caller holds the save. */
+    async forget(over: (row: PmdPendingGrant) => boolean): Promise<void> {
+        const collections = await this.db.collections();
+        for (const doc of await localRows(collections.pmdLocal, 'grant').find()) {
+            if (over(doc.toJSON())) await doc.remove();
+        }
+    }
+
+    /**
+     * After a restore of this save: what the restored copy counted in storage
+     * (`owed-upload.ts`, by its story flags) is no longer owed here. Settled,
+     * not removed, so its id is still refused. The caller holds the save.
+     */
+    async settleCounted(flags: Readonly<Record<string, boolean>>): Promise<void> {
+        const collections = await this.db.collections();
+        for (const doc of await localRows(collections.pmdLocal, 'grant').find({ status: { $in: ['queued', 'delivering'] } })) {
+            if (flags[owedFlag(doc)]) await doc.incrementalPatch({ status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() });
+        }
+    }
+
+    /**
+     * Another save is coming in: the ledger becomes that save's (`rows`, kept
+     * beside it, or none). The old save's rows are with its own copy, which
+     * counts what it was owed. A trade's stay, closed: the trade ledger stays
+     * on the device too and asks by these ids whether it has paid. The caller
+     * holds the save.
+     */
+    async changeSave(rows: readonly PmdPendingGrant[]): Promise<void> {
+        const collections = await this.db.collections();
+        const ledger = localRows(collections.pmdLocal, 'grant');
+        for (const doc of await ledger.find()) {
+            if (!doc.id.startsWith('trade:')) await doc.remove();
+            else if (doc.status !== 'settled') await doc.incrementalPatch({ status: 'settled', outcome: 'storage', settledAt: new Date().toISOString() });
+        }
+        for (const row of rows) if (!(await ledger.findOne(row.id))) await ledger.insert(row);
     }
 
     /**
