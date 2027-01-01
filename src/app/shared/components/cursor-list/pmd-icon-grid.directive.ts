@@ -2,6 +2,8 @@ import {
     DestroyRef,
     Directive,
     ElementRef,
+    Injector,
+    afterNextRender,
     afterRenderEffect,
     computed,
     effect,
@@ -301,6 +303,7 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly dialog = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
 
     /** The grid element — a consumer asks it "is focus still inside me?". */
     readonly element = this.hostRef.nativeElement;
@@ -583,7 +586,30 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         // A resize must keep the cursor on screen. It always is — the page is
         // derived from the cursor — but the FOCUSED cell moved, so the
         // roving tabindex has to follow it.
-        if (moved && this.holdsFocus()) this.focusCursor();
+        if (!moved) return;
+        if (this.holdsFocus()) this.focusCursor();
+        else this.leaveFocusOutside();
+    }
+
+    /**
+     * A re-chunk leaves focus where it is when that is outside the grid (the
+     * starter list's Yes, under it). `ngGrid` does not always: once a cell has
+     * lost focus to nothing, as one a re-chunk takes away does, it can still
+     * be waiting to restore it, and the next re-chunk then pulls focus in from
+     * wherever the player has gone since. Turning a phone twice did that, and
+     * Enter then pressed a tile.
+     */
+    private leaveFocusOutside(): void {
+        const kept = this.documentRef.activeElement;
+        if (!(kept instanceof HTMLElement) || kept === this.documentRef.body) return;
+        const asked = this.focusRequest();
+        afterNextRender(
+            () => {
+                if (this.destroyed || asked !== this.focusRequest()) return;
+                if (kept.isConnected && this.holdsFocus()) kept.focus();
+            },
+            { injector: this.injector },
+        );
     }
 
     // ─── Commands ───
