@@ -1049,6 +1049,7 @@ function sureDamage(
             ...retypedContext(attacker, foe),
             attackerIq: attacker.stats.iq ?? 0,
             attackerHoldsItem: !!attacker.heldItem,
+            defenderHoldsItem: !!foe.heldItem,
         });
         return Math.min(...result.damageRolls, result.damage[0]) * fewestHitCount(hits);
     } catch {

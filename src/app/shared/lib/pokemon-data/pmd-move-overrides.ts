@@ -95,6 +95,10 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // the user's HP, in place of the calc's 150 × HP ÷ max HP.
     eruption: { damageRule: 'user-hp-falloff' },
     waterspout: { damageRule: 'user-hp-falloff' },
+    // The dex leaves these two at 0 and works them out from friendship, which
+    // a dungeon does not have: 102 is theirs at full friendship.
+    pikapapow: { pmdPower: 102 },
+    veeveevolley: { pmdPower: 102 },
     // Assurance doubles on a target at half HP or less (EoS), on the dex's
     // 60. The main series' "hit already this turn" has no dungeon meaning.
     assurance: { damageRule: 'target-half-hp' },

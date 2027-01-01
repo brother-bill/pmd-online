@@ -79,6 +79,22 @@ class LineComponent {
     private readonly dialogs = inject(DialogService);
 }
 
+@Component({
+    template: `
+        <button type="button" class="pressed" [attr.aria-pressed]="on()" (click)="flip()">On</button>
+        <button type="button" class="expanded" [attr.aria-expanded]="on()" (click)="flip()">More</button>
+        <input type="checkbox" class="checkbox" (change)="flip()" />
+    `,
+})
+class TogglesComponent {
+    readonly on = signal(false);
+
+    flip(): void {
+        this.on.update(on => !on);
+        NextRowListComponent.acted.push('flip');
+    }
+}
+
 describe('DialogService — a held confirm stays on its control', () => {
     let service: DialogService;
 
@@ -136,6 +152,16 @@ describe('DialogService — a held confirm stays on its control', () => {
             expect(NextRowListComponent.acted).toEqual(['a', 'a', 'a']);
         });
 
+        it.each(['pressed', 'expanded', 'checkbox'])(`${name}: flips a toggle once (%s)`, async control => {
+            service.open(TogglesComponent);
+            await rendered();
+            focus(`.${control}`);
+            await hold();
+            expect(NextRowListComponent.acted).toEqual(['flip']);
+            await hold();
+            expect(NextRowListComponent.acted).toEqual(['flip', 'flip']);
+        });
+
         it(`${name}: reads on from line to line, and stops at what comes after the story`, async () => {
             service.open(LineComponent);
             await rendered();
@@ -144,6 +170,19 @@ describe('DialogService — a held confirm stays on its control', () => {
             expect(NextRowListComponent.acted).toEqual(['line', 'line', 'line', 'line']);
         });
     }
+
+    it('a held Enter flips a toggle once with no dialog open, and leaves other buttons and text alone', () => {
+        document.body.innerHTML = '<button aria-pressed="false"></button><button></button><input aria-expanded="false">';
+        const taken = [...document.body.children].map(control =>
+            [false, true].map(repeat => {
+                const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+                control.dispatchEvent(event);
+                return event.defaultPrevented;
+            }),
+        );
+        document.body.innerHTML = '';
+        expect(taken).toEqual([[false, true], [false, false], [false, false]]);
+    });
 
     it('a key or an A held from before the dialog presses nothing in it', async () => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

@@ -85,7 +85,8 @@ export class ColosseumViewToggleComponent {
             untracked(() => {
                 if (live && !registered) {
                     for (const action of COLOSSEUM_VIEW_ACTIONS) {
-                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                        // A toggle: a held button is one press.
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] }, repeat: false });
                     }
                     registered = true;
                 } else if (!live && registered) {

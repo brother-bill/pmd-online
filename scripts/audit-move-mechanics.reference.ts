@@ -506,7 +506,7 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     poltergeist: {
         explorers: 'No Mystery Dungeon game. Main series: damage only when the target holds an item; against an empty hand it fails.',
         differs: true,
-        gap: 'plain damage: hits a target that holds no item',
+        gap: 'deals 1 to a target that holds no item, where it should fail',
         owner: 'none',
         file: RESOLVER,
         source: `${BP}Poltergeist_(move)`,

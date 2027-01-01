@@ -2051,6 +2051,40 @@ read as another (found by sweeping every damaging move):
   that form, and there is no Tera type here for Stellar to mean anything.
 - A Colosseum bout sealed before keeps both types (doc 64 §11.7, rules 3).
 
+### 3.21 A move the damage calculator has no data for
+
+The calculator looks a move up in the dex's generation 9 list. Cut, Hold Back,
+Burn Up and V-create are not in it (the dex calls them unobtainable there), so
+until 2027-01-01 it rolled them at power 0 and every hit dealt 1. Now a move
+that list lacks is handed the dex's own row, with this game's power, category
+and type (`unlistedMoveRow`, `pmd-damage.ts`), at the one place the calculator
+is given a move. `every-move-damage.spec.ts` strikes five ordinary targets with
+every damaging move and fails on one that deals 1 to all of them.
+
+Level 50 Mew, each target at level 50 (every one dealt 1 before):
+
+| Move | Golem | Mew | Gengar | Snorlax |
+|---|---|---|---|---|
+| Cut (50) | 10-13 | 19-24 | 14-18 | 27-34 |
+| Hold Back (40), as Tackle | 7-10 | 15-19 | 11-14 | 21-27 |
+| Burn Up (130), as Overheat | 47-61 | 47-61 | 60-77 | 43-55 |
+| V-create (180) | 36-46 | 65-83 | 101-129 | 94-121 |
+| Flare Blitz (120), to compare | 23-30 | 43-55 | 67-87 | 63-81 |
+
+- **Nobody can have them today.** `isMoveImplemented` asks the same list, so no
+  level-up list, egg, TM, wild Pokémon, boss or dojo team has one. No fight
+  gets harder.
+- **Let's Go's partner moves, the five Torques and Nihil Light** are in none of
+  the lists this game reads. Asked for by name they read as Tackle and dealt 1;
+  now they are themselves (`dexMove`). Pika Papow and Veevee Volley are 102,
+  their power at full friendship. Nothing teaches one.
+- **Poltergeist and Steel Roller** are the calculator's own rule: no damage
+  without the target's item, or without a terrain. It was told of neither, so
+  they dealt 1 always. Now they deal their power where the rule is met. Where
+  it is not they still deal 1, and the log shows a plain hit, not a failure
+  (Open items).
+- A Colosseum bout sealed by rules 1 or 2 keeps the 1 (doc 64 §11.7).
+
 ## 4. The balance system for moves EoS never had
 
 These rules apply only when §2 reaches step 3 for that field. An EoS row
@@ -2341,6 +2375,14 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
+- none (new on 2027-01-01, no ticket yet: Steel Roller without a terrain and
+  Poltergeist on a target with no item deal 1 and log a plain hit, where the
+  main series says they fail. So does Synchronoise on a target that shares no
+  type, and Sky Drop on a Flying type or a body of 200 kg. §3.21)
+- none (new on 2027-01-01, no ticket yet: the turn system reads a move's
+  contact flag, secondary effects and critical ratio from the generation 9 list
+  alone, so V-create lowers no stats, Burn Up does not spend the Fire type, and
+  Hold Back can knock out. It matters once something teaches one. §3.21)
 - none (new on 2026-12-30, no ticket yet: a lost charge borrows the line of a
   strike lost on the wire. Its own words are proposed: "{{name}} lost its
   charged {{move}}!" §3.8)
