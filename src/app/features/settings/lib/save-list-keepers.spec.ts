@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { FAVORITE_ITEMS_MAX_LENGTH, FAVORITE_ITEMS_SETTING, withFavoriteItem } from '../../../core/services/save/favorite-items';
 import { OWED_COUNTED_MAX, OWED_FLAGS_KEPT, PAID_FLAGS_KEPT } from '../../../core/services/save/owed-upload';
+import { RUNS_OVER_KEPT, RUNS_OVER_MAX_LENGTH, RUNS_OVER_SETTING, runsOverNames, withRunOver, withRunsVouchedFor } from '../../../core/services/save/runs-over';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { DOJO_PRIZES } from '../../../shared/config/dojo/dojo.config';
@@ -139,6 +140,23 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
                 expect(length).toBeLessThanOrEqual(FAVORITE_ITEMS_MAX_LENGTH);
                 expect(length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.settingValueMax);
             }
+        });
+
+        it('runs that ended: the list keeps its newest, at most half of one setting’s value, in under 600 bytes', () => {
+            // One string of names (`runs-over.ts`), in every save for good.
+            let settings: ReturnType<typeof withRunOver>;
+            const runs = Array.from({ length: 500 }, (_, i) => ({
+                id: 'the-pit', dungeonId: 'the-pit', runSeed: i, coatSalt: 0x7fffffff - i, floorNumber: 1, belly: 1, inventory: [],
+                status: 'active' as const, rescueJobId: null, updatedAt: new Date(i * 1000).toISOString(),
+            }));
+            for (const run of runs) settings = withRunOver(settings, run);
+            settings = withRunsVouchedFor(settings, runs);
+            expect(runsOverNames(settings).size).toBe(RUNS_OVER_KEPT);
+            expect(String(settings?.[RUNS_OVER_SETTING])).toHaveLength(RUNS_OVER_MAX_LENGTH);
+            expect(RUNS_OVER_MAX_LENGTH * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.settingValueMax);
+            const bytes = JSON.stringify(settings).length;
+            console.info(`[save-keepers] runs that ended, at its fullest: ${bytes} bytes`);
+            expect(bytes).toBeLessThan(600);
         });
 
         it('roster: the client caps it at the contract’s rosterCap, one number', () => {
