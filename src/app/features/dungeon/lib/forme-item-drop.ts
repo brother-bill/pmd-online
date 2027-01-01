@@ -22,14 +22,19 @@ import { hashString } from '@singularity/pmd-contracts';
 import type { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import type { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { HELD_FORMES } from '../../../shared/lib/pokemon-data';
+import { HELD_FORMES, type HeldFormeRow } from '../../../shared/lib/pokemon-data';
 import { unitHash } from '../../../shared/lib/util/rng';
 
 const MISS_FLAG_PREFIX = 'forme-item.miss.';
 
-/** The item `species`' boss drops, or undefined for a boss with none. */
+/** Is the switch on that lets a boss drop this row's item? The Zygardite has one of its own (doc 114). */
+export function formeItemDropsOn(row: HeldFormeRow): boolean {
+    return row.from ? BALANCE.zygardeMega.dropsEnabled : BALANCE.formeItems.dropsEnabled;
+}
+
+/** The item `species`' boss drops while its switch is on, or undefined for a boss with none. */
 export function formeItemOfBoss(species: string): string | undefined {
-    return HELD_FORMES.find(row => row.species === species)?.itemId;
+    return HELD_FORMES.find(row => row.species === species && formeItemDropsOn(row))?.itemId;
 }
 
 /** The profile flag of one win that dropped nothing. */
@@ -88,7 +93,7 @@ async function forgetMisses(host: FormeItemHost, dungeonId: string): Promise<voi
 
 /** Settle one win: the item it dropped, already handed over, or null. */
 export async function settleFormeItem(host: FormeItemHost, win: FormeItemWin): Promise<string | null> {
-    const itemId = BALANCE.formeItems.dropsEnabled ? formeItemOfBoss(win.species) : undefined;
+    const itemId = formeItemOfBoss(win.species);
     if (!itemId) return null;
     if (await hasItem(host, itemId, win.carried)) {
         await forgetMisses(host, win.dungeonId);

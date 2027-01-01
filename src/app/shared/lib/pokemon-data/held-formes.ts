@@ -1,6 +1,7 @@
 /**
  * Formes a held item gives (doc 109 §4): one row a forme. Primal Kyogre and
- * Primal Groudon, and Origin Dialga, Palkia and Giratina so far; a later
+ * Primal Groudon, Origin Dialga, Palkia and Giratina, and Mega Zygarde
+ * (doc 114), whose stone is its boss's and not a counter's; a later
  * forme (Arceus's Plates, Silvally's Memories) is another row.
  *
  * HOW the item changes its holder is the row's `how`:
@@ -47,6 +48,10 @@ export interface HeldFormeRow {
      * words, and `held-formes.spec.ts` measures it against the calculator.
      */
     readonly boosts?: readonly TypeName[];
+    /** The forme its leader has to be in to act (doc 114 §3.4): Mega Zygarde comes from Complete Zygarde only. */
+    readonly from?: string;
+    /** More roster species that take this forme: the 10% Zygarde turns Complete too. */
+    readonly alsoOf?: readonly string[];
 }
 
 export const HELD_FORMES: readonly HeldFormeRow[] = [
@@ -64,7 +69,14 @@ export const HELD_FORMES: readonly HeldFormeRow[] = [
         itemId: 'griseous_core', itemName: 'Griseous Core', species: 'Giratina', forme: 'Giratina-Origin', how: 'held',
         names: { base: 'Altered Forme', forme: 'Origin Forme' }, boosts: ['Ghost', 'Dragon'],
     },
+    { itemId: 'zygardite', itemName: 'Zygardite', species: 'Zygarde', forme: 'Zygarde-Mega', how: 'action', from: 'Zygarde-Complete', alsoOf: ['Zygarde-10%'] },
 ];
+
+/**
+ * The rows town shows in presence `tf`. Mega Zygarde's is a Mega, so it goes
+ * in `tm`, where every game and the town relay know the word (doc 114 §7).
+ */
+const TOWN_ROWS = HELD_FORMES.filter(row => !row.forme.endsWith('-Mega'));
 
 /** The forme suffix a Primal goes by, where a Mega's is 'Mega' or 'Mega-X' (`MegaForme.forme`). */
 export const PRIMAL_FORME = 'Primal';
@@ -105,15 +117,15 @@ export function formeItemBoosting(formeSpecies: string, itemId: string | null | 
 
 /** The suffix `species` shows in town for the item it holds ('Primal', 'Origin'), or '' for none. */
 export function townFormeOf(species: string, itemId: string | null | undefined): string {
-    const row = heldFormeByItem(itemId);
+    const row = TOWN_ROWS.find(entry => entry.itemId === itemId);
     return row && same(row.species, species) ? row.forme.slice(row.species.length + 1) : '';
 }
 
 /** The forme species a town suffix names for `species` ('Origin' → 'Dialga-Origin'), or undefined. */
 export function townFormeSpecies(species: string | undefined, suffix: string | null | undefined): string | undefined {
     if (!species || !suffix) return undefined;
-    return HELD_FORMES.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme;
+    return TOWN_ROWS.find(row => same(row.species, species) && row.forme === `${row.species}-${suffix}`)?.forme;
 }
 
 /** Every suffix `townFormeOf` can give, '' apart: the closed set presence `tf` carries. */
-export const TOWN_FORMES: readonly string[] = [...new Set(HELD_FORMES.map(row => row.forme.slice(row.species.length + 1)))];
+export const TOWN_FORMES: readonly string[] = [...new Set(TOWN_ROWS.map(row => row.forme.slice(row.species.length + 1)))];

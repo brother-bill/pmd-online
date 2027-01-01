@@ -1652,6 +1652,18 @@ export const BALANCE = {
         seededGenerator: 24,
     },
     /**
+     * Mega Zygarde (doc 114 §3.4): the Zygardite from Zygarde's own boss. Its
+     * odds and the certain win are `formeItems`' own.
+     *
+     * - `dropsEnabled`: a switch of its own, off until the owner turns it on.
+     *   `zygardeComplete` has to be on first, and the server has to know the
+     *   item (pmd-contracts' lists). Off, the boss drops none and no public
+     *   page names it.
+     */
+    zygardeMega: {
+        dropsEnabled: false as boolean,
+    },
+    /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
      * - `dropsEnabled`: the switch, on since 2026-12-29. Off,

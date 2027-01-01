@@ -44,8 +44,8 @@ export function waitingCarry(carry: PartyCarry | undefined): PartyCarry | undefi
 /** Its vitals in a parked run, or null when the resume should bring it back fresh. */
 export function heldBackVitals(ally: HeldBackAlly): PmdRunPartyMember | null {
     if (!ally.entry || !ally.carry) return null;
-    const { stats, formeSpecies, pp } = ally.carry;
-    return { rosterId: ally.entry.id, ...ownFormeVitals({ speciesName: ally.entry.species, formeSpecies, stats }), pp: [...(pp ?? [])] };
+    const { stats, formeSpecies, megaForme, pp } = ally.carry;
+    return { rosterId: ally.entry.id, ...ownFormeVitals({ speciesName: ally.entry.species, formeSpecies, megaForme, stats }), pp: [...(pp ?? [])] };
 }
 
 /**

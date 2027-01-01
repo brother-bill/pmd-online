@@ -120,6 +120,14 @@ describe('ground menu: Mega Evolve for a shiny Sceptile holding a Sceptilite', (
         }
     });
 
+    it('a Zygarde with its Zygardite has the row only once it is Complete (doc 114)', async () => {
+        for (const [formeSpecies, row] of [[undefined, false], ['Zygarde-Complete', true]] as const) {
+            const view = await render(leader({ speciesName: 'Zygarde', pokemonId: '0718', heldItem: 'zygardite', formeSpecies }));
+            await view.open();
+            expect(view.labels().includes('Mega Evolve'), String(formeSpecies)).toBe(row);
+        }
+    });
+
     it('by pad: Start, down to Mega Evolve, Ⓐ submits the turn action and closes the menu', async () => {
         const view = await render(leader());
         await view.open();

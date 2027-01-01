@@ -19398,6 +19398,7 @@
             "menu_hint_give": "Tap, Enter or Ⓐ to give it to a Pokémon to hold.",
             "mega": {
                 "fits": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, open the menu and choose Mega Evolve.",
+                "fits_waiting": "Holding it does nothing by itself: in a dungeon, with {{name}} as leader, wait until it turns Complete at half its HP or less, then open the menu and choose Mega Evolve.",
                 "other": "Only {{species}} can Mega Evolve with the {{stone}}, from the dungeon menu."
             },
             "primal": {
@@ -21777,6 +21778,7 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "mega-waiting": "{{name}} can Mega Evolve once it turns Complete, at half its HP or less. Then open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "primal-ready": "{{name}} can use Primal Reversion! Open the menu (Esc, START or Ⓧ) and choose Primal Reversion.",
                 "primal-wrong-orb": "{{name}} is holding the {{stone}}, but it only works for {{species}}.",
                 "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
@@ -26009,7 +26011,8 @@
             "pixie_silk": "Pixie Silk",
             "fairy_dust": "Fairy Dust",
             "fairy_gem": "Fairy Gem",
-            "pixie_globe": "Pixie Globe"
+            "pixie_globe": "Pixie Globe",
+            "zygardite": "Zygardite"
         },
         "tm": "TM {{move}}",
         "wallpaper": "{{theme}} Wallpaper",

@@ -18012,6 +18012,7 @@
             },
             "mega": {
                 "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
+                "fits_waiting": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, espera a que pase a su Forma Completa, con la mitad de sus PS o menos; luego abre el menú y elige Megaevolucionar.",
                 "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
             },
             "primal": {
@@ -21167,6 +21168,7 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "mega-waiting": "{{name}} podrá megaevolucionar cuando pase a su Forma Completa, con la mitad de sus PS o menos. Entonces abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "primal-ready": "¡{{name}} puede usar la Regresión Primigenia! Abre el menú (Esc, START o Ⓧ) y elige Regresión Primigenia.",
                 "primal-wrong-orb": "{{name}} lleva {{stone}}, pero solo le sirve a {{species}}.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
@@ -25913,7 +25915,8 @@
             "pixie_silk": "Seda Duende",
             "fairy_dust": "Ceniza Hada",
             "fairy_gem": "Joya Hada",
-            "pixie_globe": "Globo Duende"
+            "pixie_globe": "Globo Duende",
+            "zygardite": "Zygardita"
         },
         "tm": "MT {{move}}",
         "wallpaper": "Papel pintado: {{theme}}",

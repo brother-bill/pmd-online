@@ -530,6 +530,12 @@ export interface ItemDef {
      * `held-formes.spec.ts`: this leaf imports no dex. A Primal orb has none.
      */
     formeBoosts?: readonly string[];
+    /**
+     * The forme its Pokémon has to be in before the item works ('Complete' for
+     * the Zygardite, doc 114), for the item's words. The rule is
+     * `HELD_FORMES`' `from`. Set on no other row.
+     */
+    formeFrom?: string;
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */
     evolutionItem?: boolean;
     /**
@@ -632,7 +638,7 @@ function def(item: ItemDef): ItemDef {
 }
 
 /** A forme item's row: held, one a player, and on no shelf, floor or counter (`ItemDef.formeFor`). */
-function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[]): ItemDef {
+function formeItem(id: string, name: string, texture: string, formeFor: string, formeBoosts?: readonly string[], more?: Pick<ItemDef, 'icon' | 'formeFrom'>): ItemDef {
     return def({
         id,
         name,
@@ -648,6 +654,7 @@ function formeItem(id: string, name: string, texture: string, formeFor: string, 
         vaultEligible: false,
         formeFor,
         ...(formeBoosts && { formeBoosts }),
+        ...more,
     });
 }
 
@@ -2079,6 +2086,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         formeItem('adamant_crystal', 'Adamant Crystal', 'Crystal_Blue.None', 'Dialga', ['Steel', 'Dragon']),
         formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
         formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
+        // Found once `BALANCE.zygardeMega` is on (doc 114). Its own icon waits on
+        // `PENDING_UPLOAD`, and the green stone stands in until then.
+        formeItem('zygardite', 'Zygardite', 'Stone_Green.None', 'Zygarde', undefined, { icon: 'item/Mega_Zygardite.None.png', formeFrom: 'Complete' }),
 
         // ─── TMs (single-use, learnset-checked) ───
         // Generated from TM_LIST above — the disc colour is the move's
@@ -2253,11 +2263,13 @@ export const MIRROR_RIBBON_ID = 'mirror_ribbon';
 
 /**
  * In the registry, but handed out by nothing until its switch is on: the
- * Mirror Ribbon (`BALANCE.genderItem`). Every source and every public list of
- * items leaves such a row out; a copy somebody holds all the same still works.
+ * Mirror Ribbon (`BALANCE.genderItem`) and the Zygardite
+ * (`BALANCE.zygardeMega`). Every source and every public list of items leaves
+ * such a row out; a copy somebody holds all the same still works.
  */
-export function isHeldBackItem(item: Pick<ItemDef, 'genderItem'>): boolean {
-    return item.genderItem === true && !BALANCE.genderItem.dropsEnabled;
+export function isHeldBackItem(item: Pick<ItemDef, 'genderItem' | 'formeFrom'>): boolean {
+    return (item.genderItem === true && !BALANCE.genderItem.dropsEnabled)
+        || (item.formeFrom !== undefined && !BALANCE.zygardeMega.dropsEnabled);
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2615,11 +2627,16 @@ function originItemText(species: string, boosts: readonly string[]): string {
     return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
 }
 
+/** The Zygardite's whole rule (doc 114 §3.4): a Mega Stone that waits for another forme. */
+function bossMegaStoneText(species: string, from: string): string {
+    return `Lets a ${from} ${species} leader holding it become Mega ${species}: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+}
+
 /** What every forme item is spared (`isFormeItem`). */
 const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
 
-const formeItemText = (species: string, boosts: readonly string[] | undefined): string =>
-    boosts ? originItemText(species, boosts) : primalOrbText(species);
+const formeItemText = (species: string, { formeBoosts, formeFrom }: ItemDef): string =>
+    formeFrom ? bossMegaStoneText(species, formeFrom) : formeBoosts ? originItemText(species, formeBoosts) : primalOrbText(species);
 
 /**
  * The Luminous Ribbon's whole rule (`evolution.ts`): it stands in for an
@@ -2659,7 +2676,7 @@ export function describeItem(itemId: string): string {
     if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
-    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def.formeBoosts) : describeItemEffect(def.effect)];
+    const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : def.formeFor ? formeItemText(def.formeFor, def) : describeItemEffect(def.effect)];
     // Second, because the bag's Info box shows four lines and cuts the rest.
     const craft = def.category === 'berry' ? berryCraftText(def.id) : undefined;
     if (craft) parts.push(craft);

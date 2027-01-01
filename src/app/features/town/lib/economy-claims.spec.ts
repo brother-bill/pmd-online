@@ -421,10 +421,10 @@ describe('economy claims — the Secret Bazaar (secret-bazaar.config.ts)', () =>
         // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at
         // all. And the Plain Seed (doc 06 §3.12), worth 1 Poké, less than
         // every floor item: one alone buys nothing, so the swap is refused
-        // the same way. And the five items that give a legendary its other form
-        // (doc 109), worth 0 and never on Swalot's list.
+        // the same way. And the six items that give a legendary its other form
+        // (docs 109 and 114), worth 0 and never on Swalot's list.
         const formeItems = empty.filter(item => item.formeFor).map(item => item.id);
-        expect(formeItems).toHaveLength(5);
+        expect(formeItems).toHaveLength(6);
         expect(empty.map(item => item.id).sort()).toEqual(
             [...Object.values(KEEPSAKE_ITEMS), ...formeItems, 'egg', 'plain_seed', 'poke_money', 'watering_can'].sort(),
         );

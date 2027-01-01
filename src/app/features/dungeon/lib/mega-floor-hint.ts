@@ -1,4 +1,4 @@
-import { heldFormeByItem, heldFormeSpecies, isPrimalForme, megaEligibility, megaFormeByStone, type MegaForme } from '../../../shared/lib/pokemon-data';
+import { heldFormeByItem, heldFormeSpecies, isPrimalForme, megaEligibility, megaFormeByStone, megaOffer, type MegaForme } from '../../../shared/lib/pokemon-data';
 import { logLine, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { entityName } from './turn-system/log-ref';
 
@@ -14,10 +14,13 @@ import { entityName } from './turn-system/log-ref';
  * - `wrong-stone`: the leader holds another species' stone (a Grovyle with
  *   a Sceptilite). Names the species the stone is for, so the player knows
  *   it is not broken, only early.
+ * - `waiting`: the leader holds its own stone and has to be in another forme
+ *   first (Zygarde, doc 114 §3.4): says when it turns Complete, and where the
+ *   row is then.
  *
  * Only the leader Mega Evolves (owner ruling), so only the leader is read.
  */
-export type MegaHintKind = 'ready' | 'wrong-stone';
+export type MegaHintKind = 'ready' | 'wrong-stone' | 'waiting';
 
 /** The leader as the hint reads it (a `DungeonEntity` fits). */
 export interface MegaHintLeader {
@@ -27,6 +30,8 @@ export interface MegaHintLeader {
     readonly heldItem?: string | null;
     readonly moves: readonly string[];
     readonly megaForme?: string;
+    /** The forme it is in now: Mega Zygarde comes from Complete Zygarde only. */
+    readonly formeSpecies?: string;
 }
 
 export interface MegaHint {
@@ -34,13 +39,18 @@ export interface MegaHint {
     readonly line: LogLine;
 }
 
-export const MEGA_HINT_KEYS: Readonly<Record<MegaHintKind, string>> = {
+/** The hint of a stone that fits and has to wait. Only Zygarde's does, so the words are its own. */
+export const MEGA_WAITING_KEY = 'dungeon.log.floor.mega-waiting';
+
+type HintKeys = Readonly<Record<Exclude<MegaHintKind, 'waiting'>, string>>;
+
+export const MEGA_HINT_KEYS: HintKeys = {
     ready: 'dungeon.log.floor.mega-ready',
     'wrong-stone': 'dungeon.log.floor.mega-wrong-stone',
 };
 
 /** The same two hints for Primal Kyogre's and Primal Groudon's orb (doc 109). */
-export const PRIMAL_HINT_KEYS: Readonly<Record<MegaHintKind, string>> = {
+export const PRIMAL_HINT_KEYS: HintKeys = {
     ready: 'dungeon.log.floor.primal-ready',
     'wrong-stone': 'dungeon.log.floor.primal-wrong-orb',
 };
@@ -70,7 +80,9 @@ export function megaFloorHint(
     const name = entityName(leader);
     const forme = megaEligibility(leader.speciesName, leader.heldItem, leader.moves);
     if (forme) {
-        return shown.has('ready') ? null : { kind: 'ready', line: logLine(hintKeys(forme).ready, { name }) };
+        const kind = megaOffer(leader) ? 'ready' : 'waiting';
+        if (shown.has(kind)) return null;
+        return { kind, line: logLine(kind === 'ready' ? hintKeys(forme).ready : MEGA_WAITING_KEY, { name }) };
     }
     const stoneFor = megaFormeByStone(leader.heldItem);
     if (!stoneFor || shown.has('wrong-stone')) return null;
@@ -108,12 +120,15 @@ export interface MegaHoldHint {
     readonly species: string;
     /** Whose words it is told in: a stone's, an orb's, or an item's that changes its holder by itself (doc 109). */
     readonly words: 'mega' | 'primal' | 'origin';
+    /** It fits and has to wait: this holder is not in the forme it needs yet (Zygarde, which is never Complete in town). */
+    readonly waits?: true;
 }
 
 /** The holder as the hold hint reads it: a roster entry or a `DungeonEntity` after the give. */
 export interface MegaHoldHolder {
     readonly speciesName: string;
     readonly moves?: readonly string[];
+    readonly formeSpecies?: string;
 }
 
 export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | undefined): MegaHoldHint | null {
@@ -125,7 +140,15 @@ export function megaHoldHint(holder: MegaHoldHolder, stoneId: string | null | un
     const forme = megaFormeByStone(stoneId);
     if (!forme) return null;
     const fits = !!megaEligibility(holder.speciesName, stoneId, holder.moves ?? []);
-    return { kind: fits ? 'fits' : 'other-species', stone: forme.stoneName, species: forme.baseSpecies, words: isPrimalForme(forme.forme) ? 'primal' : 'mega' };
+    const { speciesName, moves, formeSpecies } = holder;
+    const waits = fits && !megaOffer({ speciesName, heldItem: stoneId, moves, formeSpecies });
+    return {
+        kind: fits ? 'fits' : 'other-species',
+        stone: forme.stoneName,
+        species: forme.baseSpecies,
+        words: isPrimalForme(forme.forme) ? 'primal' : 'mega',
+        ...(waits && { waits }),
+    };
 }
 
 /**
@@ -150,7 +173,7 @@ export function megaHoldLogLine(
         return logLine(keys['wrong-stone'], { name, stone: hint.stone, species: hint.species });
     }
     return holder.isLeader
-        ? logLine(keys.ready, { name })
+        ? logLine(hint.waits ? MEGA_WAITING_KEY : keys.ready, { name })
         : logLine(
               hint.words === 'primal' ? 'dungeon.log.item.primal-not-leader' : 'dungeon.log.item.mega-not-leader',
               { name, stone: hint.stone },
@@ -179,10 +202,13 @@ export const ORIGIN_HOLD_TOWN_KEYS: Readonly<Record<MegaHoldKind, string>> = {
     'other-species': 'story.town_use.origin.other',
 };
 
+/** A Zygardite's on a Zygarde, in town: the row waits for its Complete Forme. */
+export const MEGA_WAITING_TOWN_KEY = 'story.town_use.mega.fits_waiting';
+
 const HOLD_TOWN_KEYS = { mega: MEGA_HOLD_TOWN_KEYS, primal: PRIMAL_HOLD_TOWN_KEYS, origin: ORIGIN_HOLD_TOWN_KEYS } as const;
 
 export function megaHoldTownLine(hint: MegaHoldHint, name: string): LogLine {
-    return logLine(HOLD_TOWN_KEYS[hint.words][hint.kind], { name, stone: hint.stone, species: hint.species });
+    return logLine(hint.waits ? MEGA_WAITING_TOWN_KEY : HOLD_TOWN_KEYS[hint.words][hint.kind], { name, stone: hint.stone, species: hint.species });
 }
 
 /** A roster entry as the hold hint reads it (`species`, not `speciesName`). */

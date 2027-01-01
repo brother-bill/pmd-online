@@ -12,8 +12,13 @@ import { formeItemDrops, formeItemMissFlag, formeItemOfBoss, formeItemRoll, sett
 
 const switches = BALANCE.formeItems as { dropsEnabled: boolean };
 const shipped = switches.dropsEnabled;
-beforeEach(() => void (switches.dropsEnabled = true));
-afterEach(() => void (switches.dropsEnabled = shipped));
+const megaSwitch = BALANCE.zygardeMega as { dropsEnabled: boolean };
+const megaShipped = megaSwitch.dropsEnabled;
+beforeEach(() => void (switches.dropsEnabled = megaSwitch.dropsEnabled = true));
+afterEach(() => {
+    switches.dropsEnabled = shipped;
+    megaSwitch.dropsEnabled = megaShipped;
+});
 
 const CAVERN = { dungeonId: 'magma-cavern', species: 'Groudon' };
 const seedWhere = (dungeonId: string, hit: boolean, from = 1): number => {
@@ -100,6 +105,36 @@ describe('the places and the odds', () => {
     it('is a roll of its own: not the boss offer’s, and another in each dungeon', () => {
         expect(formeItemRoll(77, 'magma-cavern')).toBe(formeItemRoll(77, 'magma-cavern'));
         expect(formeItemRoll(77, 'magma-cavern')).not.toBe(formeItemRoll(77, 'stormy-sea'));
+    });
+});
+
+describe('the Zygardite (doc 114 §4)', () => {
+    const SOUTHERN = { dungeonId: 'southern-cavern', species: 'Zygarde' };
+
+    it('ships off behind a switch of its own, which waits for Complete Zygarde', () => {
+        expect(megaShipped).toBe(false);
+        expect(megaShipped && !BALANCE.zygardeComplete.enabled).toBe(false);
+        megaSwitch.dropsEnabled = false;
+        expect(formeItemOfBoss('Zygarde')).toBeUndefined();
+        expect(formeItemOfBoss('Groudon')).toBe('red_orb');
+        [switches.dropsEnabled, megaSwitch.dropsEnabled] = [false, true];
+        expect(formeItemOfBoss('Zygarde')).toBe('zygardite');
+        expect(formeItemOfBoss('Groudon')).toBeUndefined();
+    });
+
+    it('off, a win drops nothing and counts nothing', async () => {
+        megaSwitch.dropsEnabled = false;
+        const s = save();
+        for (const hit of [true, false]) expect(await s.win(seedWhere(SOUTHERN.dungeonId, hit), [], SOUTHERN)).toBeNull();
+        expect([s.ledger.size, s.flags()]).toEqual([0, ['some.other.flag']]);
+    });
+
+    it('on, it drops on a hit, and on the tenth win without one', async () => {
+        expect(await save().win(seedWhere(SOUTHERN.dungeonId, true), [], SOUTHERN)).toBe('zygardite');
+        const s = save();
+        const seeds = missingSeeds(10, SOUTHERN.dungeonId);
+        for (const seed of seeds.slice(0, 9)) expect(await s.win(seed, [], SOUTHERN)).toBeNull();
+        expect(await s.win(seeds[9], [], SOUTHERN)).toBe('zygardite');
     });
 });
 

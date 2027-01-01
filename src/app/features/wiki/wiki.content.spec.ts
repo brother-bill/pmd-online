@@ -60,6 +60,7 @@ import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
+import { createEntityStats } from '../dungeon/lib/turn-system/entity-stats-factory';
 import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
@@ -1680,7 +1681,7 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
 });
 
 describe('wiki: the items that change a form (doc 109)', () => {
-    const page = () => formeItemTopics(true)[0];
+    const page = (mega = true) => formeItemTopics(true, mega)[0];
 
     it('is on the page only while a boss drops them', () => {
         expect(formeItemTopics(false)).toEqual([]);
@@ -1696,6 +1697,25 @@ describe('wiki: the items that change a form (doc 109)', () => {
         expect(page().table!.rows.map(row => [row[0], row[1], row[4]])).toEqual(HELD_FORMES.map(row => [
             row.itemName, row.species, DUNGEON_REGISTRY.find(def => def.boss.species === row.species)!.displayName,
         ]));
+    });
+});
+
+describe('wiki: Mega Zygarde (doc 114 §3.4)', () => {
+    it('is on no page until its boss drops the stone', () => {
+        expect(zygardeTopics(true, false).map(topic => topic.title)).toEqual(['Complete Zygarde']);
+        expect(JSON.stringify(formeItemTopics(true, false))).not.toMatch(/Zygard/);
+        const live = JSON.stringify(WIKI_SECTIONS.flatMap(section => section.topics));
+        expect(live.includes('Zygardite')).toBe(BALANCE.zygardeMega.dropsEnabled);
+    });
+
+    it('on, says the rule with the game’s numbers and lists the stone with its boss', () => {
+        const page = zygardeTopics(true, true)[1];
+        const text = page.paragraphs!.join(' ');
+        expect(page.title).toBe('Mega Zygarde');
+        expect(text).toContain('only from its Complete Forme');
+        expect(text).toContain(`${createEntityStats('Zygarde-Mega', 100).spAtk} Sp. Atk at level 100, where its Complete Forme has ${createEntityStats('Zygarde-Complete', 100).spAtk}`);
+        expect(text).toContain('a 10% chance, and win number 10');
+        expect(formeItemTopics(true, true)[0].table!.rows).toContainEqual(['Zygardite', 'Zygarde', 'Mega Zygarde', '', 'Southern Cavern']);
     });
 });
 

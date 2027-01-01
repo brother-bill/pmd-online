@@ -85,6 +85,8 @@ export type { MegaForme } from './pmd-mega';
 export {
     bodyFaceSpecies,
     megaFormes,
+    bossMegaFormes,
+    megaOffer,
     primalFormes,
     primalSpeciesOf,
     megaStoneId,

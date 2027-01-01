@@ -87,12 +87,14 @@ describe('itemIconChain', () => {
         expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
-    it("draws the Life Seed's own picture, with the blue seed behind it, and gives no other item an `icon`", () => {
+    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the undrawn Zygardite another `icon`", () => {
         expect(itemIconChain('life_seed')).toEqual([
             { path: 'item/Seed_Life.None.png', strip: false },
             { path: 'item/Seed_Blue.None.png', strip: false },
         ]);
-        expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id)).toEqual(['life_seed']);
+        expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id)).toEqual(['life_seed', 'zygardite']);
+        // Its icon waits on `PENDING_UPLOAD` (doc 114 §10); the green stone stands in.
+        expect(itemIconChain('zygardite').map(icon => icon.path)).toEqual(['item/Mega_Zygardite.None.png', 'item/Stone_Green.None.png']);
     });
 
     it('has nothing for an id the registry does not know', () => {
