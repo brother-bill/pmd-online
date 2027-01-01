@@ -403,7 +403,7 @@ export class DungeonSidewaysTrialComponent {
         const fit = trialCards(
             cards.map((card): TrialCard => {
                 // A name breaks after its hyphen too.
-                const name = words(card, '.name').split(/\s+|(?<=-)/).map(width);
+                const name = words(card, '.name').replaceAll('-', '- ').split(/\s+/).map(width);
                 const full = words(card, '.pp, .state');
                 return { words: name, left: width(full.split('/')[0]), full: width(full) };
             }),

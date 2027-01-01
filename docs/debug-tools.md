@@ -93,6 +93,12 @@ its side with the touch buttons up, behind the same gate
 log's button and START at the top, beside the party panel. Without the query,
 or behind a shut gate, nothing changes.
 
+To look at it, hold a phone on its side (or emulate a touch screen of 794x305,
+the size of the player report) on any floor, and open and close the party panel
+with the arrow on its edge. Nothing may cover anything else at the HUD sizes 1,
+1.5 and 2, from 640 px wide, but for the ring of a queued move, which reaches
+over L on the shortest screens with or without the trial.
+
 ### The map browser and its banner
 
 Dev tools → Maps → Map browser lists every non-dungeon map by kind: town,

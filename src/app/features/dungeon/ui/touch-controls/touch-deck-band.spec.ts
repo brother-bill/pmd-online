@@ -306,12 +306,6 @@ describe('the start lane\'s room, sideways on a floor', () => {
     });
 });
 
-/**
- * The landscape pass (2026-11-30): on a phone on its side, off a floor, the
- * HUD dock stands left of the deck's end column (hud-dock.component.ts),
- * whose band this is. At 844x300 R is at the column's top, where the dock's
- * corner was; the browser half is `e2e/tests/camp-phone-layout.spec.ts`.
- */
 describe('START and ! along the top (a layout on trial, sideways-trial.service.ts)', () => {
     const at = deckOf(MEASURED['844x390']);
     const moved = { ...at, report: rect([122, 4, 166, 48]), start: rect([172, 4, 256, 48]) };
@@ -322,6 +316,12 @@ describe('START and ! along the top (a layout on trial, sideways-trial.service.t
     });
 });
 
+/**
+ * The landscape pass (2026-11-30): on a phone on its side, off a floor, the
+ * HUD dock stands left of the deck's end column (hud-dock.component.ts),
+ * whose band this is. At 844x300 R is at the column's top, where the dock's
+ * corner was; the browser half is `e2e/tests/camp-phone-layout.spec.ts`.
+ */
 describe('endBand / publishEndBand', () => {
     afterEach(() => publishEndBand(document.documentElement, null));
 
