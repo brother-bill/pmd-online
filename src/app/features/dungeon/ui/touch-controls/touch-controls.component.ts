@@ -67,6 +67,13 @@ import {
  * is a touch between two arrows, or a finger on each of two neighboring arms
  * (`dpadFingers`), as two buttons are on a real pad; a menu steps one way.
  *
+ * Settings, Controls also sets how big the stick and the face buttons are
+ * (`UiSettingsService.touchButtonSize`; the sizes themselves are
+ * phaser-game.component.scss's, since an upright floor's picture takes what
+ * they leave) and can swap their sides (`touchSidesSwapped`). L, R, START and !
+ * keep their size, which is a finger's at every choice, and their places: L is
+ * the left shoulder whatever stands under it.
+ *
  * Layout is pure CSS: portrait = an opaque deck in normal flow below the
  * canvas (phaser-game.component.scss gives it the remaining height);
  * landscape = translucent fixed overlays in the canvas corners.
@@ -113,6 +120,8 @@ import {
         <div
             #deck
             class="deck"
+            [class.swapped]="swapped()"
+            [class.bigger]="bigger()"
             [attr.data-screen-notice-avoid]="portraitDeck() ? '' : null"
             [attr.data-hud-obstacle]="portraitDeck() ? '' : null"
             [class.end-yielded]="deckYield.endYielded()"
@@ -650,7 +659,7 @@ import {
                 /* The whole left of the stick row is the stick's zone; the
                    base rests in its bottom-left corner */
                 .stick-zone {
-                    --stick-size: clamp(110px, 34vw, 170px);
+                    --stick-size: var(--pmd-touch-stick, 110px);
                     flex: 1 1 auto;
                     align-self: stretch;
                     min-width: var(--stick-size);
@@ -662,7 +671,26 @@ import {
                     left: 0;
                     bottom: 0;
                 }
-                .diamond { --face-size: clamp(48px, 15vw, 72px); }
+                .diamond { --face-size: var(--pmd-touch-face, 48px); }
+
+                /* Bigger buttons take half of each side's padding. */
+                .bigger .main-row { margin-inline: -8px; }
+                .bigger .stick-zone { margin-right: 8px; }
+
+                /* Settings, Swap sides */
+                .swapped .main-row { flex-direction: row-reverse; }
+
+                .swapped .stick-zone {
+                    margin-right: 0;
+                    margin-left: 12px;
+                }
+
+                .swapped.bigger .stick-zone { margin-left: 8px; }
+
+                .swapped .stick-base:not(.planted) {
+                    left: auto;
+                    right: 0;
+                }
             }
 
             /* ── Landscape: translucent overlays over the canvas ────────── */
@@ -731,11 +759,19 @@ import {
                     --edge-l: calc(24px + env(safe-area-inset-left));
                     --edge-r: calc(24px + env(safe-area-inset-right));
                     --edge-b: calc(24px + env(safe-area-inset-bottom));
-                    --stick-size: clamp(110px, 22vh, 150px);
-                    --face-size: clamp(48px, 10vh, 64px);
+                    --stick-size: var(--pmd-touch-stick, 110px);
+                    --face-size: var(--pmd-touch-face, 48px);
                     /* The diamond's own box: three faces and two 2px gaps.
                        It is the taller of the two clusters at every height. */
                     --diamond-size: calc(3 * var(--face-size) + 4px);
+                    /* The cluster L stands over, and R's */
+                    --under-l: var(--stick-size);
+                    --under-r: var(--diamond-size);
+                }
+
+                .swapped :is(.shoulder-l, .shoulder-r) {
+                    --under-l: var(--diamond-size);
+                    --under-r: var(--stick-size);
                 }
 
                 /* The bottom-left of the screen, short of the ! pill left of
@@ -755,7 +791,10 @@ import {
 
                 .stick-base:not(.planted) {
                     left: var(--edge-l);
-                    bottom: var(--edge-b);
+                    /* Its center is never under 66px from the foot: the
+                       D-pad's touch box is 132px tall at the least (dpadBox),
+                       and the smallest pad would have it run off the screen. */
+                    bottom: max(var(--edge-b), 66px - var(--stick-size) / 2);
                 }
 
                 .diamond {
@@ -763,14 +802,32 @@ import {
                     bottom: var(--edge-b);
                 }
 
+                /* Settings, Swap sides. The zone is a little narrower there:
+                   START reaches further right of the middle than ! does left. */
+                .swapped .stick-zone {
+                    left: auto;
+                    right: 0;
+                    width: min(40vw, calc(50vw - 122px));
+                }
+
+                .swapped .stick-base:not(.planted) {
+                    left: auto;
+                    right: var(--edge-r);
+                }
+
+                .swapped .diamond {
+                    right: auto;
+                    left: var(--edge-l);
+                }
+
                 .shoulder-l {
                     left: var(--edge-l);
-                    bottom: calc(var(--edge-b) + var(--stick-size) + 18px);
+                    bottom: calc(var(--edge-b) + var(--under-l) + 18px);
                 }
 
                 .shoulder-r {
                     right: var(--edge-r);
-                    bottom: calc(var(--edge-b) + var(--diamond-size) + 18px);
+                    bottom: calc(var(--edge-b) + var(--under-r) + 18px);
                 }
 
                 /* A phone on its side is short of height, not of thumbs: the
@@ -795,12 +852,12 @@ import {
                     }
 
                     .shoulder-l {
-                        left: calc(var(--edge-l) + var(--stick-size) / 2);
+                        left: calc(var(--edge-l) + var(--under-l) / 2);
                         transform: translateX(-50%);
                     }
 
                     .shoulder-r {
-                        right: calc(var(--edge-r) + var(--diamond-size) / 2);
+                        right: calc(var(--edge-r) + var(--under-r) / 2);
                         transform: translateX(50%);
                     }
                 }
@@ -851,11 +908,13 @@ import {
                 }
 
                 /* A sheet docked to the right edge holds R and the diamond
-                   aside while it is up (TouchDeckYieldService: the 2D
+                   (with the sides swapped, R and the stick) aside while it is up (TouchDeckYieldService: the 2D
                    decorate browser's side sheet, 2026-11-30), so they never
                    paint over its tiles or take its taps. Hidden, not faded:
                    out of the touch, the tab order and the reading. */
-                .deck.end-yielded :is(.shoulder-r, .diamond) {
+                .deck.end-yielded .shoulder-r,
+                .deck.end-yielded:not(.swapped) .diamond,
+                .deck.end-yielded.swapped .stick-base {
                     visibility: hidden;
                 }
 
@@ -866,9 +925,11 @@ import {
                 }
 
                 /* And for the left side, under the Colosseum's scoreboard
-                   and prompts. The stick stops claiming the canvas with it
-                   (stickAside). */
-                .deck.stick-yielded :is(.shoulder-l, .stick-base) {
+                   and prompts. A stick held aside on either side stops
+                   claiming the canvas (stickAside). */
+                .deck.stick-yielded .shoulder-l,
+                .deck.stick-yielded:not(.swapped) .stick-base,
+                .deck.stick-yielded.swapped .diamond {
                     visibility: hidden;
                 }
 
@@ -924,6 +985,10 @@ export class TouchControlsComponent {
 
     /** Settings, Touch controls: a fixed D-pad in the stick's place. */
     protected readonly dpad = computed(() => this.uiSettings.touchPad() === 'dpad');
+    /** Settings, Swap sides: the stick on the right, the face buttons on the left. */
+    protected readonly swapped = this.uiSettings.touchSidesSwapped;
+    /** Settings, Touch button size, over the usual one. */
+    protected readonly bigger = computed(() => this.uiSettings.touchButtonSize() > 100);
     /** The D-pad's arms, as notches: up, right, down, left. */
     protected readonly dpadArms = [0, 2, 4, 6] as const;
     /** The cross, in the drawing's 90x90 box: arms a third of it wide. */
@@ -1028,8 +1093,12 @@ export class TouchControlsComponent {
      * corners over the canvas, and only its controls are kept clear.
      */
     protected readonly portraitDeck = computed(() => this.controls()?.orientation === 'portrait');
-    /** The stick and L are hidden (`.stick-yielded`, landscape only): the stick claims no touch, and its band is free. */
-    private readonly stickAside = computed(() => this.deckYield.stickYielded() && !this.portraitDeck());
+    /** The left edge's controls are hidden (`.stick-yielded`, landscape only), and their band is free. */
+    private readonly leftAside = computed(() => this.deckYield.stickYielded() && !this.portraitDeck());
+    /** The stick is hidden with the edge it stands at, so it claims no touch. */
+    private readonly stickAside = computed(() =>
+        this.swapped() ? this.deckYield.endYielded() && !this.portraitDeck() : this.leftAside(),
+    );
     /**
      * What a surface drawn over the deck reaches. Hidden like a held part, but
      * the bands stay as published: what covers it stands over the HUD too,
@@ -1094,6 +1163,7 @@ export class TouchControlsComponent {
         // aside under one: let go, so neither control leaves its direction held.
         effect(() => {
             this.dpad();
+            this.swapped();
             this.stickHidden();
             untracked(() => {
                 this.letGoDpad();
@@ -1150,6 +1220,9 @@ export class TouchControlsComponent {
         afterRenderEffect(() => {
             this.upright.plan();
             this.sidewaysTrial.buttonsAt();
+            // Swapped, each control moves and none changes its size.
+            this.swapped();
+            this.uiSettings.touchButtonSize();
             untracked(() => this.measureControls());
         });
         this.destroyRef.onDestroy(() => {
@@ -1193,8 +1266,8 @@ export class TouchControlsComponent {
 
     private publishBand(): void {
         const drawn = this.controls();
-        // Held aside, the stick and L leave their side to what holds them.
-        const deck = drawn && this.stickAside() ? { ...drawn, shoulderL: null, stick: null } : drawn;
+        // Held aside, L and what stands under it leave their side to what holds them.
+        const deck = drawn && this.leftAside() ? { ...drawn, shoulderL: null, [this.swapped() ? 'faces' : 'stick']: null } : drawn;
         const dock = this.hudDock.bounds();
         const lane = this.hudDock.startBounds();
         const root = this.documentRef.documentElement;
@@ -1479,7 +1552,9 @@ export class TouchControlsComponent {
         if (target instanceof HTMLCanvasElement && target.closest('.cdk-overlay-container')) return false;
         const zone = this.stickZone().nativeElement;
         if (this.dpad()) {
-            if (!(target instanceof HTMLCanvasElement) && !(target instanceof Node && zone.contains(target))) return false;
+            // The touch box of a small pad reaches past the zone: onto the canvas, and upright onto the deck's own padding.
+            const bare = target instanceof HTMLCanvasElement || target === this.deck().nativeElement;
+            if (!bare && !(target instanceof Node && zone.contains(target))) return false;
             const pad = this.dpadBox();
             return Math.max(Math.abs(x - pad.x), Math.abs(y - pad.y)) <= pad.radius;
         }

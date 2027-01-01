@@ -138,9 +138,16 @@ const MIN_TEXT = 14;
 
                 /* The row runs on under Y, as far as B */
                 .hud-frame.sideways .bar-slot {
-                    margin-right: calc(34 * var(--px) + 2 * clamp(48px, 10vh, 64px) / var(--ui-scale, 1) - 8px);
+                    --trial-to-b: calc(34 * var(--px) + 2 * var(--pmd-touch-face, 48px) / var(--ui-scale, 1) - 8px);
+                    margin-right: var(--trial-to-b);
                     margin-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
                     grid-template-columns: minmax(0, 1fr);
+                }
+
+                /* Settings, Swap sides: under A instead, and clear of the stick */
+                app-phaser-game.touch-swapped .hud-frame.sideways .bar-slot {
+                    margin-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - 8px - env(safe-area-inset-right, 0px) / var(--ui-scale, 1)));
+                    margin-left: var(--trial-to-b);
                 }
 
                 .hud-frame.sideways .bar-slot .toolbar-row {
@@ -253,6 +260,10 @@ const MIN_TEXT = 14;
                     right: calc(52 * var(--ui-real-px, 1px));
                 }
 
+                app-phaser-game.touch-swapped app-dungeon-quick-items.slim .strip {
+                    right: 0;
+                }
+
                 /* A finger presses 44px, up from the foot, where 24 are drawn */
                 :is(app-dungeon-move-cards.slim .card, app-dungeon-quick-items.slim .sys)::after {
                     content: '';
@@ -349,7 +360,9 @@ export class DungeonSidewaysTrialComponent {
         const pads = pill.offsetWidth - pill.clientWidth + 2 * (parseFloat(getComputedStyle(pill).paddingLeft) || 0);
         const words = Array.from(pill.children, el => (el as HTMLElement).offsetWidth);
         const ring = Array.from(frame.querySelectorAll('.queued-ring *'), el => el.getBoundingClientRect()).filter(at => at.width > 8);
-        const thumb = Array.from(this.document.querySelectorAll('app-touch-controls :is(.shoulder-l, .stick-base:not(.planted))'), el => el.getBoundingClientRect());
+        // L, and whichever cluster stands under it.
+        const thumb = Array.from(this.document.querySelectorAll('app-touch-controls :is(.shoulder-l, .stick-base:not(.planted), .diamond)'), el => el.getBoundingClientRect())
+            .filter(at => at.left + at.right < box.left + box.right);
         const left = Math.ceil(party.right) + 8;
         const at = trialTop({
             start: left,

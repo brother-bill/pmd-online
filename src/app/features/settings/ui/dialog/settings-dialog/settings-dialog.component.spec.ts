@@ -72,7 +72,7 @@ const touchPadStrings = en.story.settings.controls.touchPad;
 class MinecraftLinkRowStubComponent {}
 
 /** The Audio and Controls rows read as the English that ships (a dropped key fails here). */
-const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|quickSlotsInstant\.|warnFriendlyFire\.|mouse(Walk|Attack)\.))|^story\.controls\.(pad|key)\./;
+const SHIPPED_ENGLISH = /^story\.settings\.(playData\.|audio\.(title|master|music|sfx|background(Label|Hint|On|Off))|controls\.(title|referenceAria|ref\.|touch(Size|Swap)\.|quickSlotsInstant\.|warnFriendlyFire\.|mouse(Walk|Attack)\.))|^story\.controls\.(pad|key)\./;
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -865,6 +865,34 @@ describe('Settings screen options', () => {
         expect(settings.touchPad()).toBe('stick');
         expect(move()).toBe('On-screen stick');
         localStorage.removeItem('pmd:ui-settings');
+    });
+
+    it('offers four touch button sizes and Swap sides on a touch screen, named and described, and keeps both', async () => {
+        await open({ touch: true }, 'controls');
+        const text = (id: string | null) => document.getElementById(id!)?.textContent?.trim();
+        const group = document.querySelector('.touch-size-row [role="radiogroup"]')!;
+        expect(text(group.getAttribute('aria-labelledby'))).toBe(enText('story.settings.controls.touchSize.label'));
+        expect(text(group.getAttribute('aria-describedby'))).toBe(enText('story.settings.controls.touchSize.hint'));
+        const sizes = [...group.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+        expect(sizes.map(nameFromLabel)).toEqual(['85%', '100%', '115%', '130%']);
+        expect(sizes.map(size => size.checked)).toEqual([false, true, false, false]);
+        sizes[3].click();
+        expect(settings.touchButtonSize()).toBe(130);
+
+        const swap = document.querySelector<HTMLInputElement>('#touch-swap-toggle')!;
+        expect(swap.closest('label')?.querySelector('.toggle-label')?.textContent?.trim()).toBe(enText('story.settings.controls.touchSwap.label'));
+        expect(text(swap.getAttribute('aria-describedby'))).toBe(enText('story.settings.controls.touchSwap.hint'));
+        expect(swap.checked).toBe(false);
+        swap.click();
+        expect(settings.touchSidesSwapped()).toBe(true);
+        swap.click();
+        expect(settings.touchSidesSwapped()).toBe(false);
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
+    it('has no touch button size or Swap sides without a touch screen', async () => {
+        await open({ touch: false }, 'controls');
+        expect(document.querySelector('.touch-size-row, #touch-swap-toggle')).toBeNull();
     });
 
     it("starts following the browser's full screen when it opens", async () => {

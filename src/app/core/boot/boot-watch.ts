@@ -17,8 +17,8 @@
  */
 
 /**
- * `quiet`: nothing to say yet. `slow`: "Still loading: your connection to
- * our servers is slow", with the step and its progress. `stuck`: the same,
+ * `quiet`: nothing to say yet. `slow`: "Still loading. This can take a
+ * little longer after an update.", with the step and its progress. `stuck`: the same,
  * plus Try again / Reload. `done`: the boot finished, nothing more to say.
  */
 export type BootWatchPhase = 'quiet' | 'slow' | 'stuck' | 'done';

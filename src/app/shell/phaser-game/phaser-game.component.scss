@@ -95,6 +95,32 @@
         flex-direction: column;
         align-items: stretch;
         justify-content: flex-start;
+        --pmd-upright-screen: 100vh;
+
+        /* The touch buttons' sizes, for the deck and for the floor's picture
+           over it. A, B, X and Y grow until they would push the stick under
+           its usual size, or the deck off a short screen's foot (122px of
+           padding, row and gaps, and a strip of 57vw). The stick has what
+           they leave of the row: 8px at each edge, 8 between them and the
+           four buttons' own 4. uprightFacePx (upright-layout.ts) is the same
+           sum. */
+        --touch-stick: clamp(110px, 34vw, 170px);
+        --touch-face: clamp(48px, 15vw, 72px);
+        --touch-face-most: min(
+            (100vw - 28px - var(--touch-stick)) / 3,
+            (var(--pmd-upright-screen) - env(safe-area-inset-bottom, 0px) - 122px - 57vw) / 3
+        );
+        --pmd-touch-face: max(44px, min(var(--touch-face) * var(--pmd-touch-size, 1), max(var(--touch-face), var(--touch-face-most))));
+        --pmd-touch-stick: min(
+            var(--touch-stick) * var(--pmd-touch-size, 1),
+            max(var(--touch-stick), 100vw - 28px - 3 * var(--pmd-touch-face))
+        );
+    }
+
+    @supports (height: 100svh) {
+        :host {
+            --pmd-upright-screen: 100svh;
+        }
     }
 
     #game-container {
@@ -159,14 +185,7 @@
         background-color: #16161c;
         /* The deck's own height (touch-controls.component.ts): its padding,
            the row, and three face buttons with their gaps. */
-        --pmd-upright-deck: calc(122px + 3 * clamp(48px, 15vw, 72px) + env(safe-area-inset-bottom, 0px));
-        --pmd-upright-screen: 100vh;
-    }
-
-    @supports (height: 100svh) {
-        :host(.upright) {
-            --pmd-upright-screen: 100svh;
-        }
+        --pmd-upright-deck: calc(122px + 3 * var(--pmd-touch-face) + env(safe-area-inset-bottom, 0px));
     }
 
     /* No buttons (Settings, or Auto while a controller or a keyboard is in
@@ -203,6 +222,31 @@
    virtual controls float over the game (see touch-controls landscape
    styles: a see-through fill and a paired outline). */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+    /* The touch buttons' sizes on a screen on its side. They grow into what
+       is spare: the dungeon's bar keeps its 318px between them (barBand in
+       touch-deck-band.ts; 386 with the edges and the gaps), and R, which
+       stands on them, stays under the minimap, whose foot is 68.4px from the
+       top for each step of the HUD's magnification (the 68px beside it are
+       the edge, the gap and R itself). With no room, a bigger size is the
+       usual one. */
+    :host {
+        --touch-screen: 100vh;
+        --touch-stick: clamp(110px, 22vh, 150px);
+        --touch-face: clamp(48px, 10vh, 64px);
+        --touch-spare: calc(100vw - 386px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+        --touch-tall: calc(var(--touch-screen) - env(safe-area-inset-bottom, 0px) - 68px - 70px * var(--ui-magnification, 1.3));
+        --touch-face-most: min(0.19 * var(--touch-spare), (var(--touch-tall) - 4px) / 3);
+        --touch-stick-most: min(0.43 * var(--touch-spare), var(--touch-tall));
+        --pmd-touch-face: max(44px, min(var(--touch-face) * var(--pmd-touch-size, 1), max(var(--touch-face), var(--touch-face-most))));
+        --pmd-touch-stick: min(var(--touch-stick) * var(--pmd-touch-size, 1), max(var(--touch-stick), var(--touch-stick-most)));
+    }
+
+    @supports (height: 100svh) {
+        :host {
+            --touch-screen: 100svh;
+        }
+    }
+
     #game-container {
         width: 100%;
         height: 100%;
