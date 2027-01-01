@@ -25,7 +25,9 @@
  * - a model row is expanded to the files the game fetches: each tier of
  *   a tiered `MODEL_REGISTRY` row (`modelFilePath`, `MODEL_TIER_ORDER`;
  *   `models/<id>.<tier>.glb`, `model-tiers.ts`), or the one file of an
- *   untiered row. manual.json's sha256 is the desktop tier's;
+ *   untiered row. manual.json's sha256 is the desktop tier's. The models of
+ *   the old furniture and the starters' tents and houses have no row any
+ *   more and are still on the CDN, so they stay listed (`retiredModel`);
  * - Spinda's Café build, `feature/cafe/<CAFE_ART_VERSION>/`, exactly as
  *   `buildCafeArt` makes it (`pnpm run build:cafe-art`).
  *
@@ -53,6 +55,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MODEL_REGISTRY, modelFilePath, type ModelRow } from '../src/app/shared/config/model-registry.ts';
+import { OLD_FURNITURE_ROWS } from '../src/app/shared/config/furniture-old-rows.config.ts';
 import { MODEL_TIER_ORDER } from '../src/app/shared/lib/graphics/model-tiers.ts';
 import { assetBase } from './assets/asset-base.ts';
 import { CAFE_ART_VERSION, buildCafeArt } from './assets/cafe-art.ts';
@@ -165,6 +168,17 @@ export function registryByPath(registry: Readonly<Record<string, ModelRow>>): Ma
 }
 
 /**
+ * The row a model had that nothing stands any more, for as long as its files
+ * are on the CDN and credited in manual.json: a piece of the old furniture, or
+ * a starter's tent or house. Every one of them was uploaded in tiers.
+ */
+export function retiredModel(path: string): ModelRow | undefined {
+    const id = /^models\/([a-z0-9_]+)\.glb$/.exec(path)?.[1];
+    if (id === undefined || !(Object.hasOwn(OLD_FURNITURE_ROWS, id) || /^house_(tent_[a-z]+|h1s\d\d)$/.test(id))) return undefined;
+    return { path, scale: 1, yOffset: 0, status: 'shipped', tiered: true };
+}
+
+/**
  * Every file the list carries, in key order. Throws, listing every problem
  * at once, when an owned manual.json row cannot become a pack row: a
  * wildcard, no sha256, a model no registry row ships, a bad or repeated key.
@@ -187,7 +201,7 @@ export function planOwnedArt(
             planned.push({ key: row.path, source: row.provenance, expectedSha256: sha256, local: null });
             continue;
         }
-        const model = models.get(row.path);
+        const model = models.get(row.path) ?? retiredModel(row.path);
         if (!model) {
             problems.push(`${row.path}: no MODEL_REGISTRY row ships this path, so its files are unknown`);
             continue;

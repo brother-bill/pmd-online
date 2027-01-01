@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../../services/home-3d-yard-house';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
-import { CAMP_HOUSE_CHIMNEYS } from '../../config/camp-house-chimneys.config';
+import { campHouseChimney } from '../../config/camp-house-chimneys.config';
+import { campRegistry } from '../../config/season-models.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
-import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -19,15 +19,16 @@ import { CampSmokeColumn } from './camp-3d-smoke';
 
 /**
  * The camp house's chimney smokes (the chimney smoke ticket, 2026-11-25):
- * one smoke column of the `chimney` kind on the flue `CAMP_HOUSE_CHIMNEYS`
+ * one smoke column of the `chimney` kind on the flue `campHouseChimney`
  * names for the model the house stands as, following that model wherever
  * and however big it stands, all day and night, and none under reduced
  * motion, on Low or on the software row.
  */
 
 const DAY = '2026-11-02';
-const PHANPY = 'house_tent_phanpy';
-const TOP = CAMP_HOUSE_CHIMNEYS[PHANPY].top;
+const FARM = 'house_farm_1';
+const TOP = campHouseChimney(FARM)!.top;
+const REGISTRY = campRegistry();
 
 function textures(): Home3dTextureSource {
     return {
@@ -37,7 +38,7 @@ function textures(): Home3dTextureSource {
 
 const sheets: Home3dSheetLookup = () => undefined;
 const EMPTY: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [] };
-const PHANPY_TENT: Home3dYardHouse = { structure: 'tent', intended: 'tent_phanpy', sheet: 'Tent.Flip', w: 80, h: 80, door: { x: 144, y: 136 } };
+const FARMHOUSE: Home3dYardHouse = { structure: 'house', packModel: FARM, sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } };
 const PLAIN_HOUSE: Home3dYardHouse = { structure: 'house', sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } };
 
 function facts(house: Home3dYardHouse, yard: RoomLayout = EMPTY): PlotFacts {
@@ -57,7 +58,7 @@ function facts(house: Home3dYardHouse, yard: RoomLayout = EMPTY): PlotFacts {
  * `lift` stands in for another tier's file (each tier its own scene node).
  */
 function libraryModel(id: string, file: string, lift = 0): THREE.Group {
-    const row = MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY];
+    const row = REGISTRY[id];
     const scene = new THREE.Group();
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()));
     scene.scale.setScalar(row.scale);
@@ -91,25 +92,25 @@ async function litProps(house: Home3dYardHouse, models: Camp3dModelSource, vfx =
     return props;
 }
 
-function phanpyModels(file = 'house_tent_phanpy.desktop.glb', lift = 0): Camp3dModelSource {
-    return { load: async (id, placeholder) => (id === PHANPY ? libraryModel(PHANPY, file, lift) : placeholder) };
+function farmModels(file = 'house_farm_1.desktop.glb', lift = 0): Camp3dModelSource {
+    return { load: async (id, placeholder) => (id === FARM ? libraryModel(FARM, file, lift) : placeholder) };
 }
 
 describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     it('stands one chimney column on the flue\'s top of the model the house stands as, and asks for the effects chunk with no fire', async () => {
         const vfx = vi.fn(() => import('./camp-3d-vfx'));
-        const props = await litProps(PHANPY_TENT, phanpyModels(), vfx);
+        const props = await litProps(FARMHOUSE, farmModels(), vfx);
         expect(vfx).toHaveBeenCalledTimes(1);
         const house = props.houseObject()!;
-        expect(house.userData['model']).toBe(PHANPY);
+        expect(house.userData['model']).toBe(FARM);
         const smoke = column(props)!;
         expect(smoke.visible).toBe(true);
         expect(smoke.name).toBe('camp-3d-chimney-smoke-column');
         const at = smoke.getWorldPosition(new THREE.Vector3());
         const flue = flueOf(house);
         for (const axis of ['x', 'y', 'z'] as const) expect(at[axis], axis).toBeCloseTo(flue[axis], 6);
-        // Up on the tent's crown: the row's base and its scale put the rim about 1.9 units over the ground.
-        expect(at.y - house.position.y).toBeCloseTo(MODEL_REGISTRY[PHANPY].yOffset + TOP[1] * MODEL_REGISTRY[PHANPY].scale, 6);
+        // Up on the roof, by the row's base and its scale.
+        expect(at.y - house.position.y).toBeCloseTo(REGISTRY[FARM].yOffset + TOP[1] * REGISTRY[FARM].scale, 6);
         // The chimney's kind and height, one draw, out of GTAO and the sun's shadow.
         expect(smoke.material.uniforms['uHeight'].value).toBeCloseTo(CAMP_3D_VFX.chimney.smoke.height, 9);
         expect(smoke.material.uniforms['uTop'].value).toBe(CAMP_3D_VFX.smoke.kinds.chimney.top);
@@ -132,8 +133,8 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
         props.dispose();
     });
 
-    it('stands none while the house is not its model (no model came: the tent\'s stand-in picture)', async () => {
-        const props = await litProps(PHANPY_TENT, { load: async (_id, placeholder) => placeholder });
+    it('stands none while the house is not its model (no model came: the house\'s stand-in picture)', async () => {
+        const props = await litProps(FARMHOUSE, { load: async (_id, placeholder) => placeholder });
         expect(props.houseObject()?.userData['model']).toBeUndefined();
         expect(column(props)?.visible ?? false).toBe(false);
         expect(props.fireDrawCalls()).toBe(0);
@@ -141,7 +142,7 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     });
 
     it('smokes all day and night, lit by the hour as the chimney kind is', async () => {
-        const props = await litProps(PHANPY_TENT, phanpyModels());
+        const props = await litProps(FARMHOUSE, farmModels());
         const reference = new CampSmokeColumn({ kind: 'chimney', height: CAMP_3D_VFX.chimney.smoke.height, seed: 1, time: { value: 0 } });
         for (const time of ['day', 'golden', 'night'] as const) {
             props.setFireTime(time);
@@ -158,7 +159,7 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     });
 
     it('draws none under reduced motion, on Low or on the software row, and comes back with motion on at High', async () => {
-        const props = await litProps(PHANPY_TENT, phanpyModels());
+        const props = await litProps(FARMHOUSE, farmModels());
         props.stepFires(0, true);
         expect(column(props)!.visible).toBe(false);
         expect(props.fireDrawCalls()).toBe(0);
@@ -177,7 +178,7 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     });
 
     it('stands at the house\'s fit on a tight camp: the flue where the shrunk model has it, the column shrunk with it', async () => {
-        const props = await litProps(PHANPY_TENT, phanpyModels(), undefined, { modelScale: 0.8 });
+        const props = await litProps(FARMHOUSE, farmModels(), undefined, { modelScale: 0.8 });
         const house = props.houseObject()!;
         expect(house.scale.x).toBeCloseTo(0.8, 9);
         const smoke = column(props)!;
@@ -190,15 +191,15 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     it('follows a video tier change: the model swapped for another tier\'s file carries the smoke to its own flue', async () => {
         let lift = 0;
         let tier = 'desktop';
-        const models: Camp3dModelSource = { load: async (id, placeholder) => (id === PHANPY ? libraryModel(PHANPY, `${PHANPY}.${tier}.glb`, lift) : placeholder) };
-        const props = await litProps(PHANPY_TENT, models);
+        const models: Camp3dModelSource = { load: async (id, placeholder) => (id === FARM ? libraryModel(FARM, `${FARM}.${tier}.glb`, lift) : placeholder) };
+        const props = await litProps(FARMHOUSE, models);
         const before = column(props)!.getWorldPosition(new THREE.Vector3());
         lift = 0.05;
         tier = 'phone';
         await props.reloadModels();
         props.stepFires(10, false);
         const house = props.houseObject()!;
-        expect(house.userData[MODEL_FILE]).toBe(`${PHANPY}.phone.glb`);
+        expect(house.userData[MODEL_FILE]).toBe(`${FARM}.phone.glb`);
         const after = column(props)!.getWorldPosition(new THREE.Vector3());
         expect(after.y - before.y).toBeCloseTo(0.05, 6);
         expect(after.distanceTo(flueOf(house))).toBeLessThan(1e-6);
@@ -206,9 +207,9 @@ describe('the camp house\'s chimney smokes (the chimney smoke ticket)', () => {
     });
 
     it('stays on the house through a restage of the yard', async () => {
-        const props = await litProps(PHANPY_TENT, phanpyModels());
+        const props = await litProps(FARMHOUSE, farmModels());
         const lantern: PlacedItem = { instanceId: 'lantern-1', furnitureId: 'lantern_paper', x: 1, y: 1, rot: 0, layer: 'object' };
-        await props.restage(facts(PHANPY_TENT, { ...EMPTY, placed: [lantern] }), DAY);
+        await props.restage(facts(FARMHOUSE, { ...EMPTY, placed: [lantern] }), DAY);
         props.stepFires(11, false);
         const smoke = column(props)!;
         expect(smoke.visible).toBe(true);
@@ -221,8 +222,8 @@ describe('CampChimneySmoke', () => {
     it('builds one column per house model and height, and frees the old one when either changes', () => {
         const layer = new CampChimneySmoke();
         const parent = new THREE.Group().add(layer.mesh);
-        const house = libraryModel(PHANPY, 'a');
-        house.userData['model'] = PHANPY;
+        const house = libraryModel(FARM, 'a');
+        house.userData['model'] = FARM;
         parent.add(house);
         layer.step(house, 1, false);
         const first = layer.meshes[0] as THREE.Mesh;

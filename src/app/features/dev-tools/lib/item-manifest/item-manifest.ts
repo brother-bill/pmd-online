@@ -9,8 +9,8 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeo
 import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { FLOWER_SPECIES, FLOWER_SPECIES_DEFS, wildRowFor } from '../../../../shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../../shared/config/furniture-registry';
+import type { FurniturePiece } from '../../../../shared/config/furniture-registry';
 import { isReplacedFurniture } from '../../../../shared/config/furniture-old.config';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, isHeldBackItem, POKE_MONEY_ITEM_ID, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
@@ -116,7 +116,7 @@ function deepestDungeonLevel(): number {
 
 /** `ITEM_REGISTRY` key for an item or furniture or swatch row. */
 function registryKey(id: string): string {
-    if (FURNITURE_REGISTRY[id]) return manifestKey('furniture', id);
+    if (getFurniturePiece(id)) return manifestKey('furniture', id);
     if (SWATCH_REGISTRY[id]) return manifestKey('swatch', id);
     return manifestKey('item', id);
 }
@@ -194,9 +194,9 @@ function addWaresSources(index: SourceIndex): void {
     }
 }
 
-/** The station's own furniture label ("Potter's Wheel"), the piece a player places to craft there. */
+/** The trade a recipe is made in, all of them at the Crafting Table. */
 function stationName(recipe: CraftRecipeDef): string {
-    return Object.values(FURNITURE_REGISTRY).find(def => def.station === recipe.station)?.label ?? `${recipe.station} station`;
+    return recipe.station === 'table' ? 'Crafting Table' : `Crafting Table, ${recipe.station} trade`;
 }
 
 /** How a recipe is learned, by its source. */
@@ -204,7 +204,6 @@ const RECIPE_LEARNED: Readonly<Record<CraftRecipeDef['learn'], string>> = {
     starter: 'a starter recipe',
     scroll: 'once its recipe scroll is learned',
     story: 'once the story teaches its recipe',
-    rank: 'once a rank-up teaches its recipe',
 };
 
 /** Every recipe's output, at its station. */
@@ -316,7 +315,7 @@ function itemDraft(item: ItemDef): EntryDraft {
     };
 }
 
-function furnitureDraft(def: FurnitureDef, item: ItemDef | undefined): EntryDraft {
+function furnitureDraft(def: FurniturePiece, item: ItemDef | undefined): EntryDraft {
     const art = def.baseTexture ? [`objects/${def.baseTexture}`] : [];
     if (item?.texture) art.push(`item/${item.texture}`);
     return {
@@ -399,7 +398,7 @@ function drafts(options: ItemManifestOptions): EntryDraft[] {
     const out: EntryDraft[] = [];
     for (const item of Object.values(ITEM_REGISTRY)) {
         if (NOT_IN_MANIFEST.has(item.id)) continue;
-        const furniture = FURNITURE_REGISTRY[item.id];
+        const furniture = getFurniturePiece(item.id);
         const swatch = SWATCH_REGISTRY[item.id];
         if (furniture) out.push(furnitureDraft(furniture, item));
         else if (swatch) out.push(swatchDraft(swatch, options.objectSheets));

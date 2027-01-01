@@ -5,64 +5,6 @@ import { pmdGenerations } from '../../lib/pokemon-data/pmd-generations';
 import { getPMDSpecies } from '../../lib/pokemon-data/pmd-species-adapter';
 
 /**
- * The starter lines with their own 3D camp models (ticket #1583, part 4;
- * #2474): a tent at tier 0 (`house_tent_<starter>`) and a house from the deed
- * (`house_h1sNN`), picked by the hero's line.
- *
- * **A closed list: adding a starter needs nothing here.** In 2D every camp
- * draws the plain tent and the plain house (owner 2026-12-21, `drawableHouse`),
- * and a hero on no line below stands the plain models in 3D too, as Eevee,
- * Skitty, Vulpix, Klefki and the fifteen newcomers of generations 5 to 9 do.
- *
- * Keyed by evolution LINE, not by species, because the hero is the quiz
- * starter's roster entry and that entry evolves: a Charizard hero still
- * lives in the Charmander tent. Each family lists every species on the line
- * from its base (a baby counts — Pichu is Pikachu's), and
- * `starter-home.config.spec.ts` holds every list to `evolutionTargets()`, so
- * a line this table forgets a stage of is a red spec rather than a hero who
- * evolves into the plain tent.
- *
- * Names are the dex's English species names, the same strings a roster
- * entry's `species` carries and `evolutionTargets()` takes.
- */
-export const STARTER_HOME_FAMILIES = {
-    bulbasaur: ['Bulbasaur', 'Ivysaur', 'Venusaur'],
-    charmander: ['Charmander', 'Charmeleon', 'Charizard'],
-    squirtle: ['Squirtle', 'Wartortle', 'Blastoise'],
-    pikachu: ['Pichu', 'Pikachu', 'Raichu'],
-    chikorita: ['Chikorita', 'Bayleef', 'Meganium'],
-    cyndaquil: ['Cyndaquil', 'Quilava', 'Typhlosion'],
-    totodile: ['Totodile', 'Croconaw', 'Feraligatr'],
-    treecko: ['Treecko', 'Grovyle', 'Sceptile'],
-    torchic: ['Torchic', 'Combusken', 'Blaziken'],
-    mudkip: ['Mudkip', 'Marshtomp', 'Swampert'],
-    turtwig: ['Turtwig', 'Grotle', 'Torterra'],
-    chimchar: ['Chimchar', 'Monferno', 'Infernape'],
-    piplup: ['Piplup', 'Prinplup', 'Empoleon'],
-    shinx: ['Shinx', 'Luxio', 'Luxray'],
-    riolu: ['Riolu', 'Lucario'],
-    phanpy: ['Phanpy', 'Donphan'],
-} as const satisfies Record<string, readonly string[]>;
-
-/** One theme per line above, named for the starter itself. */
-export type StarterHomeTheme = keyof typeof STARTER_HOME_FAMILIES;
-
-/** Every theme, in the table's own order (the quiz's starter order). */
-export const STARTER_HOME_THEMES = Object.keys(STARTER_HOME_FAMILIES) as StarterHomeTheme[];
-
-/**
- * Whose line `species` is on, or undefined for a species no starter line
- * holds — a debug recruit standing in as hero, a save from before the quiz.
- * Those stand the plain tent and house, in 3D as well as 2D.
- */
-export function starterHomeTheme(species: string | undefined): StarterHomeTheme | undefined {
-    if (!species) return undefined;
-    return STARTER_HOME_THEMES.find(theme =>
-        (STARTER_HOME_FAMILIES[theme] as readonly string[]).includes(species),
-    );
-}
-
-/**
  * The GROUND the starter home stands on (owner 2026-10-13): the camp nearest
  * the partner's own friend area. The ground follows the PARTNER, so a
  * Charmander hero with a Pikachu partner pitches their tent in the Forest

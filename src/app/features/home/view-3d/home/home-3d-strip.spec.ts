@@ -15,6 +15,9 @@ import { home3dPieceMesh } from './home-3d-room';
 import { Home3dDecalSampling } from './home-3d-decal';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, type Home3dStripPlay } from './home-3d-strip';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Animated furniture in the 3D views (gap 14 of the 2026-11-18 parity

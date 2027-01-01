@@ -10,6 +10,9 @@ import { FURNITURE_3D_FIT } from '../../lib/furniture-3d-fit';
 import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelShapeKey, home3dModelSpots, home3dSeat, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
 import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 const bed: PlacedItem = { instanceId: 'bed-1', furnitureId: 'bed', x: 1, y: 1, rot: 0, layer: 'object' };
 const ROOM: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed] };
@@ -141,8 +144,8 @@ describe('room furniture as 3D models', () => {
         expect(lowSize.y).toBeLessThan(spot.topH!);
     });
 
-    it('names the taller tops, and bounds nothing that is not a table', () => {
-        expect(furniture3dTopCells(getFurnitureDef('kitchen_counter')!)).toBe(1);
+    it('holds every table to one top, and bounds nothing that is not a table', () => {
+        expect(furniture3dTopCells(getFurnitureDef('kitchen_counter')!)).toBe(0.85);
         expect(furniture3dTopCells(getFurnitureDef('driftwood_table')!)).toBe(0.85);
         expect(furniture3dTopCells(getFurnitureDef('lamp')!)).toBeNull();
         expect(furniture3dTopCells(getFurnitureDef('bookshelf')!)).toBeNull();

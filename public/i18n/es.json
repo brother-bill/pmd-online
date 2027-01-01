@@ -751,7 +751,6 @@
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "{{category}} sin descubrir",
                 "level": "Requiere nivel {{level}}",
-                "locked-rank": "Bloqueada: de un ascenso de rango",
                 "locked-story": "Bloqueada: de la historia"
             },
             "makes": "Fabrica {{qty}}",
@@ -776,7 +775,6 @@
                 "short": "No tienes suficiente: {{items}}.",
                 "short-item": "{{item}} ({{have}} de {{need}})",
                 "level": "Primero mejora la Mesa de trabajo al nivel {{level}}.",
-                "locked-rank": "Primero alcanza el rango {{rank}} para aprender esta receta.",
                 "locked-story": "Aprenderás esta receta a medida que avance la historia."
             },
             "announce": {
@@ -831,7 +829,6 @@
                 "decor": "Muebles",
                 "material": "Materiales",
                 "powerup": "Potenciadores",
-                "statue": "Estatuas",
                 "tool": "Herramientas"
             },
             "craft-many": "Fabricar {{count}}",
@@ -854,12 +851,10 @@
                 "decor": "mueble",
                 "material": "material",
                 "powerup": "potenciador",
-                "statue": "estatua",
                 "tool": "herramienta"
             },
             "learn": {
                 "scroll-haul": "Aún no has aprendido esta receta. El estante del taller del Bazar de Sudowoodo vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
-                "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
                 "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             },
             "level": "Mesa de trabajo: nivel {{level}} de {{max}}",
@@ -4630,32 +4625,6 @@
                 "diary_green": "Diario verde",
                 "diary_purple": "Diario morado"
             },
-            "sets": {
-                "cottage": "Cabaña del bosque",
-                "cafe": "Café de la esquina",
-                "crystal": "Gruta de cristal",
-                "music": "Sala de música",
-                "spooky": "Salón encantado",
-                "winter": "Refugio invernal",
-                "hearth": "Cocina del hogar",
-                "brook": "Baño de piedra del arroyo",
-                "chart": "Estudio de mapas",
-                "burrow": "Madriguera acogedora",
-                "ember": "Salón de las brasas"
-            },
-            "set-effects": {
-                "cottage": "ahora revolotean luciérnagas",
-                "cafe": "ahora la luz del alba llena la sala",
-                "crystal": "ahora la sala brilla a la luz de la luna",
-                "music": "ahora suena música aquí",
-                "spooky": "ahora un silencio cae sobre la sala",
-                "winter": "ahora nieva a la luz de las velas",
-                "hearth": "ahora la sala brilla como al alba y todos se quedan",
-                "brook": "ahora flotan pompas de jabón y todos descansan",
-                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
-                "burrow": "ahora la luz de la luna llena la sala y todos dormitan",
-                "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
-            },
             "editor": {
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
                 "closed": "Editor de la casa cerrado. Todo está guardado.",
@@ -4667,11 +4636,6 @@
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
                 "selected": "{{item}} en la mano.",
                 "placed": "Colocaste: {{item}}.",
-                "set-complete": "Conjunto completo: {{set}} ({{effect}})",
-                "sets": {
-                    "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
-                    "none-owned": "No tienes en el almacén ni en la bolsa ninguna pieza que le falte a {{set}}."
-                },
                 "lifted": "Levantaste: {{item}}. Elige otra casilla y pulsa Colocar, o vuelve atrás para dejar todo como estaba.",
                 "lift-cancelled": "{{item}}: de vuelta en su sitio.",
                 "lift-loaded": "Hay algo encima de {{item}}. Muévelo primero.",
@@ -4767,19 +4731,6 @@
                 }
             },
             "resident": {
-                "set": {
-                    "cottage": "Todas estas piezas de la cabaña combinan. Parece un pequeño hogar en el bosque.",
-                    "cafe": "La cafetería ya está completa. Podría sentarme a charlar durante horas.",
-                    "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
-                    "music": "Están todas las piezas musicales. ¿Formamos una banda?",
-                    "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
-                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
-                    "hearth": "La cocina ya está completa. Ya huele a algo rico.",
-                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
-                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
-                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo.",
-                    "ember": "El salón ya está completo. Sentémonos junto al fuego a entrar en calor."
-                },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",
                     "lively": "Hay tanta vida en esta habitación. Me dan ganas de bailar.",
@@ -5332,102 +5283,6 @@
                 },
                 "hut": {
                     "name": "Cabaña del árbol"
-                },
-                "tent_bulbasaur": {
-                    "name": "Tienda de Bulbasaur"
-                },
-                "tent_charmander": {
-                    "name": "Tienda de Charmander"
-                },
-                "tent_squirtle": {
-                    "name": "Tienda de Squirtle"
-                },
-                "tent_pikachu": {
-                    "name": "Tienda de Pikachu"
-                },
-                "tent_chikorita": {
-                    "name": "Tienda de Chikorita"
-                },
-                "tent_cyndaquil": {
-                    "name": "Tienda de Cyndaquil"
-                },
-                "tent_totodile": {
-                    "name": "Tienda de Totodile"
-                },
-                "tent_treecko": {
-                    "name": "Tienda de Treecko"
-                },
-                "tent_torchic": {
-                    "name": "Tienda de Torchic"
-                },
-                "tent_mudkip": {
-                    "name": "Tienda de Mudkip"
-                },
-                "tent_turtwig": {
-                    "name": "Tienda de Turtwig"
-                },
-                "tent_chimchar": {
-                    "name": "Tienda de Chimchar"
-                },
-                "tent_piplup": {
-                    "name": "Tienda de Piplup"
-                },
-                "tent_shinx": {
-                    "name": "Tienda de Shinx"
-                },
-                "tent_riolu": {
-                    "name": "Tienda de Riolu"
-                },
-                "tent_phanpy": {
-                    "name": "Tienda de Phanpy"
-                },
-                "hero_bulbasaur": {
-                    "name": "Casa de Bulbasaur"
-                },
-                "hero_charmander": {
-                    "name": "Casa de Charmander"
-                },
-                "hero_squirtle": {
-                    "name": "Casa de Squirtle"
-                },
-                "hero_pikachu": {
-                    "name": "Casa de Pikachu"
-                },
-                "hero_chikorita": {
-                    "name": "Casa de Chikorita"
-                },
-                "hero_cyndaquil": {
-                    "name": "Casa de Cyndaquil"
-                },
-                "hero_totodile": {
-                    "name": "Casa de Totodile"
-                },
-                "hero_treecko": {
-                    "name": "Casa de Treecko"
-                },
-                "hero_torchic": {
-                    "name": "Casa de Torchic"
-                },
-                "hero_mudkip": {
-                    "name": "Casa de Mudkip"
-                },
-                "hero_turtwig": {
-                    "name": "Casa de Turtwig"
-                },
-                "hero_chimchar": {
-                    "name": "Casa de Chimchar"
-                },
-                "hero_piplup": {
-                    "name": "Casa de Piplup"
-                },
-                "hero_shinx": {
-                    "name": "Casa de Shinx"
-                },
-                "hero_riolu": {
-                    "name": "Casa de Riolu"
-                },
-                "hero_phanpy": {
-                    "name": "Casa de Phanpy"
                 }
             },
             "view3d": {
@@ -7366,16 +7221,6 @@
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
             },
-            "swatches": {
-                "wallpaper": {
-                    "none-cleared": "Sudowoodo: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
-                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
-                },
-                "floor": {
-                    "none-cleared": "Sudowoodo: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
-                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
-                }
-            },
             "loading": "{{keeper}} está colocando el género…",
             "refresh": {
                 "button": "Renovar ({{cost}})",
@@ -7406,24 +7251,6 @@
                 }
             },
             "wares": {
-                "weekday": {
-                    "monday": "Género del lunes",
-                    "tuesday": "Género del martes",
-                    "wednesday": "Género del miércoles",
-                    "thursday": "Género del jueves",
-                    "friday": "Género del viernes",
-                    "saturday": "Género del sábado",
-                    "sunday": "Género del domingo"
-                },
-                "season": {
-                    "new-year": "Ya llegó el género de Año Nuevo, hasta el {{until}}",
-                    "valentines": "Ya llegó el género de San Valentín, hasta el {{until}}",
-                    "spring": "Ya llegó el género de primavera, hasta el {{until}}",
-                    "summer": "Ya llegó el género de verano, hasta el {{until}}",
-                    "halloween": "Ya llegó el género de Halloween, hasta el {{until}}",
-                    "harvest": "Ya llegó el género de la cosecha, hasta el {{until}}",
-                    "winter-holidays": "Ya llegó el género de las fiestas de invierno, hasta el {{until}}"
-                },
                 "season_name": {
                     "new-year": "Año Nuevo",
                     "valentines": "San Valentín",
@@ -7435,7 +7262,6 @@
                 },
                 "next_stock": "Género nuevo: {{time}}",
                 "seasonal_row": "De temporada: {{season}}",
-                "set_progress": "Conjunto {{set}}: tienes {{owned}} de {{total}}",
                 "changed": "Sudowoodo: «¡El género de hoy acaba de cambiar! Échale otro vistazo antes de comprar.»",
                 "closed": "El puesto de Sudowoodo está cerrado: no se puede consultar la lista del género. Inténtalo más tarde.",
                 "closed_state": {
@@ -7505,16 +7331,7 @@
                 "buy": "Comprar",
                 "sell": "Vender",
                 "stock": "Existencias",
-                "seating": "Asientos",
-                "tables": "Mesas",
-                "storage": "Almacenaje",
-                "wall-art": "Cuadros",
-                "statues": "Estatuas",
                 "plants": "Plantas",
-                "outdoor": "Exterior",
-                "rugs": "Alfombras",
-                "wallpaper": "Papel pintado",
-                "floor": "Suelo",
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
@@ -12551,7 +12368,6 @@
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
                 "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
-                "recipe": "📜 Nueva receta: {{name}}",
                 "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}",
                 "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}.",
                 "shortcuts-more": "Encontraréis atajos más a menudo en los rescates largos."

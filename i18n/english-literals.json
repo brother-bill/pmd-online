@@ -127,7 +127,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 26,
+            "count": 28,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
@@ -327,7 +327,7 @@
             "reason": "internal 1: canvas font spec"
         },
         "src/app/features/home/config/furniture-3d-fit.config.ts": {
-            "count": 11,
+            "count": 4,
             "reason": "internal 11: doc text of fit rules (read by docs/implementation/3d-look/furniture-fit.md), never rendered"
         },
         "src/app/features/home/config/model-homes.ts": {
@@ -335,7 +335,7 @@
             "reason": "data-known 1: boarded model home leaderSpecies 'Unknown' shows in the directory card detail line (\"Unknown · <tier>\") lik…"
         },
         "src/app/features/home/config/model-scale.config.ts": {
-            "count": 22,
+            "count": 19,
             "reason": "internal 23: doc what/reason fields of scale classes, never rendered"
         },
         "src/app/features/home/lib/flower-pose-fit.ts": {
@@ -349,14 +349,6 @@
         "src/app/features/home/lib/garden-debug.ts": {
             "count": 5,
             "reason": "dev-only 5: F3 Garden panel readout (debug-garden-panel)"
-        },
-        "src/app/features/home/lib/projection-audit.ts": {
-            "count": 36,
-            "reason": "dev-only: home projection audit"
-        },
-        "src/app/features/home/lib/redraw-candidate.ts": {
-            "count": 9,
-            "reason": "internal 9: art-candidate audit failure reasons (tooling), never rendered"
         },
         "src/app/features/home/scenes/room-input.ts": {
             "count": 2,
@@ -683,7 +675,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1647,
+            "count": 1629,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/components/qty/pmd-qty.component.ts": {
@@ -750,21 +742,21 @@
             "count": 76,
             "reason": "internal 55: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
         },
-        "src/app/shared/config/flat-furniture-3d.config.ts": {
-            "count": 1,
-            "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
+        "src/app/shared/config/furniture-old-rows.config.ts": {
+            "count": 271,
+            "reason": "data-known 271: keyed already: every surface renders story.home.furniture.<id> (nameKey); label is only the ItemDef/bag fallback, as in furniture-registry.ts"
         },
         "src/app/shared/config/furniture-old.config.ts": {
             "count": 2,
             "reason": "internal 2: the ids of the old furniture, one string each"
         },
-        "src/app/shared/config/furniture-palette.config.ts": {
-            "count": 11,
-            "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"
-        },
         "src/app/shared/config/furniture-registry.ts": {
-            "count": 346,
+            "count": 75,
             "reason": "data-known 346: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
+        },
+        "src/app/shared/config/furniture-swaps.config.ts": {
+            "count": 1,
+            "reason": "internal 1: the ids of the old recipe scrolls, one string"
         },
         "src/app/shared/config/item-registry.ts": {
             "count": 413,
@@ -791,7 +783,7 @@
             "reason": "data-known 1: species name"
         },
         "src/app/shared/config/shops/shop.config.ts": {
-            "count": 3,
+            "count": 2,
             "reason": "internal 3: groundShelf() entry name is never shown: kecleon rowName() renders story.home.terrain.ware.name"
         },
         "src/app/shared/config/swatch-registry.ts": {

@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { CAMP_PICKUP_ITEMS } from './camp/camp-pickups.config';
 import { FLAT_FURNITURE_3D } from './flat-furniture-3d.config';
 import { FLOWER_SPECIES } from './flower-genetics';
+import { OLD_FURNITURE_ROWS } from './furniture-old-rows.config';
 import { FURNITURE_REGISTRY } from './furniture-registry';
-import { heroHouseFor, HOUSES } from './home/house-registry';
-import { STARTER_HOME_THEMES, type StarterHomeTheme } from './home/starter-home.config';
+import { HOUSES } from './home/house-registry';
 import { CAMPS } from './terrain-registry';
 import {
     CAMP_SCENERY_KINDS,
@@ -75,16 +75,17 @@ describe('MODEL_REGISTRY', () => {
             expect(row.frontYaw, id).not.toBe(0);
         }
         // Rendered from each side on 2026-11-24 (every structure's desktop tier): the plain
-        // house's file has its door on +X; the dome, the hut, every starter tent and every hero
-        // house already face +Z. A re-export facing +Z drops its row's turn.
+        // house's file has its door on +X; the dome and the hut already face +Z. A re-export facing +Z drops its row's turn.
         expect(turned.map(([id]) => id)).toEqual(['house_house']);
         expect(MODEL_REGISTRY.house_house.frontYaw).toBe(-Math.PI / 2);
     });
 
-    it('a model row in manual.json names a registry row', () => {
+    it('a model row in manual.json names a registry row, or a model of the old furniture still on the CDN', () => {
         const paths = new Set(MODEL_IDS.map(id => MODEL_REGISTRY[id].path));
+        // The files of the old pieces and the starters' tents and houses are still served, so their credits stay.
+        const retired = (id: string) => Object.hasOwn(OLD_FURNITURE_ROWS, id) || /^house_(h1s\d+|tent_[a-z]+)$/.test(id);
         const strays = manual.assets.filter(asset => asset.kind === 'model' && !paths.has(asset.path));
-        expect(strays).toEqual([]);
+        expect(strays.map(asset => asset.path.replace(/^models\/|\.glb$/g, '')).filter(id => !retired(id))).toEqual([]);
     });
 
     it.each(MODEL_IDS)('%s lives at models/<id>.glb with a usable scale and lift', id => {
@@ -133,6 +134,9 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         lake: LAKE_MODEL_IDS,
         // Sudowoodo's stand on the base (owner playtest 2026-11-21, `WARES_STALL_MODEL`): one camp station, its own family.
         stall: ['sudowoodo_stand'],
+        // A base's lot sign (`CAMP_3D_LOT_SIGN_MODEL`) and the lantern on the lake's jetty (`FISHING_3D`): files
+        // the old furniture left behind, which those two views still stand.
+        kept: ['sign_crossroads', 'iron_lantern'],
         // The flat pieces with something standing in their art (#4720): each slot named by its own
         // furniture id. A row borrowing another family's slot (the weeds' grass clump) is that family's.
         flat: Object.entries(FLAT_FURNITURE_3D).flatMap(([id, entry]) => entry.kind === 'model' && entry.modelId === id ? [id] : []),
@@ -151,29 +155,6 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
     it('no two families share an id: a yard row named like a structure\'s slot would draw one for the other', () => {
         const all = Object.values(families).flat();
         expect(all.length).toBe(new Set(all).size);
-    });
-
-    it('ships every hero house\'s model at the plain house\'s size on its measured base (#2474)', () => {
-        // The operator's measurements (2026-11-10): the plain house's size, each base `-min.y` off the desktop tier.
-        const bases: Record<StarterHomeTheme, number> = {
-            bulbasaur: 0.5, charmander: 0.5, squirtle: 0.371, pikachu: 0.473, chikorita: 0.5, cyndaquil: 0.499,
-            totodile: 0.447, treecko: 0.498, torchic: 0.5, mudkip: 0.434, turtwig: 0.497, chimchar: 0.352,
-            piplup: 0.457, shinx: 0.496, riolu: 0.447, phanpy: 0.377,
-        };
-        expect(Object.keys(bases)).toEqual(STARTER_HOME_THEMES);
-        expect(MODEL_IDS.filter(id => /^house_h1s\d+$/.test(id))).toEqual(STARTER_HOME_THEMES.map(theme => houseModelId(heroHouseFor(theme).id)));
-        for (const theme of STARTER_HOME_THEMES) {
-            const id = houseModelId(heroHouseFor(theme).id);
-            const row: ModelRow = MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY];
-            expect(row).toEqual({
-                path: `models/${id}.glb`,
-                scale: MODEL_REGISTRY.house_house.scale,
-                yOffset: Math.round(bases[theme] * 3 * 1000) / 1000,
-                status: 'shipped',
-                tiered: true,
-            });
-        }
-        expect(MODEL_REGISTRY.house_h1s02.path).toBe('models/house_h1s02.glb');
     });
 
     it('names a standing yard row\'s slot by its furniture id, as the pilot\'s files are (`models/bench.glb`)', () => {

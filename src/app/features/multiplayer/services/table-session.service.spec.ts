@@ -22,6 +22,9 @@ import {
     RESTAURANT_TABLE_OPTIONS,
     quickStartConfig,
 } from '../../restaurant/services/restaurant-lobby';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The Play Yard's OFFLINE end-to-end path (doc 19 §7 / doc 21 §6): open a

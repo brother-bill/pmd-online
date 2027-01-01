@@ -12,6 +12,9 @@ import { LightingSpriteFixture, sceneFixture, textureFixture } from '../../../sh
 import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
 import { DistrictLighting } from '../../../core/scenes/district-kit/district-lighting';
 import { newYorkTime } from '../../../../testing/civil-time';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

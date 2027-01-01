@@ -18,7 +18,6 @@ import { rankForRp } from '../../../../dungeon/lib/progression';
 import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { describeItem } from '../../../../../shared/config/item-registry';
-import { furnitureSetOf } from '../../../../home/lib/furniture-sets';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
@@ -59,7 +58,7 @@ interface ShopRow {
     name: string;
     /** Stock on the Buy side, owned count on the Sell side. */
     qty: number;
-    /** Swatches are one-of-a-kind, so "×1" would be noise. */
+    /** False for what there is one of, where "×1" would be noise. */
     showQty: boolean;
     price: number;
     /** What each copy costs where they are not all one price: the next to trade first. */
@@ -77,40 +76,20 @@ interface ShopRow {
 // ─── Sudowoodo's day, in words ───
 
 /**
- * The Wares counter's day, in words (#4598): the three lines under the
- * dialog's title while the counter is open.
- *
- * - the server's weekday set ("Monday Items"), from the stock's `weekday`;
- * - the active season's line ("Halloween wares are in, until Oct 31"), only
- *   when the stock carries a season, its end from `season.endsDayKey`;
- * - when the stock changes ("New stock at Tue 2:00 AM"), from
- *   `nextRotationAt`, in the active language and the player's own zone.
+ * The Wares counter's day, in words (#4598): the line under the
+ * dialog's title while the counter is open, when the stock changes ("New
+ * stock at Tue 2:00 AM"), from `nextRotationAt`, in the active language and
+ * the player's own zone.
  *
  * Pure: the translator, the language and the zone are arguments, so a spec
- * can pin all three. A closed counter has no stock and so no lines; the
+ * can pin all three. A closed counter has no stock and so no line; the
  * dialog only asks while it holds one.
  */
 export interface WaresDayLines {
-    readonly weekday: string;
-    /** Null on a day outside every seasonal window. */
-    readonly season: string | null;
     readonly nextStock: string;
 }
 
 export type WaresTranslate = (key: string, params?: Record<string, string | number>) => string;
-
-/** The key of a weekday set's heading (`story.shop.wares.weekday.monday` …). */
-export function waresWeekdayKey(weekday: WaresStockResponse['weekday']): string {
-    return `story.shop.wares.weekday.${weekday}`;
-}
-
-/** The shelves left beside the packs' own shop: nothing that furnishes a home. */
-const BESIDE_PACKS: ReadonlySet<ShopTab> = new Set(['plants', 'workshop', 'ground', 'wardrobe', 'emotes']);
-
-/** The key of a season's line, with an `until` param (`story.shop.wares.season.halloween` …). */
-export function waresSeasonLineKey(season: WaresSeasonId): string {
-    return `story.shop.wares.season.${season}`;
-}
 
 /** The key of a season's name, for a seasonal row (`story.shop.wares.season_name.halloween` …). */
 export function waresSeasonNameKey(season: WaresSeasonId): string {
@@ -118,32 +97,14 @@ export function waresSeasonNameKey(season: WaresSeasonId): string {
 }
 
 export function waresDayLines(
-    stock: Pick<WaresStockResponse, 'weekday' | 'season' | 'nextRotationAt'>,
+    stock: Pick<WaresStockResponse, 'nextRotationAt'>,
     t: WaresTranslate,
     lang: string,
     timeZone?: string,
 ): WaresDayLines {
     return {
-        weekday: t(waresWeekdayKey(stock.weekday)),
-        season: stock.season
-            ? t(waresSeasonLineKey(stock.season.id), { until: formatSeasonEnd(stock.season.endsDayKey, lang) })
-            : null,
         nextStock: t('story.shop.wares.next_stock', { time: formatNextStock(stock.nextRotationAt, lang, timeZone) }),
     };
-}
-
-/**
- * A season's last day, `YYYY-MM-DD`, as a short month and day ("Oct 31").
- * A game day is a label, not an instant, so it is read and written in UTC:
- * the date never moves with the player's zone. A key that is not a date
- * comes back as it is.
- */
-export function formatSeasonEnd(dayKey: string, lang: string): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
-    if (!match) return dayKey;
-    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-    const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
-    return withLang(lang, locale => new Intl.DateTimeFormat(locale, options).format(date));
 }
 
 /**
@@ -179,7 +140,7 @@ export type KecleonShopDialogData = ShopDialogData;
 /**
  * A tab on some counter: the three every counter has, plus the Wares shelves.
  * `'buy'` means "everything for sale here" and only the non-Wares counters
- * use it — the Wares counter's buy side is its ten shelves. `'buyback'` is
+ * use it — the Wares counter's buy side is its shelves. `'buyback'` is
  * what the player sold this counter today, offered back at a markup
  * (`shop-buyback.ts`). `'closed'` is
  * the one tab that stands for the shelves the server stocks while Sudowoodo's
@@ -194,16 +155,7 @@ const TAB_LABEL_KEYS: Readonly<Record<ShopTab, string>> = {
     sell: 'story.shop.tab.sell',
     buyback: 'story.shop.tab.buyback',
     closed: 'story.shop.wares.closed_state.tab',
-    seating: 'story.shop.tab.seating',
-    tables: 'story.shop.tab.tables',
-    storage: 'story.shop.tab.storage',
-    'wall-art': 'story.shop.tab.wall-art',
-    statues: 'story.shop.tab.statues',
     plants: 'story.shop.tab.plants',
-    outdoor: 'story.shop.tab.outdoor',
-    rugs: 'story.shop.tab.rugs',
-    wallpaper: 'story.shop.tab.wallpaper',
-    floor: 'story.shop.tab.floor',
     workshop: 'story.shop.tab.workshop',
     ground: 'story.shop.tab.ground',
     wardrobe: 'story.shop.tab.wardrobe',
@@ -325,21 +277,13 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  *
  * ## The Wares counter browses by shelf (doc 31 §4 D1)
  *
- * Three counters have two tabs; the fourth has eleven, because a catalogue
- * that grew from six real props to fifty is one you browse rather than
- * scroll. Its Buy tab became the ten `WARES_CATEGORIES` shelves, and the old
- * Swatches tab became two of them — a swatch's section IS a category, so
- * Wallpaper and Floor need no case of their own. That is the whole change:
- * one more filter on the one list, no second cursor, no second source.
+ * Three counters have two tabs; the fourth has a shelf for each thing it
+ * sells (`WARES_CATEGORIES`), which is one more filter on the one list, no
+ * second cursor, no second source.
  *
  * A tab is a filter over `buyable()` and nothing else, which is what keeps
- * the Floor shelf able to mix a daily-roll floor prop with the swatch shelf
- * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
- * "which tab am I on" would have got that row wrong.
- *
- * Wares used to badge a piece with no art (doc 31 §7, W4: a ✎ marker plus
- * words). Every furniture row has art since `floor_tiles` got its sheet on
- * 2026-11-18, so the badge went with the last placeholder row.
+ * a shelf able to mix the day's stock with rows built from the save.
+ * `showQty` is the ENTRY's for the same reason.
  *
  * ## The Wares' day stock is api-time's (#4598)
  *
@@ -347,7 +291,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  * come from `WaresStockService.load()`, the server's one list for every
  * player; nothing here rolls them. What the player owns, knows or bought
  * today comes off AFTER that roll (`waresStockShelves`, the sales ledger at
- * refresh index 0). The shelves built from the save (swatches, emotes, the
+ * refresh index 0). The shelves built from the save (emotes, the
  * garden, the Workshop's stations, tools and materials, the Ground row) stay
  * the client's, but they are on sale only while the counter is open.
  *
@@ -420,11 +364,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                  header slot; it is not drawn while it holds nothing. -->
             <div class="wares-day" pmdDialogHeader [class.shown]="waresDay() !== null">
                 @if (waresDay(); as day) {
-                @if (day.season) {
-                <p class="season">{{ day.season }}</p>
-                } @else if (day.weekday) {
-                <p class="weekday">{{ day.weekday }}</p>
-                }
                 <p class="next-stock">{{ day.nextStock }}</p>
                 }
             </div>
@@ -837,11 +776,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            /* The day's three lines under the title. Screen space (a CDK
+            /* When the stock changes, under the title. Screen space (a CDK
                pane), so real px and a stated unitless line-height: zoom
-               re-resolves and re-rounds 'normal' at every used size. They
-               wrap as one row, so a phone spends two lines on them at most
-               and a desktop one. */
+               re-resolves and re-rounds 'normal' at every used size. */
             .wares-day {
                 display: none;
             }
@@ -859,15 +796,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
-            }
-
-            .wares-day .weekday {
-                color: var(--pmd-gold);
-                font-size: calc(13px * var(--ui-font-scale, 1));
-            }
-
-            .wares-day .season {
-                color: var(--pmd-ok);
             }
 
             .wares-day .next-stock {
@@ -1198,8 +1126,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
     /**
      * Which tabs this counter has. Three of them are Buy / Sell; the Wares
      * counter is the one that browses by SHELF (doc 31 §4 D1) — its "Buy" is
-     * ten category tabs, and the old Swatches tab is two of them (Wallpaper
-     * and Floor) because a swatch's section is a category like any other.
+     * `WARES_CATEGORIES`. The furniture is the art packs', sold in the shop the
+     * player walks round.
      *
      * A shelf with nothing on it today is still a tab, and still works: it
      * says so. Hiding it would make the strip a different shape every day,
@@ -1207,7 +1135,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
+            ? [...WARES_CATEGORIES, { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
                   key,
                   label: this.t(TAB_LABEL_KEYS[key]),
               }))
@@ -1255,18 +1183,16 @@ export class KecleonShopDialogComponent extends ShopCounter {
         () => new Set(this.freshStock().filter(row => row.qty > 0).map(row => row.itemKey)),
     );
     /**
-     * The Wares counter's day in words: the weekday set, the season's line
-     * and when the stock next changes (`waresDayLines` above). Null at a Kecleon
-     * counter, while loading and while closed, so none of the three lines
-     * is drawn then. The language is the page's (`<html lang>`, which
+     * When the Wares counter's stock next changes, in words (`waresDayLines`
+     * above). Null at a Kecleon
+     * counter, while loading and while closed, so it is not
+     * drawn then. The language is the page's (`<html lang>`, which
      * follows the active pack), the zone the player's own.
      */
     protected readonly waresDay = computed<WaresDayLines | null>(() => {
         const stock = this.serverStock();
         if (!stock) return null;
-        const lines = waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
-        // The weekday's set and the season's wares are furniture, which the packs' shop sells.
-        return this.besidePacks ? { ...lines, weekday: '', season: null } : lines;
+        return waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
     });
 
     /** Refreshes still available at this counter today. */
@@ -1385,9 +1311,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
             key: entry.itemKey,
             name,
             qty: entry.qty,
-            // A swatch is one-of-a-kind; "×1" on every cell is noise. The
-            // ENTRY says so, not the tab: the Floor shelf mixes floor
-            // swatches with the day's floor-decor rows (doc 31 §4 D1).
+            // The ENTRY says whether there can be a second one, not the tab.
             showQty: !entry.unique,
             price: entry.buyPrice,
             prices: this.copyPrices(entry),
@@ -1426,26 +1350,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         if (tab === 'sell') return this.emptyBagMessage;
         if (tab === 'buyback') return this.say('story.shop.buyback.empty');
         if (!this.stockLoaded()) return this.say('story.shop.loading');
-        // The swatch shelves say WHY they are empty — it is never the roll
-        // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
-        // refresh cannot put a swatch here. Either nothing is cleared yet,
-        // or nothing cleared makes one; the second tells the player their
-        // clears DID count, which is the question an empty shelf raises.
-        if (tab === 'wallpaper' || tab === 'floor') {
-            const cleared = this.progress.clearedIds().size > 0;
-            if (tab === 'wallpaper') {
-                return this.t(
-                    cleared
-                        ? 'story.shop.swatches.wallpaper.none-here'
-                        : 'story.shop.swatches.wallpaper.none-cleared',
-                );
-            }
-            return this.t(
-                cleared
-                    ? 'story.shop.swatches.floor.none-here'
-                    : 'story.shop.swatches.floor.none-cleared',
-            );
-        }
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.
         if (tab === 'emotes') {
@@ -1531,7 +1435,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
             ...this.describe(row.key),
             itemId: row.key,
             quiet: !this.needsWords(row.key),
-            kind: this.faceOwner(row.key) || this.setOf(row),
+            kind: this.faceOwner(row.key),
             note: this.learnerNote(row.key),
         };
     });
@@ -1714,8 +1618,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         }
         const season = this.seasonOf(row);
         if (season) parts.push(season);
-        const set = this.setOf(row);
-        if (set) parts.push(set);
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');
@@ -1731,24 +1633,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const season = this.serverStock()?.season;
         if (!season) return '';
         return this.t('story.shop.wares.seasonal_row', { season: this.t(waresSeasonNameKey(season.id)) });
-    }
-
-    /**
-     * The furniture set a Buy-side row belongs to and how much of it the
-     * player owns ("Woodland Cottage set, 3 of 6 owned"), or '' for a piece
-     * in no set (#4820 part 5). In words, in the label and the Buy panel,
-     * never a tint. The Sell side does not say it, as with the season.
-     */
-    private setOf(row: ShopRow): string {
-        if (!this.onShelf()) return '';
-        const set = furnitureSetOf(row.key);
-        if (!set) return '';
-        const owned = this.ownedSetPieces();
-        return this.t('story.shop.wares.set_progress', {
-            set: this.t(set.nameKey),
-            owned: set.members.filter(id => owned.has(id)).length,
-            total: set.members.length,
-        });
     }
 
     /** The whole cell in words — what a screen reader hears on focus. */

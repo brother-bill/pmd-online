@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RESCUE_SHORTCUTS, type Mission } from '@singularity/pmd-contracts';
-import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -11,7 +10,6 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import type { EggReceipt } from '../egg.service';
 import { EggService } from '../egg.service';
-import { TaughtRecipesNoticeService } from '../taught-recipes-notice.service';
 import { enInstant } from '../../../../../testing/en-pack';
 import { esInstant } from '../../../../../testing/es-pack';
 import { useRescueShortcuts } from '../../../../../testing/rescue-shortcuts-switch';
@@ -34,8 +32,6 @@ describe('MissionPayoutService', () => {
     /** What `claimMissionReward` answers: a fresh claim, a replay, or the ledger's refusal. */
     let claimAnswer: { claimed: boolean; crossed: typeof RANK_TIERS[number][] } | null;
     let eggAnswer: EggReceipt;
-    const learnTaught = vi.fn<() => Promise<string[]>>();
-    const hold = vi.fn();
     let crashReports: ReturnType<typeof fakeCrashReports>;
     const open = vi.fn(() => ({ closed: of(undefined) }));
 
@@ -46,8 +42,6 @@ describe('MissionPayoutService', () => {
         claimAnswer = { claimed: true, crossed: [RANK_TIERS[1]] };
         eggAnswer = 'bag';
         open.mockClear();
-        learnTaught.mockReset().mockResolvedValue([]);
-        hold.mockReset();
         crashReports = fakeCrashReports();
         TestBed.configureTestingModule({
             providers: [
@@ -67,8 +61,6 @@ describe('MissionPayoutService', () => {
                 { provide: SyncService, useValue: { markDirty: () => order.push('dirty') } },
                 { provide: DialogService, useValue: { open } },
                 { provide: TranslationService, useValue: { instant } },
-                { provide: CraftingService, useValue: { learnTaught } },
-                { provide: TaughtRecipesNoticeService, useValue: { hold } },
                 { provide: CrashReportService, useValue: crashReports },
                 {
                     provide: EggService,
@@ -278,61 +270,6 @@ describe('MissionPayoutService', () => {
             it('says nothing at any tier', async () => {
                 expect(await said(...RANK_TIERS)).toEqual(RANK_TIERS.map(() => []));
             });
-        });
-    });
-
-    describe('the recipe a rank teaches (doc 53 §15)', () => {
-        // Its lines are read whole, and Super has one about shortcuts too
-        useRescueShortcuts(false);
-        const [, bronze, silver] = RANK_TIERS;
-        const superRank = RANK_TIERS.find(tier => tier.name === 'Super')!;
-        /** Each box's lines after the congratulations, the badge and the reward. */
-        const extraLines = () =>
-            (open.mock.calls as unknown as [unknown, { data: { lines: unknown[] } }][]).map(call => call[1].data.lines.slice(3));
-
-        it('a first-time Bronze names its trophy recipe, learned before the box opens', async () => {
-            const payout = setup(enInstant);
-            learnTaught.mockImplementation(async () => {
-                expect(open).not.toHaveBeenCalled();
-                return ['trophy_bronze'];
-            });
-            await payout.showRankUps([bronze]);
-            expect(extraLines()).toEqual([['📜 New recipe: Bronze Trophy']]);
-        });
-
-        it('a repeat Bronze and a rank with no trophy have no such line, and learn nothing', async () => {
-            const payout = setup(enInstant);
-            await payout.showRankUps([{ ...bronze, repeat: true }, superRank]);
-            expect(extraLines()).toEqual([[], []]);
-            expect(learnTaught).not.toHaveBeenCalled();
-        });
-
-        it('two ranks crossed at once each name their own, and a recipe already known is not called new', async () => {
-            const payout = setup(enInstant);
-            learnTaught.mockResolvedValue(['trophy_bronze', 'trophy_silver']);
-            await payout.showRankUps([bronze, silver]);
-            expect(extraLines()).toEqual([['📜 New recipe: Bronze Trophy'], ['📜 New recipe: Silver Trophy']]);
-
-            open.mockClear();
-            learnTaught.mockResolvedValue([]);
-            await payout.showRankUps([bronze]);
-            expect(extraLines()).toEqual([[]]);
-        });
-
-        it("hands a story recipe learned in the same call to the square's notice", async () => {
-            const payout = setup(enInstant);
-            learnTaught.mockResolvedValue(['statue_lugia', 'trophy_bronze']);
-            await payout.showRankUps([bronze]);
-            expect(extraLines()).toEqual([['📜 New recipe: Bronze Trophy']]);
-            expect(hold).toHaveBeenCalledExactlyOnceWith(['statue_lugia']);
-        });
-
-        it('a recipe write that fails is reported, and the ceremony still shows', async () => {
-            const payout = setup(enInstant);
-            learnTaught.mockRejectedValue(new Error('disk full'));
-            await payout.showRankUps([bronze]);
-            expect(extraLines()).toEqual([[]]);
-            expect(crashReports.wheres()).toEqual(['rank-up/taught-recipes']);
         });
     });
 });

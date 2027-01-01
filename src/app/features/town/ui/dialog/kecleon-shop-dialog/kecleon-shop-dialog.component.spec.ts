@@ -14,20 +14,16 @@ import { TranslateService } from '@ngx-translate/core';
 import {
     KecleonShopDialogComponent,
     formatNextStock,
-    formatSeasonEnd,
     waresDayLines,
-    waresSeasonLineKey,
     waresSeasonNameKey,
-    waresWeekdayKey,
 } from './kecleon-shop-dialog.component';
-import { WARES_CATALOG, WARES_SEASON_IDS, WARES_WEEKDAYS } from '@singularity/pmd-contracts';
+import { WARES_CATALOG, WARES_SEASON_IDS } from '@singularity/pmd-contracts';
 import EN from '../../../../../../../public/i18n/en.json';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config';
 import { convertFurniture, usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
@@ -37,8 +33,6 @@ import { TownRecordsService } from '../../../../../core/services/town-ledger/tow
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
 import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
-import type { SwatchFitTable } from '../../../../../shared/config/swatch-fit.config';
-import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { ModelPictureService } from '../../../../../shared/components/item-icon/model-picture.service';
 import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf } from '../../../../../shared/config/flower-genetics';
@@ -546,18 +540,11 @@ describe('KecleonShopDialogComponent', () => {
  * the counter is open changes the signal, and the shelf has to follow it
  * without the dialog being reopened.
  */
-describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
+describe('KecleonShopDialogComponent — the ground and the keeper at the Wares', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
     let money = 900;
     let bag: { itemId: string; qty: number; stickyQty?: number }[] = [];
     const cleared = signal<ReadonlySet<string>>(new Set());
-    /**
-     * The fit table (#4727), seeded: Tiny Woods' wall is offered whatever the
-     * grading pass (T3, #4732) decides, and its floor is unsuited, which is
-     * the case the Sell side has to keep listing.
-     */
-    const fit: SwatchFitTable = { TinyWoods: { wall: 'fine', floor: 'unsuited' } };
-
     beforeEach(async () => {
         cleared.set(new Set());
         money = 900;
@@ -565,7 +552,6 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         await TestBed.configureTestingModule({
             imports: [KecleonShopDialogComponent],
             providers: [
-                { provide: SWATCH_FIT_TABLE, useValue: fit },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: { kind: 'wares' } },
                 { provide: WaresStockService, useValue: waresStockStub(TODAY) },
@@ -622,17 +608,6 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         [...el.querySelectorAll<HTMLElement>('.grid [role="gridcell"] button')].map(
             b => b.getAttribute('aria-label') ?? '',
         );
-
-    const empty = (el: HTMLElement): string | null =>
-        el.querySelector('.cell.empty')?.textContent?.trim() ?? null;
-
-    const tinyWoodsWall = SWATCH_LIST.find(
-        s => s.dungeonId === 'tiny-woods' && s.section === 'wall',
-    )!;
-    /** What the shelf names that swatch's cell — its label leads with it. */
-    const tinyWoodsWallName = ITEM_CONFIGS[tinyWoodsWall.id]?.name ?? tinyWoodsWall.id;
-    const listsTinyWoodsWall = (el: HTMLElement): boolean =>
-        cellLabels(el).some(label => label.startsWith(`${tinyWoodsWallName}, `));
 
     it.each([
         ['shortcut', 'cancelled'], ['shortcut', 'changed'], ['panel', 'cancelled'], ['panel', 'changed'],
@@ -730,64 +705,18 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.shop.title.wares');
     });
 
-    it('lists the wallpaper of a cleared dungeon', async () => {
+    it('sells no wallpaper or floor, and still buys an owned one back (#4727)', async () => {
+        const swatch = SWATCH_LIST.find(s => s.dungeonId === 'tiny-woods' && s.section === 'floor')!;
+        const name = ITEM_CONFIGS[swatch.id]?.name ?? swatch.id;
         cleared.set(new Set(['tiny-woods']));
+        bag = [{ itemId: swatch.id, qty: 1 }];
         const el = await render();
-        openShelf(el, 'story.shop.tab.wallpaper');
-        expect(empty(el)).toBeNull();
-        expect(listsTinyWoodsWall(el)).toBe(true);
-    });
-
-    it('leaves an unsuited floor off the shelf, and still buys an owned one back (#4727)', async () => {
-        const tinyWoodsFloor = SWATCH_LIST.find(
-            s => s.dungeonId === 'tiny-woods' && s.section === 'floor',
-        )!;
-        const floorName = ITEM_CONFIGS[tinyWoodsFloor.id]?.name ?? tinyWoodsFloor.id;
-        const listsFloor = (el: HTMLElement): boolean =>
-            cellLabels(el).some(label => label.startsWith(`${floorName}, `));
-        cleared.set(new Set(['tiny-woods']));
-        bag = [{ itemId: tinyWoodsFloor.id, qty: 1 }];
-        const el = await render();
-        openShelf(el, 'story.shop.tab.floor');
-        expect(listsFloor(el)).toBe(false);
-        openShelf(el, 'story.shop.tab.wallpaper');
-        expect(listsTinyWoodsWall(el)).toBe(true);
+        for (const { key } of WARES_CATEGORIES) {
+            openShelf(el, `story.shop.tab.${key}`);
+            expect(cellLabels(el).filter(label => label.startsWith(`${name}, `)), key).toEqual([]);
+        }
         openShelf(el, 'story.shop.tab.sell');
-        expect(listsFloor(el)).toBe(true);
-    });
-
-    it('re-stocks the open shelf when a clear lands, with no reopen', async () => {
-        const el = await render();
-        openShelf(el, 'story.shop.tab.wallpaper');
-        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
-
-        // What a cloud restore (or a clear in another tab) does to the signal.
-        cleared.set(new Set(['tiny-woods']));
-        fixture.detectChanges();
-
-        expect(empty(el)).toBeNull();
-        expect(listsTinyWoodsWall(el)).toBe(true);
-    });
-
-    it('says "clear a dungeon" only when nothing is cleared', async () => {
-        const el = await render();
-        openShelf(el, 'story.shop.tab.wallpaper');
-        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-cleared');
-        openShelf(el, 'story.shop.tab.floor');
-        // The Floor shelf also carries the day's floor decor from api-time's
-        // stock; with nothing cleared it is only empty if that stock has none.
-        const floor = empty(el);
-        if (floor !== null) expect(floor).toBe('story.shop.swatches.floor.none-cleared');
-    });
-
-    it('says the clears counted when none of them makes a swatch', async () => {
-        // A clear the registry no longer knows (a renamed dungeon in an old
-        // save) is a clear with no swatch: the shelf is empty, and saying
-        // "clear a dungeon" to someone who has would be the lie reported.
-        cleared.set(new Set(['a-dungeon-that-was-renamed']));
-        const el = await render();
-        openShelf(el, 'story.shop.tab.wallpaper');
-        expect(empty(el)).toBe('story.shop.swatches.wallpaper.none-here');
+        expect(cellLabels(el).some(label => label.startsWith(`${name}, `))).toBe(true);
     });
 });
 
@@ -1656,8 +1585,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     const fixtureRows = waresStockFixture(SERVER_DAY).rows;
     const piece = fixtureRows.find(row => row.shelf === 'wardrobe')!;
     const scroll = fixtureRows.find(row => row.shelf === 'workshop')!;
+    const flowers = { itemKey: 'flowers_town_1', shelf: 'plants', buyPrice: 850, qty: 3, seasonal: false };
+    /** Old furniture, which the server's list still has and no counter sells. */
     const bench = { itemKey: 'bench', shelf: 'seating', buyPrice: 850, qty: 3, seasonal: false };
-    const STOCK = { ...waresStockFixture(SERVER_DAY), rows: [bench, piece, scroll] };
+    const STOCK = { ...waresStockFixture(SERVER_DAY), rows: [flowers, bench, piece, scroll] };
 
     class WaresSave {
         money = 10_000;
@@ -1780,15 +1711,13 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         await settle();
     }
 
+    const flowersName = ITEM_CONFIGS[flowers.itemKey].name;
     const pieceName = `story.wardrobe.${wardrobeWareAccessory(piece.itemKey)!.id}`;
 
-    it('leaves furniture, wallpaper and floors to the shop the player walks round, once the art packs are on', async () => {
-        usePacks();
-        const teaches = (makes: 'item' | 'furniture', id?: string) => {
-            const recipe = CRAFT_RECIPES.find(({ learn, output }) => learn === 'scroll' && output.kind === makes && (!id || output.id === id))!;
-            return { ...scroll, itemKey: scrollWareId(recipe.id) };
-        };
-        const scrolls = [teaches('furniture'), teaches('furniture', 'crop_bed_reviver'), teaches('item')];
+    it.each([['with the art packs', true], ['without them', false]] as const)('sells no old furniture, %s', async (_name, packs) => {
+        usePacks(packs);
+        const teaches = (id: string) => ({ ...scroll, itemKey: scrollWareId(id) });
+        const scrolls = ['patchwork_quilt_bed', 'crop_bed_reviver', 'compost'].map(teaches);
         wares.load.mockImplementation(async () => ({ state: 'open', stock: { ...STOCK, rows: [bench, piece, ...scrolls] } }));
         try {
             const el = await open();
@@ -1803,9 +1732,6 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             expect(shown.filter(label => label.startsWith('Bench, '))).toEqual([]);
             // Of the recipes, a garden bed's and a material's, and no old furniture's.
             expect(shown.filter(label => label.startsWith('story.shop.workshop.scroll.name'))).toHaveLength(2);
-            // The day's set is furniture; when the stock changes still matters.
-            expect(el.querySelector('.weekday')).toBeNull();
-            expect(el.querySelector('.next-stock')).not.toBeNull();
         } finally {
             usePacks(false);
         }
@@ -1814,13 +1740,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it('puts the server rows on their shelves, at the server price and quantity, and nothing rolled', async () => {
         const el = await open();
         expect(wares.load).toHaveBeenCalledOnce();
-        openShelf(el, 'story.shop.tab.seating');
-        expect(labels(el)).toHaveLength(1);
-        expect(labels(el)[0]).toMatch(/^Bench, /);
+        openShelf(el, 'story.shop.tab.plants');
+        expect(labels(el)[0]).toContain(`${flowersName}, `);
         expect(labels(el)[0]).toContain('"price":850');
         expect(labels(el)[0]).toContain('"count":3');
-        openShelf(el, 'story.shop.tab.tables');
-        expect(labels(el)).toEqual([]);
         openShelf(el, 'story.shop.tab.wardrobe');
         expect(labels(el)).toHaveLength(1);
         expect(labels(el)[0]).toContain(`${pieceName}, `);
@@ -1832,16 +1755,16 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
     it('checks a server row before the till, at its list price, and books the sale on the server day at index 0', async () => {
         const el = await open();
-        openShelf(el, 'story.shop.tab.seating');
+        openShelf(el, 'story.shop.tab.plants');
         await buyFirst(el);
-        expect(wares.check).toHaveBeenCalledWith({ dayKey: SERVER_DAY, itemKey: 'bench', qty: 1, buyPrice: 850 });
+        expect(wares.check).toHaveBeenCalledWith({ dayKey: SERVER_DAY, itemKey: 'flowers_town_1', qty: 1, buyPrice: 850 });
         expect(save.money).toBe(10_000 - 850);
-        expect(save.addToBag).toHaveBeenCalledWith('bench', 1);
-        expect(save.town.shopSales).toEqual({ dateUtc: SERVER_DAY, sold: { wares: { '0': { bench: 1 } } } });
+        expect(save.addToBag).toHaveBeenCalledWith('flowers_town_1', 1);
+        expect(save.town.shopSales).toEqual({ dateUtc: SERVER_DAY, sold: { wares: { '0': { flowers_town_1: 1 } } } });
 
         // Reopened: the same server rows, less what was sold. No restock.
         const again = await open();
-        openShelf(again, 'story.shop.tab.seating');
+        openShelf(again, 'story.shop.tab.plants');
         expect(labels(again)[0]).toContain('"count":2');
     });
 
@@ -1875,7 +1798,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it("reloads the stock on 'stale-day', says it changed, and charges and books nothing", async () => {
         wares.check.mockResolvedValueOnce('stale-day');
         const el = await open();
-        openShelf(el, 'story.shop.tab.seating');
+        openShelf(el, 'story.shop.tab.plants');
         await buyFirst(el);
         expect(wares.load).toHaveBeenCalledTimes(2);
         expect(notice(el)).toContain('story.shop.wares.changed');
@@ -1901,7 +1824,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         async code => {
             wares.check.mockResolvedValueOnce(code);
             const el = await open();
-            openShelf(el, 'story.shop.tab.seating');
+            openShelf(el, 'story.shop.tab.plants');
             await buyFirst(el);
             expect(notice(el)).toContain(`story.shop.wares.refused {"code":"${code}"}`);
             expect(save.spendMoney).not.toHaveBeenCalled();
@@ -1912,7 +1835,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
     it('asks api-time nothing when the player is short, and says so', async () => {
         save.money = 10;
         const el = await open();
-        openShelf(el, 'story.shop.tab.seating');
+        openShelf(el, 'story.shop.tab.plants');
         await buyFirst(el);
         expect(wares.check).not.toHaveBeenCalled();
         expect(notice(el)).toContain('story.shop.refresh.short');
@@ -2063,10 +1986,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             'story.shop.tab.sell',
             'story.shop.tab.buyback',
         ]);
-        expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('story.shop.tab.seating');
+        expect(el.querySelector('.tab[aria-selected="true"]')!.textContent!.trim()).toBe('story.shop.tab.plants');
         expect(document.activeElement).toBe(el.querySelector('.tab[aria-selected="true"]'));
         expect(el.querySelector('.closed-state')).toBeNull();
-        expect(labels(el)[0]).toMatch(/^Bench, /);
+        expect(labels(el)[0]).toContain(`${flowersName}, `);
         expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(true);
     });
 
@@ -2094,33 +2017,12 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
 
     // ─── the day's heading (#4598) ───
 
-    const dayLine = (el: HTMLElement, line: 'weekday' | 'season' | 'next-stock'): string | null =>
-        el.querySelector(`.wares-day .${line}`)?.textContent?.trim() ?? null;
+    const nextStock = (el: HTMLElement): string | null =>
+        el.querySelector('.wares-day .next-stock')?.textContent?.trim() ?? null;
 
-    /** A week of game days, Monday first, none inside a listed season. */
-    const WEEK = [
-        ['2026-11-23', 'monday'],
-        ['2026-11-24', 'tuesday'],
-        ['2026-11-25', 'wednesday'],
-        ['2026-11-26', 'thursday'],
-        ['2026-11-27', 'friday'],
-        ['2026-11-28', 'saturday'],
-        ['2026-11-29', 'sunday'],
-    ] as const;
-
-    it.each(WEEK)("heads %s's counter with the %s set", async (day, weekday) => {
-        wares.load.mockImplementation(async () => ({ state: 'open', stock: waresStockFixture(day) }));
+    it('says when the stock changes, from nextRotationAt, under the title', async () => {
         const el = await open();
-        expect(dayLine(el, 'weekday')).toBe(`story.shop.wares.weekday.${weekday}`);
-        // Under the title, in the header the frame projects.
-        const head = el.querySelector('.wares-day')!;
-        expect(head.hasAttribute('pmddialogheader')).toBe(true);
-        expect(el.querySelector('h2.title')!.nextElementSibling).toBe(head);
-    });
-
-    it('says when the stock changes, from nextRotationAt, and draws no season line on an everyday day', async () => {
-        const el = await open();
-        const line = dayLine(el, 'next-stock')!;
+        const line = nextStock(el)!;
         expect(line).toMatch(/^story\.shop\.wares\.next_stock \{"time":".+"\}$/);
         const time = (JSON.parse(line.slice(line.indexOf('{'))) as { time: string }).time;
         // In the page's language and the player's zone: the same instant,
@@ -2131,27 +2033,14 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
             minute: '2-digit',
         }).format(new Date(STOCK.nextRotationAt));
         expect(time).toBe(expected);
-        expect(STOCK.season).toBeNull();
-        expect(dayLine(el, 'season')).toBeNull();
+        // Under the title, in the header the frame projects.
+        const head = el.querySelector('.wares-day')!;
+        expect(head.hasAttribute('pmddialogheader')).toBe(true);
+        expect(head.children).toHaveLength(1);
+        expect(el.querySelector('h2.title')!.nextElementSibling).toBe(head);
         // An everyday row says no season.
-        openShelf(el, 'story.shop.tab.seating');
+        openShelf(el, 'story.shop.tab.plants');
         expect(labels(el)[0]).not.toContain('story.shop.wares.seasonal_row');
-    });
-
-    it('draws the season line, ending on season.endsDayKey, only when the stock has a season', async () => {
-        const seasonal = waresStockFixture(SERVER_DAY, { season: 'halloween' });
-        expect(seasonal.season).toEqual({ id: 'halloween', endsDayKey: '2026-10-31' });
-        wares.load.mockImplementation(async () => ({ state: 'open', stock: seasonal }));
-        const el = await open();
-        const until = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
-            month: 'short',
-            day: 'numeric',
-            timeZone: 'UTC',
-        }).format(new Date(Date.UTC(2026, 9, 31)));
-        expect(dayLine(el, 'season')).toBe(`story.shop.wares.season.halloween {"until":"${until}"}`);
-        // In the weekday's place: one line says what kind of day it is.
-        expect(dayLine(el, 'weekday')).toBeNull();
-        expect(dayLine(el, 'next-stock')).toContain('story.shop.wares.next_stock');
     });
 
     it("says which season a seasonal row is, on its cell label", async () => {
@@ -2169,75 +2058,8 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         expect(labels(el).filter(label => label.includes(said))).toHaveLength(1);
     });
 
-    describe('a furniture shelf groups by set (#4820 part 5)', () => {
-        const row = (itemKey: string) => ({ itemKey, shelf: 'seating', buyPrice: 300, qty: 2, seasonal: false });
-        // Out of order on purpose: the server's order is not the shelf's.
-        const SEATS = {
-            ...waresStockFixture(SERVER_DAY),
-            rows: ['bench', 'crystal_stool', 'cottage_mushroom_stool', 'cottage_log_stool'].map(row),
-        };
-        const progress = (set: string, owned: number) =>
-            `story.shop.wares.set_progress {"set":"story.home.sets.${set}","owned":${owned},"total":6}`;
-
-        beforeEach(() => {
-            wares.load.mockImplementation(async () => ({ state: 'open', stock: SEATS }));
-            // One Woodland Cottage piece in the bag and one placed at home:
-            // a placed piece left the bag for the room, and is still owned.
-            save.bag = [{ itemId: 'cottage_log_stool', qty: 1, stickyQty: 0 }];
-            save.getHome = async () => ({
-                id: 'main',
-                rooms: [{
-                    id: 'main', w: 8, h: 6,
-                    placed: [{ instanceId: 'fern-1', furnitureId: 'cottage_fern', x: 1, y: 1, rot: 0 }],
-                }],
-            });
-        });
-
-        it("orders the day's cells by set, in table order, then by name, with pieces in no set last", async () => {
-            const el = await open();
-            openShelf(el, 'story.shop.tab.seating');
-            expect(labels(el).map(label => label.split(', ')[0])).toEqual([
-                'Log Stool',
-                'Mushroom Stool',
-                'Gem Stool',
-                'Bench',
-            ]);
-        });
-
-        it("names the set and the player's progress on it in the cell's label and the Buy panel, in words", async () => {
-            const el = await open();
-            openShelf(el, 'story.shop.tab.seating');
-            const [log, mushroom, gem, bench] = labels(el);
-            expect(log).toContain(progress('cottage', 2));
-            expect(mushroom).toContain(progress('cottage', 2));
-            expect(gem).toContain(progress('crystal', 0));
-            expect(bench).not.toContain('story.shop.wares.set_progress');
-
-            el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[2].click();
-            fixture.detectChanges();
-            await fixture.whenStable();
-            expect(el.querySelector('.panel')!.textContent).toContain(progress('crystal', 0));
-        });
-
-        it('counts a piece bought here toward its set', async () => {
-            const el = await open();
-            openShelf(el, 'story.shop.tab.seating');
-            // The Mushroom Stool, second on the shelf, lands in the bag.
-            save.addToBag.mockImplementation(async () => {
-                save.bag = [...save.bag, { itemId: 'cottage_mushroom_stool', qty: 1, stickyQty: 0 }];
-                return true;
-            });
-            el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[1].click();
-            fixture.detectChanges();
-            await fixture.whenStable();
-            el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
-            await settle();
-            expect(labels(el)[0]).toContain(progress('cottage', 3));
-        });
-    });
-
     it.each(['unreachable', 'refused', 'malformed'] as const)(
-        'draws none of the three lines while the counter is closed (%s)',
+        'draws no such line while the counter is closed (%s)',
         async reason => {
             wares.load.mockImplementation(async () => ({ state: 'closed', reason }));
             const el = await open();
@@ -2246,14 +2068,14 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         },
     );
 
-    it('draws none of the three lines while the stock is loading', async () => {
+    it('draws no such line while the stock is loading', async () => {
         wares.load.mockImplementation(() => new Promise<WaresStock>(() => undefined));
         const el = await open();
         expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
         expect(el.querySelector('.wares-day')!.children).toHaveLength(0);
     });
 
-    it('draws none of the three lines at a Kecleon counter', async () => {
+    it('draws no such line at a Kecleon counter', async () => {
         TestBed.overrideProvider(DIALOG_DATA, { useValue: { kind: 'items' } });
         const el = await open();
         expect(el.querySelector('.wares-day')!.classList.contains('shown')).toBe(false);
@@ -2521,16 +2343,12 @@ function enRow(key: string): unknown {
 
 describe('the Wares day lines (#4598)', () => {
     const STOCK = {
-        weekday: 'monday' as const,
-        season: null,
         // 02:00 in New York on Tuesday 24 November 2026 (EST, UTC-5).
         nextRotationAt: '2026-11-24T07:00:00.000Z',
     };
 
-    it('heads the counter with the weekday set, and the time the stock changes', () => {
+    it('says when the stock changes', () => {
         const lines = waresDayLines(STOCK, tr, 'en', 'America/New_York');
-        expect(lines.weekday).toBe('story.shop.wares.weekday.monday');
-        expect(lines.season).toBeNull();
         expect(plain(lines.nextStock)).toBe('story.shop.wares.next_stock {"time":"Tue 2:00 AM"}');
     });
 
@@ -2550,39 +2368,18 @@ describe('the Wares day lines (#4598)', () => {
         );
     });
 
-    it('draws the season line only with a season, ending on its endsDayKey', () => {
-        const lines = waresDayLines({ ...STOCK, season: { id: 'halloween', endsDayKey: '2026-10-31' } }, tr, 'en');
-        expect(lines.season).toBe('story.shop.wares.season.halloween {"until":"Oct 31"}');
-    });
-
-    it('reads a season end as a date label, never moved by the zone', () => {
-        // The last day of winter-holidays is the 26th wherever the player is.
-        expect(formatSeasonEnd('2026-12-26', 'en')).toBe('Dec 26');
-        expect(formatSeasonEnd('2027-01-04', 'es')).toBe(
-            new Intl.DateTimeFormat('es', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-                new Date(Date.UTC(2027, 0, 4)),
-            ),
-        );
-    });
-
     it('hands back what it cannot read rather than an Invalid Date', () => {
-        expect(formatSeasonEnd('soon', 'en')).toBe('soon');
         expect(formatNextStock('later', 'en')).toBe('later');
     });
 
     it('falls back to English for a language tag the runtime refuses', () => {
-        expect(formatSeasonEnd('2026-10-31', 'not a tag!')).toBe('Oct 31');
+        expect(plain(formatNextStock(STOCK.nextRotationAt, 'not a tag!', 'Europe/London'))).toBe('Tue 7:00 AM');
     });
 
-    it('has an English row for every weekday and every season the contract knows', () => {
-        for (const weekday of WARES_WEEKDAYS) expect(typeof enRow(waresWeekdayKey(weekday)), weekday).toBe('string');
-        for (const id of WARES_SEASON_IDS) {
-            expect(enRow(waresSeasonLineKey(id)), id).toMatch(/\{\{until\}\}/);
-            expect(typeof enRow(waresSeasonNameKey(id)), id).toBe('string');
-        }
+    it('has an English row for every season the contract knows, which a seasonal piece is said with', () => {
+        for (const id of WARES_SEASON_IDS) expect(typeof enRow(waresSeasonNameKey(id)), id).toBe('string');
         expect(enRow('story.shop.wares.next_stock')).toMatch(/\{\{time\}\}/);
         expect(enRow('story.shop.wares.seasonal_row')).toMatch(/\{\{season\}\}/);
-        expect(enRow('story.shop.wares.weekday.monday')).toBe('Monday Items');
     });
 });
 

@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { SWATCH_LIST, awaitsStrip } from '../../config/swatch-registry';
-import { WARES_ART_CATEGORIES } from '../../config/shops/shop.config';
 import { SHADOW_SHEET } from '../home-draw/furniture-draw';
 import { homeStyleSheets } from '../../config/home/home-style.config';
 import {
@@ -210,18 +209,10 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
 });
 
 describe('placeholder-art ledger — shape', () => {
-    it('groups the way the Wares counter shelves do', () => {
-        // The ledger's first ten shelves ARE the counter's ART tabs, in its
-        // order (doc 31 §4 D1), so "what is missing from Seating" carries
-        // from one surface to the other. `chrome` is the ledger's own — art
-        // the renderer wants that no shop sells. The counter's Emotes tab
-        // (doc 23 §11.4) is deliberately NOT here: an emote's art is a
-        // SpriteCollab animation, a CDN portrait or a glyph, so there is no
-        // placeholder for this audit to track.
-        expect(LEDGER_CATEGORY_ORDER.slice(0, WARES_ART_CATEGORIES.length)).toEqual(
-            WARES_ART_CATEGORIES.map(tab => tab.key),
-        );
-        expect(LEDGER_CATEGORY_ORDER.slice(WARES_ART_CATEGORIES.length)).toEqual(['chrome']);
+    it('groups the furniture first and the renderer\'s own art last', () => {
+        // No emotes: an emote's art is a SpriteCollab animation, a CDN portrait
+        // or a glyph, so there is no placeholder for this audit to track.
+        expect(LEDGER_CATEGORY_ORDER.at(-1)).toBe('chrome');
         expect(LEDGER_CATEGORY_ORDER).not.toContain('emotes');
     });
 

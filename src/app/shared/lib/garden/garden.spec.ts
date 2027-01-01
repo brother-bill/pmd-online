@@ -36,6 +36,9 @@ import type { GardenEvent } from '../../types/records/garden';
 import type { PmdGardenRecord } from '../../types/records/garden';
 import { slotCap } from '../home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../home-layout/placement';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The garden's rules (design doc 31 §2.1, ticket D4).

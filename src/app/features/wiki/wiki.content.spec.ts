@@ -13,10 +13,10 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
-    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, HAUL_TABLE, HELD_TABLE,
+    FOOD_TABLE, formeItemTopics, genderItemTopics, PRIMAL_REVERSION_ROW, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, MAP_ABILITIES, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -39,13 +39,12 @@ import {
 import { FISHING_POOLS } from '../fishing/config/fishing-pools.generated';
 import { ReelSim, reelParamsFor } from '../fishing/lib/reel-sim';
 import { fishingEmotes } from '../../shared/config/emotes/emote-registry';
-import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../shared/config/furniture-registry';
 import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enInstant, enText } from '../../../testing/en-pack';
 import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
-import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
 import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
@@ -950,7 +949,7 @@ describe('player wiki derived tables', () => {
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
     });
 
-    it('names every recipe the story and the ranks teach, and only those', () => {
+    it('names every recipe the story teaches, and only those', () => {
         const text = prose('crafting');
         const names = (learn: string) => CRAFT_RECIPES.filter(recipe => recipe.learn === learn)
             .map(recipe => recipe.output.kind === 'accessory'
@@ -958,9 +957,6 @@ describe('player wiki derived tables', () => {
                 : getItemDef(recipe.output.id)!.name);
         expect(STORY_RECIPES).toEqual(names('story'));
         expect(text).toContain(`The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}.`);
-        expect(RANK_RECIPES.map(line => line.split(' at ')[0])).toEqual(names('rank'));
-        expect(RANK_RECIPES.map(line => line.split(' at ')[1])).toEqual(['Bronze', 'Silver', 'Gold', 'Diamond', 'Master']);
-        expect(text).toContain(`Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}.`);
     });
 
     describe('recipe scrolls by dungeon', () => {
@@ -1020,13 +1016,6 @@ describe('player wiki derived tables', () => {
             expect(text).toContain('The Pit teaches none');
         });
 
-    });
-
-    it('names each furniture set and its effect as the game does', () => {
-        for (const set of FURNITURE_SETS) {
-            expect(FURNITURE_SET_NAMES[set.id]).toBe(enText(set.nameKey));
-            expect(FURNITURE_SET_EFFECTS[set.id]).toBe(enText(set.effectKey));
-        }
     });
 });
 
@@ -2413,7 +2402,7 @@ describe('Fishing at Whiscash Pond', () => {
         expect(cell('Pearl')[2]).toContain(`${BALANCE.fishPearlMoney} Poké`);
         expect(cell('Big pearl')[2]).toContain(`${BALANCE.fishBigPearlMoney} Poké`);
         for (const junk of FISHING_JUNK.filter(j => j.kind === 'furniture')) {
-            expect(cell('Sunken flotsam')[2]).toContain(FURNITURE_REGISTRY[junk.furnitureId!].label);
+            expect(cell('Sunken flotsam')[2]).toContain(getFurniturePiece(junk.furnitureId!)!.label);
         }
         const furniture = FISHING_JUNK.filter(j => j.kind === 'furniture').reduce((sum, j) => sum + j.weight, 0);
         expect(cell('Sunken flotsam')[1]).toBe(`${Math.round(BALANCE.fishJunkChance * furniture / total * 1000) / 10}%`);
@@ -2449,7 +2438,7 @@ describe('Fishing at Whiscash Pond', () => {
 describe('the guide once the old furniture is converted', () => {
     afterEach(() => vi.resetModules());
 
-    it('describes the new home, and only the recipes that are left', async () => {
+    it('describes the new home, and the recipes of the new pieces with the rest', async () => {
         vi.resetModules();
         const switches = await import('../../shared/config/pack-assets');
         switches.usePacks();
@@ -2459,9 +2448,8 @@ describe('the guide once the old furniture is converted', () => {
 
         expect(text('home')).toContain('Every furnished room at Sudowoodo Wares is a set.');
         expect(text('home')).not.toMatch(/Sets tab|A tent cannot be decorated|same in 2D/);
-        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeLessThan(CRAFT_RECIPES.length);
+        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeGreaterThan(CRAFT_RECIPES.length);
         expect(wiki.STORY_RECIPES).toEqual(['Guild badge']);
-        expect(wiki.RANK_RECIPES).toEqual([]);
         expect(text('crafting')).not.toMatch(/goes on: \.|teaches these/);
         expect(JSON.stringify(wiki.RECIPE_SCROLL_TABLE.rows)).not.toContain('Statue');
     }, 30_000);

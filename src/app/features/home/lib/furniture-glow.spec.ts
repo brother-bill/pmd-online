@@ -7,24 +7,15 @@ import { furnitureBloom } from './furniture-glow';
  * The night glow (crafting v2 follow-ups, then every lit row on
  * 2026-11-18): each piece whose art is a light declares one, and each hands
  * the outdoor lighting's shared bloom its own color, size and lift. Flames
- * flicker (the lighting's pulse, which Reduce Motion holds); lamps,
- * crystals and the statues are steady.
+ * flicker (the lighting's pulse, which Reduce Motion holds); a lamp is
+ * steady.
  */
 
-/** Pieces whose art is a flame: a candle, a lantern, a torch, a fire. */
-const FLAMES = [
-    'campfire', 'campfire_set', 'explorer_campfire_set', 'fireplace', 'beach_tiki_torch', 'candle',
-    'lantern_paper', 'lantern_stone', 'iron_lantern', 'festival_lantern_stand', 'guild_lantern',
-    'spooky_ghost_lamp', 'spooky_cauldron', 'hearth_hanging_lamp', 'brook_water_heater', 'chart_ship_lantern',
-    'ember_sconce',
-];
+/** Pieces whose art is a flame: a candle, a lantern, a fire. */
+const FLAMES = ['campfire', 'candle', 'lantern_paper', 'lantern_stone'];
 
-/** Pieces whose light is steady: lamps, crystals, a glowing statue. */
-const STEADY = [
-    'lamp', 'extra_side_table_lamp', 'pokeball_lamp', 'tech_lava_lamp', 'beach_shell_lamp',
-    'cottage_acorn_lamp', 'glass_lamp', 'garden_lantern_post', 'crystal_lamp', 'crystal_glow_shroom',
-    'statue_jirachi', 'wonder_tile_plinth', 'brook_sconce', 'burrow_wall_sconce', 'ember_floor_lamp',
-];
+/** Pieces whose light is steady. */
+const STEADY = ['lamp'];
 
 const LIT = [...FLAMES, ...STEADY];
 
@@ -44,7 +35,7 @@ describe('furniture night glow', () => {
         }
     });
 
-    it('lets the flames flicker and holds the lamps, crystals and statues steady', () => {
+    it('lets the flames flicker and holds the lamp steady', () => {
         const box = { h: 24, feet: 1 };
         for (const id of FLAMES) expect(furnitureBloom(getFurnitureDef(id)!, box)?.steady, id).toBeUndefined();
         for (const id of STEADY) expect(furnitureBloom(getFurnitureDef(id)!, box)?.steady, id).toBe(true);
@@ -52,29 +43,26 @@ describe('furniture night glow', () => {
 
     it('keeps a piece that stands on a table to a small pool', () => {
         const surface = LIT.map(id => getFurnitureDef(id)!).filter(def => def.layer === 'surface');
-        expect(surface.map(def => def.id).sort()).toEqual(['candle', 'crystal_lamp']);
+        expect(surface.map(def => def.id).sort()).toEqual(['candle']);
         const standing = LIT.map(id => getFurnitureDef(id)!).filter(def => def.layer !== 'surface');
         const smallestStanding = Math.min(...standing.map(def => def.emissive!.radius));
         for (const def of surface) expect(def.emissive!.radius, def.id).toBeLessThanOrEqual(smallestStanding);
     });
 
     it('sizes the pool off the radius and lifts it up the drawn piece', () => {
-        const def = getFurnitureDef('explorer_campfire_set')!;
+        const def = getFurnitureDef('campfire')!;
         const bloom = furnitureBloom(def, { h: 26, feet: 2 })!;
         expect(bloom.color).toBe(def.emissive!.color);
         expect(bloom.width).toBe(def.emissive!.radius * 2);
         expect(bloom.height).toBeCloseTo(bloom.width * BALANCE.furnitureGlow.heightOfWidth);
         expect(bloom.lift).toBeCloseTo(2 + 26 * def.emissive!.lift!);
-        // A statue without its own lift takes the shared one.
-        expect(furnitureBloom(getFurnitureDef('statue_jirachi')!, { h: 21, feet: 0 })!.lift)
-            .toBeCloseTo(21 * BALANCE.furnitureGlow.liftOfArt);
-        // The lantern's light is up on its post; the campfire's is low.
-        expect(getFurnitureDef('guild_lantern')!.emissive!.lift!).toBeGreaterThan(def.emissive!.lift!);
-        // A torch burns at its tip, a cauldron's fire under its pot.
-        expect(getFurnitureDef('beach_tiki_torch')!.emissive!.lift!).toBeGreaterThan(0.75);
-        expect(getFurnitureDef('spooky_cauldron')!.emissive!.lift!).toBeLessThan(0.25);
-        // The campfire throws more light than the lantern.
-        expect(def.emissive!.radius).toBeGreaterThan(getFurnitureDef('guild_lantern')!.emissive!.radius);
+        // A piece without a lift of its own takes the shared one.
+        const { lift: _lift, ...level } = def.emissive!;
+        expect(furnitureBloom({ ...def, emissive: level }, { h: 21, feet: 0 })!.lift).toBeCloseTo(21 * BALANCE.furnitureGlow.liftOfArt);
+        // The lantern's light is up in its paper; the campfire's is low, and throws more.
+        const lantern = getFurnitureDef('lantern_paper')!.emissive!;
+        expect(lantern.lift!).toBeGreaterThan(def.emissive!.lift!);
+        expect(def.emissive!.radius).toBeGreaterThan(lantern.radius);
     });
 
     it('lights the camp dressing\'s campfire, which the 3D view sets a fire on', () => {
@@ -82,9 +70,6 @@ describe('furniture night glow', () => {
     });
 
     it('gives nothing to a piece that does not glow', () => {
-        expect(furnitureBloom(getFurnitureDef('chest')!, { h: 16, feet: 0 })).toBeUndefined();
-        // A fireplace with an empty grate and a stove's shut firebox are not lights.
-        expect(getFurnitureDef('extra_fireplace_small')!.emissive).toBeUndefined();
-        expect(getFurnitureDef('kitchen_stove_small')!.emissive).toBeUndefined();
+        expect(furnitureBloom(getFurnitureDef('crate')!, { h: 16, feet: 0 })).toBeUndefined();
     });
 });

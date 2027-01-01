@@ -12,7 +12,7 @@
  * and the strip view a rotation draws is the one facing where the 3D model
  * faces (`turnaroundFrame`).
  *
- * Pure and free of the registry, so the projection audit's script can read it.
+ * Pure and free of the registry.
  */
 export type Compass = 'S' | 'E' | 'N' | 'W';
 

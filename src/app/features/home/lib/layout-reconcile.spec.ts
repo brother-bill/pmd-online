@@ -4,6 +4,9 @@ import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
 import { reconcileRooms } from './layout-reconcile';
 import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, slotCap } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 const stubId = (id: string): string => `reconcile-test-${id}`;
 
