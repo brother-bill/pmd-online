@@ -299,7 +299,8 @@ changes.
 ## §8 What was built (2027-01-01)
 
 The owner said yes to numbers 1 to 5 on 2027-01-01, with changes, and asked
-for a switch. Sections 1 to 7 are the report as it was answered.
+for a switch. Number 6 was approved the same day, to be built last.
+Sections 1 to 7 are the report as it was answered.
 
 - **Giant Toppler (C and F): 20%, not 30%.** The numbers of §4 were measured
   at 30%, so expect about two thirds of them. Fixed numbers (Seismic Toss) and
@@ -307,9 +308,20 @@ for a switch. Sections 1 to 7 are the report as it was answered.
 - **Sly Dodger (G), Berry Booster (A):** as planned.
 - **Big-Hit Softener (E):** as planned, and a one-hit knockout move still
   knocks the holder out.
-- **Nimble Stepper (D)** is not built.
+- **Nimble Stepper (D):** as planned, for the leader and for partners. Near is
+  five tiles, walls or not.
+  - **The step comes first.** With a stronger species near, the Pokémon takes a
+    step and then has its turn as always, a second step included. Anything else
+    it does first is its turn, and there is no step after it. So a swing or a
+    wait never costs a second key press.
+  - The leader reads one line about it, once a floor.
+  - There is no extra step while something holds its feet, while a status may
+    take its turn (paralysis too), on a turn a slowed Pokémon sits out, or while
+    a two-turn move is charging.
+  - A partner steps only when it wants to walk. One that would rather attack
+    keeps to its turn.
 
-**The switch** is `BALANCE.lastIqSkills.enabled`, one for all four, shipped
+**The switch** is `BALANCE.lastIqSkills.enabled`, one for all five, shipped
 off. Off, no Pokémon learns one, no list and no wiki page names one, and none
 does anything. A Pokémon keeps its IQ, and a skill a player had switched off
 for it is still off when the switch comes back on. Turn it on or off between
@@ -320,6 +332,19 @@ hit, and its result is what the others show. Giant Toppler, Sly Dodger and
 Big-Hit Softener work when both the owner's game and the host's have the
 switch on. Berry Booster works on the eater's own game, and the raised stats
 reach the others as any raised stat does.
+
+Nimble Stepper's step counts in the round on every game at once. A game tells
+the party with each action how fast its Pokémon is, and the round has room for
+one or two actions by that. After the extra step the game says "two" until the
+round is over (`TurnEngine.actionSpeed`). Nothing new is sent, so only the
+player's own game needs the switch on, and an older version counts it right.
+Three limits follow:
+
+- A round never has room for more than two actions of one player. A leader
+  already at double speed gets no third one in a party, as at triple speed.
+- A step that leaves every foe's range is the whole turn. The steps after it
+  are free, and the party would wait for an action that never comes.
+- Trading places with a teammate's leader as the first action is the whole turn.
 
 One limit, the same for every IQ skill that answers a foe's hit (Quick Dodger,
 Intimidator): the host learns a teammate's skills from its first strike on a
@@ -345,10 +370,9 @@ for Giant Toppler. All three are there only while the switch is on.
 
 ## Open items
 
-- none (numbers 1 to 5: built, behind a switch that is off; the operator turns
+- none (numbers 1 to 6: built, behind a switch that is off; the operator turns
   it on for the release)
 - none (a remote flag for the switch: proposed with the job that built §8, no
   ticket yet)
 - none (a teammate's skills known to the host before its first strike on a
   floor: proposed with the job that built §8, no ticket yet)
-- none (number 6, Nimble Stepper for D: not in the owner's yes of 2027-01-01)

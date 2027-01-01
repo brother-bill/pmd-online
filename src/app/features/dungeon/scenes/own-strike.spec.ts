@@ -74,6 +74,7 @@ function screen(opts: { strikesViaHost?: boolean; catchingUp?: boolean; confused
     };
     let live = [enemy];
     const turnEngine = {
+        actionSpeed: () => 1,
         applyWeatherMove: vi.fn(),
         getAllEnemies: () => live.filter(e => e.stats.hp > 0),
         getEntitiesById: (id: string) => live.find(e => e.id === id),

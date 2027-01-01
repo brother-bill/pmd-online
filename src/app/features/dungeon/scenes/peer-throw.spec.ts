@@ -149,6 +149,7 @@ function screen(
         }),
     };
     const turnEngine = {
+        actionSpeed: () => 1,
         findEnemyBody: (id: string) => (id === enemy.id ? enemy : undefined),
         setReplicatedEnemyHp: vi.fn((id: string, hp: number, delayMs: number, label?: number) => {
             const damage = label ?? enemy.stats.hp - hp;

@@ -277,9 +277,19 @@ export class FloorSyncService {
      * Peers benched from this floor's host election, ourselves included: they
      * asked for the floor's snapshot before the host had ordered a single
      * intent of theirs, so they may be about to replace what they hold with
-     * it. Value = when the bench lapses. See `isBenched`.
+     * it. Value = when the bench lapses, and how far the host had ordered
+     * their intents when it began. See `isBenched`.
      */
-    private readonly snapshotRequesters = new Map<string, number>();
+    private readonly snapshotRequesters = new Map<string, { until: number; seen: number }>();
+    /**
+     * Teammates whose link we lost on this floor. Each side may have gone on
+     * alone since, so there can be two copies of the floor when they are
+     * back, and the one that went further stays (`newerFloors`). `seq` is how
+     * far theirs has got, by their own events; null until we hear one. `back`
+     * is when we first saw them on the floor again, and `seen` how many of
+     * their intents our floor had ordered by then.
+     */
+    private readonly parted = new Map<string, { seq: number | null; back: number | null; seen: number }>();
     /** Living escort carry survives the reducer reset at a floor rebuild. */
     private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
@@ -751,8 +761,8 @@ export class FloorSyncService {
      * snapshot while the shared state held no intent of theirs, and neither
      * of the two things that end that has happened yet:
      *
-     * - the host has ordered one of their intents (`intentSeen`, applied at
-     *   the same seq on every client — a cold joiner's first is the position
+     * - the host has ordered one of their intents since (`intentSeen`, applied
+     *   at the same seq on every client — a cold joiner's first is the position
      *   it re-announces right after adopting), or
      * - `floorSnapshotRequestHoldMs` has passed since they last asked.
      *
@@ -763,22 +773,118 @@ export class FloorSyncService {
      * not one to hand it to either way.
      */
     private isBenched(peerId: string): boolean {
-        const until = this.snapshotRequesters.get(peerId);
-        if (until === undefined) return false;
-        if (Date.now() < until && (this.state?.intentSeen?.[peerId] ?? 0) === 0) return true;
+        const bench = this.snapshotRequesters.get(peerId);
+        if (bench === undefined) return false;
+        if (Date.now() < bench.until && (this.state?.intentSeen?.[peerId] ?? 0) <= bench.seen) return true;
         this.snapshotRequesters.delete(peerId);
         return false;
     }
 
-    /** Bench `peerId` if the shared state holds no ordered intent of theirs. */
+    /**
+     * Bench `peerId` if the shared state holds no ordered intent of theirs, or
+     * none since they asked before. A teammate back with an older copy of the
+     * floor (`parted`) is benched whatever we had ordered of theirs: what they
+     * hold is the copy they are asking to replace.
+     */
     private benchSnapshotRequester(peerId: string): void {
-        if (!this.state || (this.state.intentSeen?.[peerId] ?? 0) > 0) return;
-        this.snapshotRequesters.set(peerId, Date.now() + BALANCE.floorSnapshotRequestHoldMs);
+        if (!this.state) return;
+        const seen = this.state.intentSeen?.[peerId] ?? 0;
+        if (seen > 0 && !this.isBenched(peerId) && !this.parted.has(peerId)) return;
+        this.parted.delete(peerId);
+        this.bench(peerId, seen);
+    }
+
+    private bench(peerId: string, seen: number): void {
+        this.snapshotRequesters.set(peerId, { until: Date.now() + BALANCE.floorSnapshotRequestHoldMs, seen });
+    }
+
+    /**
+     * Keep `parted` up: who on this floor we have no link to, and who of them
+     * is back. Not in a bout, where a lost link is a forfeit (doc 25 §6).
+     */
+    private noteParted(): void {
+        if (!this.state || this.state.match !== undefined) return;
+        const linked = new Set(this.session.peers().map(peer => peer.peerId));
+        for (const peerId of Object.keys(this.state.peers)) {
+            if (peerId !== this.session.selfId && !linked.has(peerId)) {
+                this.parted.set(peerId, { seq: null, back: null, seen: 0 });
+            }
+        }
+        const here = this.presentOnFloor(this.state.floor);
+        for (const [peerId, copy] of this.parted) {
+            const seen = this.state.intentSeen?.[peerId] ?? 0;
+            if (!linked.has(peerId)) {
+                copy.seq = null;
+                copy.back = null;
+            } else if (copy.back === null) {
+                // Not while something holds our queue: we can neither say how
+                // far our floor has got nor stand aside until it is over.
+                if (!here.has(peerId) || this.isCatchingUp()) continue;
+                copy.back = Date.now();
+                copy.seen = seen;
+                // They weigh their copy against ours as we do theirs: tell
+                // them now how far ours has got, not at the next beat.
+                this.broadcastOrCheckHash();
+            } else if (seen > copy.seen) {
+                // They act on our floor again: there is one copy.
+                this.parted.delete(peerId);
+            } else if (peerId < this.session.selfId && Date.now() - copy.back >= BALANCE.floorSnapshotRequestHoldMs) {
+                // Theirs is the older copy, or they never said, and they have
+                // not stood aside in all that time: a build from before this.
+                // The lower id decides, as it does there.
+                this.parted.delete(peerId);
+            } else {
+                copy.seen = Math.min(copy.seen, seen);
+            }
+        }
+    }
+
+    /**
+     * `peerId` orders a floor of its own, and it has got as far as `event`.
+     * The link can drop for one of us alone: then only the other knows it. A
+     * newer fingerprint from a teammate who has acted on our floor, while we
+     * host it, says the same, since nobody but a host sends one.
+     */
+    private hearPartedFloor(peerId: string, event: FloorEvent): void {
+        const copy = this.parted.get(peerId);
+        if (copy) {
+            copy.seq = Math.max(copy.seq ?? 0, event.seq);
+            return;
+        }
+        const seen = this.state?.intentSeen?.[peerId] ?? 0;
+        if (!this.host || !this.state || this.state.match !== undefined) return;
+        if (event.body.kind !== 'stateHash' || seen === 0 || event.seq <= this.withQueued(this.state).seq) return;
+        this.parted.set(peerId, { seq: event.seq, back: Date.now(), seen });
+    }
+
+    /**
+     * Which of `peerIds` may host, going by whose copy of the floor is the
+     * newer: the one with more events in it, by which a snapshot older than
+     * our floor is refused as well. A teammate who was away is out of the
+     * election while theirs is behind ours, or has not been heard yet; while
+     * theirs is ahead, nobody else is in it. A tie is the lower id's.
+     *
+     * Only between two copies: whoever follows the returning player's own
+     * stream has nothing of their own to weigh against it.
+     */
+    private newerFloors(peerIds: readonly string[]): readonly string[] {
+        const author = this.streamAuthor ?? (this.host ? this.session.selfId : null);
+        if (!this.state || author === null || this.parted.size === 0) return peerIds;
+        const ours = this.withQueued(this.state).seq;
+        const theirs = (peerId: string): number | null =>
+            peerId === author ? null : this.parted.get(peerId)?.seq ?? null;
+        const newest = Math.max(ours, ...peerIds.map(peerId => theirs(peerId) ?? 0));
+        if (newest > ours) return peerIds.filter(peerId => theirs(peerId) === newest);
+        return peerIds.filter(peerId => peerId === author || !this.parted.has(peerId) || theirs(peerId) === ours);
     }
 
     /** Ask the host for the floor — and bench ourselves, as every receiver will. */
     private requestSnapshot(floor: number): void {
-        this.benchSnapshotRequester(this.session.selfId);
+        const { selfId } = this.session;
+        // Two copies of the floor, and we ask for the other one: everybody
+        // benches us for that (`benchSnapshotRequester`), so we do too.
+        if (this.parted.has(this.electFloorHost(floor))) this.bench(selfId, this.state?.intentSeen?.[selfId] ?? 0);
+        else this.benchSnapshotRequester(selfId);
         this.session.requestSnapshot(floor);
     }
 
@@ -801,6 +907,7 @@ export class FloorSyncService {
         // One arrival, one adoption: from here on this client is an ordinary
         // member of the floor and catches up the way everybody else does.
         this.coldJoin = false;
+        this.parted.delete(fromPeerId);
         this.clearHandover();
         this.clearRecovery();
         this.journal.clear();
@@ -815,6 +922,9 @@ export class FloorSyncService {
         this.state = snapshot;
         this.streamAuthor = fromPeerId;
         const seenOfSelf = snapshot.intentSeen?.[this.session.selfId] ?? 0;
+        // Our bench ends where everybody else's for us does: at our first
+        // intent in THIS stream, not past the count of the one we left.
+        if (this.isBenched(this.session.selfId)) this.bench(this.session.selfId, seenOfSelf);
         if (reason === 'handover') {
             // Our counter ran on under the other stream (as its host, or
             // numbered for it), and this host has seen none of it. Nothing
@@ -1103,6 +1213,8 @@ export class FloorSyncService {
      * ordered delivery watermark. They never expire merely because lagged.
      */
     private pendingSpends: number[] = [];
+    /** What the last of them makes our allowance, once it is ordered (`clampAllowance`). */
+    private pendingAllowance = 1;
     /** Which of our own turns the rounds age, and which age at the step. */
     private readonly ownUpkeep = new OwnUpkeep();
     /**
@@ -1891,8 +2003,7 @@ export class FloorSyncService {
         this.coldJoin = options?.joiningInProgress === true;
         this.bettingPoolId = sparring?.bettingPoolId;
         if (options?.alreadyPlayed) {
-            const until = Date.now() + BALANCE.floorSnapshotRequestHoldMs;
-            for (const { peerId } of this.peersHere(floor)) this.snapshotRequesters.set(peerId, until);
+            for (const { peerId } of this.peersHere(floor)) this.bench(peerId, 0);
         }
         if (sparring) this.sparArrivals = new Set(this.session.peers().map(peer => peer.peerId));
         const hostId = this.electFloorHost(floor);
@@ -1932,6 +2043,9 @@ export class FloorSyncService {
             this.enqueue(() => this.handleIntentEnvelope(fromPeerId, envelope));
         };
         this.session.onFloorEvent = (event, fromPeerId, place) => {
+            if (event.floor === this.state?.floor && !this.fromElsewhere(place)) {
+                this.hearPartedFloor(fromPeerId, event);
+            }
             if (!this.isHostSender(fromPeerId)) {
                 mplog('event', `ignored #${event.seq} from non-host ${sid(fromPeerId)}`);
                 return;
@@ -1994,6 +2108,10 @@ export class FloorSyncService {
             // here, and the answer then comes from the host we still are.
             this.benchSnapshotRequester(peerId);
             if (this.handover) this.retargetHandover();
+            // …or the floor is being handed to us, and its host asked before
+            // our next tick made us the new one: unanswered, it waits out a
+            // whole sweep with its input shut.
+            else if (!this.host) this.reevaluateHost();
             if (this.host && this.state) {
                 // With what we have ordered and not played yet: the others
                 // are past it, and refuse a floor older than their own. A
@@ -2012,6 +2130,9 @@ export class FloorSyncService {
             if (snapshot.floor !== this.state?.floor) return;
             this.joinHostPlace(place);
             if (this.fromElsewhere(place)) return;
+            // Asked for while a prompt or an effect holds us (the sweep). We
+            // still order a floor, so it is taken once we have stood aside.
+            if (this.host) return;
             if (this.handover) {
                 if (fromPeerId !== this.handover.hostId) return;
                 this.enqueue(() => {
@@ -2105,9 +2226,12 @@ export class FloorSyncService {
         // Presence-driven floor membership (2026-07-14): peers leave the
         // round roster ONLY when presence proves they're gone
         this.sweepTimer = setInterval(() => {
+            this.noteParted();
             // A snapshot request is one unacknowledged message, and the host
             // we are waiting on may not have built the floor when it landed.
-            if ((this.handover || this.resyncing) && this.state) this.requestSnapshot(this.state.floor);
+            // So is a host's that is to stand aside for a newer floor and
+            // cannot yet: asking is what keeps it benched on the others.
+            if (this.state && (this.handover || this.resyncing || this.standsAside())) this.requestSnapshot(this.state.floor);
             // …and the scene stops calling `reevaluateHost` while we catch up.
             if (this.coldJoinPending()) this.followColdJoinElection(true);
             // The scene's presence tick is the usual caller, and it skips
@@ -2195,6 +2319,7 @@ export class FloorSyncService {
         }
         this.floorArrivals.clear();
         this.snapshotRequesters.clear();
+        this.parted.clear();
         this.dungeonId = '';
         this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
@@ -2478,6 +2603,10 @@ export class FloorSyncService {
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(seq);
+                this.pendingAllowance = clampAllowance(
+                    'spd' in intent ? intent.spd : undefined,
+                    this.state.peers[this.session.selfId]?.allowance ?? 1,
+                );
                 this.refreshRoundSignals();
             }
             // Mid-handover the number is the old stream's; the host we are
@@ -3604,7 +3733,7 @@ export class FloorSyncService {
             .filter(peer => this.sparArrivals.has(peer.peerId) || this.floorArrivals.has(peer.peerId))
             .filter(peer => !this.inAnotherDungeon(peer))
             .map(peer => peer.peerId);
-        const candidates = [...onFloor, ...arriving];
+        const candidates = this.newerFloors([...onFloor, ...arriving]);
         // A cold joiner is not a candidate until it has the party's floor —
         // unless nobody else is, and then its seed floor is the only one.
         const pool = this.coldJoinPending()
@@ -4682,6 +4811,7 @@ export class FloorSyncService {
      */
     reevaluateHost(): void {
         if (!this.state) return;
+        this.noteParted();
         if (this.handover) {
             this.retargetHandover();
             return;
@@ -4716,6 +4846,12 @@ export class FloorSyncService {
             mplog('host', `following ${sid(rightful)} — ${sid(this.streamAuthor ?? '')} hosted in its absence`);
             this.beginHandover(rightful);
         }
+    }
+
+    /** We order a floor, and a teammate who was away is back with a newer one. */
+    private standsAside(): boolean {
+        if (!this.host || !this.state || this.parted.size === 0) return false;
+        return this.parted.has(this.electFloorHost(this.state.floor));
     }
 
     /** Is `peerId` a host whose stream is not the one we have been applying? */
@@ -5180,10 +5316,17 @@ export class FloorSyncService {
         const selfEngaged =
             me !== undefined &&
             (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
+        // The allowance in shared state is the last turn's until this turn's
+        // first action is ordered. One that ends a faster turn (a boost that
+        // wore off, no extra step from Nimble Stepper) closes the gate at
+        // once, or a second action would leave only to be refused.
+        const allowance = this.pendingSpends.length > 0
+            ? Math.min(me?.allowance ?? 1, this.pendingAllowance)
+            : me?.allowance ?? 1;
         const canAct =
             !this.isCatchingUp() &&
             !this.reseating &&
-            (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
+            (!me || !selfEngaged || me.spent + this.pendingSpends.length < allowance);
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',

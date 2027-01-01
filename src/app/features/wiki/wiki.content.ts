@@ -747,7 +747,7 @@ export const IQ_COUNTS = {
 /** What the last IQ skills mean by a stronger species (doc 112; nothing is on the page while their switch is off). */
 export function strongerSpeciesParagraphs(enabled: boolean = lastIqSkillsOn()): readonly string[] {
     return enabled ? [
-        'Giant Toppler, Sly Dodger, Big-Hit Softener and Berry Booster are this game’s own skills. For them, a stronger species is one whose base stats add up to more. Level, vitamins and items do not count, and a Mega counts as the Mega. Look a Pokémon up under “Where Pokémon live” to see its number. In the game, its Status page shows it.',
+        'Giant Toppler, Sly Dodger, Big-Hit Softener, Berry Booster and Nimble Stepper are this game’s own skills. For them, a stronger species is one whose base stats add up to more. Level, vitamins and items do not count, and a Mega counts as the Mega. Look a Pokémon up under “Where Pokémon live” to see its number. In the game, its Status page shows it. For Nimble Stepper, near is within five tiles. Its extra step comes first: if the Pokémon does anything else, that is its turn.',
     ] : [];
 }
 

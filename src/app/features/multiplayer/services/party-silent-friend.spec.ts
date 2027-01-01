@@ -69,13 +69,13 @@ describe('a friend from whom nothing arrives', () => {
     }
 
     /** Onto floor 1, as the scene builds it: everyone in the party has a seat. */
-    function enter(...players: PairClient[]): void {
+    function enter(wilds: typeof FIGHT, ...players: PairClient[]): void {
         for (const { act, id, session, sync } of players) {
             act(() => {
                 session.updateLocalStatus({ location: 'dungeon', floor: 1, dungeonId: DUNGEON, hp: 20, maxHp: 20 });
                 sync.startFloor(1, undefined, { dungeonId: DUNGEON });
                 sync.seedExpectedPeers([LOW, HIGH].map((peerId, i) => ({ peerId, pos: { x: 5 + i, y: 5 }, roomIndex: 0 })));
-                sync.seedFloorEnemies(FIGHT);
+                sync.seedFloorEnemies(wilds);
                 sync.onDesync = reason => void desyncs.push(`${id.slice(0, 3)}: ${reason}`);
             });
         }
@@ -114,7 +114,7 @@ describe('a friend from whom nothing arrives', () => {
         describe(whose, () => {
             it('frozen on the floor: their link is let go, the host plays on alone, and they come back', async () => {
                 const { host, friend } = await party(hostId, friendId);
-                enter(host, friend);
+                enter(FIGHT, host, friend);
                 await net.pass(2_000);
                 net.freeze(friend);
 
@@ -137,20 +137,20 @@ describe('a friend from whom nothing arrives', () => {
             it('frozen in town as the run starts: the same', async () => {
                 const { host, friend } = await party(hostId, friendId);
                 net.freeze(friend);
-                enter(host);
+                enter(FIGHT, host);
                 await play(LET_GO_MS + SWEPT_MS, host);
                 expect(host.session.hasLivePeers()).toBe(false);
                 expect(await play(10_000, host)).toEqual([10]);
 
                 net.thaw(friend);
-                enter(friend);
+                enter(FIGHT, friend);
                 await net.pass(PAIR_MS + 1_000);
                 await expectTogether(host, friend);
             });
 
             it('a link that only carries one way: it is let go and the two pair again', async () => {
                 const { host, friend } = await party(hostId, friendId);
-                enter(host, friend);
+                enter(FIGHT, host, friend);
                 await net.pass(2_000);
                 net.loseFrom(friend, host);
 
@@ -166,13 +166,13 @@ describe('a friend from whom nothing arrives', () => {
                 net.signaling = false;
                 net.drop();
                 await net.pass(2_000);
-                enter(host);
+                enter(FIGHT, host);
                 expect(host.rejoin.status()).toBe('rejoining');
                 await play(SWEPT_MS, host);
                 expect(await play(10_000, host)).toEqual([10]);
 
                 net.signaling = true;
-                enter(friend);
+                enter(FIGHT, friend);
                 await net.pass(PAIR_MS + 1_000);
                 expect(host.rejoin.status()).toBe('rejoined');
                 await expectTogether(host, friend);
@@ -182,7 +182,7 @@ describe('a friend from whom nothing arrives', () => {
 
     it('back after the window closed: the host is alone in the run, and Try again finds them', async () => {
         const { host, friend } = await party(LOW, HIGH);
-        enter(host, friend);
+        enter(FIGHT, host, friend);
         await net.pass(2_000);
         net.freeze(friend);
         await play(LET_GO_MS + BALANCE.partyRejoinWindowMs, host);
@@ -198,10 +198,129 @@ describe('a friend from whom nothing arrives', () => {
         await expectTogether(host, friend);
     });
 
+    /**
+     * The link comes back with a floor on each side: the one the host went on
+     * with alone, and the friend's copy from when it dropped. Which of the two
+     * stays was the lower id's to say, so a friend whose id sorts first put
+     * the older copy back: wilds the host had beaten stood again.
+     */
+    describe('the floor that went on stays', () => {
+        const TWO_WILDS = [...FIGHT, { ...FIGHT[0], enemyId: 'enemy-1', pos: { x: 8, y: 6 } }];
+        const beaten = ({ sync }: PairClient) => TWO_WILDS.map(wild => wild.enemyId).filter(id => sync.isEnemyDefeatedShared(id));
+        const beat = (client: PairClient, enemyId: string) => client.act(() => client.sync.reportEnemyDefeated(enemyId));
+
+        /** The link is out for `ms`: `ahead` beats a wild and plays on, the other presses nothing. */
+        async function apart(ms: number, ahead: PairClient): Promise<number> {
+            net.signaling = false;
+            net.drop();
+            await net.pass(1_000);
+            beat(ahead, 'enemy-0');
+            await play(ms, ahead);
+            expect(beaten(ahead)).toEqual(['enemy-0']);
+            return ahead.sync.round();
+        }
+
+        async function expectKept(round: number, host: PairClient, friend: PairClient): Promise<void> {
+            await expectTogether(host, friend);
+            for (const client of [host, friend]) {
+                expect(beaten(client), client.id).toEqual(['enemy-0']);
+                // 25 s of play together on top of it, not in place of it.
+                expect(client.sync.round(), client.id).toBeGreaterThanOrEqual(round + 18);
+            }
+        }
+
+        for (const [hostId, friendId, whose] of [[LOW, HIGH, 'the host’s id sorts first'], [HIGH, LOW, 'the friend’s id sorts first']] as const) {
+            describe(whose, () => {
+                it('the friend’s page was frozen', async () => {
+                    const { host, friend } = await party(hostId, friendId);
+                    enter(TWO_WILDS, host, friend);
+                    await net.pass(2_000);
+                    net.freeze(friend);
+                    await play(LET_GO_MS + SWEPT_MS, host);
+                    beat(host, 'enemy-0');
+                    await play(10_000, host);
+                    const round = host.sync.round();
+
+                    net.thaw(friend);
+                    await net.pass(PAIR_MS + 1_000);
+                    await expectKept(round, host, friend);
+                });
+
+                it('the link dropped, and the friend stood still meanwhile', async () => {
+                    const { host, friend } = await party(hostId, friendId);
+                    enter(TWO_WILDS, host, friend);
+                    await play(5_000, host, friend);
+                    const round = await apart(30_000, host);
+
+                    net.signaling = true;
+                    await net.pass(PAIR_MS + 1_000);
+                    await expectKept(round, host, friend);
+                });
+
+                it('the link dropped, and the friend is the one who went on', async () => {
+                    const { host, friend } = await party(hostId, friendId);
+                    enter(TWO_WILDS, host, friend);
+                    await play(5_000, host, friend);
+                    const round = await apart(30_000, friend);
+
+                    net.signaling = true;
+                    await net.pass(PAIR_MS + 1_000);
+                    await expectKept(round, host, friend);
+                });
+
+                it('the link was back before anybody was swept off the floor', async () => {
+                    const { host, friend } = await party(hostId, friendId);
+                    enter(TWO_WILDS, host, friend);
+                    await play(3_000, host, friend);
+                    net.drop();
+                    await net.pass(1_000);
+                    expect(host.sync.isHosting()).toBe(true);
+                    beat(host, 'enemy-0');
+                    await play(PAIR_MS, host);
+                    expect(net.linked()).toBe(true);
+                    expect(host.sync.roundPeers()).toHaveLength(2);
+                    const round = host.sync.round();
+                    await expectKept(round, host, friend);
+                });
+
+                // A move decision, a story line: whoever reads it can neither
+                // say how far their floor has got nor stand aside.
+                for (const reader of ['host', 'friend'] as const) {
+                    it(`the ${reader} has a prompt open for longer than anybody waits`, async () => {
+                        const { host, friend } = await party(hostId, friendId);
+                        enter(TWO_WILDS, host, friend);
+                        await play(5_000, host, friend);
+                        const round = await apart(30_000, host);
+                        let close!: () => void;
+                        (reader === 'host' ? host : friend).sync['waitForEffect'](new Promise<void>(resolve => { close = resolve; }));
+
+                        net.signaling = true;
+                        await net.pass(PAIR_MS + 2 * BALANCE.floorSnapshotRequestHoldMs);
+                        close();
+                        await expectKept(round, host, friend);
+                    });
+                }
+
+                it('a friend on a build from before this: still one floor in the end, the lower id’s as it was there', async () => {
+                    const { host, friend } = await party(hostId, friendId);
+                    enter(TWO_WILDS, host, friend);
+                    friend.sync['noteParted'] = () => undefined;
+                    friend.sync['hearPartedFloor'] = () => undefined;
+                    await play(5_000, host, friend);
+                    await apart(30_000, host);
+
+                    net.signaling = true;
+                    await play(PAIR_MS + 2 * BALANCE.floorSnapshotRequestHoldMs, host, friend);
+                    await expectTogether(host, friend);
+                });
+            });
+        }
+    });
+
     describe('is not let go', () => {
         it('a friend who presses nothing for two minutes: the turn clock speaks for them, as before', async () => {
             const { host, friend } = await party(LOW, HIGH);
-            enter(host, friend);
+            enter(FIGHT, host, friend);
             await play(120_000, host);
             expect(dropLog(host)).toEqual([]);
             expect(host.sync.roundPeers()).toHaveLength(2);
@@ -209,7 +328,7 @@ describe('a friend from whom nothing arrives', () => {
 
         it('a page that stands still for ten seconds, theirs or ours', async () => {
             const { host, friend } = await party(LOW, HIGH);
-            enter(host, friend);
+            enter(FIGHT, host, friend);
             for (const page of [friend, host]) {
                 net.freeze(page);
                 await net.pass(10_000);

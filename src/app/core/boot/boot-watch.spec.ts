@@ -158,6 +158,25 @@ describe("index.html's inline boot notice", () => {
         expect(visible(part('.retry'))).toBe(false);
     });
 
+    it("draws Reload and the status link only from 30s: hidden wins over the notice's own display rules", () => {
+        // jsdom lets the last matching rule win, whatever its specificity: this holds the block's ORDER.
+        const style = document.createElement('style');
+        style.textContent = /<style>(\s*#pmd-boot-notice \{[\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+        expect(style.textContent).toContain('.actions');
+        document.body.append(style);
+        const display = (selector: string) => getComputedStyle(part(selector) as HTMLElement).display;
+
+        advance(TIMES.slowAfterMs);
+        expect(getComputedStyle(notice() as HTMLElement).display).toBe('block');
+        expect(display('.actions')).toBe('none');
+        expect(display('.stuck')).toBe('none');
+
+        advance(TIMES.stuckAfterMs - TIMES.slowAfterMs);
+        expect(display('.actions')).toBe('flex');
+        expect(display('.stuck')).toBe('block');
+        expect(display('.retry')).toBe('none');
+    });
+
     it('offers Try again for a chunk waiting on its backoff, and Try again runs it now', () => {
         const retryNow = vi.fn();
         inlineBootFallback()?.retryWith(retryNow);

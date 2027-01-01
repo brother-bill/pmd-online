@@ -77,6 +77,17 @@ Pure lockstep across WebRTC flakiness is miserable; instead:
   is AHEAD of the new host (the old one's last events reached only them)
   takes the new host's floor whole, as in a handover, and renumbers the
   intents whose effects were lost (doc 39 §2.6; 2026-12-29).
+- **After a dropped link the floor that went further stays** (2027-01-01).
+  Each side may have played on alone, so there are two copies when the link
+  is back. The newer one is the one with more ordered events, the rule by
+  which a snapshot older than our floor is refused. Whoever holds the older
+  copy takes the other whole, as in a handover, and is out of the election
+  until the host has ordered an intent of theirs (the cold joiner's bench,
+  doc 52 §3.3). Then the lowest id hosts again, on the newer floor. A tie is
+  the lower id's. Each host's state hash tells the other how far it has got,
+  so nothing new is sent. With a teammate on a build from before this, the
+  lower id's floor wins after `floorSnapshotRequestHoldMs`, as it did. Not in
+  a bout, where a lost link is a forfeit.
 - **A desync that need not stop the floor does not** (2026-12-29). A history
   the host cannot serve, or a snapshot at our own seq with another round,
   is healed by taking the host's floor while the floor stands; only a host
