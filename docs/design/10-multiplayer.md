@@ -644,6 +644,17 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     reporting the hub, because a floor transition can report hub
     transiently (`floor-sync.service.ts` `sweepDepartedPeers`,
     constants in `protocol.ts`).
+  - **A floor is a dungeon and a number** (player report 2026-12-31: "can't
+    move while another player is in combat", "waiting for…" and no
+    countdown). A member may set out alone while the party is underground
+    (doc 50 §7a.5), and presence finds a floor by its number, so that member
+    was seated on every floor the others built, and elected its host when
+    their id sorted first: an action then waited out
+    `BALANCE.floorArrivalGraceMs` and the sweep, about 36s, with no clock.
+    `startFloor` is told the run's `dungeonId`, and a teammate whose presence
+    names another one (`FloorSyncService.inAnotherDungeon`) takes no seat, is
+    not elected, sends no intents here and is swept as `other-floor`. A build
+    that names no dungeon is taken at its floor. `party-two-dungeons.spec.ts`.
   - The same event puts one line in every remaining player's log when the
     peer is gone from the session (`dungeon.log.party.left-game`, owner
     2026-12-31): "{{name}} left the game." A peer in town or on another floor
