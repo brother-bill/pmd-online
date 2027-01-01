@@ -11,6 +11,7 @@ import type { StoryTextData } from './story-text-dialog.component';
 import type { PortraitVariant } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { pickPortraitFace } from '../../../../../shared/lib/portraits/portrait-face';
+import { SceneLoadingService } from '../../../../../core/services/scene/scene-loading.service';
 import { StorySayService } from '../../../services/story-say.service';
 
 /**
@@ -578,6 +579,27 @@ describe('a held passage survives the pauses inside it', () => {
         await macrotask();
         tick();
         expect(container()).toBeNull();
+    });
+
+    it('a held box goes once read when the game loop has stopped: its next line never comes', async () => {
+        const loading = TestBed.inject(SceneLoadingService);
+        let nextLine!: () => void;
+        const passage = say.hold(async () => {
+            await say.say([line('Best of luck.', 'Normal')]);
+            await new Promise<void>(resolve => (nextLine = resolve));
+        });
+        tick();
+        loading.loopStopped();
+        tick();
+        // Still being read: it stays.
+        expect(container()).not.toBeNull();
+        readBatch(1);
+        await macrotask();
+        tick();
+        expect(container()).toBeNull();
+        nextLine();
+        await passage;
+        loading.loopResumed();
     });
 
     it('releases the hold when the passage throws', async () => {

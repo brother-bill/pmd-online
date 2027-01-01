@@ -1,4 +1,5 @@
 import { BALANCE } from '../../shared/config/balance.config';
+import { describeError } from './webgl-support';
 
 /** The members of Phaser's `TimeStep` the watch reads. */
 export interface WatchedLoop {
@@ -61,7 +62,8 @@ export const BROWSER_HOST: LoopWatchHost = {
  * Each of those starts the count again. Returns the way to stop watching.
  *
  * It only reports: it does not start the loop again. The throw that stopped
- * the loop is its own report, `loopStoppedAfterMs` or more before this one.
+ * the loop is its own report, `loopStoppedAfterMs` or more before this one,
+ * and is named in this one too (`loopStoppedReport`).
  * Stepping on is not safe after every throw: one out of a scene handoff
  * leaves the new scene half built and `SceneManager._queue` whole, and the
  * next step runs that queue again from its first entry. So guard the throw
@@ -109,12 +111,31 @@ export function watchGameLoop(
     return () => host.clearInterval(handle);
 }
 
-/** The one handled report a page sends for a stopped loop. */
-export function loopStoppedReport(facts: { stalledMs: number; scene?: string | null; curtain?: string | null }): {
+/** Sentry keeps a tag value to 200 characters. */
+const TAG_MAX = 200;
+/** As much of a stack as says where it was thrown. */
+const STACK_MAX = 4_000;
+
+/**
+ * The one handled report a page sends for a stopped loop. `thrown` is the
+ * last error nobody caught before the stop, and how long before the loop was
+ * last seen stepping (`stalledMs` ago): the throw that ended the loop is at
+ * most one read of the watch old, so a small `error_before_ms` is that throw
+ * and a large one is something else. `none` says nothing was thrown at all.
+ */
+export function loopStoppedReport(facts: {
+    stalledMs: number;
+    scene?: string | null;
+    curtain?: string | null;
+    thrown?: { error: unknown; beforeMs: number } | null;
+}): {
     where: string;
     message: string;
     tags: Record<string, string>;
+    extra: Record<string, unknown>;
 } {
+    const { thrown } = facts;
+    const stack = thrown?.error instanceof Error ? thrown.error.stack : undefined;
     return {
         where: 'game-loop-stopped',
         message: 'The Phaser game loop stopped stepping',
@@ -122,6 +143,9 @@ export function loopStoppedReport(facts: { stalledMs: number; scene?: string | n
             stalledMs: String(Math.round(facts.stalledMs)),
             scene: facts.scene ?? 'none',
             curtain: facts.curtain ?? 'none',
+            error: thrown ? describeError(thrown.error).slice(0, TAG_MAX) : 'none',
+            ...(thrown ? { error_before_ms: String(Math.round(thrown.beforeMs)) } : {}),
         },
+        extra: stack ? { stack: stack.slice(0, STACK_MAX) } : {},
     };
 }

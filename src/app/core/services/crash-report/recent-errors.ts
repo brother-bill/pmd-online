@@ -63,3 +63,17 @@ export class RecentErrorRing {
         return this.entries.map(({ at, where, message }) => ({ at, where, message }));
     }
 }
+
+/** An error nobody caught, as it reached the window, and when (`performance.now()`). */
+export interface UncaughtError {
+    readonly at: number;
+    readonly error: unknown;
+}
+
+/**
+ * The newest uncaught error at or before `at` (`performance.now()`): what was
+ * thrown just before something stopped. Null when nothing was.
+ */
+export function uncaughtBefore(errors: readonly UncaughtError[], at: number): UncaughtError | null {
+    return errors.filter(entry => entry.at <= at).at(-1) ?? null;
+}

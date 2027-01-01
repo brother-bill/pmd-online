@@ -61,6 +61,13 @@ export type LoadingStatus = 'loading' | 'slow' | 'offline' | 'stalled' | 'stoppe
 /** What the time limit does to a curtain over a scene that has begun `create` (`BeginLoading.onExpire`). */
 export type LoadingExpiry = 'reveal' | 'stall';
 
+/**
+ * The target of the card put up over a scene that was already on screen when
+ * Phaser's loop stopped (`showStopped`). No scene's key, so no scene's
+ * arrival lifts it.
+ */
+export const STOPPED_LOOP_CARD = 'game-loop-stopped';
+
 /** How the card's Reload leaves the page; specs pass their own. */
 export const SCENE_LOADING_RELOAD = new InjectionToken<() => void>('SCENE_LOADING_RELOAD', {
     providedIn: 'root',
@@ -156,8 +163,9 @@ export class SceneLoadingService {
     private retryFn?: () => void;
     private exitFn?: () => void;
     private onExpire: LoadingExpiry = 'reveal';
+    private readonly loopHalted = signal(false);
     /** Phaser's loop stopped (`loopStopped`) and has not stepped since. */
-    private loopHalted = false;
+    readonly stopped = this.loopHalted.asReadonly();
     private timers: ReturnType<typeof setTimeout>[] = [];
     private cancelWait?: () => void;
     private loaded = 0;
@@ -226,7 +234,7 @@ export class SceneLoadingService {
         this.log.push({ visit, target, outcome: 'pending' });
         // A loop that has already stopped will never build the target:
         // offer Reload at once rather than a card that waits for nothing.
-        if (this.loopHalted) this.stallOnStoppedLoop(visit);
+        if (this.loopHalted()) this.stallOnStoppedLoop(visit);
         else this.armTimers(visit);
         return visit;
     }
@@ -432,19 +440,33 @@ export class SceneLoadingService {
      * Reload. A curtain already lifting is left to finish: its fade is CSS.
      */
     loopStopped(): void {
-        this.loopHalted = true;
+        this.loopHalted.set(true);
         const current = this.state();
         if (current && !current.revealing) this.stallOnStoppedLoop(current.visit);
     }
 
     /**
+     * Put the stopped card up with no load behind it: the loop stopped over a
+     * scene that was already on screen, so there is no curtain to stall and
+     * the player has a frozen picture with nothing to press. A curtain that
+     * is down says it already. The shell calls it (`stopped-loop-card.ts`),
+     * which knows when a dialog is open over the game.
+     */
+    showStopped(): void {
+        if (this.loopHalted() && !this.state()) this.begin(STOPPED_LOOP_CARD, { cover: true });
+    }
+
+    /**
      * The loop stepped again after `loopStopped` (it never does after a
-     * throw, but a debugger pause looks the same): later curtains load as
-     * usual. A card already offering Reload keeps it, which is always a
-     * safe way out.
+     * throw, but a debugger pause, or a browser that held its frames back,
+     * looks the same): later curtains load as usual. The card over a live
+     * scene (`showStopped`) goes, since the game under it plays again. A
+     * load's card already offering Reload keeps it, which is always a safe
+     * way out.
      */
     loopResumed(): void {
-        this.loopHalted = false;
+        this.loopHalted.set(false);
+        this.abandon(STOPPED_LOOP_CARD);
     }
 
     /**

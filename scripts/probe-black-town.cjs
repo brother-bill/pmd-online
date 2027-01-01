@@ -66,6 +66,12 @@ const loseContext = (page, restoreMs) => page.evaluate(ms => {
     if (ms !== null) setTimeout(() => ext.restoreContext(), ms);
 }, restoreMs);
 
+/** A throw inside Phaser's own frame, which ends its loop for good. */
+const stopLoop = page => page.evaluate(() => {
+    const gl = document.querySelector('#game-container canvas').getContext('webgl');
+    gl.clear = () => { delete gl.clear; throw new Error('probe: thrown in the frame'); };
+});
+
 async function blockMaps(ctx) {
     await ctx.route(V5, r => r.abort('blockedbyclient'));
     await ctx.route(/\/maps\/[^/]*\.json/, r => r.abort('blockedbyclient'));
@@ -124,6 +130,8 @@ const CASES = {
     // The watch reads the GPU every 30 s once it has seen a picture, so each of these waits that out.
     'draws dropped until rebuilt': { init: [droppingGpu, true], after: dropDraws, waitMs: 42_000 },
     'draws dropped for good': { init: [droppingGpu, false], after: dropDraws, waitMs: 50_000 },
+    // Not black but frozen: the card comes up over the square with Reload.
+    'loop stopped': { after: stopLoop, waitMs: 9_000 },
     'context lost for good': { after: page => loseContext(page, null), waitMs: 13_000 },
 };
 
