@@ -438,16 +438,17 @@ bosses of dungeons 91, 89 and 90. What they add:
   own switch for it. Kyurem has one item for its two fusions.
 - **The wiki's page** is `fusionTopics`, with the two abilities' holders. Both wait
   for the same switch.
-- **Could a tool be lost in a dungeon? Yes, in three ways,** and so could an orb, a
-  mask and the Zygardite. Driven through the real turn engine: thrown, it was spent on
-  whoever it hit or lay on a floor the team then left; put down with Place; or left on
-  the tile in a swap with a full bag. A tool could also be given to a Pokémon to hold,
-  where it does nothing.
-- **Now none of them works.** `staysOffFloor` asks `isFormeItem`, the rule that
-  already keeps the orbs from thieves, traps, Kecleon, Swalot and a collapse. The log
-  says the line the Egg has: "You hold on to the DNA Splicers." An orb can still be
-  given to hold, and a tool cannot. `client-box-ways-out.spec.ts` tries every way out
-  for all twelve items.
+- **Could a tool be lost in a dungeon? Yes, in three ways.** Driven through the real
+  turn engine: thrown, it was spent on whoever it hit or lay on a floor the team then
+  left; put down with Place; or left on the tile in a swap with a full bag. It could
+  also be given to a Pokémon to hold, where it does nothing.
+- **Now none of them works for the three tools.** `staysInBag` counts them with the
+  Egg, and the log says the line the Egg has: "You hold on to the DNA Splicers."
+- **The orbs, the Origin items, the masks and the Zygardite have no such guard.** A
+  player may throw one, put it down or leave it, "just like any other held item"
+  (owner, 2027-01-01). Thieves, traps, Kecleon, Swalot and a collapse still leave them
+  alone (`isFormeItem`).
+- `client-box-ways-out.spec.ts` tries every way out for all twelve items.
 
 ## Open items
 

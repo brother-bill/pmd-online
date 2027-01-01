@@ -26,8 +26,9 @@ import { TurnEngine } from './turn-engine';
  * Each way runs the real engine, floor state and run store. Which boxes are a
  * client's is `TreasureHunts`' to say (`treasure-hunt.spec.ts`).
  *
- * An item that gives a Pokémon another form has none either (docs 109 and
- * 113), but for a hand that can hold it: the last block here.
+ * A fusion tool has none either (doc 113 §14). The other items that give a
+ * form go by hand as any held item does (owner 2027-01-01), and by nothing
+ * else: the last two blocks here.
  */
 
 const BOX = TREASURE_HUNT_BOX_ID;
@@ -201,23 +202,34 @@ for (const party of [false, true]) {
     });
 }
 
-const FORME_ITEMS = Object.values(ITEM_REGISTRY).filter(item => item.formeFor);
+const FORME_ITEMS = Object.values(ITEM_REGISTRY).filter(item => item.formeFor).map(item => [item.name, item] as const);
+const BY_HAND = ['placed underfoot', 'thrown', 'given to hold', 'left for another item with a full bag'];
 
-describe.each(FORME_ITEMS.map(item => [item.name, item] as const))('%s, which gives a form', (_name, item) => {
+describe.each(FORME_ITEMS.filter(([, item]) => item.formeFusion))('%s, a fusion tool', (_name, item) => {
     for (const party of [false, true]) {
-        for (const { way, line, go } of WAYS) {
-            // An orb, a mask or the Zygardite works from a Pokémon's hands; a fusion tool is never held.
-            if (way === 'given to hold' && !item.formeFusion) continue;
-            it(`is not ${way}${party ? ', in a party' : ''}`, async () => {
-                const game = setup({ own: 1, clients: 0 }, party, false, item.id);
-                await go(game);
-                expect(game.boxes()).toBe(1);
-                expect(game.player.heldItem).toBeNull();
-                expect(game.said()).toContain(line);
-            });
-        }
+        it.each(WAYS)(`is not $way${party ? ', in a party' : ''}`, async ({ line, go }) => {
+            const game = setup({ own: 1, clients: 0 }, party, false, item.id);
+            await go(game);
+            expect(game.boxes()).toBe(1);
+            expect(game.player.heldItem).toBeNull();
+            expect(game.said()).toContain(line);
+        });
     }
+});
 
+describe.each(FORME_ITEMS.filter(([, item]) => !item.formeFusion))('%s, a held item that gives a form', (_name, item) => {
+    for (const party of [false, true]) {
+        it.each(WAYS)(`goes by hand only: $way${party ? ', in a party' : ''}`, async ({ way, line, go }) => {
+            const byHand = BY_HAND.includes(way);
+            const game = setup({ own: 1, clients: 0 }, party, false, item.id);
+            await go(game);
+            expect(game.boxes()).toBe(byHand ? 0 : 1);
+            expect(game.said().includes(line)).toBe(!byHand);
+        });
+    }
+});
+
+describe.each(FORME_ITEMS)('%s, which gives a form', (_name, item) => {
     it('is on no row of Swalot’s', () => {
         const game = setup({ own: 1, clients: 0 }, false, false, item.id);
         for (const offer of ['swap', 'sell'] as const) swalot(offer)(game);

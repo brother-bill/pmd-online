@@ -1,5 +1,5 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { staysOffFloor } from '../../../../shared/lib/items/stays-in-bag';
+import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
@@ -24,8 +24,7 @@ interface BagSlot {
  *
  * - `missing`: no loose copy left in the bag (eaten, thrown, stolen since).
  * - `stuck`: only a sticky pile of it is left (doc 30 §1.4).
- * - `kept`: the Egg, a client's box or an item that gives a form, never put
- *   down (`staysOffFloor`).
+ * - `kept`: the Egg, a fusion tool or a client's box, never put down (`staysInBag`).
  * - `stairs`: no floor item lies on a staircase (#5850, `tileRefusesFloorItem`).
  * - `occupied`: something already lies here; one item to a tile.
  */
@@ -46,7 +45,7 @@ export function placeRefusal(req: PlaceRequest): PlaceRefusal | null {
     if (placeSlotIndex(req.inventory, req.itemKey) < 0) {
         return req.inventory.some(i => i.itemKey === req.itemKey && i.sticky) ? 'stuck' : 'missing';
     }
-    if (staysOffFloor(req.itemKey, req.inventory, req.clientBoxes)) return 'kept';
+    if (staysInBag(req.itemKey, req.inventory, req.clientBoxes)) return 'kept';
     if (req.tile?.hasStairs) return 'stairs';
     if (req.tile?.hasItem && !req.tile.hasItem.pickedUp) return 'occupied';
     return null;

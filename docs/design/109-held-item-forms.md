@@ -99,8 +99,10 @@ can also be recruited.
   gets one. The count to win 10 is each player's own.
 - **It cannot be lost by accident.** A lone item in the bag is lost today when
   the team falls. These five would be spared, and foes could not steal them or
-  knock them off. The main series protects them from that too. Since 2027-01-01
-  the player cannot throw one, put it down or swap it for a find either (doc 113 §14).
+  knock them off. The main series protects them from that too. The player may
+  still throw one, put it down or leave it in a dungeon, "just like any other held
+  item" (owner, 2027-01-01), and then it can be lost. If it is gone, the boss can
+  drop it again.
 - **How it is counted.** The wins without a drop are story flags named by the
   run, so a reload never counts a win twice, and they go when the item comes
   (`forme-item-drop.ts`).
