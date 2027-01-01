@@ -182,68 +182,270 @@ describe('TouchControlsComponent floating stick', () => {
     });
 
     /**
-     * A finger whose end the page never hears (the phone switched apps, or
-     * turned, under it). `isPrimary` on a touch is the browser saying no
-     * other finger is down, so whatever the deck still holds is gone.
+     * Fingers as a phone sends them: each one's pointerdown, then a
+     * touchstart whose `touches` are the fingers on the glass. Every pointer
+     * here says it is the primary one, which the deck must not believe.
      */
-    describe('a finger whose end never came (in-game report 2027-01-01)', () => {
-        const firstFinger = (target: EventTarget, x: number, y: number, pointerId: number) => {
-            target.dispatchEvent(new PointerEvent('pointerdown', {
-                bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId, pointerType: 'touch', isPrimary: true,
+    describe('which fingers are really down (in-game report 2027-01-01)', () => {
+        interface Finger { id: number; pointerId: number; target: EventTarget; x: number; y: number }
+        let glass: Finger[];
+        let nextPointer: number;
+        beforeEach(() => {
+            glass = [];
+            nextPointer = 100;
+        });
+
+        const send = (type: string, finger: Finger, pointerType = 'touch') => {
+            finger.target.dispatchEvent(new PointerEvent(type, {
+                bubbles: true, cancelable: true, clientX: finger.x, clientY: finger.y,
+                pointerId: finger.pointerId, pointerType, isPrimary: true,
             }));
+        };
+        const touch = (type: string, changed: Finger[]) => {
+            const list = (fingers: Finger[]) =>
+                fingers.map(f => ({ identifier: f.id, target: f.target, clientX: f.x, clientY: f.y }));
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'changedTouches', { value: list(changed) });
+            Object.defineProperty(event, 'touches', { value: list(glass) });
+            changed[0].target.dispatchEvent(event);
+            fixture.detectChanges();
+        };
+        const finger = (target: EventTarget, x: number, y: number, id = nextPointer): Finger =>
+            ({ id, pointerId: nextPointer++, target, x, y });
+        const down = (...fingers: Finger[]) => {
+            for (const f of fingers) send('pointerdown', f);
+            glass.push(...fingers);
+            touch('touchstart', fingers);
+            return fingers[0];
+        };
+        const move = (f: Finger, x: number, y: number) => {
+            Object.assign(f, { x, y });
+            send('pointermove', f);
+            touch('touchmove', [f]);
+        };
+        const up = (f: Finger) => {
+            send('pointerup', f);
+            glass = glass.filter(other => other !== f);
+            touch('touchend', [f]);
+        };
+        /** The finger leaves and the page is told nothing. */
+        const lose = (f: Finger) => void (glass = glass.filter(other => other !== f));
+        const button = (key: string) => root.querySelector<HTMLButtonElement>(`button.face-${key}`)!;
+        const pressed = (index: number) => virtualGamepad()!.buttons[index].pressed;
+        const twoFrames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const useDpad = () => {
+            TestBed.inject(UiSettingsService).setTouchPad('dpad');
+            vi.spyOn(base, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 400, 150, 150));
             fixture.detectChanges();
         };
 
-        it('does not keep the stick from the next one', () => {
-            pointer('pointerdown', zone, 120, 420, 1);
-            pointer('pointermove', zone, 170, 420, 1);
+        it.each([['a', LibGamepadButton.A], ['b', LibGamepadButton.B], ['y', LibGamepadButton.Y]] as const)(
+            'keeps walking while a second finger taps %s', (key, index) => {
+                const thumb = down(finger(zone, 120, 420));
+                move(thumb, 170, 420);
+                for (let tap = 0; tap < 2; tap++) {
+                    const other = down(finger(button(key), 500, 500));
+                    expect(pressed(index)).toBe(true);
+                    expect(axes().x).toBeCloseTo(1);
+                    move(thumb, 171, 420);
+                    expect(pressed(index), 'the thumb moving lets go of nothing').toBe(true);
+                    up(other);
+                    expect(pressed(index)).toBe(false);
+                    expect(axes().x).toBeCloseTo(1);
+                }
+                expect(base.style.left, 'still planted where the thumb landed').toBe('70px');
+                up(thumb);
+                expect(axes()).toEqual({ x: 0, y: 0 });
+            },
+        );
+
+        it('keeps the stick under a second finger in its zone, and gives that finger nothing later', () => {
+            const thumb = down(finger(zone, 120, 420));
+            move(thumb, 170, 420);
+            const other = down(finger(zone, 40, 340));
             expect(axes().x).toBeCloseTo(1);
-            firstFinger(zone, 60, 400, 2);
+            up(thumb);
+            move(other, 90, 340);
             expect(axes()).toEqual({ x: 0, y: 0 });
-            expect(base.style.left, 'planted under the new finger').toBe('10px');
-            pointer('pointermove', zone, 60, 350, 2);
+        });
+
+        it('on the D-pad, keeps an arm held while a second finger taps another arm or A', async () => {
+            useDpad();
+            const thumb = down(finger(zone, 165, 475));
+            expect(axes().x).toBe(1);
+            const second = down(finger(zone, 95, 405));
+            expect(axes().x).toBeGreaterThan(0);
+            expect(axes().y).toBeLessThan(0);
+            up(second);
+            await twoFrames(); // a tap stays on the pad until a frame has read it
+            expect(axes()).toEqual({ x: 1, y: 0 });
+            const a = down(finger(button('a'), 500, 500));
+            expect([pressed(LibGamepadButton.A), axes().x]).toEqual([true, 1]);
+            up(a);
+            expect(axes()).toEqual({ x: 1, y: 0 });
+            up(thumb);
+            expect(axes()).toEqual({ x: 0, y: 0 });
+        });
+
+        it('keeps A held when the stick is taken after it', () => {
+            const a = down(finger(button('a'), 500, 500));
+            const thumb = down(finger(zone, 120, 420));
+            move(thumb, 120, 370);
+            expect(pressed(LibGamepadButton.A)).toBe(true);
+            expect(axes().y).toBeCloseTo(-1);
+            up(a);
             expect(axes().y).toBeCloseTo(-1);
         });
 
-        it('does not leave Y held, which turns the walker in place and takes no step', () => {
-            pointer('pointerdown', root.querySelector('button.face-y')!, 500, 500, 1);
-            expect(virtualGamepad()!.buttons[LibGamepadButton.Y].pressed).toBe(true);
-            firstFinger(zone, 120, 420, 2);
-            pointer('pointermove', zone, 170, 420, 2);
-            expect(virtualGamepad()!.buttons[LibGamepadButton.Y].pressed).toBe(false);
+        // A browser may give the new touch a new identifier, or the lost one's again.
+        it.each([['a new identifier', 7], ['the same identifier again', 0]])(
+            'takes the stick from a lost finger for the next one, at once: %s', (_what, id) => {
+                const lost = down(finger(zone, 120, 420, 0));
+                move(lost, 170, 420);
+                lose(lost);
+                expect(axes().x, 'nobody has said so yet').toBeCloseTo(1);
+                const next = down(finger(zone, 60, 400, id));
+                expect(axes()).toEqual({ x: 0, y: 0 });
+                expect(base.style.left, 'planted under the new finger').toBe('10px');
+                move(next, 60, 350);
+                expect(axes().y).toBeCloseTo(-1);
+                up(next);
+                expect(axes()).toEqual({ x: 0, y: 0 });
+            },
+        );
+
+        it('takes it on the bare canvas too, and keeps that touch from the game', () => {
+            lose(down(finger(canvas, 100, 500)));
+            const gameSaw = vi.fn();
+            canvas.addEventListener('touchstart', gameSaw);
+            const next = down(finger(canvas, 60, 450));
+            move(next, 110, 450);
+            expect(axes().x).toBeCloseTo(1);
+            expect(gameSaw).not.toHaveBeenCalled();
+        });
+
+        it('does not leave a lost Y held, which turns the walker in place and takes no step', () => {
+            lose(down(finger(button('y'), 500, 500)));
+            expect(pressed(LibGamepadButton.Y)).toBe(true);
+            const thumb = down(finger(zone, 120, 420));
+            move(thumb, 170, 420);
+            expect(pressed(LibGamepadButton.Y)).toBe(false);
+            expect(axes().x).toBeCloseTo(1);
+        });
+
+        it('hears it from another finger moving or lifting as well, which keeps what it holds', () => {
+            for (const say of ['move', 'lift'] as const) {
+                const thumb = down(finger(zone, 120, 420));
+                move(thumb, 170, 420);
+                const a = down(finger(button('a'), 500, 500));
+                lose(down(finger(button('y'), 460, 500)));
+                if (say === 'move') move(thumb, 171, 420);
+                else up(a);
+                expect(pressed(LibGamepadButton.Y), say).toBe(false);
+                expect(axes().x, say).toBeCloseTo(1);
+                expect(pressed(LibGamepadButton.A), say).toBe(say === 'move');
+                for (const f of [...glass]) up(f);
+            }
+        });
+
+        it('a tap on the button a lost finger held is a press of its own', async () => {
+            const lost = down(finger(button('a'), 500, 500));
+            lose(lost);
+            const next = down(finger(button('a'), 500, 500));
+            expect(pressed(LibGamepadButton.A), 'up for a frame, so a poll sees the edge').toBe(false);
+            await twoFrames();
+            expect(pressed(LibGamepadButton.A)).toBe(true);
+            send('lostpointercapture', lost);
+            expect(pressed(LibGamepadButton.A), 'the lost one ending late is not this one').toBe(true);
+            up(next);
+            expect(pressed(LibGamepadButton.A)).toBe(false);
+        });
+
+        it('a D-pad press after a lost one is one menu step, whichever arm it was', () => {
+            useDpad();
+            for (const [x, y, arm] of [
+                [165, 475, LibGamepadButton.DPAD_RIGHT], // the lost one's own arm
+                [25, 475, LibGamepadButton.DPAD_LEFT],
+                [95, 545, LibGamepadButton.DPAD_DOWN],
+            ]) {
+                lose(down(finger(zone, 165, 475)));
+                presses.length = 0;
+                const next = down(finger(zone, x, y));
+                expect(presses.filter(press => press === arm)).toEqual([arm]);
+                expect(virtualButtons.get(arm)).toBe(true);
+                up(next);
+                expect(virtualButtons.get(arm)).toBe(false);
+            }
+        });
+
+        it('two new fingers in one touchstart each keep what they took, and a lost one goes', () => {
+            lose(down(finger(button('y'), 460, 500)));
+            const thumb = finger(zone, 120, 420);
+            const a = finger(button('a'), 500, 500);
+            down(a, thumb);
+            expect([pressed(LibGamepadButton.A), pressed(LibGamepadButton.Y)]).toEqual([true, false]);
+            move(thumb, 170, 420);
+            expect(axes().x).toBeCloseTo(1);
+            expect(pressed(LibGamepadButton.A)).toBe(true);
+        });
+
+        it('two new fingers told in a touchstart for each target keep theirs too', () => {
+            const thumb = finger(zone, 120, 420);
+            const a = finger(button('a'), 500, 500);
+            send('pointerdown', thumb);
+            send('pointerdown', a);
+            glass.push(thumb, a);
+            touch('touchstart', [thumb]);
+            expect(pressed(LibGamepadButton.A)).toBe(true);
+            touch('touchstart', [a]);
+            move(thumb, 170, 420);
+            expect(axes().x).toBeCloseTo(1);
+            expect(pressed(LibGamepadButton.A)).toBe(true);
+        });
+
+        it.each(['mouse', 'pen'])('never lets go of what a %s holds', pointerType => {
+            const held = finger(zone, 120, 420);
+            send('pointerdown', held, pointerType);
+            if (pointerType === 'pen') {
+                glass.push(held);
+                touch('touchstart', [held]);
+                lose(held);
+            }
+            Object.assign(held, { x: 170 });
+            send('pointermove', held, pointerType);
+            up(down(finger(button('a'), 500, 500)));
             expect(axes().x).toBeCloseTo(1);
         });
 
         it('lets everything go when the page is hidden, and walks again on return', () => {
-            pointer('pointerdown', zone, 120, 420, 1);
-            pointer('pointermove', zone, 170, 420, 1);
-            pointer('pointerdown', root.querySelector('button.face-y')!, 500, 500, 2);
+            move(down(finger(zone, 120, 420)), 170, 420);
+            down(finger(button('y'), 500, 500));
             const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
             document.dispatchEvent(new Event('visibilitychange'));
             hidden.mockRestore();
             fixture.detectChanges();
             expect(axes()).toEqual({ x: 0, y: 0 });
-            expect(virtualGamepad()!.buttons.some(button => button.pressed)).toBe(false);
-            pointer('pointerdown', zone, 120, 420, 3);
-            pointer('pointermove', zone, 120, 370, 3);
+            expect(virtualGamepad()!.buttons.some(held => held.pressed)).toBe(false);
+            glass = [];
+            move(down(finger(zone, 120, 420)), 120, 370);
             expect(axes().y).toBeCloseTo(-1);
         });
 
         it('a touchcancel, and a viewport that shrinks under the thumb, both leave a stick that works', () => {
-            pointer('pointerdown', zone, 120, 420, 1);
-            pointer('pointermove', zone, 170, 420, 1);
-            pointer('pointercancel', zone, 170, 420, 1);
-            zone.dispatchEvent(new Event('touchcancel', { bubbles: true }));
+            const first = down(finger(zone, 120, 420));
+            move(first, 170, 420);
+            send('pointercancel', first);
+            lose(first);
+            touch('touchcancel', [first]);
             expect(axes()).toEqual({ x: 0, y: 0 });
 
-            pointer('pointerdown', zone, 120, 420, 2);
+            const second = down(finger(zone, 120, 420));
             vi.mocked(zone.getBoundingClientRect).mockReturnValue(new DOMRect(0, 200, 200, 120));
             window.dispatchEvent(new Event('resize'));
-            pointer('pointermove', zone, 170, 420, 2);
+            move(second, 170, 420);
             expect(axes().x, 'the drag goes on').toBeCloseTo(1);
-            pointer('pointerup', zone, 170, 420, 2);
-            pointer('pointerdown', zone, 100, 260, 3);
-            pointer('pointermove', zone, 50, 260, 3);
+            up(second);
+            move(down(finger(zone, 100, 260)), 50, 260);
             expect(axes().x).toBeCloseTo(-1);
         });
     });
