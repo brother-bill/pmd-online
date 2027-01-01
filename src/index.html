@@ -424,6 +424,8 @@
                 var SLOW_AFTER_MS = 8000;
                 var STUCK_AFTER_MS = 30000;
                 var TICK_MS = 500;
+                var FRESH_WITHIN_MS = 8000;
+                var FRESH_KEY = 'pmd-boot-fresh';
                 var root = document.getElementById('pmd-boot-notice');
                 var table = JSON.parse(document.getElementById('pmd-boot-notice-text').textContent);
                 var lang = 'en';
@@ -440,6 +442,57 @@
                 var failed = false;
                 var over = false;
                 var padWasDown = false;
+                var reloading = false;
+                // The offline copy (the service worker) answers every load with
+                // the same files. When it has lost one the game starts with,
+                // and the server has moved on to a newer build, a plain reload
+                // ends on this screen again for good, and what repairs it
+                // (AppUpdateService) is in the game that cannot start. So a
+                // reload from here first takes the copy away: the worker and
+                // its `ngsw:` caches, never a save. Only while the server
+                // answers: with no connection the copy is all there is.
+                function reloadFresh() {
+                    if (reloading) return;
+                    reloading = true;
+                    var gone = false;
+                    var go = function () {
+                        if (gone) return;
+                        gone = true;
+                        location.reload();
+                    };
+                    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return go();
+                    setTimeout(go, FRESH_WITHIN_MS);
+                    fetch(location.href, { method: 'HEAD', cache: 'no-store' })
+                        .then(function (answer) {
+                            if (!answer.ok) return;
+                            return Promise.all([
+                                navigator.serviceWorker.getRegistrations().then(function (all) {
+                                    return Promise.all(all.map(function (one) { return one.unregister(); }));
+                                }),
+                                caches.keys().then(function (names) {
+                                    return Promise.all(names.map(function (name) {
+                                        return name.indexOf('ngsw:') === 0 && caches.delete(name);
+                                    }));
+                                }),
+                            ]);
+                        })
+                        .then(go, go);
+                }
+                // The first script, or one it cannot run without, did not
+                // come: nothing of the game is there to try again. Once a tab.
+                function onScriptError(event) {
+                    var script = event.target;
+                    if (over || !script || script.tagName !== 'SCRIPT' || script.type !== 'module') return;
+                    failed = true;
+                    render();
+                    try {
+                        if (!navigator.serviceWorker.controller || sessionStorage.getItem(FRESH_KEY)) return;
+                        sessionStorage.setItem(FRESH_KEY, '1');
+                    } catch (e) {
+                        return;
+                    }
+                    reloadFresh();
+                }
                 part('.slow').textContent = t.slow;
                 part('.stuck').textContent = t.stuck;
                 part('.retry').textContent = t.retry;
@@ -462,7 +515,7 @@
                 function retryNow() {
                     var run = retry;
                     if (!run) {
-                        location.reload();
+                        reloadFresh();
                         return;
                     }
                     retry = null;
@@ -485,22 +538,26 @@
                     }
                     // On release, once per press.
                     if (!a && !x && padWasDown && isStuck()) {
-                        if (padWasDown === 'x') location.reload();
+                        if (padWasDown === 'x') reloadFresh();
                         else retryNow();
                     }
                     padWasDown = x ? 'x' : a ? 'a' : false;
                     requestAnimationFrame(poll);
                 }
                 part('.retry').addEventListener('click', retryNow);
-                part('.reload').addEventListener('click', function () { location.reload(); });
+                part('.reload').addEventListener('click', reloadFresh);
+                window.addEventListener('error', onScriptError, true);
                 var timer = setInterval(render, TICK_MS);
                 if (window.requestAnimationFrame) requestAnimationFrame(poll);
                 window.__pmdBoot = {
                     step: function (name) { step = name; render(); },
                     retryWith: function (run) { retry = run; render(); },
                     fail: function () { failed = true; render(); },
+                    reloadFresh: reloadFresh,
                     handOver: function () {
                         over = true;
+                        window.removeEventListener('error', onScriptError, true);
+                        try { sessionStorage.removeItem(FRESH_KEY); } catch (e) {}
                         clearInterval(timer);
                         root.remove();
                     },
