@@ -248,6 +248,19 @@ export class PendingGrantStore {
     }
 
     /**
+     * Forget every row, owed or settled, whose id starts with one of
+     * `prefixes`: a restore brought back what they speak for
+     * (`SaveService.mergeRunStates`). The caller holds the save.
+     */
+    async forgetUnder(prefixes: readonly string[]): Promise<void> {
+        if (prefixes.length === 0) return;
+        const collections = await this.db.collections();
+        for (const doc of await localRows(collections.pmdLocal, 'grant').find()) {
+            if (prefixes.some(prefix => doc.id.startsWith(prefix))) await doc.remove();
+        }
+    }
+
+    /**
      * Keep the settled tail bounded. Tombstones exist so a replayed grant id
      * is refused after delivery, not forever — grant ids are minted from the
      * event that caused them, so a collision past the newest 64 would need a

@@ -5864,7 +5864,7 @@ export class SaveService {
         let runsKept = 0;
         if (options.keepSuspendedRuns) {
             runsKept = await this.mergeRunStates(
-                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set());
+                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set(), blob.profile.storyFlags);
         } else {
             await this.db.clearRunState(undefined, true);
             await this.writeCarriedRuns(collections, settled.runs);
@@ -5979,16 +5979,25 @@ export class SaveService {
      * not keep removed, and the blob's runs written beside the kept ones.
      * Resolves to how many kept rows the blob did not carry. Direct, like the
      * rest of the import: `replaceSave` holds every save write off.
+     *
+     * A blob's run whose bag is on its way home has all of it that the blob's
+     * bag and storage do not, what was owed for lack of room too. So what the
+     * ledger here has of that return is over: it counts copies that were in
+     * the bag just replaced, and would say they are still home.
      */
     private async mergeRunStates(
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
         blobRuns: readonly PmdRunState[] | null,
         accepted: ReadonlySet<string>,
+        storyFlags: Readonly<Record<string, boolean>>,
     ): Promise<number> {
         const docs = await collections.pmdRunState.find().exec();
         const { keep, adopt } = mergeSuspendedRuns(docs.map(doc => doc.toJSON() as PmdRunState), blobRuns, accepted);
         const kept = new Set(keep.map(row => row.id));
+        const rewritten = new Set(adopt.map(suspendedRunKey));
         for (const doc of docs) {
+            // The same row in the cloud's words is written over below: never a moment with neither
+            if (!kept.has(doc.id) && doc.id === doc.dungeonId && rewritten.has(suspendedRunKey(doc))) continue;
             if (!kept.has(doc.id)) await doc.remove();
             // Every cloud save counts a wallet in a run as still in the purse
             // (`SyncService.buildSaveBlob`), and that purse is the one coming
@@ -5999,7 +6008,12 @@ export class SaveService {
                 await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => withSettledHands(row));
             }
         }
-        await this.writeCarriedRuns(collections, adopt);
+        const written = await this.writeCarriedRuns(collections, adopt);
+        await this.grants.forgetUnder(written.flatMap(row => {
+            // Said to be all home: the run brings nothing, so what is owed here stays owed
+            const way = storyFlags[parkedRunItemsFlag(row)] ? null : bagWayHome(storyFlags, row);
+            return way ? [bagOwedId(row, way.round, '')] : [];
+        }));
         const carried = new Set((blobRuns ?? []).map(suspendedRunKey));
         return keep.filter(row => !carried.has(suspendedRunKey(row))).length;
     }
@@ -6009,18 +6023,22 @@ export class SaveService {
      * read them): `updatedAt` kept, so each names the same run here as on the
      * device that parked it. One the store refuses is left out rather than
      * failing the import: the save is worth more than one parked run.
+     * Resolves to the rows written.
      */
     private async writeCarriedRuns(
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
         rows: readonly PmdRunState[],
-    ): Promise<void> {
+    ): Promise<PmdRunState[]> {
+        const written: PmdRunState[] = [];
         for (const row of rows) {
             try {
                 await collections.pmdRunState.upsert({ ...row, id: row.dungeonId });
+                written.push(row);
             } catch (error) {
                 this.logger.warn('save/carried-run-refused', row.dungeonId, error);
             }
         }
+        return written;
     }
 
     /** `crafting.known` as the local town records hold it now (doc 53 §5). */

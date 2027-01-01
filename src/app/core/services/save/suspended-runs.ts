@@ -328,6 +328,10 @@ export function blobSuspendedRunKeys(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): 
  * - A device row the server WAS told about is the cloud copy's word: its
  *   run of that activity replaces it, and none ends it (it ended on another
  *   device, whose save the restore brings).
+ * - So is one the cloud copy holds itself, by `suspendedRunKey`, though the
+ *   device never heard that upload was stored. What is home of a bag on its
+ *   way is left out of the cloud's row (`homeward-upload.ts`), and the
+ *   device's would bring it home a second time.
  * - Every cloud run of an activity the device keeps no run of is written.
  */
 export function mergeSuspendedRuns(
@@ -336,7 +340,7 @@ export function mergeSuspendedRuns(
     accepted: ReadonlySet<string>,
 ): { readonly keep: PmdRunState[]; readonly adopt: PmdRunState[] } {
     if (server === null) return { keep: suspendedRunsToKeep(local), adopt: [] };
-    const keep = suspendedRunsToKeep(local, accepted);
+    const keep = suspendedRunsToKeep(local, new Set([...accepted, ...server.map(suspendedRunKey)]));
     const kept = new Set(keep.map(row => row.dungeonId));
     return { keep, adopt: server.filter(row => !kept.has(row.dungeonId)) };
 }
