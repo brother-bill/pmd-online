@@ -23,7 +23,6 @@ import {
     LibRovingToolbarItemDirective,
     type LibGameDragDelta,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     ACCESSORY_FIT_RULES,
     DEFAULT_ACCESSORY_SLOT_FIT,
@@ -36,6 +35,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { wardrobeKey } from '../../../config/accessories.config';
 import { BALANCE } from '../../../config/balance.config';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { keyName, padButtonName } from '../../../lib/controls-labels/controls-labels';
 import {
@@ -298,7 +298,7 @@ let adjustSeq = 0;
     `],
 })
 export class WardrobeAdjustComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly inputDevice = inject(InputDeviceService);
     protected readonly pictures = inject(WardrobePictures);
 
@@ -441,10 +441,6 @@ export class WardrobeAdjustComponent {
                 onCleanup(() => observer.disconnect());
             },
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return this.trans.instant(key, params) as string;
     }
 
     private reachOf(facing: AccessoryFitFacing): AccessoryFitReach | undefined {

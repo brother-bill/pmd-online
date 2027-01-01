@@ -15,10 +15,10 @@ import {
 import type { Signal } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslateService } from '@ngx-translate/core';
 import { LibGameButtonDirective, LibGameSearchComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
 import type { LibGameStepperValueText } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -687,8 +687,8 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
     ],
 })
 export class TradeDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<TradeDialogData>(DIALOG_DATA);
-    private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -713,10 +713,6 @@ export class TradeDialogComponent {
     protected readonly query = signal('');
     /** The home has more to give than one look finds. */
     protected readonly searchable = computed(() => (this.furniture.pieces()?.length ?? 0) > SEARCHED_FROM);
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
-    }
 
     /** In the player's language; the offer on the wire is ids. */
     private itemName(itemId: string): string {

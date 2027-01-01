@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
@@ -141,18 +141,14 @@ export interface ItemSwapData {
     ],
 })
 export class ItemSwapDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     protected readonly data = inject<ItemSwapData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     /** The move the TM on the floor teaches, or null for any other item. */
     protected readonly newMove = bagTmFacts(this.data.newItemKey)?.move ?? null;
 
     protected readonly fill = { used: this.data.used, max: this.data.max };
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected itemName(itemKey: string): string {
         return itemNameText(itemKey, (key, params) => this.t(key, params));

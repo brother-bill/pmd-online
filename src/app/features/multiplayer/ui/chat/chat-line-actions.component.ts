@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { ChatService } from '../../services/chat.service';
 import { FriendsService } from '../../services/friends.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -76,13 +76,13 @@ import { chatLineActionOptions, type ChatLineAction } from './chat-line-actions'
     ],
 })
 export class ChatLineActionsComponent {
+    protected readonly t = injectText();
     private readonly chat = inject(ChatService);
     private readonly hubMenu = inject(HubMenuService);
     private readonly auth = inject(PmdAuthService);
     private readonly session = inject(PartySessionService);
     private readonly profiles = inject(PlayerProfileService);
     private readonly friends = inject(FriendsService);
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(LiveAnnouncer);
     private readonly dialogs = inject(DialogService);
 
@@ -250,10 +250,5 @@ export class ChatLineActionsComponent {
         } finally {
             if (!this.destroyed) this.friendBusy.set(false);
         }
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

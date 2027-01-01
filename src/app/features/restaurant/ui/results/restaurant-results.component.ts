@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { CafeWeeklyService, type CafeWeeklyStanding } from '../../services/cafe-weekly.service';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
@@ -241,9 +241,9 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
     ],
 })
 export class RestaurantResultsComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<RestaurantResultsChoice>>(DialogRef);
     protected readonly data = inject<RestaurantResultsData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly dialogs = inject(DialogService);
     private readonly cafeWeekly = inject(CafeWeeklyService);
@@ -347,10 +347,5 @@ export class RestaurantResultsComponent {
 
     protected close(choice: RestaurantResultsChoice): void {
         this.dialogRef.close(choice);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

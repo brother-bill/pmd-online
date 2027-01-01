@@ -10,11 +10,11 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { TeamNameService } from '../../../services/team/team-name.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
@@ -211,7 +211,7 @@ export type TeamNameDialogResult = string;
     ],
 })
 export class TeamNameDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly teamNames = inject(TeamNameService);
@@ -284,11 +284,6 @@ export class TeamNameDialogComponent {
                     .catch(this.crashReports.reportRejection('TeamNameDialog.keepDefault'));
             }
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected setDraft(value: string): void {

@@ -12,9 +12,9 @@ import {
 import type { Provider } from '@angular/core';
 import { BUG_REPORT_KINDS, BUG_REPORT_LIMITS, type BugReportKind } from '@singularity/pmd-contracts';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
 import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -359,9 +359,9 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
     ],
 })
 export class IssueReportDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = ISSUE_REPORT_DIALOG;
 
-    private readonly trans = inject(TranslationService);
     private readonly reports = inject(BugReportService);
     /** False in the community build: the dialog says reports are not available. */
     protected readonly online = inject(ONLINE_FEATURES);
@@ -422,10 +422,6 @@ export class IssueReportDialogComponent {
 
     constructor() {
         if (this.online) void this.prepareLatest();
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected kindKey(kind: BugReportKind): string {

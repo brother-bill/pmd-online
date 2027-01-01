@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
@@ -298,7 +298,7 @@ import type { RecipeIngredient, RestaurantRecipesData } from './restaurant-recip
     ],
 })
 export class RestaurantRecipesComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly assets = inject(AssetService);
     private readonly language = inject(PAGE_LANGUAGE);
 
@@ -325,10 +325,5 @@ export class RestaurantRecipesComponent {
 
     protected nameLang(item: string): 'en' | null {
         return itemNameLang(item, this.language());
-    }
-
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

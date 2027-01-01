@@ -6,10 +6,10 @@ import {
     LibGameRadioDirective,
     LibGameRangeDirective,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
@@ -341,13 +341,13 @@ const RANGES: readonly RangeControl[] = [
     ],
 })
 export class VideoSettingsSectionComponent {
+    protected readonly t = injectText();
     protected readonly graphics = inject(GraphicsSettingsService);
     protected readonly performance = inject(PerformanceOverlayService);
     protected readonly view2d = inject(View2dOnlyService);
     private readonly view3d = inject(View3dSwitchService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly trans = inject(TranslationService);
 
     protected readonly settings = this.graphics.settings;
     protected readonly advancedOpen = signal(false);
@@ -384,11 +384,6 @@ export class VideoSettingsSectionComponent {
 
     /** What the quality is now, or which camp, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');
-
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     protected shadowKey(size: number): string {
         return SHADOW_KEYS[size] ?? SHADOW_KEYS[0];

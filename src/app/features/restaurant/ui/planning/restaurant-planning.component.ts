@@ -14,8 +14,8 @@ import {
 import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
@@ -771,8 +771,8 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     ],
 })
 export class RestaurantPlanningComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -964,11 +964,6 @@ export class RestaurantPlanningComponent {
             this.planning.stopEditing();
             this.releaseEditingInput();
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected ingredient(item: string): string {

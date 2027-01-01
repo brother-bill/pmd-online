@@ -692,7 +692,7 @@ describe('StorageDialogComponent', () => {
         function sayParams(): void {
             const instant = (key: string, params?: Record<string, unknown>) =>
                 params ? `${key}(${Object.values(params).join('/')})` : key;
-            (TestBed.inject(TranslateService) as unknown as { instant: typeof instant }).instant = instant;
+            (TestBed.inject(TranslationService) as unknown as { instant: typeof instant }).instant = instant;
         }
 
         it('is one button on the bag tab, never disabled, and not on the others', async () => {
@@ -1389,7 +1389,7 @@ describe('StorageDialogComponent', () => {
      */
     describe('the limit counters', () => {
         beforeEach(() => {
-            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: logText } });
         });
 
         /** Each counter on the vault header: its pool, what is shown, what is read out. */
@@ -1528,7 +1528,7 @@ describe('StorageDialogComponent', () => {
      * all". Its accessible name still carries the count and the item.
      */
     it('labels Withdraw all without the count, and reads the count out', async () => {
-        TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+        TestBed.overrideProvider(TranslationService, { useValue: { instant: logText } });
         const el = await render();
         await openSide(el, 'vault');
         await openCell(el, 0);
@@ -1621,7 +1621,7 @@ describe('StorageDialogComponent', () => {
         });
 
         it('names an empty filtered view instead of claiming the whole bag is empty', async () => {
-            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: logText } });
             vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([ROWS[0]]);
             const el = await render();
             filter(el, 'furniture');
@@ -1897,7 +1897,7 @@ describe('StorageDialogComponent', () => {
         });
 
         it('says nothing matches, naming the kind when one is chosen, and counts matches for a screen reader', async () => {
-            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: logText } });
             const el = await renderRows();
             type(el, 'an');
             expect(status(el)).toBe(logText('story.storage.search.count', { count: 3 }));
@@ -2094,7 +2094,7 @@ describe('StorageDialogComponent', () => {
 
         beforeEach(() => {
             pack = switchablePack('es');
-            TestBed.overrideProvider(TranslateService, { useValue: { instant: pack.instant } });
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: pack.instant } });
             TestBed.overrideProvider(PAGE_LANGUAGE, { useValue: pack.language });
             const save = TestBed.inject(SaveService);
             const rows = [
@@ -2159,7 +2159,7 @@ describe('StorageDialogComponent', () => {
 
     describe('the Eggs tab (doc 91 §3.4, §9)', () => {
         beforeEach(() => {
-            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: logText } });
         });
 
         const eggService = () => TestBed.inject(EggService) as unknown as Record<'takeAlong' | 'leaveHere' | 'stampArrival', ReturnType<typeof vi.fn>>;

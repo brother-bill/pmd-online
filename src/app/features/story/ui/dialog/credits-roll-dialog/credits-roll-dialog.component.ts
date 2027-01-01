@@ -17,6 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { CREDITS_ROLL_DIALOG } from '../../../../../core/dialogs/credits-roll.dialog';
 import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { GAME_AUTHOR } from '../../../../../shared/config/credits.config';
@@ -374,6 +375,7 @@ const MAX_FRAME_MS = 100;
     ],
 })
 export class CreditsRollDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = CREDITS_ROLL_DIALOG;
 
     private readonly data = injectDialogData(CREDITS_ROLL_DIALOG);
@@ -430,10 +432,6 @@ export class CreditsRollDialogComponent {
             if (!this.ended()) return;
             untracked(() => afterNextRender(() => this.focus('.continue'), { injector: this.injector }));
         });
-    }
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 
     protected madeBy(): string {

@@ -13,7 +13,6 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { warePicture } from '../../../../shared/config/pack-assets';
 import { PACK_PRIZES } from '../../../../shared/config/pack-prizes.config';
@@ -46,6 +45,7 @@ import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../view-3d/lakeside-view.component';
 import { PierListComponent } from './pier-list.component';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 interface LogRow {
@@ -535,12 +535,12 @@ export type PondPanel = 'log' | 'rods' | 'pier';
     ],
 })
 export class PondOverlayComponent {
+    protected readonly t = injectText();
     protected readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly dialogs = inject(DialogService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
     private readonly logButton = viewChild.required<ElementRef<HTMLButtonElement>>('logButton');
@@ -747,11 +747,6 @@ export class PondOverlayComponent {
         );
         await this.refresh();
         if (outcome === 'owed') await this.refreshHeld();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private async refreshHeld(): Promise<void> {

@@ -9,8 +9,8 @@ import {
 import type { ElementRef, WritableSignal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { TEAM_AWAITING_RESCUE_KEY } from '../../../../../core/services/save/parked-job';
 import { RescueCodeService } from '../../../services/rescue-code.service';
@@ -493,10 +493,10 @@ const KEYS_PER_ROW = 8;
     ],
 })
 export class RescueCodeDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<RescueCodeDialogResult>>(DialogRef);
     protected readonly data = inject<RescueCodeDialogData>(DIALOG_DATA, { optional: true }) ?? {};
     private readonly codes = inject(RescueCodeService);
-    private readonly trans = inject(TranslationService);
     private readonly progress = inject(ProgressService);
 
     private readonly entry = viewChild<ElementRef<HTMLInputElement>>('entry');
@@ -581,12 +581,6 @@ export class RescueCodeDialogComponent {
                 });
         }
     });
-
-    /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     /** A dungeon's name in the player's language. */
     protected nameOf(def: DungeonDef): string {

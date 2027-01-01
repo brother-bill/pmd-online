@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { RecruitRegisterPaneComponent } from './recruit-register-pane.component';
 
@@ -43,13 +42,6 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
     ],
 })
 export class RecruitRegisterDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly language = inject(PAGE_LANGUAGE);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string): string {
-        this.language();
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
-    }
 }

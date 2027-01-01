@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { entityName } from '../../lib/turn-system/log-ref';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
     type PeerConnectionView,
@@ -55,6 +54,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { LibGameButtonDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
 import { peerMemberId } from './party-member-id';
 import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
@@ -1598,11 +1598,11 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
     ],
 })
 export class PartySidebarComponent implements OnDestroy {
+    protected readonly t = injectText();
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     protected readonly store = inject(DungeonTurnStore);
     private readonly run = inject(DungeonRunService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogService = inject(DialogService);
     private readonly assets = inject(AssetService);
 
@@ -1719,10 +1719,6 @@ export class PartySidebarComponent implements OnDestroy {
 
     /** What this client calls a party member: its nickname, else its species (`entityName`). */
     protected readonly nameOf = entityName;
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * Where a teammate is, in the words the party status dialog and the

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { LibGameButtonDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { HudIconComponent, type HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 
 type ViewAct = 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut' | 'reset';
@@ -39,6 +39,7 @@ const BUTTONS: readonly { readonly act: ViewAct; readonly label: string; readonl
     styles: [':host { display: contents; } button { align-self: stretch; }'],
 })
 export class ViewButtonsComponent {
+    protected readonly t = injectText();
     /** Begins each button's test id. */
     readonly prefix = input.required<string>();
     readonly turned = output<-1 | 1>();
@@ -46,11 +47,6 @@ export class ViewButtonsComponent {
     readonly wasReset = output<void>();
 
     protected readonly buttons = BUTTONS;
-    private readonly translations = inject(TranslationService);
-
-    protected t(key: string): string {
-        return this.translations.instant(key) as string;
-    }
 
     protected press(act: ViewAct): void {
         switch (act) {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { ApiAvailabilityService, ConnectionHealthService, LibGameButtonDirective, connectionBannerState } from '@singularity/ngx-ui';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
 
@@ -66,7 +66,7 @@ import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
     ],
 })
 export class ConnectionStatusDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly availability = inject(ApiAvailabilityService);
     private readonly health = inject(ConnectionHealthService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
@@ -84,8 +84,4 @@ export class ConnectionStatusDialogComponent {
                 return 'connection_health.dialog.recovered';
         }
     });
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
-    }
 }

@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import {
     MinecraftLinkStore,
     type MinecraftLinkNotice,
@@ -210,6 +211,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
     ],
 })
 export class MinecraftLinkRowComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(MinecraftLinkStore);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
@@ -277,10 +279,6 @@ export class MinecraftLinkRowComponent {
     protected noticeText(): string {
         const notice = this.store.notice();
         return notice ? this.t(NOTICE_KEYS[notice]) : '';
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 
     /** The code field takes focus, so a screen reader reads it with its command and deadline. */

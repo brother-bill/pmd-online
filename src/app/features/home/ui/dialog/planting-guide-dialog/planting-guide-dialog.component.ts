@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { Provider } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PLANTING_GUIDE_DIALOG } from '../../../../../core/dialogs/planting-guide.dialog';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { plantingGuideNumbers } from '../../../lib/planting-timelapse';
 import { PlantingTimelapseComponent } from '../../planting-timelapse/planting-timelapse.component';
@@ -87,10 +87,10 @@ export const PLANTING_GUIDE_WIKI_SECTION = 'flowers';
     ],
 })
 export class PlantingGuideDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = PLANTING_GUIDE_DIALOG;
 
     private readonly ref = injectDialogRef(PLANTING_GUIDE_DIALOG);
-    private readonly trans = inject(TranslationService);
     private readonly handbook = inject(HANDBOOK);
     private readonly crashReports = inject(CrashReportService);
 
@@ -102,11 +102,6 @@ export class PlantingGuideDialogComponent {
         this.handbook
             .openJournal(PLANTING_GUIDE_WIKI_SECTION)
             .catch(this.crashReports.reportRejection('PlantingGuideDialog.readMore'));
-    }
-
-    protected t(key: string, params?: Record<string, number | string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

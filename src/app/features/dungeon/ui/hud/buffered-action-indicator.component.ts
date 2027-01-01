@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { bufferedActionLabel } from '../../lib/turn-system/buffered-action';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
@@ -245,8 +245,8 @@ export function bufferedActionPicture(action: EntityAction): BufferedActionPictu
     ],
 })
 export class BufferedActionIndicatorComponent {
+    protected readonly t = injectText();
     private readonly actions = inject(DungeonActionService);
-    private readonly trans = inject(TranslationService);
     private readonly inputDevice = inject(InputDeviceService);
 
     /** `chip`: the words, in the panel. `ring`: the button beside it, and the live region. */
@@ -284,10 +284,6 @@ export class BufferedActionIndicatorComponent {
             }
             this.said.set(buffered ? this.t('dungeon.hud.buffer.announce-queued', { action: this.line(buffered) }) : '');
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     /** Read at render (a method) so the device switch and a language switch both re-read it. */

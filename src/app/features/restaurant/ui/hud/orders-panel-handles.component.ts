@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { LibGameButtonDirective, LibGameDragHandleDirective, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { OrdersPanel } from './orders-panel';
@@ -85,7 +85,7 @@ import type { OrdersPanel } from './orders-panel';
     ],
 })
 export class OrdersPanelHandlesComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     readonly panel = input.required<OrdersPanel>();
     /** `ghost` on a phone's slip, whose paper they are drawn on; the everyday button over the room. */
     readonly variant = input<'secondary' | 'ghost'>('secondary');
@@ -98,10 +98,5 @@ export class OrdersPanelHandlesComponent {
 
     protected onPointer(event: PointerEvent, down: boolean): void {
         this.pointer = down && event.button === 0 && event.isPrimary !== false;
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

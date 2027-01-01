@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SceneLedgerStageService } from '../../services/story-stage/scene-ledger-stage.service';
 
 /**
@@ -91,9 +91,9 @@ const STORY_LINES = {
     ],
 })
 export class SceneReplayBannerComponent {
+    protected readonly t = injectText();
     protected readonly stage = inject(SceneLedgerStageService);
     protected readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
 
     protected readonly status = this.stage.status;
 
@@ -107,9 +107,4 @@ export class SceneReplayBannerComponent {
         if (replay.phase === 'returning') return this.t('story.ledger.replay.returning');
         return this.t('story.ledger.replay.playing', { title });
     });
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 }

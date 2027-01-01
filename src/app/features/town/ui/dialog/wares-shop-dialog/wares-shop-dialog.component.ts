@@ -12,12 +12,12 @@ import {
     LibRovingToolbarItemDirective,
     LibToolTipDirective,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import type { BesideShelf, ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { provideInputGlyphDevice } from '../../../../../core/services/input/input-glyph-device';
@@ -358,10 +358,10 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
     ],
 })
 export class WaresShopDialogComponent {
+    protected readonly text = injectText();
     private readonly leftOff = inject(LeftOffService);
     private readonly loadPieces = inject(PACK_ROOM_CATALOG_LOADER);
     private readonly loadLooks = inject(HOME_LOOKS_LOADER);
-    private readonly translations = inject(TranslationService);
     /** Whoever of the party is in the same room is seen here, with what they open, light and turn. */
     private readonly together = inject(RoomSyncService);
     private readonly leaving = inject(DestroyRef);
@@ -598,12 +598,8 @@ export class WaresShopDialogComponent {
         return this.text(`packRooms.menu.act.${act}`);
     }
 
-    protected text(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
-
     protected t(key: Text): string {
-        return this.translations.instant(`packRooms.wares.${key}`) as string;
+        return this.text(`packRooms.wares.${key}`);
     }
 
     protected label(set: PackRoomSet): string {

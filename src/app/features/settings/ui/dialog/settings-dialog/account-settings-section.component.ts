@@ -8,6 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
 import { HOME_SCREEN_SAVE_HINT } from '../../../../../core/services/storage-persistence/home-screen-hint';
 import { PmdAccountMenuComponent } from '../../../../../shared/components/account-menu/pmd-account-menu.component';
@@ -311,6 +312,7 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
     ],
 })
 export class AccountSettingsSectionComponent {
+    protected readonly t = injectText();
     protected readonly auth = inject(PmdAuthService);
     /** False in the community build: no account to show, only the notice. */
     protected readonly online = inject(ONLINE_FEATURES);
@@ -471,10 +473,6 @@ export class AccountSettingsSectionComponent {
             default:
                 return this.t('authSignIn.signOut');
         }
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 
     protected onAction(): void {

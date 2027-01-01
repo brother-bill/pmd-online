@@ -13,7 +13,6 @@ import type { ElementRef } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SpriteViewerLiveComponent, SpriteViewerPortraitsComponent } from './sprite-viewer-extras.component';
 import { SpriteViewerSpotsComponent } from './sprite-viewer-spots.component';
@@ -24,6 +23,7 @@ import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { DebugToolsService } from '../../../services/debug-tools.service';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { AppEvents, EventBus } from '../../../../../shared/events';
@@ -645,14 +645,12 @@ interface SheetSweep {
     ],
 })
 export class SpriteViewerDialogComponent {
+    private readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly tools = inject(DebugToolsService);
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly loadStage = inject(SPRITE_VIEWER_STAGE_LOADER);
-    private readonly translations = inject(TranslationService);
-    private readonly t = (key: string, params?: Record<string, unknown>): string =>
-        this.translations.instant(key, params) as string;
 
     /** The gate, read once: a closed one renders the notice and boots nothing. */
     protected readonly allowed = this.tools.canUseDevTools();

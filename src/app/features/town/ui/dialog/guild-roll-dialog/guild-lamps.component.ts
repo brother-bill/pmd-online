@@ -1,7 +1,7 @@
 import { GUILD_LAMP_DEEDS, type GuildLampDeed, type GuildLampRow, type GuildCard } from '@singularity/pmd-contracts';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.service';
 import { pixelArtCanvas, type PixelArt } from '../../guild-emblem/guild-banner';
 import { paintLampRow, paintPennant } from '../../guild-emblem/guild-lamp-art';
@@ -173,11 +173,11 @@ function pictureUrl(art: PixelArt): string | null {
     ],
 })
 export class GuildLampsComponent {
+    protected readonly t = injectText();
     readonly guild = input.required<GuildCard>();
     /** This week's row, on the caller's own Guild's card; null when it has none, undefined when nothing is known of it. */
     readonly lamps = input<GuildLampRow | null>();
 
-    private readonly trans = inject(TranslationService);
     private readonly auth = inject(PmdAuthService);
     private readonly raids = inject(RaidScheduleService);
 
@@ -205,11 +205,6 @@ export class GuildLampsComponent {
         effect(() => {
             if (this.lamps()) untracked(() => void this.raids.resolve());
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** Every lamp of the row, the lit ones first, in the order they were lit. */

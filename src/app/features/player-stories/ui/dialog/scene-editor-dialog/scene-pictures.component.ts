@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_PACK_LIMITS, type ScenePack, type ScenePackImageSlot, type ScenePackText } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PICTURE_MIME, browserPictureCodec, importPicture, type PictureCodec } from '../../../lib/picture-import';
 import { addImageSlot, emptyText, imageSlotUses, removeImageSlot, typedText, updateImageSlot } from '../../../lib/pack-editing';
 import { PlayerImageStore, imagesNoPackUses, type ImagePut, type SlotPictureSource, type StoredImageInfo } from '../../../services/player-image.store';
@@ -280,11 +280,11 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
     ],
 })
 export class ScenePicturesComponent {
+    protected readonly t = injectText();
     protected readonly K = K;
     protected readonly session = inject(SceneEditorSession);
     protected readonly images = inject(PlayerImageStore);
     private readonly stories = inject(PlayerStoryStore);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
@@ -534,10 +534,5 @@ export class ScenePicturesComponent {
             const root = this.host.nativeElement;
             (root.querySelector<HTMLElement>(`[data-field="${focus}"]:not(:disabled)`) ?? root.querySelector<HTMLElement>('[data-field="pictureAdd"]'))?.focus();
         }, { injector: this.injector });
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -1,11 +1,11 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
 import { WARES_MENU_DIALOG, type WaresMenuChoice } from '../../../../../core/dialogs/wares-menu.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -57,15 +57,15 @@ const HINTS = { quick: 'quickHint', workshop: 'workshopHint', browse: 'browseHin
     ],
 })
 export class WaresMenuDialogComponent {
+    private readonly words = injectText();
     static readonly dialogKey = WARES_MENU_DIALOG;
 
     protected readonly ref = inject<DialogRef<WaresMenuChoice>>(DialogRef);
     private readonly dialogs = inject(DialogService);
-    private readonly translations = inject(TranslationService);
     protected readonly phone = inject(PmdPointerMediaService).phone;
     protected readonly choices = inject(View2dOnlyService).camp() ? CHOICES.filter(choice => choice !== 'browse') : CHOICES;
     protected readonly hints = HINTS;
-    protected readonly title = this.translations.instant('packRooms.wares.title') as string;
+    protected readonly title = this.words('packRooms.wares.title');
 
     /** The list or the Workshop is open over it. */
     protected readonly covered = signal(false);
@@ -83,6 +83,6 @@ export class WaresMenuDialogComponent {
     }
 
     protected t(key: Choice | (typeof HINTS)[Choice] | 'leave'): string {
-        return this.translations.instant(`packRooms.wares.menu.${key}`) as string;
+        return this.words(`packRooms.wares.menu.${key}`);
     }
 }

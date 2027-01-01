@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import type { OnInit } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { REGISTRATION_CONFIG } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { OpenReceiptsService, isOrdinaryBoss, placesFor, type OpenReceipt } from '../../../../../core/services/registry/open-receipts.service';
 import type { RegisterOutcome } from '../../../../../core/services/registry/recruit-receipts.service';
@@ -419,13 +419,13 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
     ],
 })
 export class RecruitRegisterPaneComponent implements OnInit {
+    protected readonly t = injectText({ live: true });
     protected readonly open = inject(OpenReceiptsService);
     /** False in the community build: nothing is registered there, and the pane says why. */
     protected readonly online = inject(ONLINE_FEATURES);
     private readonly auth = inject(PmdAuthService);
     private readonly crashReports = inject(CrashReportService);
     private readonly language = inject(PAGE_LANGUAGE);
-    private readonly trans = inject(TranslationService);
 
     /** The window after a run: only what this save can register, and a way out. */
     readonly inDialog = input(false);
@@ -479,12 +479,6 @@ export class RecruitRegisterPaneComponent implements OnInit {
     /** The window comes with the list just read; the desk reads its own. */
     ngOnInit(): void {
         if (!this.inDialog()) void this.read();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected async read(): Promise<void> {

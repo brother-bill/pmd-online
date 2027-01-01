@@ -14,7 +14,6 @@ import {
 import type { OnInit, TemplateRef } from '@angular/core';
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../services/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../services/casino.service';
 import { prefersReducedMotion } from '../../../../../shared/lib/motion/reduced-motion';
@@ -43,6 +42,7 @@ import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { MINIGAME_VISITS, type MinigameVisit } from '../../../../../core/services/play-numbers/minigame-visits';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
@@ -481,10 +481,10 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
     ],
 })
 export class CasinoTableComponent implements OnInit {
+    private readonly words = injectText();
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly rules = BALANCE.casino;
     private readonly layout = BALANCE.casino.layout;
@@ -964,7 +964,6 @@ export class CasinoTableComponent implements OnInit {
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(`story.casino.${key}`, params);
-        return typeof value === 'string' ? value : key;
+        return this.words(`story.casino.${key}`, params);
     }
 }

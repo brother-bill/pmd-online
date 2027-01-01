@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type {
     RhythmParticipantRow,
     RhythmRowStatus,
@@ -250,12 +250,8 @@ export function placedKey(rank: number): string {
     ],
 })
 export class RhythmStandingsComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The standings, best first (`rankStandings`), already translated. */
     readonly rows = input.required<readonly RhythmStandingView[]>();
-
-    protected t(key: string): string {
-        return this.trans.instant(key);
-    }
 }

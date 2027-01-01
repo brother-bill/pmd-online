@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -30,6 +29,7 @@ import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { manyQuestion, type ManyThings } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { logLine, translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
@@ -513,13 +513,13 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
     ],
 })
 export class JuiceBarDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
     private readonly feeder = inject(StatItemFeedService);
     private readonly gummis = inject(GummiFeedService);
     private readonly berryJuice = inject(BerryJuiceService);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -561,10 +561,6 @@ export class JuiceBarDialogComponent {
         this.loaded = this.reload().then(() => {
             afterNextRender(() => this.itemGrid()?.restoreCursor(0), { injector: this.injector });
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected line(line: LogLine): string {

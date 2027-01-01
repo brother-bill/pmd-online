@@ -4,6 +4,7 @@ import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { GuildBookPage } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
@@ -228,6 +229,7 @@ const LAMPS_KEYS: Readonly<Record<number, string>> = {
     ],
 })
 export class GuildBookDialogComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly book = inject(GuildBookService);
     private readonly guilds = inject(GuildRollService);
@@ -289,11 +291,6 @@ export class GuildBookDialogComponent {
         const page = this.newest();
         if (page) this.pages.set(page.weekKey, page);
         void this.open();
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected label(guild: { name: string; tag: string }): string {

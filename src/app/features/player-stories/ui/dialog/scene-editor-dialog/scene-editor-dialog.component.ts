@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, viewChild } from '@angular/core';
 import type { Provider } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_EDITOR_DIALOG } from '../../../../../core/dialogs/scene-editor.dialog';
 import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SceneEditorComponent } from './scene-editor.component';
 
@@ -51,19 +51,14 @@ import { SceneEditorComponent } from './scene-editor.component';
     ],
 })
 export class SceneEditorDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = SCENE_EDITOR_DIALOG;
 
-    private readonly trans = inject(TranslationService);
     private readonly editor = viewChild<SceneEditorComponent>('editor');
 
     /** The dialog's close check: the editor's, once it is loaded; nothing to lose before. */
     mayClose(): boolean {
         return this.editor()?.mayClose() ?? true;
-    }
-
-    protected t(key: string): string {
-        const value: unknown = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }
 

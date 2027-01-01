@@ -13,8 +13,8 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
@@ -944,8 +944,8 @@ const TOOLS_ROW = 44;
     ],
 })
 export class RestaurantHudComponent {
+    private readonly words = injectText();
     private readonly store = inject(RestaurantHudStore);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly settings = inject(UiSettingsService);
     private readonly assets = inject(AssetService);
@@ -1108,7 +1108,6 @@ export class RestaurantHudComponent {
 
     protected t(text: HudText): string {
         const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
-        const value = this.trans.instant(text.key, params);
-        return typeof value === 'string' ? value : text.key;
+        return this.words(text.key, params);
     }
 }

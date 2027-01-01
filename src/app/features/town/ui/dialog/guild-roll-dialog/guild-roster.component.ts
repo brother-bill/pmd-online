@@ -3,6 +3,7 @@ import { LibGameButtonDirective, LibIconComponent, type LibIconName } from '@sin
 import { TranslationService } from '@singularity/ngx-utils';
 import { GUILD_LAST_ONLINE, type GuildCard, type GuildMember, type GuildRole, type WorldGuildPlace } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { PmdRowMenuComponent, type PmdRowMenuItem } from '../../../../../shared/components/menu/pmd-row-menu/pmd-row-menu.component';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
@@ -249,6 +250,7 @@ const PLACE_KEYS: Readonly<Record<WorldGuildPlace, string>> = {
     ],
 })
 export class GuildRosterComponent {
+    protected readonly t = injectText();
     readonly guild = input.required<GuildCard>();
     /** The player's role in this Guild; null in any other, whose rows have no actions. */
     readonly role = input<GuildRole | null>(null);
@@ -276,11 +278,6 @@ export class GuildRosterComponent {
     /** The row whose menu was opened last: still its row when the menu has closed and says what was chosen. */
     protected readonly menuFor = signal<{ member: GuildMember; items: readonly PmdRowMenuItem[] } | null>(null);
     protected readonly menuOpen = signal(false);
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     protected openMenu(row: { member: GuildMember; items: readonly PmdRowMenuItem[] }, trigger: HTMLElement): void {
         this.menuFor.set(row);

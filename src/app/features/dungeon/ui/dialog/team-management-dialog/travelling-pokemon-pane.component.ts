@@ -9,7 +9,6 @@ import {
     viewChild,
 } from '@angular/core';
 import type { OnInit } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { TRANSFER_CONFIG, TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -31,6 +30,7 @@ import type {
     MinecraftSendBlock,
 } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -636,6 +636,7 @@ interface Candidate {
     ],
 })
 export class TravellingPokemonPaneComponent implements OnInit {
+    protected readonly t = injectText();
     private readonly brobotTransfers = inject(BrobotTransferService);
     /** False in the community build: nothing travels, and the pane says why. */
     protected readonly online = inject(ONLINE_FEATURES);
@@ -643,7 +644,6 @@ export class TravellingPokemonPaneComponent implements OnInit {
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
     private readonly portraits = inject(PortraitLoaderService);
-    private readonly trans = inject(TranslateService);
     private readonly language = inject(PAGE_LANGUAGE);
 
     /**
@@ -773,10 +773,6 @@ export class TravellingPokemonPaneComponent implements OnInit {
     ngOnInit(): void {
         // The dialog's answer's portraits; a refresh loads its own.
         this.loadMinecraftPortraits(this.minecraftState());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     async refreshBrobot(): Promise<void> {

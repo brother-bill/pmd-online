@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -188,14 +188,9 @@ export interface LevelSyncData {
     ],
 })
 export class LevelSyncDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
     protected readonly data = inject<LevelSyncData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     /** The cap, or null on the open mat. (`@if` needs a non-zero value.) */
     protected cap(): number | null {

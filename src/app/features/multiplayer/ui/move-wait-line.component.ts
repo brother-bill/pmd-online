@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
-import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { translateLine } from '../../../shared/lib/log-line/log-line';
 import { MoveWaitNoticeService } from '../services/move-wait-notice.service';
 
@@ -35,13 +34,11 @@ import { MoveWaitNoticeService } from '../services/move-wait-notice.service';
     ],
 })
 export class MoveWaitLineComponent {
+    private readonly words = injectText({ live: true });
     private readonly notice = inject(MoveWaitNoticeService);
-    private readonly trans = inject(TranslationService);
-    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly text = computed(() => {
-        this.language();
         const line = this.notice.line();
-        return line ? translateLine(line, (key, params) => String(this.trans.instant(key, params))) : '';
+        return line ? translateLine(line, this.words) : '';
     });
 }

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 import {
     furniture3dCoverage,
@@ -190,7 +190,7 @@ const PLACE_KEY = {
     ],
 })
 export class DebugFurniture3dPanelComponent {
-    private readonly translations = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly tools = inject(DebugToolsService);
 
@@ -231,10 +231,6 @@ export class DebugFurniture3dPanelComponent {
         awaiting: this.counts.verdictModelAwaiting,
         hidden: this.counts.verdicts.hidden,
     });
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
 
     protected onMissingOnly(event: Event): void {
         this.missingOnly.set((event.target as HTMLInputElement).checked);

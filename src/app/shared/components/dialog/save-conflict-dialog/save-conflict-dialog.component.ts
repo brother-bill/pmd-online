@@ -3,9 +3,10 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../pmd-dialog-frame/pmd-dialog-foot-row.directive';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { rankForRp } from '../../../lib/rank/rank-engine';
 import { DeviceClockNoticeComponent } from '../../device-clock-notice/device-clock-notice.component';
 import type { SuspendedRunNote } from '../../../../core/services/save/suspended-runs';
@@ -356,11 +357,10 @@ function suspendedRunLineKey(note: SuspendedRunNote): string {
     ],
 })
 export class SaveConflictDialogComponent {
+    private readonly t: FactText = injectText();
     protected readonly dialogRef = inject<DialogRef<SaveConflictChoice>>(DialogRef);
     protected readonly rows = FACT_ROWS;
     private readonly data = inject<SaveConflict>(DIALOG_DATA);
-    private readonly translate = inject(TranslateService);
-    private readonly t: FactText = (key, params) => String(this.translate.instant(key, params));
 
     protected readonly server = computed(() => summarise(this.data.server, this.data.server.savedAt, this.t));
     /**

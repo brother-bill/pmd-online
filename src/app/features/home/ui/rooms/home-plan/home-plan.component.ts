@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import type { HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_ROOMS } from '../../../view-3d/rooms/pack-room';
@@ -158,6 +158,7 @@ const OPENING = { window: 1.8, door: 1.4, arch: 3 } as const;
     ],
 })
 export class HomePlanComponent {
+    private readonly words = injectText();
     readonly plan = input.required<HomePlan>();
     readonly looks = input.required<HomeLooks>();
     readonly spot = input.required<HomeSpot>();
@@ -207,7 +208,6 @@ export class HomePlanComponent {
     });
     protected readonly floors = computed(() => this.looks().floors.map(({ file }, i) => ({ id: file, name: this.t('nth.floor', { number: i + 1 }) })));
     protected readonly without = computed(() => removeRoom(this.plan(), this.spot().room));
-    private readonly translations = inject(TranslationService);
 
     constructor() {
         // A wall chosen in the room itself is brought into view here, so what is changed stays in sight there.
@@ -219,11 +219,11 @@ export class HomePlanComponent {
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(`packRooms.home.${key}`, params) as string;
+        return this.words(`packRooms.home.${key}`, params);
     }
 
     protected kindName(kind: string): string {
-        return this.translations.instant(`packRooms.name.${kind}`) as string;
+        return this.words(`packRooms.name.${kind}`);
     }
 
     protected nameOf({ kind }: HomeRoom): string {

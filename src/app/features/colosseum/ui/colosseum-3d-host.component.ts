@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
 import { Colosseum3dViewComponent } from '../view-3d/colosseum-3d-view.component';
 
@@ -91,16 +91,11 @@ import { Colosseum3dViewComponent } from '../view-3d/colosseum-3d-view.component
     ],
 })
 export class Colosseum3dHostComponent {
+    protected readonly t = injectText();
     protected readonly view = inject(Colosseum3dViewService);
-    private readonly trans = inject(TranslationService);
 
     constructor() {
         const detach = this.view.attach();
         inject(DestroyRef).onDestroy(detach);
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { ShortcutOffer } from '../../../lib/rescue-shortcut/rescue-shortcut';
 import { STORY_DIALOG_BACKDROP } from '../../../scenes/story-dialog-backdrop';
@@ -84,16 +84,11 @@ export type ShortcutAnswer = 'shortcut' | 'stairs' | 'stay';
     ],
 })
 export class ShortcutDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<ShortcutAnswer>>(DialogRef);
     protected readonly offer = inject<ShortcutOffer>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly title = this.t('story.dungeon.shortcut.title');
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 }
 
 /**

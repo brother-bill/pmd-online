@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LIB_GAME_CHOICE, LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { GUILD_NIGHT_ACTIVITIES, type GuildNightActivity, type GuildNightBoard } from '@singularity/pmd-contracts';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import {
     DEFAULT_EVENING,
@@ -174,12 +174,12 @@ const weekdayDate = (weekday: number) => new Date(2024, 0, 7 + weekday);
     ],
 })
 export class GuildNightFormComponent {
+    protected readonly t = injectText();
     /** The guild's night as it stands: what the form starts on, and when it may be changed. */
     readonly board = input.required<GuildNightBoard>();
     readonly done = output<void>();
     readonly cancelled = output<void>();
 
-    private readonly trans = inject(TranslationService);
     private readonly guilds = inject(GuildRollService);
     private readonly clock = inject(GAME_CLOCK);
     private readonly document = inject(DOCUMENT);
@@ -215,11 +215,6 @@ export class GuildNightFormComponent {
         EVENING_MINUTES.map(minutes => ({ minutes, name: timeWords(new Date(2024, 0, 7, Math.floor(minutes / 60), minutes % 60), this.locale()) })));
     protected readonly chosen = computed(() =>
         this.t('story.guild_roll.night.line', nightWords(this.startsAt(this.weekday(), this.minutes()), this.clock.now(), this.locale())));
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     protected onTime(event: Event): void {
         this.minutes.set(Number((event.target as HTMLSelectElement).value));

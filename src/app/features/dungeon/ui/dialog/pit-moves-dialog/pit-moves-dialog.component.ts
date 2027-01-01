@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -366,11 +365,9 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
     ],
 })
 export class PitMovesDialogComponent {
+    protected readonly t = injectText({ live: true });
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
-    /** Read by `t`, so every line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
 
     constructor() {
         const dialogRef = inject<DialogRef<void>>(DialogRef);
@@ -469,11 +466,6 @@ export class PitMovesDialogComponent {
               : this.t('set_out.pit_moves.is_usual');
         return `${count} ${standing}`;
     });
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     private async load(): Promise<void> {
         const [party, roster] = await Promise.all([this.save.getParty(), this.save.getRoster()]);

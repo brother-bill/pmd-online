@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
 import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
 import type { BedRow, YardBedsService } from '../../../services/yard-beds.service';
@@ -82,6 +82,7 @@ export type BedAct = 'down' | 'turn' | 'putAway' | 'cancel';
     ],
 })
 export class YardBedsComponent {
+    private readonly words = injectText();
     readonly beds = input.required<YardBedsService>();
     readonly taken = output<BedRow>();
     readonly nudged = output<NudgeWay>();
@@ -89,7 +90,6 @@ export class YardBedsComponent {
     readonly guide = output<void>();
 
     protected readonly ways = MOVE_WAYS;
-    private readonly translations = inject(TranslationService);
 
     protected readonly trouble = computed(() => {
         const held = this.beds().inHand();
@@ -106,10 +106,10 @@ export class YardBedsComponent {
     }
 
     protected move(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(`packRooms.yard.move.${key}`, params) as string;
+        return this.words(`packRooms.yard.move.${key}`, params);
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(`packRooms.yard.beds.${key}`, params) as string;
+        return this.words(`packRooms.yard.beds.${key}`, params);
     }
 }

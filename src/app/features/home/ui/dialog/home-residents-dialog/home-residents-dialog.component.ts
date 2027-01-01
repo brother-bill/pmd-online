@@ -10,7 +10,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     HomeResidentsService,
     residentRefusalKey,
@@ -32,6 +31,7 @@ import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { entryFormeSpecies, getPMDSpecies } from '../../../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PokemonIconComponent } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
@@ -586,8 +586,8 @@ type ResidentSide = 'here' | 'waiting';
     ],
 })
 export class HomeResidentsDialogComponent {
+    protected readonly t = injectText();
     private readonly service = inject(HomeResidentsService);
-    private readonly trans = inject(TranslationService);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -889,11 +889,5 @@ export class HomeResidentsDialogComponent {
      */
     protected face(entry: PmdRosterEntry): string {
         return entryFormeSpecies(entry);
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -8,8 +8,8 @@ import {
     input,
     output,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmLobby, RhythmLobbyMember, RhythmRoomRun } from '../services/rhythm-session.service';
 import type { RhythmPhase } from '../services/rhythm.service';
 import type { RhythmSyncNotice } from './rhythm-overlay.component';
@@ -348,7 +348,7 @@ export function lobbyMemberChanges(
     ],
 })
 export class RhythmLobbyPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly view = input.required<RhythmLobbyView>();
     readonly act = output<RhythmLobbyAction>();
@@ -362,9 +362,5 @@ export class RhythmLobbyPanelComponent {
         // never again — see the class doc.
         const host = inject<ElementRef<HTMLElement>>(ElementRef);
         afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>('button')?.focus());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params);
     }
 }

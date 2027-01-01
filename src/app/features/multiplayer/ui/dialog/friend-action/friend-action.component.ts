@@ -10,10 +10,10 @@ import {
     signal,
 } from '@angular/core';
 import type { PlayerCard, WorldPlayerRelation } from '@singularity/pmd-contracts';
-import { TranslationService } from '@singularity/ngx-utils';
 import { FriendsService } from '../../../services/friends.service';
 import type { FriendsActionResult, FriendsOutcome } from '../../../services/friends.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -166,11 +166,11 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
     ],
 })
 export class FriendActionComponent {
+    protected readonly t = injectText();
     private static nextId = 0;
 
     private readonly friends = inject(FriendsService);
     private readonly auth = inject(PmdAuthService);
-    private readonly trans = inject(TranslationService);
 
     /** A canonical account card — never a peer, a model home or a guess. */
     readonly card = input<Readonly<PlayerCard> | null>(null);
@@ -293,10 +293,5 @@ export class FriendActionComponent {
             this.worldSettled.set({ token, relation: after });
         }
         this.outcome.emit(result);
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

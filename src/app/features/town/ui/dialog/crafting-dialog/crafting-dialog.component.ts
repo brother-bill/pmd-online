@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -13,7 +12,6 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { warePicture } from '../../../../../shared/config/pack-assets';
 import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
@@ -36,6 +34,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 
 /** A rank's name on the ladder. Every `rank` recipe's tier is a real row (`craft-recipes.config.spec.ts`). */
@@ -951,12 +950,10 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     ],
 })
 export class CraftingDialogComponent {
+    protected readonly t = injectText({ live: true });
     static readonly dialogKey = CRAFTING_DIALOG;
 
     protected readonly data = injectDialogData(CRAFTING_DIALOG);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -1156,12 +1153,6 @@ export class CraftingDialogComponent {
         const { clientWidth, clientHeight } = this.panel().nativeElement;
         if (clientHeight === 0) return;
         this.cramped.set(clientHeight < (clientWidth <= STACKED_WIDTH ? CRAMPED_STACKED_HEIGHT : CRAMPED_HEIGHT));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private async load(): Promise<void> {

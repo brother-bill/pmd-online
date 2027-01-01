@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { injectText } from '../../../core/services/i18n/inject-text';
 
 /**
  * What a server feature shows in a build that has no server (the community
@@ -42,12 +42,8 @@ import { TranslationService } from '@singularity/ngx-utils';
     host: { 'role': 'note', 'data-online-unavailable': '' },
 })
 export class OnlineUnavailableComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** Only the one sentence, without the line about local saves. */
     readonly compact = input(false);
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
-    }
 }

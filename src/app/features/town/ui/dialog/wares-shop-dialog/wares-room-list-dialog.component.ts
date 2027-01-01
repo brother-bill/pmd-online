@@ -2,12 +2,12 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { manyQuestion } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -162,6 +162,7 @@ interface Row extends Kind {
     ],
 })
 export class WaresRoomListDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<WaresRoomListData>(DIALOG_DATA);
     protected readonly tracked = inject(WaresTrackedService);
     private readonly homes = inject(PackHomeService);
@@ -170,7 +171,6 @@ export class WaresRoomListDialogComponent {
     private readonly crashes = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly translations = inject(TranslationService);
     protected readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
 
     protected readonly most = ORDER_MOST;
@@ -222,10 +222,6 @@ export class WaresRoomListDialogComponent {
             shown = day;
             this.say(this.t('story.shop.wares.changed'), true);
         });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     /** This dialog's own words. */

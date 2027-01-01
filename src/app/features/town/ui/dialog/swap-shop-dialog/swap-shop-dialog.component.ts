@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -27,6 +26,7 @@ import { manyQuestion } from '../../../../../core/services/dialog/many-question'
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { exclusiveHoldings, offeredSwaps, swapHelpsTeam, swapPlan } from '../../../lib/swap-shop/swap-shop';
 import type { SwapRecipe } from '../../../lib/swap-shop/swap-shop';
 import { SwapShopService } from '../../../services/swap-shop/swap-shop.service';
@@ -542,7 +542,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
     ],
 })
 export class SwapShopDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly shop = inject(SwapShopService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -660,11 +660,6 @@ export class SwapShopDialogComponent {
 
     constructor() {
         void this.load();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private async load(): Promise<void> {

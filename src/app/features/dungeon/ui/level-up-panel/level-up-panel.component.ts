@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -26,6 +25,7 @@ import { HudAnnouncerService } from '../hud/hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { isChordedPress } from '../../../../shared/lib/input/chorded-press';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { levelUpPanelFits, statPages } from './level-up-fit';
@@ -562,7 +562,7 @@ type Phase = 'in' | 'out';
     ],
 })
 export class LevelUpPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly sfx = inject(BattleSfxService);
     private readonly blips = inject(LibSoundFxService);
     private readonly ui = inject(UiSettingsService);
@@ -666,11 +666,6 @@ export class LevelUpPanelComponent {
     /** A second mouse button pressed while one is held is a press with no `pointerdown`. */
     protected onMouseDown(event: Event): void {
         if (isChordedPress(event)) this.onInput();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private enqueue(summary: LevelUpSummary): void {

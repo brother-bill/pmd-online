@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { DojoMatchResult, DojoMatchState } from '../../../lib/dojo-match';
 import { seriesComplete, seriesWinner } from '../../../lib/dojo-match';
@@ -132,9 +132,9 @@ export type SparResultChoice = 'rematch' | 'done';
     ],
 })
 export class SparResultDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<SparResultChoice>>(DialogRef);
     protected readonly data = inject<SparResultData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly outcome = computed(() => {
         const { winnerTeam } = this.data.result;
@@ -172,10 +172,6 @@ export class SparResultDialogComponent {
 
     protected letter(team: string): string {
         return teamLetter(team);
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected close(choice: SparResultChoice): void {

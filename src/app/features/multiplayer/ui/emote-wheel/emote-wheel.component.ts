@@ -14,9 +14,9 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../services/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -458,6 +458,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
     ],
 })
 export class EmoteWheelComponent {
+    protected readonly t = injectText();
     protected readonly emotes = inject(EmoteService);
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
@@ -465,7 +466,6 @@ export class EmoteWheelComponent {
     private readonly turnStore = inject(DungeonTurnStore);
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dock = inject(HudDockService);
@@ -963,11 +963,6 @@ export class EmoteWheelComponent {
         if (!el || !el.tagName) return false;
         const tag = el.tagName.toLowerCase();
         return tag === 'input' || tag === 'textarea' || el.isContentEditable === true;
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** Through `UiSfxService`: never throws, and a blip the boot gave up on is loaded again. */

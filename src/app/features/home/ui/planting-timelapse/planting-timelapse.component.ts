@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
@@ -233,10 +233,10 @@ interface SparkleArt {
     ],
 })
 export class PlantingTimelapseComponent {
+    protected readonly t = injectText();
     /** Which bed to grow: a flower bed's furniture row. Defaults to the daisy's seed row. */
     readonly furnitureId = input(PLANTING_GUIDE_FURNITURE);
 
-    private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
     private readonly particles = inject(ParticleLoaderService);
 
@@ -283,11 +283,6 @@ export class PlantingTimelapseComponent {
 
     protected position(frame: PlantingTimelapseFrame): string {
         return stripFramePosition(frame.stripIndex, FLOWER_STRIP_FRAME_COUNT);
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private cssUrl(path: string): string {

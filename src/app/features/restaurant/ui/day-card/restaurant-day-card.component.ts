@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -151,9 +151,9 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
     ],
 })
 export class RestaurantDayCardComponent {
+    private readonly resolve = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly card = inject<DayCardDialogData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly openedAt = Date.now();
 
@@ -196,10 +196,5 @@ export class RestaurantDayCardComponent {
             params['title'] = this.resolve(params['title']);
         }
         return this.resolve(text.key, params);
-    }
-
-    private resolve(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

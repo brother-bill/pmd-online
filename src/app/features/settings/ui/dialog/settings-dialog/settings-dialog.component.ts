@@ -70,6 +70,7 @@ import {
 } from '../../../../../shared/config/language.config';
 import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { Provider } from '@angular/core';
 
 /** A sign-in provider's own name, the same in every language. */
@@ -1259,6 +1260,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
     ],
 })
 export class SettingsDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = SETTINGS_DIALOG;
 
     protected readonly inputDevice = inject(InputDeviceService);
@@ -1641,10 +1643,6 @@ export class SettingsDialogComponent {
             : (this.trans.instant('story.settings.version.revisionSingularity', {
                   singularity: revision.singularity,
               }) as string);
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 
     protected openIssueReport(): void {

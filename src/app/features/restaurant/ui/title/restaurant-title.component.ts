@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -10,6 +9,7 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
 import { CafeDishArtComponent } from '../dish-art/cafe-dish-art.component';
 import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 
 /** The choices that start a day, large at the top; every other one is a tile under them. */
@@ -285,9 +285,9 @@ const PICTURES: Readonly<Record<RestaurantTitleChoice, TitlePicture>> = {
     ],
 })
 export class RestaurantTitleComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<RestaurantTitleChoice>>(DialogRef);
     private readonly data = inject<RestaurantTitleData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly assets = inject(AssetService);
 
@@ -317,10 +317,5 @@ export class RestaurantTitleComponent {
 
     protected pick(choice: RestaurantTitleChoice): void {
         this.dialogRef.close(choice);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

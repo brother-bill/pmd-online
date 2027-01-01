@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { YardPrizeService } from '../../../services/yard-prize.service';
 import type { YardPurchase } from '../../../services/yard-prize.service';
 import { yardPrizesOffered } from '../../../config/yard-prizes';
@@ -171,7 +171,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class YardPrizeWallComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly wall = inject(YardPrizeService);
 
     protected readonly prizes = yardPrizesOffered();
@@ -191,11 +191,6 @@ export class YardPrizeWallComponent {
         // Reconcile, not just read: anything paid for but never handed over
         // (a tab that closed between the two) is delivered on the way in.
         this.ledger.set(await this.wall.reconcile());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected tickets(): number {

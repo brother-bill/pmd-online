@@ -1,10 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { manyQuestion } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -175,11 +175,11 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
     ],
 })
 export class WaresQuickDialogComponent {
+    protected readonly t = injectText();
     protected readonly shop = inject(QuickWares);
     protected readonly phone = inject(PmdPointerMediaService).phone;
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly translations = inject(TranslationService);
     private readonly shelf = viewChild.required<ElementRef<HTMLElement>>('shelf');
     private readonly pay = viewChild<string, ElementRef<HTMLElement>>('pay', { read: ElementRef });
 
@@ -224,10 +224,6 @@ export class WaresQuickDialogComponent {
 
     constructor() {
         this.shop.start();
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected factsOf({ facts, owned }: QuickWare): readonly string[] {

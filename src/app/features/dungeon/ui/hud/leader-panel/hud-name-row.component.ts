@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { isPrimalForme } from '../../../../../shared/lib/pokemon-data';
 
 /**
@@ -96,7 +96,7 @@ import { isPrimalForme } from '../../../../../shared/lib/pokemon-data';
     ],
 })
 export class DungeonHudNameRowComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly name = input<string>('');
     readonly level = input<number | undefined>(undefined);
@@ -107,8 +107,4 @@ export class DungeonHudNameRowComponent {
     readonly capped = input(false);
     /** The leader's row drops its name on a phone; an ally's never does. */
     readonly foldName = input(false);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 }

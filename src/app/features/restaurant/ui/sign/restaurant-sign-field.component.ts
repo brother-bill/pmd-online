@@ -12,8 +12,8 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAFE_NAME_DEFAULT_KEY, CAFE_NAME_REFUSAL_KEYS, checkCafeName } from '../../lib/kitchen/cafe-sign';
@@ -195,7 +195,7 @@ let nextId = 0;
     ],
 })
 export class RestaurantSignFieldComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
 
@@ -258,11 +258,6 @@ export class RestaurantSignFieldComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected defaultName(): string {

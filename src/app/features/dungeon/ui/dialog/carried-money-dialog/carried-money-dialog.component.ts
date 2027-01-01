@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** What Set Out hands the warning: where the party is going, and the wallet it carries. */
@@ -110,9 +110,9 @@ export interface CarriedMoneyWarningAnswer {
     ],
 })
 export class CarriedMoneyDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<CarriedMoneyWarningAnswer>>(DialogRef);
     protected readonly data = inject<CarriedMoneyWarningData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly snooze = signal(false);
     protected readonly title = this.data.saved
@@ -125,10 +125,5 @@ export class CarriedMoneyDialogComponent {
 
     protected answer(go: boolean): void {
         this.dialogRef.close({ go, snooze: this.snooze() });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

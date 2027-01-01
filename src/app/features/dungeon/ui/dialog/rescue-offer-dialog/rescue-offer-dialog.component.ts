@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -9,6 +8,7 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { RescueOfferChoice, RescueOfferOption } from '../../../../../core/services/save/rescue-offer-escrow.service';
 
 export interface RescueOfferData {
@@ -167,9 +167,9 @@ interface OfferRow {
     ],
 })
 export class RescueOfferDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<RescueOfferResult>>(DialogRef);
     private readonly data = inject<RescueOfferData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly intro = this.data.restricted ? 'story.rescue.offer.restricted' : 'story.rescue.offer.intro';
 
@@ -188,11 +188,5 @@ export class RescueOfferDialogComponent {
 
     protected pick(row: OfferRow): void {
         this.dialogRef.close(row.choice);
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

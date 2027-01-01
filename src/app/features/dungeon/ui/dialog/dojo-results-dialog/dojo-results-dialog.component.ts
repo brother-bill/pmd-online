@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -136,13 +136,8 @@ export interface DojoResultsData {
     ],
 })
 export class DojoResultsDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<DojoResultsData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     protected heading(): string {
         return this.t(this.data.won ? 'story.dojo.results.won' : 'story.dojo.results.lost');

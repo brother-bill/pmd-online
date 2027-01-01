@@ -2,6 +2,7 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal,
     output, signal, untracked, viewChild,
 } from '@angular/core';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -116,6 +117,7 @@ interface FilterOption {
     host: { '[attr.lang]': 'lang()' },
 })
 export class WikiMoveListComponent {
+    protected readonly t = injectText();
     /** In the Journal: a move's link opens the public reader in a new tab. */
     readonly embedded = input(false);
     /** The move a link asks for. A new object asks again, for the same move too. */
@@ -360,10 +362,6 @@ export class WikiMoveListComponent {
                 : this.t('story.wiki.moveList.learners.at-level', { level }),
             names: namesOf(at),
         }));
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.translation.instant(key, params));
     }
 
     private options<T extends string>(values: readonly T[], key: (value: T) => string) {

@@ -7,7 +7,7 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -153,9 +153,9 @@ export interface SongListDialogData {
     ],
 })
 export class SongListDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<SongListDialogData>(DIALOG_DATA);
     private readonly dialogRef = inject(DialogRef);
-    private readonly trans = inject(TranslationService);
 
     protected readonly notice = signal('');
     /** The cursor: on the song playing now when the list opens. */
@@ -184,10 +184,6 @@ export class SongListDialogComponent {
             ? this.t('story.restaurant.songs.headChefYou')
             : this.t('story.restaurant.songs.headChef', { name: chef.name });
     });
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected onSelected(event: LibGameMenuSelectEvent<string>): void {
         const view = this.view();

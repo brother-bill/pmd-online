@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmRowStatus } from '../services/rhythm-session.service';
 
 /** One dance-party row, ready to draw: every string already translated. */
@@ -222,15 +222,11 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
     ],
 })
 export class RhythmPartyPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The board's rows, in board order (`orderPartyRows`), already translated. */
     readonly rows = input.required<readonly PartyRowView[]>();
     /** An i18n key for the line under the title — why this run is not shared — or null. */
     readonly note = input<string | null>(null);
     readonly placement = input.required<RhythmPartyPlacement>();
-
-    protected t(key: string): string {
-        return this.trans.instant(key);
-    }
 }

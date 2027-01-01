@@ -5,8 +5,8 @@ import { Overlay } from '@angular/cdk/overlay';
 import type { GlobalPositionStrategy } from '@angular/cdk/overlay';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
@@ -72,10 +72,10 @@ const PAD_OPEN = 'pmdPlanningOpen';
     ],
 })
 export class RestaurantPlanningDockComponent {
+    protected readonly t = injectText();
     protected readonly planning = inject(RestaurantPlanningService);
     private readonly dialogs = inject(DialogService);
     private readonly overlay = inject(Overlay);
-    private readonly trans = inject(TranslationService);
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
@@ -136,11 +136,6 @@ export class RestaurantPlanningDockComponent {
             this.gamepad.unregisterAction(PAD_OPEN);
             this.ref?.close();
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     onKeydown(event: KeyboardEvent): void {

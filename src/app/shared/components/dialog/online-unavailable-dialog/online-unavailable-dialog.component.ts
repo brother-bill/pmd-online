@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { Provider } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { OnlineUnavailableComponent } from '../../online-unavailable/online-unavailable.component';
 import { ONLINE_UNAVAILABLE_DIALOG } from '../../../../core/services/dialog/online-only';
 import type { OnlineUnavailableDialogData } from '../../../../core/services/dialog/online-only';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 /**
  * What an online-only dialog (`OnlineOnlyDialog`, `online-only.ts`) is in the
@@ -53,15 +53,11 @@ import type { OnlineUnavailableDialogData } from '../../../../core/services/dial
     ],
 })
 export class OnlineUnavailableDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly data = inject<OnlineUnavailableDialogData | null>(DIALOG_DATA, { optional: true });
 
     protected readonly title = this.t(this.data?.titleKey ?? 'online_unavailable.title');
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
-    }
 }
 
 /** Registers the stand-in `DialogService.open` uses for an online-only dialog (`online-only.ts`). */

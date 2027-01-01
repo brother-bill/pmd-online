@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, viewChild, ElementRef } from '@angular/core';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import type { PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -110,6 +110,7 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
     ],
 })
 export class RoomSwitcherComponent {
+    protected readonly t = injectText();
     readonly rooms = input.required<readonly PackRoomSet[]>();
     /** Opened by the dialog's title, on a phone: only the pictures are over the view then. */
     readonly titled = input(false);
@@ -126,7 +127,6 @@ export class RoomSwitcherComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly dialogs = inject(DialogService);
-    private readonly translations = inject(TranslationService);
     private readonly at = computed(() => this.rooms().findIndex(({ id }) => id === this.selected().id));
     protected readonly before = computed(() => this.beside(-1));
     protected readonly after = computed(() => this.beside(1));
@@ -148,10 +148,6 @@ export class RoomSwitcherComponent {
         effect(onCleanup => {
             if (this.open()) onCleanup(this.dialogs.claimInput({ element: this.host.nativeElement, cancel: () => this.shut() }));
         });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected label(set: PackRoomSet): string {

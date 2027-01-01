@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { GuildHomesService } from '../../../services/guild-roll/guild-homes.service';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { GuildFaceComponent } from './guild-face.component';
@@ -149,21 +149,16 @@ import { GuildSectionComponent } from './guild-section.component';
     ],
 })
 export class GuildHomesComponent {
+    protected readonly t = injectText();
     /** The Guild's emblem, which marks whose week it is. */
     readonly emblem = input.required<GuildEmblem>();
 
     protected readonly homes = inject(GuildHomesService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly crashReports = inject(CrashReportService);
 
     constructor() {
         void this.homes.load();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected visitName(player: PlayerCard): string {

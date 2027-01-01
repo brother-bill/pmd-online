@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 import { LibIconComponent, LibInfoTipComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { PlayerBadgeView } from '../../lib/player-badges/player-badges';
 
 /**
@@ -140,16 +140,11 @@ import type { PlayerBadgeView } from '../../lib/player-badges/player-badges';
     ],
 })
 export class PlayerBadgesComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The badges to show, from `playerBadgesOf`. */
     readonly badges = input<readonly PlayerBadgeView[]>([]);
 
     /** Inside another control: words only, nothing focusable (see the class doc). */
     readonly inline = input(false, { transform: booleanAttribute });
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 }
