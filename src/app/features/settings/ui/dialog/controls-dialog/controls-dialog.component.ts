@@ -3,7 +3,6 @@ import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService, TOUCH_DECK_FAMILY, padGlyph } from '../../../../../core/services/input/input-device.service';
@@ -44,6 +43,7 @@ import {
 } from '../../../../../shared/lib/controls-labels/controls-labels';
 import { CONTROLS_DIALOG } from '../../../../../core/dialogs/controls.dialog';
 import { injectDialogData, provideDialog } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { Provider } from '@angular/core';
 
 /** The pad action this dialog listens on while it is waiting for a press. */
@@ -322,12 +322,12 @@ interface ControlsSection {
     ],
 })
 export class ControlsDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = CONTROLS_DIALOG;
 
     protected readonly bindings = inject(InputBindingsService);
     private readonly dialogService = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
     /** Whose printing a pad route is named in: the pad in hand (`padFamily`). */
     private readonly inputDevice = inject(InputDeviceService);
     private readonly document = inject(DOCUMENT);
@@ -431,10 +431,6 @@ export class ControlsDialogComponent {
         group?.scrollIntoView?.({ block: 'start' });
         const first = (group ?? root).querySelector<HTMLButtonElement>('.binding-actions button');
         first?.focus({ preventScroll: group !== null });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     /**

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import type { DiscordLinkStart } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 /** The notice for a Link Discord press that did not leave the page. */
 const LINK_START_KEYS: Record<Exclude<DiscordLinkStart, 'navigating'>, string> = {
@@ -107,9 +107,9 @@ const LINK_START_KEYS: Record<Exclude<DiscordLinkStart, 'navigating'>, string> =
     ],
 })
 export class DiscordAccountRowComponent {
+    protected readonly t = injectText();
     private readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
-    private readonly trans = inject(TranslationService);
 
     /** Discord is one of this account's sign-in methods. */
     protected readonly linked = computed(() => this.auth.identities()?.some(identity => identity.provider === 'discord') === true);
@@ -125,10 +125,6 @@ export class DiscordAccountRowComponent {
     /** A method, like the dialog's own lines: the language is not a signal. */
     protected statusText(): string {
         return this.t(this.linked() ? 'accountMethods.discord.linked' : 'accountMethods.discord.notLinked');
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 
     protected onAction(): void {

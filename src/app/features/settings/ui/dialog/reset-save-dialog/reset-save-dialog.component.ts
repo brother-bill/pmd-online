@@ -11,9 +11,9 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
@@ -241,7 +241,7 @@ export function sameTeamName(typed: string, name: string): boolean {
     ],
 })
 export class ResetSaveDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     protected readonly dialogRef = inject<DialogRef<ResetSaveDialogResult, ResetSaveDialogComponent>>(DialogRef);
@@ -284,11 +284,6 @@ export class ResetSaveDialogComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected setDraft(value: string): void {

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, eventToken, unshiftedToken } from '../../../../shared/config/input-bindings.config';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
@@ -87,10 +87,10 @@ const MUTE_ACTION = INPUT_ACTIONS.AUDIO_MUTE;
     ],
 })
 export class MuteShortcutComponent {
+    protected readonly t = injectText();
     protected readonly settings = inject(AudioSettingsService);
     private readonly bindings = inject(InputBindingsService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
     private held = false;
 
     /** The mute's routes, as the Controls screen has them (remaps included). */
@@ -148,9 +148,5 @@ export class MuteShortcutComponent {
     private toggle(): void {
         const muted = this.settings.toggleMuted();
         this.status.set(this.t(muted ? 'story.settings.audio.mute.off' : 'story.settings.audio.mute.on'));
-    }
-
-    protected t(key: string, params?: object): string {
-        return this.trans.instant(key, params) as string;
     }
 }

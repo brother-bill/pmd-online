@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, 
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { minecraftHostToShow } from '../../../../../shared/config/community-links.config';
 import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 
@@ -98,6 +99,7 @@ import { CommunityLinksService } from '../../../services/community-links/communi
     ],
 })
 export class MinecraftServerAddressComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly community = inject(CommunityLinksService);
 
@@ -112,10 +114,6 @@ export class MinecraftServerAddressComponent {
 
     protected editionText(): string {
         return this.trans.instant('minecraftLink.server.edition', { version: this.version }) as string;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 
     /** The clipboard refused: the address is selected, for the player's own copy. */

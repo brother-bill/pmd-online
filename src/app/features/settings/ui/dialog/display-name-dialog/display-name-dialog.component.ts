@@ -19,6 +19,7 @@ import type { PlayerNameOutcome } from '../../../../../core/services/alias/playe
 import { DISPLAY_NAME_DIALOG } from '../../../../../core/dialogs/display-name.dialog';
 import type { DisplayNameDialogData, DisplayNameDialogResult } from '../../../../../core/dialogs/display-name.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
@@ -257,6 +258,7 @@ export function isChosenName(alias: string): boolean {
     ],
 })
 export class DisplayNameDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = DISPLAY_NAME_DIALOG;
 
     private readonly trans = inject(TranslationService);
@@ -309,11 +311,6 @@ export class DisplayNameDialogComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected setDraft(value: string): void {
