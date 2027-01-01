@@ -9,6 +9,8 @@ import { environment } from '../../../../../environments/environment';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { DebugToolsService } from '../../services/debug-tools.service';
+import { HudArrangeService } from '../../../dungeon/services/hud-arrange/hud-arrange.service';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { GardenService } from '../../../home/services/garden.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
@@ -401,6 +403,21 @@ describe('the Dev tools hub: its switches', () => {
         button('devTools.dungeon.nextFloor')!.click();
         fixture.detectChanges();
         expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.refusal.not-in-dungeon');
+    });
+
+    it('opens the HUD\'s arrange mode on a floor, and gives way to it (doc 116 §7)', async () => {
+        const { go, fixture, el, button } = await openMenu(true);
+        const [mode, store] = [TestBed.inject(HudArrangeService), TestBed.inject(DungeonTurnStore)];
+        await go('world');
+        button('dungeon.hud.arrange.open')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.refusal.not-in-dungeon');
+        expect(mode.on()).toBe(false);
+        store.startDungeon('Tiny Woods');
+        button('dungeon.hud.arrange.open')!.click();
+        fixture.detectChanges();
+        expect(mode.on()).toBe(true);
+        expect(el.querySelector('.debug-panel')).toBeNull();
     });
 
     it('Defeat every enemy presses the live floor and closes the hub so the faints play (R79)', async () => {

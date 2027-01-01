@@ -57,6 +57,8 @@ export interface HudLayout {
     readonly boxes: Readonly<Partial<Record<HudLayoutId, NoticeRect>>>;
     /** The pieces that fold away until the scene ends (rule 8). The usual layout folds by its own rules. */
     readonly away: readonly HudLayoutId[];
+    /** The place to store for the held piece, where it landed. */
+    readonly landed?: HudPlace;
 }
 
 /** Who takes its place first when the room is short (rule 6). */
@@ -78,7 +80,8 @@ const apart = (a: NoticeRect, b: NoticeRect): number =>
 
 type Room = Pick<HudLayoutInput, 'box' | 'edges'>;
 
-const boundsOf = ({ box, edges }: Room): NoticeRect => ({
+/** What a piece may stand in: the box less its edges. */
+export const boundsOf = ({ box, edges }: Room): NoticeRect => ({
     left: edges.left,
     top: edges.top,
     right: box.width - edges.right,
@@ -86,7 +89,7 @@ const boundsOf = ({ box, edges }: Room): NoticeRect => ({
 });
 
 /** Moved no further than it takes to be wholly inside `room`. */
-function inside(room: NoticeRect, box: NoticeRect): NoticeRect {
+export function inside(room: NoticeRect, box: NoticeRect): NoticeRect {
     const size = sizeOf(box);
     return at(clamp(box.left, room.left, room.right - size.width), clamp(box.top, room.top, room.bottom - size.height), size);
 }
@@ -196,10 +199,12 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
         if (!box) return asToday;
         boxes[id] = box;
     }
+    // Before it grows: that is away from the edge it was let go at.
+    const landed = held && boxes[held] && hudPlaceOf(boxes[held], input);
     for (const id of ids) {
         const others = ids.filter(each => each !== id).map(each => boxes[each]!);
         boxes[id] = grow(boxes[id]!, pieces[id]!.fullHeight ?? 0, others, input);
     }
     const { story } = input;
-    return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [] };
+    return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [], ...(landed ? { landed } : {}) };
 }

@@ -35,6 +35,7 @@ describe('HudArranger', () => {
     let host: HTMLElement;
     const prefs = signal<Partial<Record<HudPieceId, HudPiecePrefs>>>({});
     const allowed = signal(true);
+    const arranging = signal(false);
     const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 
     function box(target: Element, [left, top, right, bottom]: readonly [number, number, number, number]): void {
@@ -46,7 +47,7 @@ describe('HudArranger', () => {
     }
 
     function arranger(): HudArranger {
-        return new HudArranger({ host, settings: { hudPiece: id => prefs()[id] }, allowed });
+        return new HudArranger({ host, settings: { hudPiece: id => prefs()[id] }, allowed, arranging });
     }
 
     /** One measure, as the overlay makes it. */
@@ -76,6 +77,7 @@ describe('HudArranger', () => {
         for (const [selector, at] of Object.entries(USUAL)) box(el(selector), at);
         prefs.set({});
         allowed.set(true);
+        arranging.set(false);
     });
     afterEach(() => document.body.replaceChildren());
 
@@ -247,6 +249,38 @@ describe('HudArranger', () => {
         measure(on);
         const foot = stood('.requests-slot').top + Number.parseFloat(el('.requests-slot').style.maxHeight);
         expect(stood('.banner-slot').top).toBeCloseTo(foot + 10 <= 276 - 64 ? foot + 10 : 121, 0);
+    });
+
+    it('measures for the arrange mode with nothing chosen, and still touches nothing', () => {
+        const on = arranger();
+        measure(on);
+        expect(on.view()).toBeNull();
+        arranging.set(true);
+        expect(measure(on)).toBe(false);
+        expect(written()).toEqual([]);
+        expect(on.view()).toMatchObject({ arranged: false, requestsWant: 164, realPx: 1, boxes: { minimap: { left: 1554, top: 16, right: 1904, bottom: 224 } } });
+        expect(on.view()!.mapRise).toBeCloseTo(190 / 334, 3);
+        expect(on.watched()).toContain(el('.tracker'));
+        prefs.set({ minimap: { place: LOW } });
+        measure(on);
+        expect(on.view()).toMatchObject({ arranged: true });
+        allowed.set(false);
+        measure(on);
+        expect(on.view()).toBeNull();
+    });
+
+    it('carries a piece in the hand through a measure, and takes the style off when it is let go', () => {
+        const on = arranger();
+        arranging.set(true);
+        measure(on);
+        on.carry('minimap', { dx: -30, dy: 12 });
+        expect(el('.map-slot').style.transform).toBe('translate(-30px, 12px)');
+        on.strip();
+        expect(el('.map-slot').style.transform).toBe('');
+        on.draw(FACTS);
+        expect(el('.map-slot').style.transform).toBe('translate(-30px, 12px)');
+        on.carry('minimap', null);
+        expect(el('.map-slot').getAttribute('style')).toBeFalsy();
     });
 
     it('tells the floating panels when a piece moved, once, and keeps what was scrolled', () => {
