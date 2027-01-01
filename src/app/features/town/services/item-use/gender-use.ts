@@ -1,5 +1,6 @@
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import { speciesGenders } from '../../../../shared/lib/pokemon-data';
+import { membersAway } from '../../../../shared/lib/team/members-away';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 
 /**
@@ -81,12 +82,6 @@ export function genderTargets({ gender }: Pick<PmdRosterEntry, 'gender'>): reado
 /** Has it been in another game, as far as this save can tell? The register knows the rest, and refuses it. */
 function cameFromAnotherGame({ origin, arrivedAs }: PmdRosterEntry): boolean {
     return origin === 'brobot' || origin === 'minecraft' || arrivedAs !== undefined;
-}
-
-/** Everyone in the party of a saved run, but those sent home from it. */
-function membersAway(runs: readonly Pick<PmdRunState, 'party' | 'pitParty' | 'sentHome'>[]): ReadonlySet<string> {
-    return new Set(runs.flatMap(({ party = [], pitParty = [], sentHome = [] }) =>
-        [...party, ...pitParty].map(({ rosterId }) => rosterId).filter(id => !sentHome.includes(id))));
 }
 
 /** The blocks of a whole roster. */

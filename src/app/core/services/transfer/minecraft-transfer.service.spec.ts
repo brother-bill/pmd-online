@@ -22,6 +22,7 @@ import {
     minecraftSendBlock,
     rosterOriginFor,
 } from './minecraft-transfer.service';
+import { fusionLinks } from '../../../shared/lib/pokemon-data/fusions';
 import { provideArrivalMoves } from '../../../features/dungeon/services/arrival-moves.provider';
 
 /**
@@ -258,6 +259,16 @@ describe('MinecraftTransferService', () => {
             expect(await save.getRosterCount()).toBe(1);
         });
 
+        it('keeps both of a fusion here until they are separated, and asks nobody (doc 113 §3)', async () => {
+            const kyurem = rosterEntry({ id: 'kyurem', species: 'Kyurem', fusedWith: { id: REGISTER_ID, species: 'Zekrom' } });
+            await db.collections.pmdRoster.insert({ ...kyurem });
+            await db.collections.pmdRoster.insert({ ...rosterEntry({ species: 'Zekrom' }) });
+            for (const id of [REGISTER_ID, 'kyurem']) expect(await service.send(id)).toEqual({ ok: false, reason: 'fused' });
+            expect(calls).toHaveLength(0);
+            expect(sync.pushSnapshot).not.toHaveBeenCalled();
+            expect(await save.getRosterCount()).toBe(2);
+        });
+
         it("keeps the entry when the day's sends are used up", async () => {
             await db.collections.pmdRoster.insert({ ...rosterEntry() });
             answers.push(json(409, { code: MINECRAFT_TRAVEL_ERRORS.dailySendLimit }));
@@ -409,14 +420,17 @@ describe('MinecraftTransferService', () => {
     describe('the rules', () => {
         it('lets only a registered, benched, empty-handed non-anchor go', () => {
             const anchors = { heroRosterId: 'hero', partnerRosterId: 'partner' };
-            expect(minecraftSendBlock(rosterEntry(), anchors)).toBeNull();
-            expect(minecraftSendBlock(rosterEntry({ registered: undefined }), anchors)).toBe(
+            expect(minecraftSendBlock(rosterEntry(), anchors, fusionLinks([]))).toBeNull();
+            expect(minecraftSendBlock(rosterEntry({ registered: undefined }), anchors, fusionLinks([]))).toBe(
                 'unregistered',
             );
-            expect(minecraftSendBlock(rosterEntry({ id: 'hero' }), anchors)).toBe('anchor');
-            expect(minecraftSendBlock(rosterEntry({ id: 'partner' }), anchors)).toBe('anchor');
-            expect(minecraftSendBlock(rosterEntry({ partySlot: 0 }), anchors)).toBe('in-party');
-            expect(minecraftSendBlock(rosterEntry({ heldItem: 'apple' }), anchors)).toBe('holding');
+            expect(minecraftSendBlock(rosterEntry({ id: 'hero' }), anchors, fusionLinks([]))).toBe('anchor');
+            expect(minecraftSendBlock(rosterEntry({ id: 'partner' }), anchors, fusionLinks([]))).toBe('anchor');
+            expect(minecraftSendBlock(rosterEntry({ partySlot: 0 }), anchors, fusionLinks([]))).toBe('in-party');
+            expect(minecraftSendBlock(rosterEntry({ heldItem: 'apple' }), anchors, fusionLinks([]))).toBe('holding');
+            const kyurem = rosterEntry({ id: 'kyurem', species: 'Kyurem', fusedWith: { id: 'zekrom', species: 'Zekrom' } });
+            const zekrom = rosterEntry({ id: 'zekrom', species: 'Zekrom', heldItem: 'power_band' });
+            for (const one of [kyurem, zekrom]) expect(minecraftSendBlock(one, anchors, fusionLinks([kyurem, zekrom]))).toBe('fused');
         });
 
         it('maps every server code to its own line', () => {

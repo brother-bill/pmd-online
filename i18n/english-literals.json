@@ -127,7 +127,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 28,
+            "count": 29,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
@@ -759,7 +759,7 @@
             "reason": "internal 1: the ids of the old recipe scrolls, one string"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 419,
+            "count": 420,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {

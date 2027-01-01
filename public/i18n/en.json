@@ -5461,7 +5461,8 @@
                 "starters_left": "Starters and partners are never marked.",
                 "thanks_bag": "As thanks, {{item}} ×{{count}} went to your bag.",
                 "thanks_storage": "As thanks, {{item}} ×{{count}} went to storage.",
-                "thanks_waiting": "As thanks you get {{item}} ×{{count}}, but your bag and storage are full. It waits for you in town."
+                "thanks_waiting": "As thanks you get {{item}} ×{{count}}, but your bag and storage are full. It waits for you in town.",
+                "refused_fused": "A fused Pokémon cannot be set free. Separate the two first."
             },
             "prize": {
                 "held": "A shiny {{species}} is waiting at the register for a free roster place.",
@@ -5509,7 +5510,9 @@
                 "homeless": "needs a home in {{camp}}",
                 "favorite": "favorite",
                 "town_look": "town look",
-                "copies": "{{count}} copies"
+                "copies": "{{count}} copies",
+                "fused": "fused with {{name}}",
+                "unmarkable": "cannot be set free while fused"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -6619,7 +6622,8 @@
                     "is-partner": "{{item}} will not hear of it. Some Pokémon come with you or not at all.",
                     "house-full": "There is no room for {{item}}. A bigger deed would make one.",
                     "already-resident": "{{item}} already lives here.",
-                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”"
+                    "not-found": "Chansey: “I cannot find that record. Form 9-C, third copy, please.”",
+                    "fused": "{{item}} is fused with another Pokémon. Separate the two first."
                 }
             },
             "resident": {
@@ -19444,6 +19448,50 @@
                 }
             }
         },
+        "fusion": {
+            "label": "Fusion",
+            "hint": "Who fuses? Picking a fused Pokémon separates the two again.",
+            "partner_title": "Fuse {{name}} with…",
+            "partner_hint": "It has to be resting in the box, not in your party.",
+            "keeps": "Never used up.",
+            "fact": {
+                "ready": "can fuse with: {{partners}}",
+                "fused": "fused with {{name}}, pick it to separate them",
+                "makes": "together they are {{form}}"
+            },
+            "refused": {
+                "not-base": "only {{species}} can use it",
+                "is-form": "it is always in this form, so it can neither fuse nor separate",
+                "other-item": "it is fused with {{name}}, and only Separate at Chansey's desk or that fusion's own item parts them",
+                "no-partner": "it needs one of these on your team: {{partners}}",
+                "in-party": "it's in your party, so send it to rest at Chansey's desk first",
+                "taken": "it is already fused with {{name}}",
+                "away": "it's out on a saved run, so finish that run first",
+                "waiting": "its registration with the Guild is still waiting",
+                "changed": "something changed while you were choosing, so try again"
+            },
+            "ask": {
+                "title": "Fuse {{name}} with {{partner}}?",
+                "body": "They become {{form}}. {{partner}} keeps everything it has and stays in the box, but can't join the party or leave your team until you separate them. You can do that in town whenever you like.",
+                "yes": "Fuse",
+                "no": "Not now"
+            },
+            "separate": {
+                "title": "Separate {{name}} and {{partner}}?",
+                "body": "They become two Pokémon again, each with everything it has.",
+                "leaving": "While they are fused, neither can leave your team.",
+                "yes": "Separate"
+            },
+            "done": {
+                "fused": "{{name}} and {{partner}} fused into {{form}}!",
+                "separated": "{{name}} and {{partner}} are two Pokémon again."
+            },
+            "with": "Fused with {{name}}",
+            "as": "{{form}}, fused with {{name}}",
+            "blocked": "{{name}} is fused with {{other}}. Separate them first.",
+            "menu": "Separate from {{name}}",
+            "menu_hint": "Two Pokémon again. Needs no item"
+        },
         "boss-reward": {
             "given": "Its gift went to your first clear. Nothing glints here this time."
         },
@@ -22894,7 +22942,8 @@
             "inMinecraft": "This Pokémon is in Minecraft. Bring it back to PMD first.",
             "accountBanned": "This account is banned from online play, so {{species}} can't be sent to brobot. Nothing moved.",
             "accountFrozen": "This account is under review, so {{species}} can't be sent to brobot until that is settled. Nothing moved.",
-            "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow."
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send back to brobot. {{species}} stays with you, and you can send it tomorrow.",
+            "fused": "{{species}} is fused with another Pokémon, so it can't leave. Separate the two first."
         },
         "link": {
             "button": "Link Twitch account",
@@ -23206,7 +23255,8 @@
             "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
             "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
             "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow.",
-            "dailyLegendaryLimit": "No more legendary Pokémon can travel to Minecraft today. {{name}} stays with you, and you can send it tomorrow."
+            "dailyLegendaryLimit": "No more legendary Pokémon can travel to Minecraft today. {{name}} stays with you, and you can send it tomorrow.",
+            "fused": "{{name}} is fused with another Pokémon, so it can't leave. Separate the two first."
         }
     },
     "capacity": {
@@ -25052,6 +25102,9 @@
             "wellspring_mask": "Wellspring Mask",
             "hearthflame_mask": "Hearthflame Mask",
             "cornerstone_mask": "Cornerstone Mask",
+            "dna_splicers": "DNA Splicers",
+            "n_solarizer": "N-Solarizer",
+            "n_lunarizer": "N-Lunarizer",
             "plain_seed": "Plain Seed",
             "gravelerock": "Gravelerock",
             "iron_thorn": "Iron Thorn",

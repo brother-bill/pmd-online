@@ -1,8 +1,13 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { PmdRosterEntrySchema, PmdSaveBlobSchema, type AcquisitionSlotGrant, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RxStorage } from 'rxdb';
 import { entryFormeSpecies } from '../../../shared/lib/pokemon-data';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
+import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
 import { movesInForme } from '../../../shared/lib/pokemon-data/fusions';
 import { DatabaseService, type PmdRosterEntry } from '../database/database.service';
 import { saveTestStorage, uniqueDbName } from '../database/save-database.testing';
@@ -246,5 +251,119 @@ describe('the cloud copy', () => {
         const { pmdRoster } = await withRoster();
         await expect(pmdRoster.insert(kyurem({ fusedWith: { id: 'zekrom' } as never }))).rejects.toThrow();
         await expect(pmdRoster.insert(kyurem({ fusedWith: { id: 'x'.repeat(65), species: 'Zekrom' } }))).rejects.toThrow();
+    });
+});
+
+describe('nothing takes the partner while it is inside (doc 113 §3)', () => {
+    /** A second Zekrom and a second Kyurem, both stronger, so the two that are fused are the ones a clean-up would pick. */
+    const spares = () => [
+        kyurem({ fusedWith: NOTE, partySlot: 1, origin: 'boss' }),
+        zekrom({ heldItem: 'power_band', origin: 'boss', level: 5 }),
+        entry({ id: 'hero', species: 'Pikachu', dexNo: 25, origin: 'quiz' }),
+        kyurem({ id: 'kyurem-2', level: 99, partySlot: -1, origin: 'boss' }),
+        zekrom({ id: 'zekrom-2', level: 99, origin: 'boss' }),
+    ];
+
+    it('no Set free, alone, together or with everyone marked', async () => {
+        const { save, stored } = await withRoster(...spares());
+        const before = [await stored('kyurem'), await stored('zekrom')];
+        for (const ids of [['zekrom'], ['kyurem'], ['kyurem', 'zekrom']]) {
+            const outcome = await save.releaseFromRoster(ids, { thanksAt: new Date('2027-01-01T12:00:00Z') });
+            expect(outcome).toEqual({ freed: [], refused: ids.map(id => ({ id, reason: 'fused' })), stored: [], thanks: null });
+        }
+        const all = await save.releaseFromRoster(['kyurem', 'zekrom', 'kyurem-2', 'zekrom-2']);
+        expect(all.freed.map(({ id }) => id)).toEqual(['kyurem-2', 'zekrom-2']);
+        expect([await stored('kyurem'), await stored('zekrom')]).toEqual(before);
+        // Nor is its item banked.
+        expect(await save.getStorage()).toEqual([]);
+    });
+
+    it('it is no spare, nor is the fused one, and neither is counted in what a release pays', async () => {
+        const { save } = await withRoster(...spares());
+        // The Kyurem in the party is the one that stays, fused or not, so the other is a spare as ever.
+        expect((await save.spareDuplicates(defaultRosterFilters())).map(({ id }) => id)).toEqual(['kyurem-2']);
+        await save.setFusedWith('kyurem', null);
+        expect((await save.spareDuplicates(defaultRosterFilters())).map(({ id }) => id).sort()).toEqual(['kyurem-2', 'zekrom']);
+        await save.setFusedWith('kyurem', NOTE);
+        expect(await save.previewSpareThanks(['zekrom', 'kyurem'], new Date('2027-01-01T12:00:00Z'))).toBeNull();
+    });
+
+    it('neither joins nor leads, by any door, and both work again once they are two', async () => {
+        const { save, stored } = await withRoster(...spares());
+        await save.mutateProfile(current => ({
+            patch: { storyFlags: { ...current.storyFlags, [campOwnedFlag(habitatOf('Zekrom'))]: true } }, result: null,
+        }));
+        const before = await stored('zekrom');
+        expect(await save.moveToParty('zekrom')).toBe(false);
+        await save.setLeader('zekrom');
+        expect(await stored('zekrom')).toEqual(before);
+        expect((await save.getLeader())?.id).toBe('hero');
+        await save.setFusedWith('kyurem', null);
+        expect(await save.moveToParty('zekrom')).toBe(true);
+    });
+
+    it('is not the Town look while it is inside, and is again after', async () => {
+        const { save } = await withRoster(...spares());
+        expect(await save.setTownLook('zekrom')).toBe(false);
+        await save.setFusedWith('kyurem', null);
+        expect(await save.setTownLook('zekrom')).toBe(true);
+        expect((await save.getTownLook()).look?.id).toBe('zekrom');
+        await save.setFusedWith('kyurem', NOTE);
+        expect((await save.getTownLook()).look?.id).toBe('hero');
+        await save.setFusedWith('kyurem', null);
+        expect((await save.getTownLook()).look?.id).toBe('zekrom');
+    });
+
+    it('no clean-up on the way into town, over a full roster too, writes it', async () => {
+        const { save, stored, pmdRoster } = await withRoster(...spares());
+        const fill = BALANCE.rosterCap - (await save.getRosterCount());
+        await pmdRoster.bulkInsert(Array.from({ length: fill }, (_, i) => entry({ id: `f${i}`, species: 'Zekrom', dexNo: 644, partySlot: -1, moves: [] })));
+        expect(await save.canAddToRoster()).toBe(false);
+        const before = JSON.stringify(await stored('zekrom'));
+        await save.endFalseFusions();
+        await save.pruneFreedPokemonRecords();
+        await save.ensureCampLedger();
+        await save.returnExtraBoosts();
+        await save.settleParkedHands();
+        await save.settlePartySlots([]);
+        await save.getParty();
+        // At the cap the two can still be separated, and fused again: nobody is added.
+        expect(await save.setFusedWith('kyurem', null)).toBe(true);
+        expect(await save.setFusedWith('kyurem', NOTE)).toBe(true);
+        expect(JSON.stringify(await stored('zekrom'))).toBe(before);
+        expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
+    });
+
+    it('a note that would not be true is not written', async () => {
+        const { save, stored } = await withRoster(...spares(), entry({ id: 'walker', species: 'Zekrom', dexNo: 644, partySlot: 2 }));
+        for (const note of [NOTE, { id: 'nobody', species: 'Zekrom' }, { id: 'walker', species: 'Zekrom' }, { id: 'zekrom-2', species: 'Reshiram' }]) {
+            expect(await save.setFusedWith('kyurem-2', note), note.id).toBe(false);
+        }
+        expect('fusedWith' in (await stored('kyurem-2'))).toBe(false);
+        expect(await save.setFusedWith('kyurem-2', { id: 'zekrom-2', species: 'Zekrom' })).toBe(true);
+    });
+
+    /**
+     * Every line that takes a Pokémon off the roster, and why it cannot take
+     * one of a fusion. A new one fails here until it asks `fusionLinks`.
+     */
+    it('there is no other way off the roster', () => {
+        const LEAVING: Readonly<Record<string, string>> = {
+            'core/services/save/save.service.ts removeFromRoster': 'the delete itself, for the callers below',
+            'core/services/save/save.service.ts releaseFromRoster': 'Set free: refuses both (`fused`)',
+            'core/services/save/save.service.ts dropAwayElsewhere': 'the server says another game has it already',
+            'core/services/transfer/brobot-transfer.service.ts removeFromRoster': 'sendBack refuses both before it asks',
+            'core/services/transfer/minecraft-transfer.service.ts removeFromRoster': 'send refuses both before it asks (`minecraftSendBlock`)',
+            'core/services/sync/sync.service.ts dropAwayElsewhere': 'the server’s answer',
+            'core/services/sync/roster-rows/roster-rows.service.ts dropAwayElsewhere': 'the server’s answer',
+            'features/fishing/services/fishing.service.ts releaseFromRoster': 'Set free',
+            'features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts releaseFromRoster': 'Set free',
+        };
+        const root = join(process.cwd(), 'src/app');
+        const found = readdirSync(root, { recursive: true, encoding: 'utf8' })
+            .filter(file => file.endsWith('.ts') && !/\.(spec|testing)\.ts$/.test(file))
+            .flatMap(file => [...readFileSync(join(root, file), 'utf8').matchAll(/save\.(removeFromRoster|releaseFromRoster|dropAwayElsewhere)\(|async (removeFromRoster|releaseFromRoster|dropAwayElsewhere)\(ids|async (releaseFromRoster)\(/g)]
+                .map(([, call, own, release]) => `${file.replaceAll('\\', '/')} ${call ?? own ?? release}`));
+        expect([...new Set(found)].sort()).toEqual(Object.keys(LEAVING).sort());
     });
 });

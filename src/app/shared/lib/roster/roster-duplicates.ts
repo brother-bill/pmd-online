@@ -3,6 +3,7 @@ import type {
     PmdRosterEntry,
     RosterOrigin,
 } from '../../../core/services/database/database.service';
+import { fusedWithWhom, fusionLinks } from '../pokemon-data/fusions';
 
 /**
  * Duplicate Pokémon (#7371, owner 2026-12-21): what counts as the same
@@ -102,8 +103,9 @@ export function duplicateKeepers(
 
 /**
  * What a mass select may mark, in roster order: every copy but its group's
- * keeper, less anyone permanent, starred or in the party, and less raid
- * prizes and gifts. A Pokémon with no copy is its own keeper, so at least one
+ * keeper, less anyone permanent, starred or in the party, less raid prizes
+ * and gifts, and less both Pokémon of a fusion (doc 113 §3), which cannot
+ * leave. Being fused never changes who the keeper is. A Pokémon with no copy is its own keeper, so at least one
  * of every Pokémon is always left.
  */
 export function spareDuplicates(
@@ -111,8 +113,10 @@ export function spareDuplicates(
     anchors: CastAnchors,
 ): PmdRosterEntry[] {
     const keepers = duplicateKeepers(roster, anchors);
+    const fusions = fusionLinks(roster);
     return roster.filter(
         entry =>
+            !fusedWithWhom(fusions, entry.id) &&
             keepers.get(duplicateKey(entry))?.id !== entry.id &&
             permanentReason(entry, anchors) === null &&
             entry.favorite !== true &&
