@@ -158,6 +158,24 @@ describe('district asset visit ownership', () => {
         expect(owner.load.listenerCount('complete')).toBe(0);
     });
 
+    it("loads a late map's files under that map's own quiet limit", async () => {
+        const owner = district();
+        const ensure = vi.fn(async () => { throw new SceneLoadCancelled(); });
+        Object.assign(owner.scene, {
+            lightingVisit: { begin: () => () => true },
+            scene: { isActive: () => true },
+            stationPoints: new Map(), stationNpcs: new Map(), stationSitters: new Map(),
+            swappableKeepers: new Map(), interactables: new InteractableRegistry(),
+            hubMenu: { setSceneGate: () => () => {} },
+            cameras: { main: { setAlpha: vi.fn(), setZoom: vi.fn() } },
+            resolvesDescriptorLate: true, mapQuietLimitMs: 1234,
+            resolveDescriptor: () => Promise.resolve(SOUTH_DESCRIPTOR),
+            ensureDistrictAssets: ensure,
+        });
+        await (owner.scene as unknown as { onCreate(): Promise<void> }).onCreate().catch(() => undefined);
+        expect(ensure).toHaveBeenCalledWith(SOUTH_DESCRIPTOR, 1234);
+    });
+
     it('preserves a loader start error and removes its completion listener', async () => {
         const owner = district();
         const error = new Error('loader failed');

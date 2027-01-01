@@ -106,6 +106,13 @@ describe('SceneLoadVisit.start: the quiet limit', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('carries no request bound, which would end a file that is still delivering', () => {
+        const { scene, files: [painting, beside] } = batch([Phaser.Loader.FILE_LOADING, Phaser.Loader.FILE_PENDING]);
+        void new SceneLoadVisit(scene).start(LIMIT);
+        expect(painting.xhrSettings).toEqual({});
+        expect(beside.xhrSettings).toEqual({});
+    });
+
     it('another file of the batch arriving counts as being heard from', async () => {
         const { scene, files: [painting, beside], arrive } = batch([Phaser.Loader.FILE_LOADING, Phaser.Loader.FILE_LOADING]);
         void new SceneLoadVisit(scene).start(LIMIT);

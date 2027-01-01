@@ -16,6 +16,7 @@
  */
 const { chromium } = require('@playwright/test');
 const { existsSync, mkdirSync } = require('node:fs');
+const { createServer } = require('node:http');
 const { join } = require('node:path');
 
 const URL_ = process.env.PROBE_URL ?? 'http://localhost:4201/?title=0';
@@ -28,6 +29,36 @@ const LONG_MS = 36_000;
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
 const hang = () => new Promise(() => {});
 const V5 = '**/feature/hub-world/square-v5/**';
+const PAINTING = /square-v5\/base-[^/]*\.png/;
+const PLAIN_MAP = /feature\/hub-world\/5327\.png/;
+
+/**
+ * Answers a request with its real bytes, a slice a second, whole after
+ * `seconds`. Each request starts from the first byte, as the CDN's does. The
+ * drip is a server of its own: a fulfilled route answers all at once.
+ */
+let drip;
+async function trickle(route, seconds) {
+    drip ??= new Promise(resolve => {
+        const server = createServer(async (req, res) => {
+            const ask = new URL(req.url, 'http://drip');
+            const body = Buffer.from(await (await fetch(ask.searchParams.get('from'))).arrayBuffer());
+            const slices = Number(ask.searchParams.get('seconds'));
+            res.writeHead(200, { 'content-type': 'image/png', 'content-length': body.length, 'access-control-allow-origin': '*' });
+            const size = Math.ceil(body.length / slices);
+            let sent = 0;
+            const timer = setInterval(() => {
+                res.write(body.subarray(sent, sent += size));
+                if (sent >= body.length) { clearInterval(timer); res.end(); }
+            }, 1000);
+            res.on('close', () => clearInterval(timer));
+        });
+        server.unref();
+        server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    });
+    const query = new URLSearchParams({ from: route.request().url(), seconds: String(seconds) });
+    await route.continue({ url: `http://127.0.0.1:${await drip}/?${query}` });
+}
 
 /** A GPU with `limit` px textures: a bigger upload is refused with no throw, as WebGL does. */
 function smallGpu(limit) {
@@ -93,13 +124,32 @@ async function tryAgain(page) {
     await again.click();
 }
 
+async function campAndBack(page) {
+    const on = key => page.waitForFunction(k => window.__pmdTestApi.currentScene() === k, key, { timeout: 30_000 });
+    await page.evaluate(() => window.__pmdTestApi.openRoad('plot'));
+    await on('PlotScene');
+    await new Promise(r => setTimeout(r, 6000));
+    await page.evaluate(() => window.__pmdTestApi.returnToSquare());
+    await on('HubWorldScene');
+}
+
 /** `route`: before the page loads. `init`: in the page first. `after`: once the square is up. `waitMs`: before the picture is read. */
 const CASES = {
     baseline: {},
     'version.json blocked': { route: ctx => ctx.route('**/version.json*', r => r.abort('blockedbyclient')) },
     'square manifest hangs': { route: ctx => ctx.route('**/square-v5/manifest.json*', hang), waitMs: LONG_MS },
     'square contract hangs': { route: ctx => ctx.route(/square-v5\/square-v5[^/]*\.json/, hang), waitMs: LONG_MS },
-    'square painting hangs': { route: ctx => ctx.route(/square-v5\/base-[^/]*\.png/, hang), waitMs: LONG_MS },
+    'square painting hangs': { route: ctx => ctx.route(PAINTING, hang), waitMs: LONG_MS },
+    // Longer than one file's 20 s request bound, and never a second of silence.
+    'square painting trickles': { route: ctx => ctx.route(PAINTING, r => trickle(r, 23)), waitMs: LONG_MS },
+    'plain map trickles': {
+        route: async ctx => { await ctx.route(V5, r => r.abort('blockedbyclient')); await ctx.route(PLAIN_MAP, r => trickle(r, 23)); },
+        waitMs: LONG_MS,
+    },
+    'painting and plain map hang': {
+        route: async ctx => { await ctx.route(PAINTING, hang); await ctx.route(PLAIN_MAP, hang); },
+        waitMs: LONG_MS,
+    },
     'square houses hang': { route: ctx => ctx.route(/square-v5\/(atlas\/[^/]*|objects\/.*)\.png/, hang), waitMs: LONG_MS },
     'new square blocked': { route: ctx => ctx.route(V5, r => r.abort('blockedbyclient')) },
     'every square map blocked': {
@@ -118,17 +168,9 @@ const CASES = {
     'context lost while staging': { early: page => loseContext(page, 1500) },
     'first arrival, its story unseen': { beats: ['act1.awakening', 'act1.tutorial'] },
     'leader with no sheet': { starter: ['Hardy', 'Trumbeak'] },
-    'to the camp and back': {
-        after: async page => {
-            const on = key => page.waitForFunction(k => window.__pmdTestApi.currentScene() === k, key, { timeout: 30_000 });
-            await page.evaluate(() => window.__pmdTestApi.openRoad('plot'));
-            await on('PlotScene');
-            await new Promise(r => setTimeout(r, 6000));
-            await page.evaluate(() => window.__pmdTestApi.returnToSquare());
-            await on('HubWorldScene');
-        },
-        waitMs: 6000,
-    },
+    'to the camp and back': { after: campAndBack, waitMs: 6000 },
+    // The session knows the new square is missing by the second entry.
+    'new square blocked, to the camp and back': { route: ctx => ctx.route(V5, r => r.abort('blockedbyclient')), after: campAndBack, waitMs: 6000 },
     // The watch reads the GPU every 30 s once it has seen a picture, so each of these waits that out.
     'draws dropped until rebuilt': { init: [droppingGpu, true], after: dropDraws, waitMs: 42_000 },
     'draws dropped for good': { init: [droppingGpu, false], after: dropDraws, waitMs: 50_000 },
