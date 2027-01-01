@@ -15,7 +15,6 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
     LibGameMenuComponent,
@@ -108,7 +107,6 @@ import {
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameLine, itemNameText } from '../../../../shared/lib/items/item-name';
 import { bagLimitNote } from '../../../../shared/lib/items/bag-limit-note';
-import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
@@ -155,6 +153,7 @@ import { PmdCursorListDirective } from '../../../../shared/components/cursor-lis
 import { PmdCursorRailComponent } from '../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
 import { QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import {
@@ -892,6 +891,15 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
     ],
 })
 export class DungeonGroundMenuComponent {
+    /**
+     * One translator for the whole menu. The sticky-item copy
+     * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both
+     * keyed because they are UI text a player reads in three languages. The
+     * combat-log lines around them are keyed on their own (`addMessage` takes
+     * a `dungeon.log.*` key, resolved by the HUD at render), so nothing here
+     * translates a log line.
+     */
+    protected readonly t = injectText({ live: true });
     protected readonly tutorialSkip = inject(TutorialSkipState);
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
@@ -925,27 +933,11 @@ export class DungeonGroundMenuComponent {
      * device, and a row must not vanish from under the cursor walking to it.
      */
     private readonly chatRow = signal(false);
-    /**
-     * One translator for the whole menu. The sticky-item copy
-     * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both
-     * keyed because they are UI text a player reads in three languages. The
-     * combat-log lines around them are keyed on their own (`addMessage` takes
-     * a `dungeon.log.*` key, resolved by the HUD at render), so nothing here
-     * translates a log line.
-     */
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly doc = inject(DOCUMENT);
     private readonly restingPointer = new RestingPointer(this.doc);
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * Rest needs a real run to park — free-roam debug has nothing to save.

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
@@ -18,6 +17,7 @@ import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { DUNGEON_MOVE_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -830,6 +830,7 @@ interface MoveCard {
     ],
 })
 export class DungeonMoveCardsComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
     /** The word a status-locked card shows in place of its range state. */
     protected readonly lockWordKeys = MOVE_LOCK_WORD_KEYS;
@@ -838,11 +839,6 @@ export class DungeonMoveCardsComponent {
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * A card out of PP was pressed (a click, a tap, or its slot key through

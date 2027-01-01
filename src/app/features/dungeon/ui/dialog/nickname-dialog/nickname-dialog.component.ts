@@ -10,13 +10,13 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
@@ -217,7 +217,7 @@ export interface NicknameDialogResult {
     ],
 })
 export class NicknameDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly save = inject(SaveService);
@@ -263,11 +263,6 @@ export class NicknameDialogComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected setDraft(value: string): void {

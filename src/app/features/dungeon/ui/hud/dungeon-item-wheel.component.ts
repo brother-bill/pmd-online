@@ -3,19 +3,18 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
-import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { keepQuickWheelInHud } from './quick-wheel-fit';
 import { itemWheelShapes } from './quick-wheel-layout';
 import { quickCellLabel, quickCells, quickItemName, quickSlotKey, type QuickCell } from './quick-items';
@@ -277,6 +276,7 @@ interface Spoke {
     ],
 })
 export class DungeonItemWheelComponent {
+    protected readonly t = injectText({ live: true });
     private readonly store = inject(DungeonTurnStore);
     private readonly quickSlots = inject(QuickSlotsService);
     private readonly dialogService = inject(DialogService);
@@ -288,9 +288,6 @@ export class DungeonItemWheelComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly open = signal(false);
     private readonly wheel = viewChild<ElementRef<HTMLElement>>('wheel');
@@ -396,11 +393,6 @@ export class DungeonItemWheelComponent {
             for (const action of PAD_SLOT_ACTIONS) this.gamepad.unregisterAction(action);
             this.close();
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
     }
 
     /**

@@ -14,12 +14,12 @@ import {
     viewChild,
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
@@ -32,7 +32,6 @@ import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-ico
 import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
 import { DragPage } from '../../../../shared/lib/input/drag-page';
 import { WheelPage } from '../../../../shared/lib/input/wheel-page';
-import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { heldBagRows } from './bag-held-rows';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
@@ -809,13 +808,11 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
     ],
 })
 export class DungeonQuickItemsComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly store = inject(DungeonTurnStore);
     private readonly quickSlots = inject(QuickSlotsService);
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly cdr = inject(ChangeDetectorRef);
@@ -900,11 +897,6 @@ export class DungeonQuickItemsComponent {
         if (!bag?.disabled || !stop) return;
         if (!this.panel() || bag.tabIndex === 0) stop.tabIndex = 0;
         bag.tabIndex = -1;
-    }
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
     }
 
     /** The eight quick slots, each the player's slot read against the bag as it is now. */

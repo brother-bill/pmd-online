@@ -15,8 +15,8 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { canMoveSlot, chainBlockAt, moveSlot } from '../../lib/progression';
@@ -246,6 +246,7 @@ export interface MoveReorderStep {
     ],
 })
 export class MoveReorderListComponent {
+    protected readonly t = injectText();
     readonly rows = input.required<readonly MoveReorderRow[]>();
     /** Link flags parallel to `rows` (`links[i]`: slot i chains into i+1). */
     readonly links = input<readonly boolean[]>([]);
@@ -268,7 +269,6 @@ export class MoveReorderListComponent {
     /** What the live region says last. */
     protected readonly announcement = signal('');
 
-    private readonly trans = inject(TranslationService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly dialogs = inject(DialogService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -318,10 +318,6 @@ export class MoveReorderListComponent {
             });
         });
         destroyRef.onDestroy(() => release?.());
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     /** Can row `index` take a step that way? The chain it is in has to fit. */

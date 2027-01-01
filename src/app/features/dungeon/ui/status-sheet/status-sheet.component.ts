@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { joinNames } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameLang, itemNameText } from '../../../../shared/lib/items/item-name';
@@ -479,7 +479,7 @@ export type StatusSheetPart = 'full' | 'stats';
     ],
 })
 export class StatusSheetComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly language = inject(PAGE_LANGUAGE);
 
     /** `describeStatus()`'s answer: the only source of a number here. */
@@ -519,10 +519,6 @@ export class StatusSheetComponent {
         const value = { kind: 'tile-value', text: numbers };
         return at > 0 ? [name, value] : [value, name];
     });
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /** Resolve a `LogLine` — nested params included — at render time. */
     protected line(value: LogLine): string {

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { SharedSeed } from '../../../lib/share-seed';
 
 /**
@@ -122,9 +122,9 @@ import type { SharedSeed } from '../../../lib/share-seed';
     ],
 })
 export class ShareSeedDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<SharedSeed>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     /**
      * The line Copy puts on the clipboard, in the player's language. An
@@ -145,11 +145,6 @@ export class ShareSeedDialogComponent {
 
     protected close(): void {
         this.dialogRef.close();
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibCopyDirective, LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SEEDED_END_KEYS, cutShortByRestart, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine, seededTeamLine } from '../../../lib/seeded-entry';
 import { seededRewardView } from '../../../lib/seeded-reward-lines';
 import { SeededBoardDialogComponent, type SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
@@ -254,9 +254,9 @@ interface ResultFact {
     ],
 })
 export class SeededResultDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<SeededResultData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
 
     protected readonly title = this.t(this.data.mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
@@ -311,11 +311,6 @@ export class SeededResultDialogComponent {
     /** The friends board over this screen, on this run's mode; closing it comes back here. */
     protected openBoard(): void {
         this.dialogs.open<SeededBoardDialogComponent, SeededBoardData>(SeededBoardDialogComponent, { data: { mode: this.data.mode } });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private noteLine(): string {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameDragHandleDirective, LibToolTipDirective, type LibGameDragEnd } from '@singularity/ngx-ui';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { BarSizer } from './bar-sizer';
 import { HudAnnouncerService } from './hud-announcer.service';
@@ -75,17 +75,13 @@ import { HudAnnouncerService } from './hud-announcer.service';
     ],
 })
 export class DungeonBarHandleComponent {
+    protected readonly t = injectText();
     readonly sizer = input.required<BarSizer>();
 
     protected readonly step = BALANCE.chatFloat.stepPx;
     protected readonly largeStep = BALANCE.chatFloat.largeStepPx;
 
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(HudAnnouncerService);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected onEnd(end: LibGameDragEnd): void {
         this.sizer().dragEnd(end);

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { Provider } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     DungeonRunService,
     LAST_RUN_LOG_PAGE_SIZE,
 } from '../../../services/dungeon-run.service';
 import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-pages.component';
 
@@ -57,9 +57,9 @@ import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-p
     `],
 })
 export class LastRunLogDialogComponent {
+    private readonly t = injectText();
     static readonly dialogKey = LAST_RUN_LOG_DIALOG;
 
-    private readonly trans = inject(TranslationService);
     private readonly lang = injectLanguageChanges();
     protected readonly log = inject(DungeonRunService).lastRunLog;
     protected readonly pageSize = LAST_RUN_LOG_PAGE_SIZE;
@@ -81,10 +81,6 @@ export class LastRunLogDialogComponent {
             empty: this.t('story.dungeon.lastLog.empty'),
         };
     });
-
-    private t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
-    }
 }
 
 /** `LAST_RUN_LOG_DIALOG` is this component (the Team Log opens it by key). Provided once, in `app.config.ts`. */

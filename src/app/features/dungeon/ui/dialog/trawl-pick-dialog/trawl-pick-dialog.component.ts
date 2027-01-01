@@ -6,7 +6,6 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { bagRowAriaLabel, bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
 import { BagRowComponent } from '../../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../../shared/components/bag-row/item-box.component';
@@ -14,7 +13,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { BAG_ROW_ART_PX } from '../../../../../shared/config/list-rows.config';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 export interface TrawlPickData {
     /** What came to the leader, in the floor's scan order (`DungeonStateManager.takeLyingItems`). */
@@ -133,11 +132,9 @@ let nextBoxId = 0;
     ],
 })
 export class TrawlPickDialogComponent {
+    protected readonly t = injectText({ live: true });
     private readonly dialogRef = inject<DialogRef<number | null>>(DialogRef);
     private readonly data = inject<TrawlPickData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly artPx = BAG_ROW_ART_PX;
     protected readonly boxId = `trawl-item-box-${nextBoxId++}`;
@@ -167,11 +164,6 @@ export class TrawlPickDialogComponent {
         })),
         { label: this.t('dungeon.trawl.none') },
     ]);
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     protected pick(event: LibGameMenuSelectEvent<TrawlRow>): void {
         this.dialogRef.close(event.option.value ? event.index : null);

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -223,9 +223,9 @@ export interface ReleaseConfirmData {
     ],
 })
 export class ReleaseConfirmDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
     protected readonly data = inject<ReleaseConfirmData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     private readonly one = this.data.members.length === 1;
 
@@ -282,10 +282,6 @@ export class ReleaseConfirmDialogComponent {
         return member.heldItemName
             ? this.t('story.register.release.holds', { item: member.heldItemName })
             : this.t('story.register.release.holds_nothing');
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }
 

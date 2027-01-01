@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { floorCountKnown } from '../../lib/floor-reveal';
 import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../../shared/config/cafe/cafe-meals.config';
@@ -153,13 +153,9 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
     ],
 })
 export class DungeonFloorPillComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
     private readonly run = inject(DungeonRunService);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     private readonly progress = inject(ProgressService);
 

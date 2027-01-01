@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -193,10 +193,10 @@ function ariaKeyName(token: string): string {
     ],
 })
 export class DungeonHudToolbarComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
     /** The tutorial's skip, offered while a tutorial floor registers one. */
     protected readonly skip = inject(TutorialSkipState);
-    private readonly trans = inject(TranslationService);
     private readonly bindings = inject(InputBindingsService);
 
     protected readonly layout = inject(PhoneLayoutService);
@@ -215,10 +215,6 @@ export class DungeonHudToolbarComponent {
 
     /** Which button fired (a click, a tap, Enter or pad A in focus mode). */
     readonly activated = output<HudToolbarButton>();
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * Skip has no key of its own. HUD focus mode's key (F6, pad R3,

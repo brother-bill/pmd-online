@@ -11,8 +11,8 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { RescueThanksGift } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { RescueThanksSendOutcome } from '../../../lib/rescue-thanks/rescue-thanks-outcome';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -454,9 +454,9 @@ const OUTCOME_KEYS = {
     ],
 })
 export class RescueRewardDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<RescueRewardResult>>(DialogRef);
     protected readonly data = inject<RescueRewardData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
     private readonly grid = viewChild<PmdIconGridDirective<GiftCell>>('grid');
@@ -637,11 +637,5 @@ export class RescueRewardDialogComponent {
 
     private giftName(gift: RescueThanksGift, cell: GiftCell): string {
         return gift.kind === 'poke' ? this.t('story.rescue.thanks.poke', { amount: String(gift.amount) }) : cell.name;
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

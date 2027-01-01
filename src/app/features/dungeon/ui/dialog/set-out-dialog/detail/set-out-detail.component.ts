@@ -7,7 +7,7 @@ import {
     LibGamepadButton,
     LibPanelTitleComponent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../../core/services/input/input-device.service';
 import { RegionIconComponent } from '../../../../../../shared/components/region-icon/region-icon.component';
 import { gateDetailIcon, kickerGlyph, type GateDetail } from './gate-detail';
@@ -744,7 +744,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
     ],
 })
 export class SetOutDetailComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     readonly detail = input<GateDetail | null>(null);
@@ -779,10 +779,6 @@ export class SetOutDetailComponent {
     readonly accepting = input(false);
     readonly storyNotice = input('');
     readonly takeStoryQuests = output<void>();
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected readonly kickerGlyph = kickerGlyph;
 

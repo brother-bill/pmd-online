@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -144,17 +145,13 @@ export const COUNTER_STYLES = `
     styles: [COUNTER_STYLES],
 })
 export class KecleonCheckoutDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<ShopCheckoutChoice>>(DialogRef);
     protected readonly data = inject<ShopCheckoutSheet>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
 
     protected itemName(itemKey: string): string {
         return itemNameText(itemKey, (key, params) => this.t(key, params));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }
 
@@ -187,6 +184,7 @@ export interface KecleonSellOffer {
     styles: [COUNTER_STYLES],
 })
 export class KecleonSellDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
     protected readonly data = inject<KecleonSellOffer>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
@@ -197,9 +195,4 @@ export class KecleonSellDialogComponent {
             price: this.data.price,
         }),
     );
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 }

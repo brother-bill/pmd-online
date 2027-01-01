@@ -13,8 +13,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameStepperComponent, type LibGameStepperValueText } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { storageAfter, type RestockItem, type RestockMoves } from '../../../../../core/services/save/pit-restock';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
@@ -468,11 +467,9 @@ interface RestockRow {
     ],
 })
 export class PitRestockDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly data = inject<PitRestockSheet>(DIALOG_DATA);
     private readonly dialogRef = inject<DialogRef<RestockMoves>>(DialogRef);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -608,11 +605,6 @@ export class PitRestockDialogComponent {
 
     /** Items whose every picture link failed. */
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     protected hasIcon(itemId: string): boolean {
         return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);

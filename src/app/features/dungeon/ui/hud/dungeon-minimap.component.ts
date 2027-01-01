@@ -29,6 +29,7 @@ import { Y_RAY_MAP_NOTICE } from '../../../../shared/config/lookalike-log.config
 import { workingHeldItem } from '../../lib/turn-system/held-item-gate';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
 import type { SecondaryTerrainKind } from '../../lib/turn-system/terrain-traversal';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
@@ -572,6 +573,7 @@ interface WallLayer {
     ],
 })
 export class DungeonMinimapComponent implements OnDestroy {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
 
@@ -752,11 +754,6 @@ export class DungeonMinimapComponent implements OnDestroy {
 
     ngOnDestroy(): void {
         clearInterval(this.blinkTimer);
-    }
-
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**
