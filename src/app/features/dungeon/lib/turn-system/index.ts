@@ -42,6 +42,7 @@ export {
     RemotePeerEntity,
     applyPeerPresenceToMirror,
     megaEvolveMirror,
+    reformMirror,
     peerPresenceStatStages,
     peerPresenceStatuses,
 } from './remote-peer-entity';

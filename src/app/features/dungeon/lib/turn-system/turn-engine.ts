@@ -106,7 +106,6 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
     answersAsleep,
-    battleFormeName,
     heldFormeTarget,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
@@ -298,6 +297,7 @@ import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { entityName, who } from './log-ref';
 import { teamIllusionGuise } from './illusion';
+import { formeChangeLine } from '../forme-change-line';
 import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
@@ -10479,10 +10479,7 @@ export class TurnEngine implements TurnEngineContext {
         body.stats = reformStats(body.stats, from, formeSpecies);
         body.formeSpecies = sameSpeciesName(formeSpecies, body.speciesName) ? undefined : formeSpecies;
         if (!quiet) {
-            this.addMessage('dungeon.log.combat.forme-changed', {
-                name: who(body),
-                forme: battleFormeName(formeSpecies),
-            });
+            this.addMessage(formeChangeLine(who(body), formeSpecies));
         }
         this.store.syncEntities(this.snapshotEntities());
         this.onFormeChanged?.(body, quiet);

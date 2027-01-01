@@ -71,6 +71,12 @@ export interface RosterRowsSync {
     reads(): boolean;
     /** The whole roster of `account`'s slot, a page at a time, for a save answer that says `rows`. */
     readRoster(account: number, rows: SaveRosterRows): Promise<RosterRead>;
+    /**
+     * Is the roster on the device a whole one, or has it taken some of another
+     * device's changes and not yet the rest? A check that reads one Pokémon
+     * against another waits for a whole one.
+     */
+    whole(): boolean;
     /** Hear what the rows say. Returns the unsubscribe. */
     listen(listener: RosterRowsListener): () => void;
     /** A save answer about `account`'s slot: does this server keep the roster as rows? */
@@ -110,6 +116,7 @@ export const ROSTER_ROWS_SYNC = new InjectionToken<RosterRowsSync>('ROSTER_ROWS_
     factory: () => ({
         reads: () => false,
         readRoster: () => Promise.resolve({ kind: 'unreadable' }),
+        whole: () => true,
         listen: () => () => undefined,
         serverSaid: () => undefined,
         agreed: () => undefined,

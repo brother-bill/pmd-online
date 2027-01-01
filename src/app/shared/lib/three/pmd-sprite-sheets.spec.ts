@@ -221,6 +221,24 @@ describe('PmdSpriteSheets', () => {
         expect(requested.some(url => url.includes('0000/0001/Idle'))).toBe(false);
     });
 
+    it('stands the doll in for a form with no sprite, and only for that form (Dusk Mane and Dawn Wings, doc 113 §10)', async () => {
+        const { sheets, requested, fetchJson } = fakeCdn();
+        const answer = fetchJson.getMockImplementation()!;
+        const only = (id: string, path: string) => ({
+            ...manifest, id, default_variant: path,
+            variants: { [path]: { metadata: { id: path, name: path, path }, animations: { Idle: anim('Idle') } } },
+        });
+        fetchJson.mockImplementation(async (url: string) =>
+            url.endsWith('/0800/manifest.json') ? only('0800', '0000') as never
+            : url.endsWith('/0000/manifest.json') ? only('0000', '0001') as never
+            : answer(url));
+        for (const tf of ['Dusk-Mane', 'Dawn-Wings']) {
+            expect((await sheets.load('800', ['Idle'], peerSpriteVariant({ species: 'Necrozma', tf }, 'town'))).dexId, tf).toBe('0000');
+        }
+        expect(requested.some(url => url.includes('sprites/0800'))).toBe(false);
+        expect((await sheets.load('800', ['Idle'], peerSpriteVariant({ species: 'Necrozma' }, 'town'))).dexId).toBe('0800');
+    });
+
     it('caches per registry: the same ask is one fetch', async () => {
         const { sheets, fetchJson } = fakeCdn();
         const [a, b] = await Promise.all([sheets.load('0025', ['Idle']), sheets.load('0025', ['Idle'])]);

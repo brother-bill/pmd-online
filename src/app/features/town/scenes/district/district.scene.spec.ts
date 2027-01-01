@@ -1421,7 +1421,11 @@ function stagingHarness(hooks: {
             Object.assign(scene, { map: mounted.data, spawnPoint: mounted.spawn, worldArt: mounted.art });
         },
         mountDistrictAmbience: () => steps.push('ambience'),
-        save: { getTownLook: async () => { steps.push('leader'); return { leader: undefined, look: undefined }; } },
+        save: {
+            getTownLook: async () => { steps.push('leader'); return { leader: undefined, look: undefined }; },
+            endFalseFusions: async () => 0,
+        },
+        rosterRows: { whole: () => true },
         onLeaderResolved: vi.fn(),
         injectableService: { createInjectableClass: () => { steps.push('walker'); throw new Error('walker-created'); } },
     });

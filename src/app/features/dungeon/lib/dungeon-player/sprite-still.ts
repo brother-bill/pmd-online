@@ -1,4 +1,5 @@
 import { ANIMATION_FALLBACKS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { spriteDirectoryOf } from '../../../../shared/config/substitute-art';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { drawnVariantId, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
@@ -81,7 +82,7 @@ export async function loadSpriteStill(
 ): Promise<SpriteStill | null> {
     const fetchJson = options.fetchJson ?? defaultFetchJson;
     try {
-        const id = getPMDSpriteInfo(species).spriteId;
+        const id = spriteDirectoryOf(getPMDSpriteInfo(species).spriteId, variant?.form);
         const base = `sprites/${id}/`;
         const manifest = (await fetchJson(options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
         const variantId = drawnVariantId(manifest, variant);

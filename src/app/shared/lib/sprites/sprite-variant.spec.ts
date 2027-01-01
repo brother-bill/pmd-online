@@ -354,6 +354,9 @@ describe('a peer coat, from presence', () => {
         expect(peerSpriteVariant({ species: 'Dialga', tf: 'Origin', shiny: 1 }, 'town')).toEqual({ shiny: true, form: '0001' });
         expect(peerSpriteVariant({ species: 'Dialga', tf: 'Origin' }, 'dungeon')).toEqual({});
         expect(peerSpriteVariant({ species: 'Dialga', tf: 'Primal' }, 'town')).toEqual({});
+        // So has the form of a fusion (doc 113).
+        expect(peerSpriteVariant({ species: 'Kyurem', tf: 'White' }, 'town')).toEqual({ form: '0002' });
+        expect(peerSpriteVariant({ species: 'Zekrom', tf: 'Black' }, 'town')).toEqual({});
         expect(peerSpriteVariant({ ...peer, tm: 'Mega-Y' }, 'town')).toEqual({ shiny: true, mega: 'Mega-Y' });
         // And the town forme never stands in for a dungeon one.
         expect(peerSpriteVariant({ tm: 'Mega' }, 'dungeon')).toEqual({});
