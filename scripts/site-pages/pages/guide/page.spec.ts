@@ -128,8 +128,8 @@ test('one table per Controls section, in INPUT_ACTION_GROUPS order, each action 
         for (const row of rowsOf(table)) listed.set(row[0], row.slice(1));
     }
 
-    const expected = config.ALL_INPUT_ACTIONS.filter(controls.offered);
-    assert.equal(listed.size, expected.length, 'every offered action has exactly one row');
+    const expected = config.ALL_INPUT_ACTIONS.filter(action => controls.offered(action) && !config.FIXED_ACTIONS.includes(action));
+    assert.equal(listed.size, expected.length, 'every offered action a player can change has exactly one row');
     for (const action of expected) {
         const label = t(labels.ACTION_LABEL_KEYS[action]);
         const cells = listed.get(label);
@@ -153,7 +153,8 @@ test('a section lists an action only where the Controls dialog does: its first g
         }
     }
     assert.equal(owner.get(config.INPUT_ACTIONS.SPRINT), 'walking');
-    assert.equal(owner.get(config.INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT), 'camp3d', 'the home3d group hands its camp turns below');
+    assert.equal(owner.get(config.INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT), 'camp3d');
+    for (const action of config.FIXED_ACTIONS) assert.ok(!owner.has(action), `${action} cannot be changed, so it has no row`);
 });
 
 test('a changed default changes the table: the cells are computed from the binding', () => {

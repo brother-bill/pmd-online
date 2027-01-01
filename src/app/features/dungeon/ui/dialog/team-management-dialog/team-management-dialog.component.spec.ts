@@ -1343,6 +1343,30 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(dialog.panel()).toBe('details');
     });
 
+    it('B and Escape go back from a Pokémon\'s page to its cell, not out of the register', async () => {
+        const pad = TestBed.inject(LibGamepadService);
+        for (const back of [
+            () => {
+                pad.setVirtualButton(LibGamepadButton.B, true);
+                pad.setVirtualButton(LibGamepadButton.B, false);
+            },
+            () => {
+                const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+                // CDK reads the code.
+                Object.defineProperty(event, 'keyCode', { value: 27 });
+                document.activeElement!.dispatchEvent(event);
+            },
+        ]) {
+            await chooseFromMenu(cell('mon-0004'), 'Info');
+            pane().querySelector<HTMLElement>('.action.back')!.focus();
+            back();
+            await settle();
+            expect(pane()).not.toBeNull();
+            expect(dialog.panel()).toBe('list');
+            await vi.waitFor(() => expect(document.activeElement).toBe(cell('mon-0004')));
+        }
+    });
+
     it('opens a move\'s "i" on a tap, for touch, and a second tap closes it', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
         moveInfo('Bite').click();

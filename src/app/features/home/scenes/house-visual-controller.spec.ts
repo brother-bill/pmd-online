@@ -2,25 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { newYorkTime } from '../../../../testing/civil-time';
-import { HOME_STYLES } from '../../../shared/config/home/home-style.config';
 import { drawableHouse, getHouse, houseForTier } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { sheetFrameName } from '../../../shared/lib/rendering/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/rendering/sheet-manifest';
 import { houseSheetUsable } from '../lib/house-visual';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
-import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { canvasFixture, LightingSpriteFixture, sceneFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
 import type { TownLightingService } from '../../../core/services/scene-lighting/town-lighting.service';
-import { belowTextureKey } from '../../../core/scenes/district-kit/district-descriptor';
-import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import { DistrictLighting } from '../../../core/scenes/district-kit/district-lighting';
 import { HouseVisualController } from './house-visual-controller';
 import type { HouseDoorPlayback, HouseVisualSprite } from './house-visual-controller';
-import { CELL_PX, buildInteriorSet, yardPaneHouseDepth } from './interior-set';
-import type { YardGroundArt } from './interior-set';
 import { HOUSE_LIGHTING, PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { PlotScene } from './plot.scene';
 import { terrainFor } from '../../../shared/config/terrain-registry';
@@ -29,9 +23,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 afterEach(() => vi.restoreAllMocks());
 
 /**
- * The authored house's door and night flicker, mounted twice — the camp's
- * structure and the yard pane's facade — and driven by one scene-owned
- * controller per staging. Every scene method here is the REAL one, called on
+ * The authored house's door and night flicker on the camp's structure,
+ * driven by one scene-owned controller per staging. Every scene method here is the REAL one, called on
  * a stand-in that carries only what it reads.
  */
 
@@ -41,8 +34,6 @@ const methods = PlotScene.prototype as unknown as {
     resetVisitState(): void;
     onDistrictCreate(): Promise<void>;
     createStructure(): Promise<void>;
-    yardGroundArt(room: object): YardGroundArt;
-    loadYardArt(): Promise<boolean>;
     viewStructure(): HouseDef;
 };
 
@@ -346,80 +337,7 @@ describe('the outdoor house at noon, dusk and night', () => {
     });
 });
 
-// ─── the yard pane's facade, in the room scene ───
-
-describe('the yard pane draws the same authored house', () => {
-    function pane(art: YardGroundArt['house']) {
-        const fixture = lit();
-        const sprites: LightingSpriteFixture[] = [];
-        const shape = () => {
-            const object = { setOrigin: () => object, setDepth: () => object, destroy: vi.fn() };
-            return object;
-        };
-        Object.assign(fixture.scene.add, {
-            rectangle: shape,
-            sprite: (x: number, y: number, key: string, frame: string) => {
-                const sprite = Object.assign(new LightingSpriteFixture(fixture.scene.textures.get(key)), { active: true });
-                sprite.setFrame(frame).setPosition(x, y);
-                sprites.push(sprite);
-                return sprite;
-            },
-        });
-        const set = buildInteriorSet({
-            scene: fixture.scene, room: { id: EXTERIOR_ID, w: 5, h: 5, placed: [] }, style: HOME_STYLES.house,
-            originX: 0, originY: 0, debug: false, text: () => { throw new Error('no text'); }, nameOf: () => '',
-            atlasKey: key => key, yardGround: () => ({ ground: null, house: art }), houseVisuals: fixture.visuals,
-        });
-        return { ...fixture, set, sprites };
-    }
-
-    it('attaches the facade before lighting it, flickers it at night, and keeps its y-sort depth', async () => {
-        const { set, sprites, visuals, lighting, frame, setTime, nightDraw, scene } = pane({
-            def: V2, texture: DAY_KEY, frame: cell(0), door: { x: 60, y: 72 }, visual: VISUAL, nightTexture: NIGHT_KEY,
-        });
-        expect(sprites).toHaveLength(1);
-        expect(visuals.mounted).toBe(1);
-        await lighting.ready();
-        setTime(21); frame(500);
-        expect([sprites[0].frame.name, nightDraw()!.frame.name]).toEqual([cell(0, 1), nightCell(0, 1)]);
-        expect(nightDraw()!.alpha).toBe(1);
-        // Feet on the door row, sorted with the pieces standing on it.
-        expect(sprites[0].depth).toBe(yardPaneHouseDepth(Math.floor(72 / CELL_PX)));
-        // A refresh redraws the facade and lets the old one go; destroy lets go of the lot.
-        for (let i = 0; i < 5; i++) set.refresh({ id: EXTERIOR_ID, w: 5, h: 5, placed: [] });
-        expect(visuals.mounted).toBe(1);
-        set.destroy();
-        expect(visuals.mounted).toBe(0);
-        visuals.dispose(); lighting.destroy(); lightingCache(scene.textures).destroy();
-    });
-
-    it('a day-only or held facade gets no night draw; the legacy one is never attached', async () => {
-        for (const art of [
-            { def: V2, texture: DAY_KEY, frame: cell(0), door: { x: 60, y: 72 }, visual: DAY_ONLY },
-            { def: LEGACY, texture: DAY_KEY, frame: cell(0), door: { x: 60, y: 72 }, visual: null },
-        ]) {
-            const { visuals, lighting, frame, setTime, nightDraw, scene } = pane(art);
-            expect(visuals.mounted).toBe(art.visual ? 1 : 0);
-            await lighting.ready();
-            setTime(21); frame(500);
-            expect(nightDraw()).toBeUndefined();
-            visuals.dispose(); lighting.destroy(); lightingCache(scene.textures).destroy();
-        }
-    });
-});
-
 // ─── the scene: entry, return, failure, shutdown, repeated visits ───
-
-function registry(loaded: string[], holes: readonly string[] = []) {
-    return {
-        exists: (key: string) => loaded.includes(key),
-        get: (key: string) => ({
-            has: (name: string) => name.startsWith(`${key.replace('sheet:objects:', '')}_`) && !holes.includes(name),
-            get: () => ({ width: 112, height: 112 }),
-            source: [{ width: 448, height: 336 }],
-        }),
-    };
-}
 
 function entering(opts: { authored?: boolean; reducedMotion?: boolean; holes?: string[]; transition?: () => Promise<void> } = {}) {
     const { visuals, events, tick, clock } = rig({ reducedMotion: opts.reducedMotion });
@@ -616,83 +534,6 @@ describe('a controller per staging', () => {
         await flush();
         expect(swings.at(-1)!.value).toBe('cancelled');
         expect(events.listenerCount('update')).toBe(0);
-    });
-});
-
-// ─── the yard pane's art and the 3D facts, off the same resolved contract ───
-
-describe('loadYardArt and yardGroundArt resolve the same sheets', () => {
-    const DESCRIPTOR = { key: 'forest', image: 'forest.png' } as DistrictDescriptor;
-    function yardScene(opts: { live?: SheetEntry[]; loaded?: string[]; nightLoads?: boolean; house?: HouseDef } = {}) {
-        const loaded = opts.loaded ?? [belowTextureKey(DESCRIPTOR)];
-        const live = opts.live ?? ACCEPTED;
-        const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
-            stagingGeneration: 1, scene: { isActive: () => true }, roomScene: true,
-            visits: { snapshot: () => undefined, readOnly: () => false, operation: () => 0 },
-            viewTerrain: () => ({ descriptor: DESCRIPTOR }),
-            viewStructure: () => opts.house ?? V2,
-            ensureDistrictAssets: vi.fn(async () => undefined),
-            sheetLoader: {
-                get: (_category: string, key: string) => live.find(entry => entry.key === key) ?? (key === LEGACY.sheet ? { key } : undefined),
-                exists: (_category: string, key: string) => key === LEGACY.sheet || live.some(entry => entry.key === key),
-                textureKey: (_category: string, key: string) => `sheet:objects:${key}`,
-                ensureLoaded: vi.fn(async (_scene: unknown, _category: string, key: string) => {
-                    if (key === NIGHT && opts.nightLoads === false) return false;
-                    if (!loaded.includes(`sheet:objects:${key}`)) loaded.push(`sheet:objects:${key}`);
-                    return true;
-                }),
-            },
-            textures: registry(loaded),
-            yardRoom: () => ({ id: EXTERIOR_ID, w: 5, h: 5, placed: [] }),
-            yardOnCamp: () => ({ descriptor: DESCRIPTOR, door: { x: 100, y: 120 }, origin: { x: 40, y: 60 } }),
-            yardCut: () => null,
-            yardSupports: () => [],
-        }) as Record<string, unknown> & { sheetLoader: { ensureLoaded: ReturnType<typeof vi.fn> }; stagingGeneration: number };
-        return { subject, loaded };
-    }
-    const room = { id: EXTERIOR_ID, w: 5, h: 5, placed: [] };
-
-    it('loads the day and night sheets for the pane, redraws once they land, and hands both to the facade', async () => {
-        const f = yardScene();
-        expect(await methods.loadYardArt.call(f.subject)).toBe(true);
-        expect(f.subject.sheetLoader.ensureLoaded.mock.calls.map(call => call[2])).toEqual([DAY, NIGHT]);
-        const art = methods.yardGroundArt.call(f.subject, room).house!;
-        expect(art).toMatchObject({ def: V2, texture: DAY_KEY, frame: cell(0), visual: VISUAL, nightTexture: NIGHT_KEY });
-        expect(art.door).toEqual({ x: 60, y: 60 });
-        // Everything already in: nothing new, no redraw.
-        expect(await methods.loadYardArt.call(f.subject)).toBe(false);
-    });
-
-    it('a failed night load is a day-only facade, and a stale visit asks for no night at all', async () => {
-        const failed = yardScene({ nightLoads: false });
-        expect(await methods.loadYardArt.call(failed.subject)).toBe(true);
-        const art = methods.yardGroundArt.call(failed.subject, room).house!;
-        expect(art.visual).toEqual(DAY_ONLY);
-        expect(art.nightTexture).toBeUndefined();
-
-        const stale = yardScene();
-        stale.subject.sheetLoader.ensureLoaded.mockImplementationOnce(async () => {
-            stale.subject.stagingGeneration++;
-            return true;
-        });
-        await methods.loadYardArt.call(stale.subject);
-        expect(stale.subject.sheetLoader.ensureLoaded).toHaveBeenCalledOnce();
-    });
-
-    it('missing day art draws the legacy painting with no authored metadata anywhere', async () => {
-        const f = yardScene({ live: [], house: LEGACY });
-        await methods.loadYardArt.call(f.subject);
-        const art = methods.yardGroundArt.call(f.subject, room).house!;
-        expect(art).toMatchObject({ def: LEGACY, frame: `${LEGACY.sheet}_000_000.png`, visual: null });
-        expect(art.nightTexture).toBeUndefined();
-    });
-
-    it('a camp load that throws still draws what it has', async () => {
-        const f = yardScene({ loaded: [] });
-        f.subject['ensureDistrictAssets'] = () => Promise.reject(new Error('cdn'));
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
-        await expect(methods.loadYardArt.call(f.subject)).resolves.toBe(false);
-        expect(methods.yardGroundArt.call(f.subject, room).house).toBeNull();
     });
 });
 

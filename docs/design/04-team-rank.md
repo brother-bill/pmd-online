@@ -118,9 +118,9 @@ the rank. Each player gets one bow:
   the quest, which is part of the save, so the bow can be earned on any device.
   The ledger row is not part of the save.
 - **Another copy of the save is loaded:** a leftover row is dropped when that
-  save has the quest, and waits when that save has not reached Gold. A story
-  quest the loaded copy has not turned in pays its item again
-  (`PendingGrantStore.reopenStoryRewards`).
+  save has the quest, and waits when that save has not reached Gold. A
+  reward the loaded copy never had, a story quest's item among them, can be
+  earned again (doc 09 §2, "A reward the save never had").
 
 `friend-bow-quest.spec.ts` plays each of these.
 

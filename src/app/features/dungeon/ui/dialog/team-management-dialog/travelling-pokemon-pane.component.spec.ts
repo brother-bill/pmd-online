@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { DialogService, type DialogInputClaim } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { BrobotTransferService } from '../../../../../core/services/transfer/brobot-transfer.service';
@@ -152,6 +152,8 @@ describe('TravellingPokemonPaneComponent', () => {
         cancel: vi.fn<(t: MinecraftTraveller) => Promise<MinecraftOutcome>>(),
     };
     const confirm = vi.fn(async () => confirmAnswer);
+    /** What has taken B and Escape off the dialog, newest last. */
+    let claims: DialogInputClaim[];
     let team: PmdRosterEntry[];
     const separate = vi.fn<(id: string, options: { leaving: boolean }) => Promise<FusionOutcome>>();
     /** No CDN: every species has no portrait unless a test hands one over. */
@@ -165,6 +167,7 @@ describe('TravellingPokemonPaneComponent', () => {
 
     beforeEach(async () => {
         confirmAnswer = true;
+        claims = [];
         team = ROSTER;
         separate.mockReset();
         manifests = {};
@@ -183,7 +186,16 @@ describe('TravellingPokemonPaneComponent', () => {
                 },
                 { provide: BrobotTransferService, useValue: brobot },
                 { provide: MinecraftTransferService, useValue: minecraft },
-                { provide: DialogService, useValue: { confirm } },
+                {
+                    provide: DialogService,
+                    useValue: {
+                        confirm,
+                        claimInput: (claim: DialogInputClaim) => {
+                            claims.push(claim);
+                            return () => claims.splice(claims.indexOf(claim), 1);
+                        },
+                    },
+                },
                 {
                     provide: SaveService,
                     useValue: {
@@ -777,6 +789,17 @@ describe('TravellingPokemonPaneComponent', () => {
                 expect(hero.getAttribute('aria-disabled')).toBe('true');
                 expect(hero.getAttribute('aria-label')).toContain('minecraftTravel.refusal.anchor');
                 expect(holder.getAttribute('aria-label')).toContain('minecraftTravel.refusal.holding');
+            });
+
+            it('takes B and Escape for one page back while it is up', async () => {
+                const el = await render(linked([]));
+                expect(claims).toHaveLength(0);
+                await openPicker(el);
+                expect(claims).toMatchObject([{ escape: true }]);
+                claims[0].cancel();
+                await settle();
+                expect(sendButton(el)!.textContent!.trim()).toBe('minecraftTravel.pane.send');
+                expect(claims).toHaveLength(0);
             });
 
             it('says why a blocked entry cannot go, without asking', async () => {

@@ -42,7 +42,6 @@ import { enText } from '../../../../../../testing/en-pack';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { HomeEditorStore } from '../../../../home/services/home-editor.store';
 import { SettingsTabMemory } from '../../../services/settings-tab-memory';
 import { SETTINGS_TABS, settingsLayoutFor, type SettingsTab } from '../../../lib/settings-tabs';
 
@@ -120,8 +119,6 @@ function configureSettings(
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
             { provide: SaveFileService, useValue: saveFileStub() },
-            // Controls reads the home 3D overlay, whose `campYard` reads the editor's open room.
-            { provide: HomeEditorStore, useValue: { open: signal(false), room: signal(undefined) } },
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);

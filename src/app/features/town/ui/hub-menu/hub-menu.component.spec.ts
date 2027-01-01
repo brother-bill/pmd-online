@@ -1,5 +1,5 @@
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
-import { signal, type Provider } from '@angular/core';
+import { Component, signal, type Provider } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
@@ -9,6 +9,7 @@ import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { moveDetails } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
+import { holdPad } from '../../../../../testing/hold-confirm';
 import { holdPadButton } from '../../../../../testing/hold-pad-button';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
@@ -55,6 +56,10 @@ import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
 import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import type { EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+
+/** A dialog that came up over the menu (a party invite, say), with one button. */
+@Component({ template: `<button type="button">ok</button>` })
+class OverMenuComponent {}
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -159,6 +164,7 @@ function harness(options: {
         } },
         { provide: DialogService, useValue: {
             hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
+            handledPadPress: () => false,
             open: options.openDialog ?? vi.fn(),
             // A dialog opened by key is still one dialog opened: the same spy.
             openDialog: options.openDialog ?? vi.fn(),
@@ -1053,6 +1059,81 @@ describe('hub menu — where it opens', () => {
  * The pad's START is the same door as Escape (doc 08) — it goes through the same
  * `toggleMenu`, so the gate has to hold for a pad player too.
  */
+/**
+ * One B is one step back, however long it is held, over the real dialog layer
+ * and the real pad service (whose repeat of a held button is the subject).
+ * The ground menu's twin is `dungeon-ground-menu-held-back.spec`.
+ */
+describe('hub menu — one B is one step back', () => {
+    function open() {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            extra: [
+                { provide: DialogService, useClass: DialogService },
+                { provide: LibGamepadService, useClass: LibGamepadService },
+            ],
+        });
+        const menu = fixture.componentInstance as unknown as { menuState: WritableSignal<string> };
+        fixture.detectChanges();
+        const pad = TestBed.inject(LibGamepadService);
+        menu.menuState.set('team');
+        fixture.detectChanges();
+        return {
+            fixture,
+            dialogs: TestBed.inject(DialogService),
+            state: () => menu.menuState(),
+            tap: (button: number) => {
+                pad.setVirtualButton(button, true);
+                pad.setVirtualButton(button, false);
+                fixture.detectChanges();
+            },
+        };
+    }
+
+    beforeEach(() => void vi.useFakeTimers());
+
+    afterEach(() => {
+        TestBed.inject(DialogService).closeAll();
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    it('the B that closes a dialog over the menu is not the menu\'s too, tapped or held', async () => {
+        const view = open();
+        const closed = vi.fn();
+        view.dialogs.open(OverMenuComponent).closed.subscribe(closed);
+        view.tap(LibGamepadButton.B);
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(view.state()).toBe('team');
+        view.dialogs.open(OverMenuComponent).closed.subscribe(closed);
+        await holdPad(LibGamepadButton.B);
+        expect(closed).toHaveBeenCalledTimes(2);
+        expect(view.state()).toBe('team');
+        view.tap(LibGamepadButton.B);
+        expect(view.state()).toBe('main');
+    });
+
+    it('nor is the A that presses a dialog\'s last button a press on the row under it', () => {
+        const view = open();
+        const ref = view.dialogs.open(OverMenuComponent);
+        const button = ref.overlayRef.overlayElement.querySelector('button')!;
+        button.addEventListener('click', () => ref.close());
+        button.focus();
+        const confirm = vi.spyOn(view.fixture.componentInstance as unknown as { confirmSelection(): void }, 'confirmSelection');
+        view.tap(LibGamepadButton.A);
+        expect(view.dialogs.hasOpenDialogs()).toBe(false);
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('with no dialog up, a held B goes back one page, and the next one closes the menu', async () => {
+        const view = open();
+        await holdPad(LibGamepadButton.B);
+        expect(view.state()).toBe('main');
+        await holdPad(LibGamepadButton.B);
+        expect(view.state()).toBe('closed');
+    });
+});
+
 describe('hub menu — START on a pad', () => {
     const press = (pad: Subject<{ type: string; action: string }>) =>
         pad.next({ type: 'down', action: 'hubMenuToggle' });

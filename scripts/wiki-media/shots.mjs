@@ -50,8 +50,8 @@ const BEATS = ['act1.tutorial', 'square.chat-intro'];
 /** The hour the town pictures are lit for. */
 const DAY_HOUR = 13.5;
 
-/** Both views of the base start in 2D: the capture is 2D only (software rendering), and the 2D/3D switch is the subject. */
-const TWO_D = `localStorage.setItem('pmd:camp-renderer-v2', '2d'); localStorage.setItem('pmd:home-renderer', '2d');`;
+/** The camp starts in 2D: the capture is 2D only (software rendering). */
+const TWO_D = `localStorage.setItem('pmd:camp-renderer-v2', '2d');`;
 
 /**
  * A session is one boot. Its shots run in order on the same page, so a

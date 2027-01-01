@@ -156,29 +156,15 @@ export async function standOnForestPlot(page: Page): Promise<void> {
 
 /**
  * Plant one Pink Lavender bed at `BED_CELL` in the yard, through the
- * editor's own store (the bag first: the editor reads its catalogue on
- * open). Resolves the new bed as `gardenState()` reports it.
+ * yard beds' own store (the bag first: a bed is placed from it). Resolves
+ * the new bed as `gardenState()` reports it.
  */
 export async function plantLavender(page: Page): Promise<FlowerSnapshot> {
     const placed = await page.evaluate(async ({ id, cell }) => {
         const api = (window as any).__pmdTestApi;
         await api.addToBag(id, 1);
-        const editor = api.homeEditor;
-        if (!(await editor.open())) return { ok: false, why: 'the editor did not open' };
-        for (let index = 0; index < 4; index++) {
-            editor.room(index);
-            if (editor.state().roomId === 'yard') break;
-        }
-        if (editor.state().roomId !== 'yard') {
-            editor.close();
-            return { ok: false, why: 'no yard room' };
-        }
-        editor.select(id);
-        editor.cursor(cell.x, cell.y);
-        const ok = await editor.place();
-        const why = editor.state().announcement ?? null;
-        editor.close();
-        return { ok, why };
+        const { placed, refused } = await api.placeInYard(id, [cell]);
+        return { ok: placed === 1, why: refused.join(', ') };
     }, { id: LAVENDER_BED, cell: BED_CELL });
     expect(placed.ok, `the yard refused the bed: ${placed.why}`).toBe(true);
     const flowers = await gardenFlowers(page);
