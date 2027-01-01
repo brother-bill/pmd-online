@@ -386,17 +386,6 @@ const SOURCE_KEYS: Record<string, string> = {
                 column-gap: 16px;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-            }
-
             .rows {
                 list-style: none;
                 margin: 0;

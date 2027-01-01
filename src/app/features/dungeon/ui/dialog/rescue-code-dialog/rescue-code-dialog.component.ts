@@ -489,20 +489,6 @@ const KEYS_PER_ROW = 8;
                 justify-content: flex-end;
                 margin-top: 8px;
             }
-
-            /* Visible to assistive tech, not to the eye — the fields carry
-               their own visible headings, so a second on-screen label would
-               only repeat them. */
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
         `,
     ],
 })

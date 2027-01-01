@@ -1594,20 +1594,6 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
             :host-context(.phone) .small-hp {
                 display: none;
             }
-
-            /* Visually hidden, still announced — the team letter is the part
-               a screen reader needs; the glyph beside it is aria-hidden */
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
         `,
     ],
 })

@@ -749,15 +749,6 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
             /* Bottom left, over the chat's place, and no wider than 40%:
                the leader and the catch stand at the middle of the scene
                (right of it on a portrait phone), so the card never covers

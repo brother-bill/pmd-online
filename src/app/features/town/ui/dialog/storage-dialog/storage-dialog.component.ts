@@ -1010,17 +1010,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 margin-left: var(--ui-space-4);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-            }
-
             .section {
                 margin: var(--ui-space-2) 0 var(--ui-space-1);
                 font-size: calc(12px * var(--ui-font-scale, 1));

@@ -46,7 +46,9 @@
     font-display: block;
 }
 
-// Apply retro theme
+// Apply retro theme. It brings the one visually hidden class too: `.sr-only`
+// (or `.lib-sr-only`), every declaration `!important`, on every page. No
+// component declares it again (scripts/component-copies/check.mjs).
 @include theme.theme();
 
 // Override retro theme with Pokemon aesthetics
@@ -1732,26 +1734,6 @@ select option:disabled {
     background: #fff;
     opacity: 0;
     pointer-events: none;
-}
-
-// Visually hidden, still read by a screen reader. ngx-ui ships this utility
-// only under `html.look-retro` (a11y-utilities), and this page never gets
-// that class, so a component that wrote `class="sr-only"` without restating
-// the rule in its own styles drew the text in the browser's default face at
-// the top-left of the game: the dungeon HUD's announcer printed every log
-// line there in plain serif (owner playtest 2026-11-04, read as "the chat
-// is not in the right spot and has no font"). One global rule, so the class
-// means the same thing everywhere.
-.sr-only {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
 }
 
 // The black between the camp and a room (RoomCurtain).

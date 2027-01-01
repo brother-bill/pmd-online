@@ -293,14 +293,6 @@ const NOTICE_FOOT = 56;
             img {
                 image-rendering: pixelated;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
             p {
                 margin: 0;
             }

@@ -750,18 +750,6 @@ const MIN_HIT_PX = 24;
                 pointer-events: none;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
-
             /* Reduced motion, from still() alone: the in-game setting wins over
                the OS in either direction, which a media query here would
                break. The sea, node idle and the party marker hold frame 0; the

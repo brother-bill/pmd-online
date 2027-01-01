@@ -78,14 +78,6 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
             :host {
                 display: contents;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
 
             /* Narrow by default: in the stage, an item of the overlay's
                .stage-top strip across the top of the stage (as wide as the
