@@ -1,11 +1,11 @@
-import { IQ_SKILLS, OWN_IQ_SKILL_ROWS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
+import { IQ_SKILLS, LAST_IQ_SKILL_ROWS, OWN_IQ_SKILL_ROWS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
 import { IQ_GROUPS, IQ_SKILL_ROWS } from './pmd-iq-data.generated';
 import { IQ_SKILL_EFFECTS } from './pmd-iq-effects';
 
 describe('pmd-iq — groups + skill unlocking', () => {
     it('imported all 62 skills with valid group bitmaps and reqs', () => {
         expect(IQ_SKILL_ROWS.length).toBe(62);
-        expect(IQ_SKILLS.length).toBe(62 + OWN_IQ_SKILL_ROWS.length);
+        expect(IQ_SKILLS.length).toBe(62 + OWN_IQ_SKILL_ROWS.length + LAST_IQ_SKILL_ROWS.length);
         for (const s of IQ_SKILLS) {
             expect(s.iqvReq).toBeGreaterThanOrEqual(0);
             expect(s.groups).toMatch(/^[A-J]+$/);
@@ -13,7 +13,7 @@ describe('pmd-iq — groups + skill unlocking', () => {
     });
 
     it('gives every skill exactly one hand-written effect line, and no stray ones', () => {
-        const names = [...OWN_IQ_SKILL_ROWS, ...IQ_SKILL_ROWS].map(row => row.name);
+        const names = [...OWN_IQ_SKILL_ROWS, ...IQ_SKILL_ROWS, ...LAST_IQ_SKILL_ROWS].map(row => row.name);
         expect(new Set(names).size).toBe(names.length);
         expect(Object.keys(IQ_SKILL_EFFECTS).sort()).toEqual([...names].sort());
         for (const skill of IQ_SKILLS) {

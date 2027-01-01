@@ -22,15 +22,18 @@ import { FLAT_REGEN, stormHealingEffect, type NaturalRegenRule } from '../turn-s
 import { chipImmune } from '../turn-system/weather-chip';
 import { weatherChipImmune } from '../turn-system/weather-rules';
 import { liveTypes } from '../turn-system/live-types';
+import { statsSpeciesOf } from '../turn-system/species-strength';
 import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { FusionNote } from '../../../../shared/lib/pokemon-data';
 import {
     DEFAULT_PMD_STAT_STAGES,
+    baseStatTotal,
     entryFormeSpecies,
     getPMDAbilityDesc,
     hasIqSkill,
+    lastIqSkillsOn,
     stageToMultiplier,
     statStageMultiplier,
     unlockedIqSkills,
@@ -187,6 +190,11 @@ export interface StatusReport {
     maxHpVitaminMost: number;
     /** Always present — the stats this Pokémon fights with right now. */
     baseStats: BaseStatRow[];
+    /**
+     * Its species' base stats added up, what the last IQ skills call a
+     * stronger species by (doc 112 §1); null while they are switched off.
+     */
+    speciesTotal: number | null;
     /** Empty when the subject carries no stage table (a town leader). */
     stages: StatStageRow[];
     /** Any stage away from neutral — the panel's "why the arrow is there". */
@@ -264,6 +272,9 @@ export interface StatusSubject {
     speciesName: string;
     /** The player's own name for it (`PmdRosterEntry.nickname` / `DungeonEntity.nickname`). */
     nickname?: string;
+    /** The forme it stands in, when not its own, and its Mega's (`statsSpeciesOf`). */
+    formeSpecies?: string;
+    megaForme?: string;
     stats: StatusSubjectStats;
     statuses?: readonly EntityStatus[] | null;
     heldItem?: string | null;
@@ -781,6 +792,7 @@ export function describeStatus(
             vitaminBoost: vitaminBoost(subject, stat),
             vitaminMost: vitaminMost(subject, stat),
         })),
+        speciesTotal: lastIqSkillsOn() ? baseStatTotal(statsSpeciesOf(subject)) : null,
         stages,
         stagesChanged: stages.some(row => !row.neutral),
         speed: speedRow(stats),
@@ -864,6 +876,7 @@ export function rosterStatusSubject(entry: RosterStatusEntry, bag?: RosterStatus
     return {
         speciesName: entry.species,
         ...(entry.nickname ? { nickname: entry.nickname } : {}),
+        ...(forme ? { formeSpecies: forme } : {}),
         stats: roster,
         heldItem: entry.heldItem,
         heldItemSticky: entry.heldItemSticky,

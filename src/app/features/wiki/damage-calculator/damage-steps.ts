@@ -211,20 +211,25 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
                 step('story.wiki.calculator.step.tuning.wild', { factor: enemyDamageScalarFor(inputs.attacker.level), ...after });
             }
         }
-        // The screen and Wide Open are one product, floored once
-        // (`landedDamage`): the screen's line shows the hit without Wide
-        // Open, and Wide Open's the hit that lands.
+        // The screen, Wide Open and Giant Toppler are one product, floored
+        // once (`landedDamage`): each line shows the hit without the ones
+        // after it, and the last one the hit that lands.
         if (layers.screenScalar !== 1) {
-            const screened = layers.wideOpenScalar === 1
-                ? rolls.map(roll => roll.landed)
-                : rolls.map(roll => landedDamage(roll.roll, { ...layers, wideOpenScalar: 1 }).landed);
+            const screened = rolls.map(roll => landedDamage(roll.roll, { ...layers, wideOpenScalar: 1, iqDealtScalar: 1 }).landed);
             step(result.category === 'Physical' ? 'story.wiki.calculator.step.reflect' : 'story.wiki.calculator.step.light-screen', {
                 defender, factor: layers.screenScalar, ...span(screened),
             });
         }
         if (!layers.flat && layers.wideOpenScalar !== 1) {
             step('story.wiki.calculator.step.wide-open', {
-                defender, factor: layers.wideOpenScalar, ...span(rolls.map(roll => roll.landed)),
+                defender, factor: layers.wideOpenScalar,
+                ...span(rolls.map(roll => landedDamage(roll.roll, { ...layers, iqDealtScalar: 1 }).landed)),
+            });
+        }
+        const giant = layers.flat ? 1 : (layers.iqDealtScalar ?? 1);
+        if (giant !== 1) {
+            step('story.wiki.calculator.step.giant-toppler', {
+                attacker, defender, factor: giant, ...span(rolls.map(roll => roll.landed)),
             });
         }
     }

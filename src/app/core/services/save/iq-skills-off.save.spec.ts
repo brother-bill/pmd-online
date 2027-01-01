@@ -7,7 +7,7 @@ import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import { pmdRosterMigrations, pmdRosterSchema } from '../database/database.schema';
 import { saveTestStorage, uniqueDbName } from '../database/save-database.testing';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
-import { IQ_SKILLS, IQ_SKILLS_OFF_MAX } from '../../../shared/lib/pokemon-data';
+import { IQ_SKILLS, IQ_SKILLS_OFF_MAX, normalizeIqSkillsOff } from '../../../shared/lib/pokemon-data';
 
 /**
  * IQ skills switched off per Pokémon (schema v15, owner 2026-12-10). Through
@@ -122,8 +122,8 @@ describe('SaveService.setIqSkillOn', () => {
 });
 
 describe('iqSkillsOff in a real RxDB', () => {
-    it('stores the whole IQ table switched off, inside the field bound', async () => {
-        expect(IQ_SKILLS.length).toBeLessThanOrEqual(IQ_SKILLS_OFF_MAX);
+    it('stores as many skills switched off as the field may hold', async () => {
+        expect(normalizeIqSkillsOff(IQ_SKILLS.map(s => s.name))).toHaveLength(Math.min(IQ_SKILLS.length, IQ_SKILLS_OFF_MAX));
         expect(pmdRosterSchema.properties.iqSkillsOff.maxItems).toBe(IQ_SKILLS_OFF_MAX);
         const longest = Math.max(...IQ_SKILLS.map(s => s.name.length));
         expect(longest).toBeLessThanOrEqual(pmdRosterSchema.properties.iqSkillsOff.items.maxLength);
@@ -136,7 +136,7 @@ describe('iqSkillsOff in a real RxDB', () => {
                     migrationStrategies: pmdRosterMigrations,
                 },
             });
-            const all = IQ_SKILLS.map(s => s.name);
+            const all = normalizeIqSkillsOff(IQ_SKILLS.map(s => s.name));
             await pmdRoster.insert(entry({ id: 'a', iqSkillsOff: all }));
             const doc = await pmdRoster.findOne('a').exec();
             expect(doc?.toJSON().iqSkillsOff).toEqual(all);

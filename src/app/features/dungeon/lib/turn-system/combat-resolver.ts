@@ -174,6 +174,8 @@ import {
     iqWaryFighter,
     iqNoCharger,
     NO_CHARGER_EXTRA_PP,
+    iqDamageDealtScalar,
+    iqSoftenedHit,
 } from './iq-skills';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -418,6 +420,8 @@ const tookDamage = (target: DungeonEntity, damage: number): LogLine =>
         hp: Math.max(0, target.stats.hp),
         maxHp: target.stats.maxHp,
     });
+
+const softenedLine = (target: DungeonEntity): LogLine => logLine('dungeon.log.iq.big-hit-softener', { name: who(target) });
 
 const recovered = (target: DungeonEntity, amount: number): LogLine =>
     logLine('dungeon.log.combat.recovered', { name: who(target), amount });
@@ -2877,6 +2881,7 @@ export class CombatResolver {
             wideOpenScalar,
             bagDealtScalar,
             bagTakenScalar,
+            iqDealtScalar: iqDamageDealtScalar(attacker, target),
         });
         return { ...landed, screenScalar };
     }
@@ -3767,8 +3772,11 @@ export class CombatResolver {
             );
         }
 
+        // Big-Hit Softener IQ: half of its maximum HP is the most one hit
+        // takes. A one-hit knockout move still knocks it out (owner).
+        let finalDamage = rule === 'ohko' ? screenedDamage : iqSoftenedHit(target, screenedDamage);
+        if (finalDamage < screenedDamage) messages.push(softenedLine(target));
         // Sturdy: a full-HP holder survives an otherwise-lethal hit at 1 HP.
-        let finalDamage = screenedDamage;
         const sturdyGuard =
             abilitySurvivesOHKO(target) &&
             target.stats.hp === target.stats.maxHp &&
@@ -5672,7 +5680,7 @@ export class CombatResolver {
         attacker: DungeonEntity,
         target: DungeonEntity,
         moveName: string,
-        damage: number,
+        fullDamage: number,
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
@@ -5681,6 +5689,8 @@ export class CombatResolver {
         if (abilityAvoidsTeammate(attacker, target)) {
             return this.avoidedByTelepathy(attacker, target, moveData, context);
         }
+        const damage = iqSoftenedHit(target, fullDamage);
+        if (damage < fullDamage) context.addMessage(softenedLine(target));
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage });
         target.stats.hp -= damage;
         noteDamageTaken(target, moveData?.category, damage);

@@ -8539,7 +8539,8 @@
             "iq-skills": {
                 "none": "ほかの IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。",
                 "off": "(オフ)"
-            }
+            },
+            "species-total": "種族値の ごうけい：{{total}}。たかいほど つよい 種族です。"
         },
         "wiki": {
             "votes": {
@@ -8719,7 +8720,8 @@
                         "smothered-rain": "フロアに「はじまりのうみ」が あるとき、あめの なかでは ほのおタイプの こうげきわざは しっぱいするので、この わざは ダメージを あたえない。",
                         "smothered-sunny": "フロアに「おわりのだいち」が あるとき、ひざしの なかでは みずタイプの こうげきわざは しっぱいするので、この わざは ダメージを あたえない。"
                     },
-                    "wide-open": "{{defender}}の むぼうび：×{{factor}}、きりすて：{{min}}〜{{max}}。"
+                    "wide-open": "{{defender}}の むぼうび：×{{factor}}、きりすて：{{min}}〜{{max}}。",
+                    "giant-toppler": "{{defender}}は {{attacker}}より つよい 種族。Giant Topplerで ×{{factor}}、きりすて：{{min}}〜{{max}}。"
                 },
                 "type": {
                     "normal": "ノーマル",
@@ -8744,7 +8746,8 @@
                     "unknown": "？？？"
                 },
                 "wide-open": "ぼうぎょがわが むぼうび（きょけんとつげきを つかった）",
-                "grounded": "ぼうぎょがわが うちおとされている（うちおとすを うけた）"
+                "grounded": "ぼうぎょがわが うちおとされている（うちおとすを うけた）",
+                "giant-toppler": "こうげきがわが Giant Topplerを おぼえている（IQスキル）"
             },
             "moveTypes": {
                 "title": "タイプべつの わざ"
@@ -8757,7 +8760,8 @@
             "iqGroup": {
                 "label": "IQグループ",
                 "skills": "グループごとの IQスキル",
-                "list": "この項目の下のリストを開くと、グループごとのポケモンが全部見られます。1匹だけ調べるときは「Where Pokémon live」で探してください。どのグループがどのスキルを覚えるかは、その下のIQスキルの表にあります。"
+                "list": "この項目の下のリストを開くと、グループごとのポケモンが全部見られます。1匹だけ調べるときは「Where Pokémon live」で探してください。どのグループがどのスキルを覚えるかは、その下のIQスキルの表にあります。",
+                "species-total": "種族値の合計"
             },
             "ownRules": {
                 "pit": {
@@ -20399,7 +20403,9 @@
                 "acute-sniffer-one": "はなが ぴくぴく。この フロアに どうぐが 1こ ある！",
                 "acute-sniffer-many": "はなが ぴくぴく。この フロアに どうぐが {{count}}こ ある！",
                 "deep-breather": "{{name}}は しんこきゅうした。{{move}}の PPが 1 かいふくした！",
-                "rose": "{{name}}の IQが {{amount}} あがった！"
+                "rose": "{{name}}の IQが {{amount}} あがった！",
+                "berry-booster": "{{name}}は Berry Boosterで つよくなった！",
+                "big-hit-softener": "{{name}}は おおきな ダメージを やわらげた！"
             },
             "ability": {
                 "affected": "{{name}}は {{source}}の {{ability}}の えいきょうを うけた！",

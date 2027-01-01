@@ -271,8 +271,8 @@
             "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 42,
-            "reason": "internal 41: IQ skill id passed to the skill lookup"
+            "count": 46,
+            "reason": "internal 45: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
             "count": 150,
@@ -599,7 +599,7 @@
             "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
         },
         "src/app/features/wiki/damage-calculator/damage-calculator.ts": {
-            "count": 1,
+            "count": 2,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
@@ -675,7 +675,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1643,
+            "count": 1644,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/components/qty/pmd-qty.component.ts": {
@@ -891,11 +891,11 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-effects.ts": {
-            "count": 107,
+            "count": 115,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq.ts": {
-            "count": 1,
+            "count": 5,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-mega.ts": {

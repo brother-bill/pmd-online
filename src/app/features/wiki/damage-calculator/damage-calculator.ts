@@ -10,6 +10,7 @@ import {
     getPMDMove,
     eosAbilities,
     getPMDSpecies,
+    lastIqSkillsOn,
     moveDamageRule,
     ohkoRefusal,
     pmdGenerations,
@@ -34,6 +35,7 @@ import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-fa
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { burnWeakens, landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
 import { moveFailsOn } from '../../dungeon/lib/turn-system/move-conditions';
+import { iqDamageDealtScalar } from '../../dungeon/lib/turn-system/iq-skills';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
 import { screenScalarFor, wideOpenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
 import { CALCULATOR_SECTION_ID } from './calculator-link';
@@ -96,6 +98,8 @@ export interface CalcInputs {
     wideOpen: boolean;
     /** The defender is Grounded: Smack Down or Thousand Arrows hit it (doc 83 §3.11). */
     grounded: boolean;
+    /** The attacker, on your team, knows Giant Toppler (IQ, doc 112). */
+    giantToppler: boolean;
 }
 
 const gen = pmdGenerations.get(9);
@@ -150,6 +154,7 @@ export function defaultInputs(): CalcInputs {
         screen: false,
         wideOpen: false,
         grounded: false,
+        giantToppler: false,
     };
 }
 
@@ -288,6 +293,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const burn: EntityStatus[] = inputs.burned ? [{ type: 'burn', turnsLeft: -1 }] : [];
     const open: EntityStatus[] = inputs.wideOpen ? [{ type: 'wideOpen', turnsLeft: -1 }] : [];
     const attackerBody = paperBody('calc-attacker', attacker, burn, !foeAttacks);
+    // A foe has no IQ skills.
+    if (inputs.giantToppler && !foeAttacks) attackerBody.stats.iqSkills = ['Giant Toppler'];
     const held: EntityStatus[] = inputs.grounded ? [{ type: 'grounded', turnsLeft: -1 }] : [];
     const defenderBody = paperBody('calc-defender', defender, [...screens, ...open, ...held], foeAttacks);
 
@@ -308,7 +315,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const defenseStage = 10 + clamp(defender.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
 
     // The context `resolveStrike` builds, for two fresh bodies at full HP
-    // with no IQ skills and no floor conditions.
+    // with no IQ skills (Giant Toppler is a layer below) and no floor conditions.
     const { result: engine, trace } = explainPMDDamage(attacker.species, defender.species, inputs.move, {
         attackerHp: attackerBody.stats.hp,
         defenderHp,
@@ -369,6 +376,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         screenScalar: flat || breaksScreens ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
         floorScalar: 1,
         wideOpenScalar: flat ? 1 : wideOpenScalarFor(defenderBody),
+        iqDealtScalar: flat ? 1 : iqDamageDealtScalar(attackerBody, defenderBody),
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
@@ -467,6 +475,7 @@ export function matchupFragment(inputs: CalcInputs): string {
     if (inputs.screen) params.set('r', '1');
     if (inputs.wideOpen) params.set('o', '1');
     if (inputs.grounded) params.set('g', '1');
+    if (inputs.giantToppler) params.set('q', '1');
     return `${CALCULATOR_SECTION_ID}?${params.toString()}`;
 }
 
@@ -507,5 +516,6 @@ export function inputsFromFragment(fragment: string): CalcInputs | null {
         screen: params.get('r') === '1',
         wideOpen: params.get('o') === '1',
         grounded: params.get('g') === '1',
+        giantToppler: lastIqSkillsOn() && params.get('q') === '1',
     };
 }

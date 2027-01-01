@@ -83,7 +83,7 @@ import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
-import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
+import { iqDamageDealtScalar, iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { castFails } from './cast-fails';
@@ -226,6 +226,7 @@ export function estimateStrike(
     // The bag's exclusive items on either side (doc 88 §8 EX-6a).
     const bagDealt = exclusiveDamageDealtScalar(attacker, target);
     const bagTaken = exclusiveDamageTakenScalar(target, move.category);
+    const iqDealt = iqDamageDealtScalar(attacker, target);
 
     let total = 0;
     let weights = 0;
@@ -260,6 +261,7 @@ export function estimateStrike(
                 wideOpenScalar: open,
                 bagDealtScalar: bagDealt,
                 bagTakenScalar: bagTaken,
+                iqDealtScalar: iqDealt,
             }).landed;
         }
         total += (sum / rolls.length) * weight;
