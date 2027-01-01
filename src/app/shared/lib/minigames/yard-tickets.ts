@@ -142,3 +142,12 @@ export function claimYardPrize(
         prizes: [...records.prizes, prizeId],
     };
 }
+
+/**
+ * The grant id a furniture prize is delivered under. Deterministic, so the
+ * delivery is once-only however many times the wall re-runs it
+ * (`ItemGrantService` refuses a settled id).
+ */
+export function yardPrizeGrantId(prizeId: string): string {
+    return `yard:prize:${prizeId}`;
+}

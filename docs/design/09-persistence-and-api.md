@@ -139,6 +139,7 @@ that has it grew from one that counted the item, whoever stored it last.
 | Its flag is in the cloud save | settled: the copies are in that save, or were used there |
 | No flag (owed since, or the upload never landed) | stays owed |
 | It is from the return of a run the cloud save still holds | forgotten: the run brings it |
+| It is a prize the cloud save did not buy, owed or landed | forgotten: the tickets are back (below) |
 
 This replaces the plan to name the told grants in the sync stamp. The stamp is
 lost with an upload's answer, and the flag is not.
@@ -196,6 +197,55 @@ The prize walls ask for good, so the newest 32 cannot hold them. They say so
 (`given.<id>`, 12 prizes). A prize bought before this is noted on the first
 visit after the update. If that device's ledger had already forgotten it, or the
 visit is on a new device, it is handed over that one last time, as before.
+
+**A purchase the save does not have** (added 2027-01-01,
+`prize-bought-again.spec.ts`). The other way round: the ledger also remembers
+what the save does *not* have. "Use the cloud save" can bring back a save from
+before a purchase, tickets and all. The ledger still had the purchase, so the
+prize was paid for again and never came. The save's own list of prizes decides
+now (`shared/lib/records/prize-grants.ts`), at two moments:
+
+- When a save comes in (`importSaveBlob`), the ledger forgets every prize that
+  save did not buy, still owed or long landed.
+- Before a prize is paid for, or furniture is hauled up at the pond
+  (`SaveService.forgetPrizeNotHad`), what the ledger or the save's flags say of
+  a prize the save does not have is dropped. This is for a device that took a
+  cloud save on an earlier build, and for the flags it then sent.
+
+A prize the save did buy is never forgotten, so it still comes once.
+
+*A prize lost this way before the fix does not come on the next visit.* That
+save says the prize was bought, this device's ledger says it was handed over,
+and the piece is not there. The same is true of a player who sold, traded or
+threw theirs away, which the old furniture allowed until 2026-12-23, and they
+would get a second one. A player who took the older save and has not bought the
+prize again yet does get it when they do.
+
+Who else asks under a fixed id, and is refused after a restore to a save from
+before it:
+
+| Who asks | The same loss? |
+|---|---|
+| Yard, dojo and pond furniture; furniture hauled up at the pond | It was. Fixed |
+| Phrases, emotes, rod skins, worn pieces, art-pack prizes | No: the mark is in the save itself and goes back with it |
+| Furniture, looks and café pieces bought with Poké; counter purchases | No: no fixed id, or the owned list in the save |
+| Story quest's item | No: reopened by the restored save's own claims (`reopenStoryRewards`) |
+| Job's item, SOS offer, treasure, Dust | Yes, when that job is turned in again. The Poké and rank points do come |
+| Rank prizes; first clear of a dungeon or a dojo bout; tutorial materials; café milestones | Yes, when earned again |
+| Hatched Egg's item | Yes, when the Egg hatches again |
+| Boss, haul, a passed boss's gift, a Pit mini boss, a boss's forme item | Yes, when the older save still holds that very run and it is played to its end again |
+| Dig, sentry duty, harvest, blooms, Honey, camp pickups, café stars and quests | Yes, on the same game day only |
+| Weeds | Yes, for the same patch |
+| Post Vault withdrawal the server has not heard arrived (bag limits on) | It was. Fixed: the save's own claim (`collectedIds`) is asked first, so a first claim drops what the ledger has |
+| Rescue thank-you | Yes, only while the server has not heard that it arrived |
+| Admin and mail gifts | No: accepted once on the server, and not asked for again |
+| A run's own loot | No: forgotten with its run (`returnOf`) |
+| Fishing catches, swaps, crafts, spares' thanks, a quest's keepsake, trades, tutorial skip | No: the id is new each time, or the ledger it belongs to stays on the device too |
+
+None of the ones left is paid for. They are `it.fails` in the same spec, by
+kind. The prizes' rule needs the save to say, for each, that it has not had the
+reward, and only some of them keep such a record: a copy names its newest 32
+rewards (`paid.`), and one from an earlier build names none.
 
 **2. A run that ended here stays ended** (`sync.finished-run-once.spec.ts`).
 The two rules in the list above.
@@ -575,12 +625,14 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   have 3,876; `test/save-keepers.spec.ts` names a catalog as their only keeper.
   Step 1 of the plan for ended runs (§2): honest counts, bounds of two thirds
   and 80% of the limit.
-- none (needs its own ticket: on `main` before this) "Use the cloud save" gives
-  back the tickets of a prize bought since, and the ledger then refuses the prize
-  when it is bought again.
-- none (needs its own ticket: the plan waits for approval) A run ended or played
-  on on another device can leave its bag here a second time. Steps 2 and 3 of
-  the plan for ended runs (§2): runs by name, and `settings.runsOver`.
+- #8408 After "Use the cloud save" the ledger still refuses rewards earned again
+  that the older save never had: a job's item, a rank prize, a first clear and
+  the others marked Yes in §2, "A purchase the save does not have".
+- none (no record tells who they are) A prize lost that way before the fix stays
+  lost (§2, the same place).
+- #8406 A run ended or played on on another device can leave its bag here a
+  second time. Steps 2 and 3 of the plan for ended runs (§2): runs by name, and
+  `settings.runsOver`.
 - none (needs its own ticket, a few weeks after step 3 is out) Step 4 of the same
   plan: the newest 64 receipts of ended runs in an uploaded copy, no more.
 - none (Google sign-in cannot be driven headlessly) The login leg of the
