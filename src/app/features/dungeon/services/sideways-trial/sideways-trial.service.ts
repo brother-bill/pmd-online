@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
@@ -27,4 +27,6 @@ export class SidewaysTrialService {
     private readonly asked = sidewaysTrialAsked(typeof window === 'undefined' ? '' : window.location.search);
 
     readonly on = computed(() => this.asked && this.devTools.canUseDevTools() && this.log.onSide() && this.deck.corners());
+    /** Where the three buttons start, CSS px (0 while it is off): the touch deck measures itself again when they move. */
+    readonly buttonsAt = signal(0);
 }

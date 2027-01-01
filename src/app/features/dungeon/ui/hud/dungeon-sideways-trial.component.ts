@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, ViewEncapsulation, afterEveryRender, inject } from '@angular/core';
+import { SidewaysTrialService } from '../../services/sideways-trial/sideways-trial.service';
 import { type TrialCard, trialCards, trialTop } from './sideways-trial-fit';
 
 /** On the root element while the layout is on. */
@@ -11,9 +12,9 @@ const VARS = ['start', 'log-x', 'log-y', 'log-w', 'under', 'map', 'map-high', 's
 const MAP_SMALL = { width: 360, height: 240 };
 const MAP_LARGE = { width: 600, height: 400 };
 
-/** Between two cards, and a card's two sides and borders together, CSS px. */
+/** Between two cards, and a card's two sides together inside its border, CSS px. */
 const CARD_GAP = 3;
-const CARD_PADS = 11;
+const CARD_PADS = 8;
 const FINGER = 44;
 const MIN_TEXT = 14;
 
@@ -264,6 +265,7 @@ const MIN_TEXT = 14;
     ],
 })
 export class DungeonSidewaysTrialComponent {
+    private readonly trial = inject(SidewaysTrialService);
     private readonly document = inject(DOCUMENT);
     private readonly root = this.document.documentElement;
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -287,6 +289,7 @@ export class DungeonSidewaysTrialComponent {
         inject(DestroyRef).onDestroy(() => {
             sizes?.disconnect();
             this.root.removeAttribute(ON);
+            this.trial.buttonsAt.set(0);
             for (const name of VARS) this.root.style.removeProperty(`--trial-${name}`);
         });
     }
@@ -316,6 +319,7 @@ export class DungeonSidewaysTrialComponent {
         if (text === this.written) return;
         this.written = text;
         for (const [name, value] of Object.entries(values)) this.root.style.setProperty(`--trial-${name}`, `${value}`);
+        this.trial.buttonsAt.set(values['start'] ?? 0);
     }
 
     private top(frame: HTMLElement, box: DOMRect, scale: number): Record<string, number> {
@@ -395,6 +399,7 @@ export class DungeonSidewaysTrialComponent {
         const width = (text: string) => this.width(text, family);
         const beside = Array.from(frame.querySelectorAll<HTMLElement>('app-dungeon-quick-items .sys')).length;
         const icon = (row.querySelector<HTMLElement>('.type-badge')?.offsetWidth ?? 0) * scale;
+        const border = (parseFloat(getComputedStyle(cards[0]).borderLeftWidth) || 0) * scale;
         const fit = trialCards(
             cards.map((card): TrialCard => {
                 // A name breaks after its hyphen too.
@@ -408,7 +413,7 @@ export class DungeonSidewaysTrialComponent {
                 minFont: MIN_TEXT,
                 icon,
                 gap: CARD_GAP,
-                pads: CARD_PADS,
+                pads: CARD_PADS + 2 * border,
                 least: FINGER,
                 space: width(' '),
             },
