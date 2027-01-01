@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, output, untracked } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PokemonIconComponent } from '../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
@@ -153,13 +153,13 @@ import { PierService } from '../../services/pier.service';
     ],
 })
 export class PierListComponent {
+    protected readonly t = injectText();
     private readonly pier = inject(PierService);
     private readonly session = inject(PartySessionService);
     private readonly chat = inject(ChatService);
     private readonly invites = inject(PartyInviteService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -188,10 +188,6 @@ export class PierListComponent {
             this.rows();
             untracked(() => this.keepFocus());
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected outcomeOf(row: PierRow): PartyInviteOutcome | null {
