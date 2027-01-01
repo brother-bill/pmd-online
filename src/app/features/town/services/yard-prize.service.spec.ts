@@ -9,10 +9,10 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { PackHomeService } from '../../home/services/pack-home.service';
 import { YardPrizeService } from './yard-prize.service';
-import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
+import { emptyYardRecords, yardPrizeGrantId } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
-import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
+import { getYardPrize, yardPrizesOffered } from '../config/yard-prizes';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**
