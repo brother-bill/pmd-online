@@ -15,9 +15,9 @@ import { OnlineConsentService } from '../app/features/online-consent/services/on
 import { NO_TURN } from './turn-credentials.fixture';
 
 /**
- * Two real players of one party, on a fake Trystero: each has its own party
- * session, event log, rejoin and floor sync, so what one of them sees of the
- * other is decided by the game's own code. A spec that imports this also mocks
+ * The real players of one party (two, or more), on a fake Trystero: each has its own party
+ * session, event log, rejoin and floor sync, so what one of them sees of
+ * another is decided by the game's own code. A spec that imports this also mocks
  * 'phaser'.
  *
  * What the fake keeps of the real transport:
@@ -31,7 +31,8 @@ import { NO_TURN } from './turn-credentials.fixture';
  * - closing a connection ends it on this side at once, and on the far side as
  *   soon as that page can hear it.
  * - two open rooms without a link find each other over signaling after
- *   `PAIR_MS`, while both pages are awake and the network is there.
+ *   `PAIR_MS`, while both pages are awake and the network is there. Every two
+ *   players have a link of their own, so one can go and the others stay.
  */
 
 const LATENCY_MS = 20;
@@ -71,6 +72,9 @@ interface Room {
     onPeerLeave: ((peerId: string) => void) | null;
 }
 
+/** Two players, whichever is named first. */
+const pairKey = (a: string, b: string): string => [a, b].sort().join('|');
+
 export interface PairClient {
     readonly id: string;
     readonly session: PartySessionService;
@@ -95,7 +99,10 @@ export class PartyPair {
     private readonly lost = new Set<string>();
     /** `from>to` directions whose messages all wait behind one long transfer. */
     private readonly queued = new Set<string>();
-    private unlinkedSince: number | null = null;
+    /** Since when two rooms could have paired and have not, by `pairKey`. */
+    private readonly unlinkedSince = new Map<string, number>();
+    /** Pairs signaling does not bring together (`keepApart`), by `pairKey`. */
+    private readonly apart = new Set<string>();
     private readonly restoreTimers: () => void;
     /** False: signaling is out, so a lost pair does not find each other. */
     signaling = true;
@@ -209,8 +216,7 @@ export class PartyPair {
     }
 
     /** The two pair over signaling, as they do when both are in the room. */
-    private pair(): void {
-        const [a, b] = [...this.rooms.values()];
+    private pair(a: Room, b: Room): void {
         const link = (here: Room, there: Room): void => {
             const ways = [`${here.owner.id}>${there.owner.id}`, `${there.owner.id}>${here.owner.id}`];
             const connection: FakeConnection = new FakeConnection(
@@ -242,11 +248,22 @@ export class PartyPair {
         else hear();
     }
 
-    /** The network between the two goes: both ends close, as each page can hear it. */
-    drop(): void {
-        const ends = [...this.rooms.values()].flatMap(room => [...room.links.values()].map(connection => ({ room, connection })));
+    /** The network between everybody goes, or between `only` these two: both ends close, as each page can hear it. */
+    drop(...only: [] | [PairClient, PairClient]): void {
+        const ids = only.map(client => client.id);
+        const ends = [...this.rooms.values()].flatMap(room => [...room.links]
+            .filter(([to]) => ids.length === 0 || (ids.includes(to) && ids.includes(room.owner.id)))
+            .map(([, connection]) => ({ room, connection })));
         for (const { room, connection } of ends) this.onPage(room.owner.id, () => connection.loseIce());
         for (const { room, connection } of ends) this.onPage(room.owner.id, () => connection.close());
+    }
+
+    /** Their link goes, and they do not find each other again until the returned call. */
+    keepApart(a: PairClient, b: PairClient): () => void {
+        const key = pairKey(a.id, b.id);
+        this.apart.add(key);
+        this.drop(a, b);
+        return () => void this.apart.delete(key);
     }
 
     /** Everything from `from` is lost from now on, with both ends still reading connected. */
@@ -288,17 +305,29 @@ export class PartyPair {
     }
 
     private signal(): void {
-        const ready = this.signaling && this.rooms.size === 2 && !this.linked() && this.frozen.size === 0;
+        const rooms = [...this.rooms.values()];
+        for (const [at, a] of rooms.entries()) {
+            for (const b of rooms.slice(at + 1)) this.signalPair(a, b);
+        }
+    }
+
+    private signalPair(a: Room, b: Room): void {
+        const ids = [a.owner.id, b.owner.id];
+        const key = pairKey(ids[0], ids[1]);
+        const ready = this.signaling && !this.apart.has(key) && !ids.some(id => this.frozen.has(id)) &&
+            !a.links.has(ids[1]) && !b.links.has(ids[0]);
         if (!ready) {
-            this.unlinkedSince = null;
+            this.unlinkedSince.delete(key);
             return;
         }
-        this.unlinkedSince ??= Date.now();
-        if (Date.now() - this.unlinkedSince < PAIR_MS) return;
-        this.unlinkedSince = null;
+        const since = this.unlinkedSince.get(key) ?? Date.now();
+        this.unlinkedSince.set(key, since);
+        if (Date.now() - since < PAIR_MS) return;
+        this.unlinkedSince.delete(key);
         // A new link is a fresh route: what the old one lost, it does not.
-        this.lost.clear();
-        this.pair();
+        this.lost.delete(`${ids[0]}>${ids[1]}`);
+        this.lost.delete(`${ids[1]}>${ids[0]}`);
+        this.pair(a, b);
     }
 
     async end(): Promise<void> {
