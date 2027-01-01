@@ -12,6 +12,7 @@ import { SyncService } from './sync.service';
 import { LAST_SYNCED_KEY } from './last-synced';
 import { answerPmdApiAsSent, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
 const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
@@ -89,7 +90,7 @@ describe('SyncService save slots', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: () => Promise.resolve(fresh),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);

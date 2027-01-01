@@ -12,6 +12,7 @@ import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from '..
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { SyncService } from './sync.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
@@ -86,7 +87,7 @@ describe('SyncService over the cookie session — a reconcile before every first
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -66,7 +67,7 @@ describe('SyncService: Pokémon registered to another account', () => {
                         getStorage: async () => [],
                         getMissions: async () => [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere,
                     },

@@ -63,6 +63,13 @@ export interface GrantRequest {
      * run-end teardown, which is already on its way to the results dialog.
      */
     interactive?: boolean;
+    /**
+     * Is this asked for again on every visit, for good (a prize wall handing
+     * over what it says was bought)? The ledger forgets a settled row after
+     * `PendingGrantStore.TOMBSTONE_LIMIT` more and is this device's alone, so
+     * the save itself notes that it was given (`givenFlag`).
+     */
+    everyVisit?: boolean;
 }
 
 /**
@@ -341,6 +348,9 @@ export class ItemGrantService {
             qty,
             source: request.source,
         }, active);
+        if (!active()) return answer('pending');
+        // After the row, so a tab closed in between still owes it
+        if (request.everyVisit) await this.save.noteGiven(request.id, active);
         if (!active()) return answer('pending');
         if (queued === 'settled') return answer('already-granted');
 

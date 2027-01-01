@@ -16,6 +16,7 @@ import { hasRealProgress } from './save-progress';
 import { SAVE_REVISION_KEY, readAdoptedRecord } from './save-revision';
 import { answerPmdApiAsSent, type PmdApiAnswer, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 
 /**
  * The report this spec reproduces (Discord, user 842, recovered by hand on
@@ -227,7 +228,7 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: () => Promise.resolve(!state.profile.quizCompletedAt && state.roster.length === 0),
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {

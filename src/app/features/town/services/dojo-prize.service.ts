@@ -114,6 +114,7 @@ export class DojoPrizeService {
             id: dojoPrizeGrantId(prize.id),
             itemId: prize.furnitureId,
             source: 'dojo',
+            everyVisit: true,
         });
         if (placed === 'bag' || placed === 'storage') {
             if (!isConvertedFurniture(prize.furnitureId)) return placed;

@@ -1,3 +1,4 @@
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
@@ -97,7 +98,7 @@ describe('SyncService: the save Play routes from', () => {
                         getStorage: () => Promise.resolve(state.storage),
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: () => Promise.resolve(!state.profile.quizCompletedAt && state.roster.length === 0),
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
