@@ -7,7 +7,7 @@ import { EXTERIOR_ID, type RoomLayout } from '../../../../shared/lib/home-layout
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
-import { home3dYardHouse } from '../../services/home-3d-overlay.service';
+import { home3dYardHouse } from '../../services/home-3d-yard-house';
 import type { Home3dArt, Home3dImageArt } from './home-3d-art';
 import { home3dEmptyHandCursor, home3dPieces, home3dShell, home3dYardShell } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
@@ -26,7 +26,6 @@ import { Home3dOccluders } from './home-3d-see-through';
 
 const YARD: RoomLayout = { id: EXTERIOR_ID, w: 5, h: 5, placed: [] };
 const HOUSE = getHouse('house')!;
-const HERO = getHouse('h1s04')!;
 const DOOR = { x: 40, y: 40 };
 const CARD: Home3dImageArt = { kind: 'image', image: 'objects/house.png', region: null };
 
@@ -108,29 +107,29 @@ describe('Home3dRoom — the yard house stands as its model (doc 77 §3.2, B1)',
     });
 
     it('a failed download is a miss like any other: the next slot is asked, then the facade', async () => {
-        const room = yardWith(['house_h1s04', 'house_house']);
-        const source = sourceOf({ house_h1s04: 'reject', house_house: 'reject' });
+        const room = yardWith(['house_farm_1', 'house_house']);
+        const source = sourceOf({ house_farm_1: 'reject', house_house: 'reject' });
         room.standHouse(source);
         await settle();
-        expect(source.asked).toEqual(['house_h1s04', 'house_house']);
+        expect(source.asked).toEqual(['house_farm_1', 'house_house']);
         expect(facade(room)).not.toBeNull();
     });
 
-    it('a themed house asks its own model first, and the one it is drawn as only after a miss', async () => {
-        const chain = camp3dHouseModelIds(home3dYardHouse(HOUSE, DOOR, null, HERO));
-        expect(chain).toEqual(['house_h1s04', 'house_house']);
+    it('asks the packs\' house of the home\'s level first, and the plain one only after a miss', async () => {
+        const chain = camp3dHouseModelIds({ ...home3dYardHouse(HOUSE, DOOR, null), packModel: 'house_farm_1' });
+        expect(chain).toEqual(['house_farm_1', 'house_house']);
         const own = yardWith(chain);
-        const first = sourceOf({ house_h1s04: modelOf('h1s04.glb'), house_house: modelOf('house.glb') });
+        const first = sourceOf({ house_farm_1: modelOf('farm.glb'), house_house: modelOf('house.glb') });
         own.standHouse(first);
         await settle();
-        expect(first.asked).toEqual(['house_h1s04']);
-        expect(houseModel(own)!.name).toBe('home-3d-yard-house:house_h1s04');
+        expect(first.asked).toEqual(['house_farm_1']);
+        expect(houseModel(own)!.name).toBe('home-3d-yard-house:house_farm_1');
 
         const drawn = yardWith(chain);
-        const second = sourceOf({ house_h1s04: null, house_house: modelOf('house.glb') });
+        const second = sourceOf({ house_farm_1: null, house_house: modelOf('house.glb') });
         drawn.standHouse(second);
         await settle();
-        expect(second.asked).toEqual(['house_h1s04', 'house_house']);
+        expect(second.asked).toEqual(['house_farm_1', 'house_house']);
         expect(houseModel(drawn)!.name).toBe('home-3d-yard-house:house_house');
     });
 

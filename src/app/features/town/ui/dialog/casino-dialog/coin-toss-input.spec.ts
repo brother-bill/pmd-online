@@ -7,12 +7,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CasinoService } from '../../../services/casino.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { setReducedMotionOverride } from '../../../../../shared/lib/motion/reduced-motion';
 import { coinRound } from '../../../../../shared/lib/minigames/casino';
+import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
 import { CasinoDialogComponent } from './casino-dialog.component';
 
 afterEach(() => {
     TestBed.inject(DialogService).closeAll();
     TestBed.resetTestingModule();
+    setReducedMotionOverride(undefined);
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
@@ -38,6 +41,7 @@ it('uses the shared keyboard walk and gamepad slider/confirm path through landin
                 useValue: {
                     registerAction,
                     unregisterAction: vi.fn(),
+                    armConfirmGrace: vi.fn(),
                     buttonEvents: () => events,
                 },
             },
@@ -92,4 +96,36 @@ it('uses the shared keyboard walk and gamepad slider/confirm path through landin
     pad(LibGamepadButton.B);
     expect(dialogs.hasOpenDialogs()).toBe(false);
     events.complete();
+});
+
+// Focus is put back on a bet once the coin is down, where a held press went on staking.
+it.each(HELD_CONFIRMS.map(press => [press.name, press] as const))('%s held on a bet stakes once, and a new press stakes again', async (_name, press) => {
+    let round = 0;
+    const start = vi.fn(async () => ({ ok: true, money: 1000, round: coinRound(++round, 100, 'heads', 'heads') }));
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: CasinoService, useValue: { snapshot: async () => ({ money: 1000, round: null }), start } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+        ],
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    // No flight, so the held press meets the bets again at once.
+    setReducedMotionOverride(true);
+    vi.useFakeTimers();
+    TestBed.inject(DialogService).open(CasinoDialogComponent);
+    await vi.advanceTimersByTimeAsync(50);
+    [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane [role="tab"]')].find(tab => tab.textContent?.includes('tab.coin'))!.click();
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(50);
+    TestBed.tick();
+    const heads = document.querySelector<HTMLButtonElement>('.pmd-dialog-pane .frame-foot .actions button')!;
+    heads.focus();
+    await press.hold();
+    expect(document.activeElement).toBe(heads);
+    expect(start).toHaveBeenCalledOnce();
+    await press.letGo();
+    await press.hold();
+    expect(start).toHaveBeenCalledTimes(2);
+    await press.letGo();
 });

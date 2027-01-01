@@ -3,7 +3,6 @@ import { DOCUMENT } from '@angular/common';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibProgressBarComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     SceneLoadingService,
     type LoadingText,
@@ -13,6 +12,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { resolveStartLanguage } from '../../../config/language.config';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { pageBootText, type BootNoticeRow } from '../../../../core/boot/boot-notice-text';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 const PAD = {
     select: 'loadingCurtainSelect',
@@ -200,7 +200,7 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
 
             .detail {
                 font-size: calc(22px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold-bright, #ffe08a);
+                color: var(--pmd-gold-bright);
             }
 
             /* A fixed box under the title, so the card does not move when
@@ -224,11 +224,11 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
             /* lib-progress-bar in the curtain's gold: the fill and the
                border, over the HUD panel's dark track. */
             .bar {
-                --lib-pb-color: var(--pmd-gold, #e8b848);
+                --lib-pb-color: var(--pmd-gold);
                 --lib-pb-track: var(--pmd-panel-bg);
                 width: 360px;
                 height: 12px;
-                border: 2px solid var(--pmd-gold, #e8b848);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 0;
             }
 
@@ -251,8 +251,8 @@ const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
     ],
 })
 export class SceneLoadingCurtainComponent {
+    private readonly words = injectText();
     protected readonly loading = inject(SceneLoadingService);
-    private readonly trans = inject(TranslationService);
     private readonly pad = inject(LibGamepadService);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -332,7 +332,7 @@ export class SceneLoadingCurtainComponent {
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        const text = String(this.trans.instant(key, params));
+        const text = this.words(key, params);
         const row = WITHOUT_PACK[key];
         return text === key && row ? this.bootText?.[row] ?? key : text;
     }
@@ -340,7 +340,7 @@ export class SceneLoadingCurtainComponent {
     /** No language pack to read, and the page's own words to use instead. */
     protected withoutPack(): boolean {
         const key = 'story.loading.retry';
-        return this.bootText !== null && this.trans.instant(key) === key;
+        return this.bootText !== null && this.words(key) === key;
     }
 
     private text(line: LoadingText): string {

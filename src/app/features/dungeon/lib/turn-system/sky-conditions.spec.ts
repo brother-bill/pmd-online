@@ -52,6 +52,7 @@ function makeEntity(
         statuses: [],
         waitForAction: () => Promise.resolve({ type: 'wait' as const }),
         executeAction: () => Promise.resolve(),
+        ...{ beginChainedAttack: () => undefined },
         destroy: () => undefined,
         ...overrides,
     };
@@ -474,7 +475,7 @@ describe('Last Resort: once each other move has been used', () => {
 
 describe('Snore: a sleeper’s answer', () => {
     /** A bare engine over the leader and a foe, the sleeper's moves in the PP tracker. */
-    function makeEngine(leader: DungeonEntity, foe: DungeonEntity) {
+    function makeEngine(leader: DungeonEntity, ...foes: DungeonEntity[]) {
         const keys: string[] = [];
         const logKey = pushLogKeys(keys);
         const store = {
@@ -503,11 +504,11 @@ describe('Snore: a sleeper’s answer', () => {
             playCombatStrikes(attacker: DungeonEntity, action: EntityAction, animation: Promise<void>): Promise<void>;
         };
         inner.running = true;
-        for (const body of [leader, foe]) {
+        for (const body of [leader, ...foes]) {
             grid.add(body);
             inner.ppTracker.initEntity(body.id, body.moves);
         }
-        engine.setEnemies([foe]);
+        engine.setEnemies(foes);
         const strike = (attacker: DungeonEntity, moveName: string) =>
             inner.playCombatStrikes(attacker, { type: 'attack', moveName, direction: attacker.direction }, Promise.resolve());
         return { engine, keys, inner, strike };
@@ -533,6 +534,16 @@ describe('Snore: a sleeper’s answer', () => {
         const after = foe.stats.hp;
         await strike(foe, 'Tackle');
         expect(foe.stats.hp).toBe(after);
+    });
+
+    it('answers every foe beside it, not only the one that struck (owner 2026-12-31)', async () => {
+        const { leader, foe } = sleepers();
+        const behind = makeEntity({ id: 'enemy-2', speciesName: 'Machop', position: { x: 0, y: 1 }, direction: 'right' });
+        const { inner, strike } = makeEngine(leader, foe, behind);
+        inner.statusEngine.apply(leader, 'nightmare');
+        await strike(foe, 'Tackle');
+        expect(foe.stats.hp).toBeLessThan(900);
+        expect(behind.stats.hp).toBeLessThan(900);
     });
 
     it('fails when its user is awake, and an awake sleeper answers nothing', async () => {

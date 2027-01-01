@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TownItemUseDialogComponent, type TownItemUseData } from './town-item-use-dialog.component';
@@ -14,6 +15,7 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { MIRROR_RIBBON_ID, tmItemId } from '../../../../../shared/config/item-registry';
 import { GENDER_REFUSAL_LINES, type GenderBlocks, type GenderRefusal } from '../../../services/item-use/gender-use';
+import { fusionTeam } from '../../../../dungeon/services/fusion/fusion-use';
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -65,6 +67,8 @@ function open(data: TownItemUseData, opts: { roster: PmdRosterEntry[]; left: num
         available: vi.fn(async () => state.left),
         learnability: vi.fn(async () => opts.learnable ?? {}),
         genderBlocks: vi.fn(async () => opts.blocks ?? {}),
+        fusionTeam: vi.fn(async (_def: unknown, roster: PmdRosterEntry[]) => fusionTeam(roster, [], new Set())),
+        fuse: vi.fn(async (): Promise<TownUseOutcome> => opts.outcome ?? { kind: 'refused', reason: 'missing' }),
         asking: signal(false),
         use: vi.fn(async (_item: string, _source: string, _member: string, _forget?: unknown, qty = 1) => {
             state.left -= qty;
@@ -131,7 +135,7 @@ describe('town item use dialog — a Gummi', () => {
         const status = (ui.fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
         expect(status?.textContent).toContain('IQ +5');
         // One copy: nothing to count, so no stepper.
-        expect((ui.fixture.nativeElement as HTMLElement).querySelector('app-gummi-qty')).toBeNull();
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('app-pmd-qty')).toBeNull();
     });
 
     /**
@@ -158,12 +162,12 @@ describe('town item use dialog — a Gummi', () => {
         );
         await ui.ready();
         const el = ui.fixture.nativeElement as HTMLElement;
-        const stepper = el.querySelector('app-gummi-qty');
+        const stepper = el.querySelector('app-pmd-qty');
         expect(stepper).not.toBeNull();
         expect(stepper?.querySelector('[role="spinbutton"]')?.getAttribute('aria-valuemax')).toBe('30');
 
         // All is every copy on hand.
-        el.querySelector<HTMLButtonElement>('app-gummi-qty button.all')!.click();
+        el.querySelector<HTMLButtonElement>('app-pmd-qty button.all')!.click();
         expect(ui.component.qty()).toBe(30);
 
         ui.component.qty.set(12);
@@ -177,6 +181,30 @@ describe('town item use dialog — a Gummi', () => {
         expect(ui.component.notice()).toBe(
             'Bulbasaur ate 12 × Grass Gummi. IQ +60 (now 100). New IQ skills: Item Catcher, Course Checker.',
         );
+    });
+
+    it('asks before a pick feeds several, and one is fed without asking', async () => {
+        const ui = open(
+            { itemId: 'grass_gummi', source: 'bag' },
+            { roster, left: 13, outcome: { kind: 'fed', name: 'Bulbasaur', eaten: 1, asked: 1, gain: 5, iq: 45, atCap: false, skills: [] } },
+        );
+        await ui.ready();
+        const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValueOnce(false).mockResolvedValue(true);
+        const pick = async () => {
+            const index = ui.component.options().findIndex(option => option.value === 'partner');
+            ui.component.onSelected({ index, option: ui.component.options()[index] });
+            await ui.fixture.whenStable();
+        };
+        ui.component.qty.set(12);
+        await pick();
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: "Give Bulbasaur Grass Gummi ×12? You can't take it back.", defaultTo: 'cancel' }));
+        expect(ui.use.use).not.toHaveBeenCalled();
+        await pick();
+        await vi.waitFor(() => expect(ui.use.use).toHaveBeenCalledExactlyOnceWith('grass_gummi', 'bag', 'partner', undefined, 12));
+
+        ui.component.qty.set(1);
+        await vi.waitFor(async () => { await pick(); expect(ui.use.use).toHaveBeenCalledTimes(2); });
+        expect(confirm).toHaveBeenCalledTimes(2);
     });
 
     it('says where a feed stopped short at the IQ cap, and holds the count to what is left', async () => {
@@ -216,7 +244,7 @@ describe('town item use dialog — a vitamin (owner, 2026-12-22)', () => {
             `Sp. Def boost: 0 of ${boostLimit('Charmander', 'spDef')}`,
             `Sp. Def boost: 2 of ${boostLimit('Bulbasaur', 'spDef')}`,
         ]);
-        expect(el.querySelector('app-gummi-qty')).not.toBeNull();
+        expect(el.querySelector('app-pmd-qty')).not.toBeNull();
 
         ui.component.qty.set(3);
         await ui.component.useOn('partner');
@@ -252,7 +280,7 @@ describe('town item use dialog — a held item (Give, owner 2026-12-06)', () => 
         const el = ui.fixture.nativeElement as HTMLElement;
         expect(el.textContent).toContain('Give the Special Band to…');
         expect(el.textContent).toContain('Whatever it holds now goes back into the bag.');
-        expect(el.querySelector('app-gummi-qty')).toBeNull();
+        expect(el.querySelector('app-pmd-qty')).toBeNull();
         const byId = new Map(ui.component.options().map(option => [option.value, option]));
         expect(byId.get('leader')).toMatchObject({ description: 'holding nothing', refused: false });
         expect(byId.get('partner')).toMatchObject({ description: 'holding the Power Band', refused: false });
@@ -419,6 +447,97 @@ describe('town item use dialog: a Mirror Ribbon (doc 111)', () => {
     });
 });
 
+describe('town item use dialog — a fusion tool (doc 113 §3)', () => {
+    const data = { itemId: 'dna_splicers', source: 'bag' } as const;
+    const fusedWith = { id: 'zekrom', species: 'Zekrom' };
+    const roster = (fused = false) => [
+        member('leader', 'Charmander', 0),
+        member('kyurem', 'Kyurem', 1, fused ? { fusedWith } : {}),
+        member('zekrom', 'Zekrom', -1),
+        member('reshiram', 'Reshiram', 2),
+    ];
+    const press = (ui: ReturnType<typeof open>, id: string) => {
+        const index = ui.component.options().findIndex(option => option.value === id);
+        ui.component.onSelected({ index, option: ui.component.options()[index] });
+    };
+    const text = (ui: ReturnType<typeof open>) => { ui.fixture.detectChanges(); return (ui.fixture.nativeElement as HTMLElement).textContent ?? ''; };
+
+    it('lists who can use it first, everyone else with why not, and says it is kept', async () => {
+        const ui = open(data, { roster: roster(), left: 1 });
+        await ui.ready();
+        expect(text(ui)).toContain('Use the DNA Splicers on…');
+        expect(text(ui)).toContain('Never used up.');
+        expect(text(ui)).not.toContain('Usable in your bag');
+        expect(ui.component.options().map(({ value, refused, description }) => [value, refused, description])).toEqual([
+            ['kyurem', false, 'can fuse with: Zekrom, Reshiram'],
+            ['leader', true, 'only Kyurem can use it'],
+            ['reshiram', true, 'only Kyurem can use it'],
+            ['zekrom', true, 'only Kyurem can use it'],
+        ]);
+        press(ui, 'leader');
+        expect(ui.component.notice()).toBe('Charmander: only Kyurem can use it.');
+        expect(ui.use.use).not.toHaveBeenCalled();
+    });
+
+    it('a pick opens the second list over this one, and what came of it is said here', async () => {
+        const ui = open(data, { roster: roster(), left: 1 });
+        await ui.ready();
+        const closed = new Subject<TownUseOutcome | undefined>();
+        const openDialog = vi.spyOn(TestBed.inject(DialogService), 'open').mockReturnValue({ closed } as never);
+        press(ui, 'kyurem');
+        expect(openDialog).toHaveBeenCalledExactlyOnceWith(TownItemUseDialogComponent, { data: { ...data, fuseWith: 'kyurem' } });
+        expect(ui.use.use).not.toHaveBeenCalled();
+        closed.next({ kind: 'fused', name: 'Kyurem', partner: 'Zekrom', form: 'Black Kyurem' });
+        await vi.waitFor(() => expect(ui.component.notice()).toBe('Kyurem and Zekrom fused into Black Kyurem!'));
+    });
+
+    it('the second list names both, closes with the pair it fused, and stays for a no or a refusal', async () => {
+        const fused = { kind: 'fused', name: 'Kyurem', partner: 'Zekrom', form: 'Black Kyurem' } as const;
+        const ui = open({ ...data, fuseWith: 'kyurem' }, { roster: roster(), left: 1, outcome: fused });
+        await ui.ready();
+        expect(text(ui)).toContain('Fuse Kyurem with…');
+        expect(text(ui)).toContain('It has to be resting in the box, not in your party.');
+        expect(ui.component.options().map(({ value, refused, description }) => [value, refused, description])).toEqual([
+            ['reshiram', true, 'it\'s in your party, so send it to rest at Chansey\'s desk first'],
+            ['zekrom', false, 'together they are Black Kyurem'],
+        ]);
+        ui.use.fuse.mockResolvedValueOnce({ kind: 'declined' });
+        await ui.component.useOn('zekrom');
+        expect(ui.close).not.toHaveBeenCalled();
+        ui.use.fuse.mockResolvedValueOnce({ kind: 'fusion-refused', name: 'Zekrom', why: { key: 'story.fusion.refused.changed' } });
+        await ui.component.useOn('zekrom');
+        expect(ui.component.notice()).toBe('Zekrom: something changed while you were choosing, so try again.');
+        await ui.component.useOn('zekrom');
+        expect(ui.use.fuse).toHaveBeenLastCalledWith('dna_splicers', 'bag', 'kyurem', 'zekrom');
+        expect(ui.close).toHaveBeenCalledExactlyOnceWith(fused);
+    });
+
+    it('a pick of a fused one separates it, and never says the item ran out', async () => {
+        const ui = open(data, { roster: roster(true), left: 1, outcome: { kind: 'separated', name: 'Kyurem', partner: 'Zekrom' } });
+        await ui.ready();
+        expect(ui.component.options()[0]).toMatchObject({ value: 'kyurem', refused: false, description: 'fused with Zekrom, pick it to separate them' });
+        press(ui, 'kyurem');
+        await vi.waitFor(() => expect(ui.component.notice()).toBe('Kyurem and Zekrom are two Pokémon again.'));
+        expect(ui.use.use).toHaveBeenCalledWith('dna_splicers', 'bag', 'kyurem', undefined, 1);
+    });
+
+    it('has every line in Spanish, with the item’s own name', async () => {
+        const ui = open(data, { roster: roster(), left: 1, instant: esInstant });
+        await ui.ready();
+        expect(text(ui)).toContain('Usar Punta ADN en…');
+        expect(ui.component.options().map(({ description }) => description)).toEqual(
+            ['puede fusionarse con: Zekrom, Reshiram', ...Array(3).fill('solo Kyurem puede usarlo')]);
+    });
+
+    it('a held item is refused for the partner inside a fusion, by name', async () => {
+        const ui = open({ itemId: 'power_band', source: 'bag' }, { roster: roster(true), left: 1, outcome: { kind: 'refused', reason: 'fused', name: 'Zekrom', into: 'Kyurem' } });
+        await ui.ready();
+        expect(ui.component.options().find(({ value }) => value === 'zekrom')).toMatchObject({ refused: true, description: 'it is already fused with Kyurem' });
+        await ui.component.useOn('zekrom');
+        expect(ui.component.notice()).toBe('Zekrom is fused with Kyurem. Separate them first.');
+    });
+});
+
 describe('town item use dialog — the item in Spanish, with its picture', () => {
     const root = (ui: ReturnType<typeof open>) => ui.fixture.nativeElement as HTMLElement;
 
@@ -438,11 +557,12 @@ describe('town item use dialog — the item in Spanish, with its picture', () =>
         await ui.ready();
         const title = root(ui).querySelector('h2')!;
         const icon = title.querySelector('app-item-icon img')!;
-        expect(title.querySelector('app-item-icon')!.classList).not.toContain('missing');
+        expect(title.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('');
         expect(icon.getAttribute('alt')).toBe('');
         icon.dispatchEvent(new Event('error'));
         ui.fixture.detectChanges();
-        expect(title.querySelector('app-item-icon')!.classList).toContain('missing');
+        // No box left where it was: the title stands alone.
+        expect(title.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('contents');
         expect(title.querySelector('img')).toBeNull();
         expect(title.textContent).toBe('Use the Grass Gummi on…');
     });

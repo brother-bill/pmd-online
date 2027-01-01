@@ -353,11 +353,12 @@ export class GuildGroundsScene extends DistrictScene {
         if (!alive()) return;
         // The camera stays on the road rather than jumping back to the walker under the curtain.
         holdCameraAt(this.cameras.main, left);
-        if (this.player) this.player.inputLocked = true;
-        await this.fadeOut(500);
-        if (!alive()) return;
         // Back down the road into the square, as walking it lands (`spawns.north`).
-        await this.transitionTo(Scenes.HubWorld, guildTourHandOffData('stairs', NORTH_DESCRIPTOR.exits['hub']!.spawnOnArrival));
+        await this.leaveFor(
+            Scenes.HubWorld,
+            () => this.transitionTo(Scenes.HubWorld, guildTourHandOffData('stairs', NORTH_DESCRIPTOR.exits['hub']!.spawnOnArrival)),
+            { fadeMs: 500, live: alive },
+        );
     }
 
     /** Which of the tour's places are open: each by its own gate, as its door reads it. */

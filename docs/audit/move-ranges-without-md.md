@@ -5,6 +5,11 @@ proposed in §1 are in the game (`CHOSEN_MOVE_RANGES` in
 `src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts`). "Now" and "today"
 below mean before that change.
 
+**Since 2026-12-30** Hyper Voice hits the 8 tiles around the user (the owner's
+choice), so "Ours match Explorers and stay as they are" below no longer covers
+it. Every move's range against the games' own data is in
+[move-ranges-against-the-games.md](move-ranges-against-the-games.md).
+
 This was written as a report, with no code changed. It answers the
 owner's question of 2026-12-24, asked after the Discord thread "Range moves"
 (post 1583974832888877126): did that conversation miss any moves or abilities

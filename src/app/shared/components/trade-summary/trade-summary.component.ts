@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { hasItemIcon } from '../../lib/items/item-icon';
+import { LostPictures } from '../item-icon/lost-pictures';
 import { itemNameText } from '../../lib/items/item-name';
 import { PortraitLoaderService } from '../../lib/portraits/portrait-loader.service';
 import type { PortraitSubject } from '../../lib/portraits/species-portrait';
@@ -154,18 +154,16 @@ let nextId = 0;
                 @switch (line.kind) {
                 @case ('item') {
                 <span class="art" aria-hidden="true">
-                    @if (hasIcon(line.itemId)) {
-                    <app-item-icon class="icon" [itemId]="line.itemId" (failed)="iconFailed(line.itemId)" />
-                    } @else {
-                    <span class="glyph">{{ itemGlyph }}</span>
-                    }
+                    <app-item-icon standIn class="icon" [itemId]="line.itemId">
+                        <span class="glyph">{{ itemGlyph }}</span>
+                    </app-item-icon>
                 </span>
                 <span class="label">{{ 'story.tradeSummary.line.item' | translate: { name: itemName(line.itemId), qty: line.qty } }}</span>
                 }
                 @case ('piece') {
                 <span class="art" aria-hidden="true">
-                    @if (line.picture && !brokenIcons().has(line.picture)) {
-                    <img class="picture" alt="" [src]="line.picture" (error)="iconFailed(line.picture)" />
+                    @if (line.picture && !lost.has(line.picture)) {
+                    <img class="picture" alt="" [src]="line.picture" (error)="lost.add(line.picture)" />
                     } @else {
                     <span class="glyph">{{ itemGlyph }}</span>
                     }
@@ -390,8 +388,7 @@ export class PmdTradeSummaryComponent {
 
     protected readonly toneGlyph = computed(() => TRADE_SUMMARY_TONE_GLYPH[this.status().tone]);
 
-    /** Item ids whose every icon link failed: they draw the glyph instead. */
-    protected readonly brokenIcons = signal(new Set<string>());
+    protected readonly lost = inject(LostPictures);
 
     constructor() {
         effect(() => {
@@ -401,14 +398,6 @@ export class PmdTradeSummaryComponent {
             // Never rejects: a lookup that fails resolves to no portrait.
             if (subjects.length > 0) void this.art.load(subjects);
         });
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     /** In the player's language; the lines carry ids. */

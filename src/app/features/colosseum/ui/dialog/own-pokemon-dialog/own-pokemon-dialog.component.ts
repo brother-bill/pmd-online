@@ -6,11 +6,10 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { OWN_REFUSAL_KEYS } from '../../../lib/colosseum-own';
@@ -160,11 +159,9 @@ interface OwnRow {
     ],
 })
 export class OwnPokemonDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<PmdRosterEntry>>(DialogRef);
     private readonly run = inject(ColosseumRunService);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
 
     /** Null until the roster is read, and when it could not be. */
     private readonly choices = signal<readonly ColosseumOwnChoice[] | null>(null);
@@ -186,11 +183,6 @@ export class OwnPokemonDialogComponent {
         } catch {
             this.failed.set(true);
         }
-    }
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
     }
 
     /** What the list cannot say for itself: still reading, unreadable, or nobody can come. */

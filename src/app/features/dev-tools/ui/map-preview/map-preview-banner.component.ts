@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import {
@@ -165,7 +165,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 width: max-content;
                 max-width: min(56em, calc(100vw - 16px));
                 padding: 0.55em 0.9em;
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
@@ -231,7 +231,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 font: inherit;
                 font-size: 0.8em;
                 padding: 0 0.25em;
-                border: max(1px, 0.06em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.06em) solid var(--pmd-control-edge);
                 border-radius: 0.2em;
                 color: var(--pmd-gold);
             }
@@ -244,12 +244,12 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
     ],
 })
 export class MapPreviewBannerComponent {
+    protected readonly t = injectText();
     protected readonly preview = inject(MapPreviewService);
     private readonly dialogs = inject(DialogService);
     private readonly tools = inject(DebugToolsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly translations = inject(TranslationService);
 
     protected readonly groups = MAP_PREVIEW_STEP_GROUPS;
     protected readonly categoriesOpen = signal(false);
@@ -284,10 +284,6 @@ export class MapPreviewBannerComponent {
             this.gamepad.unregisterAction(PAD.BROWSE);
             this.gamepad.unregisterAction(PAD.BACK);
         });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     protected groupLabel(group: MapPreviewGroup): string {

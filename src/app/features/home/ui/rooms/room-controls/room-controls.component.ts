@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 
 /** What each way of playing lists, in reading order. The words are `packRooms.controls.<device>.<row>`. */
@@ -36,7 +36,7 @@ export const ROOM_CONTROLS = {
     ],
 })
 export class RoomControlsComponent {
-    private readonly translations = inject(TranslationService);
+    private readonly words = injectText();
     private readonly pad = inject(LibGamepadService);
     private readonly touch = inject(TouchDeviceService);
 
@@ -47,6 +47,6 @@ export class RoomControlsComponent {
     protected readonly rows = computed(() => ROOM_CONTROLS[this.device()].map(row => `${this.device()}.${row}`));
 
     protected t(key: string): string {
-        return this.translations.instant(`packRooms.controls.${key}`) as string;
+        return this.words(`packRooms.controls.${key}`);
     }
 }

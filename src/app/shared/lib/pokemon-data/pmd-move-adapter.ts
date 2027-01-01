@@ -5,6 +5,7 @@ import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
+import { formeMoveType, type MoveUser } from './battle-formes';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { getChosenMoveRange } from './pmd-chosen-ranges';
 import { moveRangeShortKey } from './move-range-tiles';
@@ -209,10 +210,11 @@ export function dexMoveAccuracy(move: Pick<Move, 'id' | 'accuracy'>): number {
  *
  * Range/target/corner resolution order (doc 07):
  *   1. PMD_MOVE_OVERRIDES — this game's explicit tuning
- *   2. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
+ *   2. CHOSEN_MOVE_RANGES — the owner's hand choices (pmd-chosen-ranges.ts):
+ *      a later game's range over Explorers' (Hyper Voice), and moves the
+ *      rules got wrong
+ *   3. CANON_MOVE_RANGES — the mainline PMD games' data (wiki transcription),
  *      which holds every Explorers of Sky move
- *   3. CHOSEN_MOVE_RANGES — the owner's hand choices for moves the rules got
- *      wrong (pmd-chosen-ranges.ts)
  *   4. classifyMove — doc 83's range rules (move-rules/range.ts), then
  *      dex-signal heuristics, for moves PMD never shipped
  */
@@ -220,8 +222,7 @@ function adaptMove(move: Move): PMDMove {
     // Generated EoS import (PP / sure-hit accuracy, facts only) is the base
     // layer; a hand-authored override for the same move always wins.
     const override = { ...PMD_MOVE_DATA[move.id], ...PMD_MOVE_OVERRIDES[move.id] };
-    const canon = getCanonMoveRange(move.id);
-    const inferred = canon ?? getChosenMoveRange(move.id) ?? classifyMove(move);
+    const inferred = getChosenMoveRange(move.id) ?? getCanonMoveRange(move.id) ?? classifyMove(move);
 
     const range = override?.range ?? inferred.range;
     const target = override?.target ?? inferred.target;
@@ -265,15 +266,15 @@ function adaptMove(move: Move): PMDMove {
 
         animationType,
         particleKey: override?.particleKey ?? inferParticleKey(move),
-        // Carried even when the key is hand-authored: an authored key can
-        // rot (a renamed sheet) and the cost of the extra string is nil.
-        particleFallbackKey: fallbackParticleKeyForType(type),
+        // `particleFallbackKey` is carried even when the key is
+        // hand-authored: an authored key can rot (a renamed sheet) and the
+        // cost of the extra string is nil.
+        ...typeEffect(move.id, type),
         // Beams (doc 30 §3.3, A5). `beamKey` always draws; `beamFallbackKey`
         // only stands in for the type BURST when the move's own particle key
         // resolves to nothing — which is why the type table is the floor
         // under the hand-authored row rather than the other way round.
         beamKey: override?.beamKey,
-        beamFallbackKey: override?.beamFallbackKey ?? fallbackBeamKeyForType(type),
         beamShape: override?.beamShape,
         ...(vfxAnchor === 'user' ? { vfxAnchor } : {}),
 
@@ -282,6 +283,14 @@ function adaptMove(move: Move): PMDMove {
     };
     assertMovePower(adapted);
     return adapted;
+}
+
+/** What `moveId` draws as a `type` move when it has no sheet of its own: the type's burst, and the beam in its place. */
+function typeEffect(moveId: string, type: TypeName): Pick<PMDMove, 'particleFallbackKey' | 'beamFallbackKey'> {
+    return {
+        particleFallbackKey: fallbackParticleKeyForType(type),
+        beamFallbackKey: PMD_MOVE_OVERRIDES[moveId]?.beamFallbackKey ?? fallbackBeamKeyForType(type),
+    };
 }
 
 /**
@@ -342,6 +351,30 @@ export function moveDetails(moveName: string, genNum = 9): MoveDetails {
         target: m.target,
         description,
     };
+}
+
+/**
+ * `moveDetails` as `user` uses the move: the type is the one its forme gives
+ * it (`formeMoveType`: Ivy Cudgel has the worn mask's). With no user it is the
+ * move's own. Every screen that shows a move of one Pokémon reads this.
+ */
+export function userMoveDetails(moveName: string, user?: MoveUser | null): MoveDetails {
+    const details = moveDetails(moveName);
+    const type = user ? formeMoveType(user.species, user.formeSpecies, moveName) : undefined;
+    return type ? { ...details, type } : details;
+}
+
+/**
+ * `move` as it is drawn when `user` uses it: its type's effect is the one of
+ * the type `user`'s forme gives it (`formeMoveType`), so Hangry Mode's Aura
+ * Wheel is a Dark burst and not a bolt. Only the effect: `type` stays the
+ * dex's, which the damage roll reads beside the forme's (`strikeMoveType`).
+ * The same move for anyone else. Everything that draws a strike asks this,
+ * so the attacker's screen and its teammates' show one effect.
+ */
+export function userMoveEffect(move: PMDMove, user?: MoveUser | null): PMDMove {
+    const type = user ? formeMoveType(user.species, user.formeSpecies, move.id) : undefined;
+    return type && type !== move.type ? { ...move, ...typeEffect(move.id, type) } : move;
 }
 
 /** A screen's translate call, as `describeMove` asks for one. */

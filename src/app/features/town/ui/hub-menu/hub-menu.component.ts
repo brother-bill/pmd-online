@@ -15,7 +15,6 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -57,9 +56,8 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
-import { getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove, moveRankAria, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
@@ -97,6 +95,7 @@ import type { RankBadgeView } from '../../../../shared/config/rank.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/game-aspect';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../../shared/config/scene-registry';
 import { portraitOf } from '../../../../shared/lib/portraits/species-portrait';
 import type { BagHolder } from '../../../../shared/components/bag-row/bag-holder.component';
@@ -810,6 +809,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 class="menu-info move-box"
                 [attr.id]="moveBoxId"
                 [move]="move"
+                [user]="moveUser()"
                 [rankPoints]="boxMoveRankPoints()" />
             } @else {
             <!-- Fixed-height slot, empty with no move to show, so the menu
@@ -1085,6 +1085,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     ],
 })
 export class HubMenuComponent {
+    /**
+     * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
+     * the Co-op, Zosma and Last Expedition rows already had), the rank line
+     * under the title included (`story.hub_menu.rank`). Its one English
+     * param is the ladder's own name (`rankForRp`): the registries' names
+     * are English by design for now, like the combat log's species and move
+     * params.
+     */
+    protected readonly t = injectText({ live: true });
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
     protected readonly hubMenu = inject(HubMenuService);
@@ -1113,22 +1122,6 @@ export class HubMenuComponent {
     private readonly worldMap = inject(WorldMapService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly townTravel = inject(TownTravelService);
-    /**
-     * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
-     * the Co-op, Zosma and Last Expedition rows already had), the rank line
-     * under the title included (`story.hub_menu.rank`). Its one English
-     * param is the ladder's own name (`rankForRp`): the registries' names
-     * are English by design for now, like the combat log's species and move
-     * params.
-     */
-    private readonly trans = inject(TranslationService);
-    /** Read by `t()`, so everything it translates follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 
     /**
      * Zosma's row: a world is configured and the beta gate has not shut it.
@@ -1389,10 +1382,16 @@ export class HubMenuComponent {
      */
     private lastSceneKey = this.sceneService.getCurrentScene()?.scene?.key;
 
+    /** The leader as its moves' user, for the type its form gives one. */
+    protected readonly moveUser = computed(() => {
+        const leader = this.party().find(member => member.partySlot === 0);
+        return leader ? entryMoveUser(leader) : null;
+    });
+
     /** The Moves page's columns, one entry a move (no columns on the Bag). */
     protected readonly moveColumns = computed(() =>
         this.entries().map(({ label, move, rank }) =>
-            move ? { name: label, pp: move.pp, state: this.moveStateWord(move), rank } : null,
+            move ? { name: label, type: move.type, pp: move.pp, state: this.moveStateWord(move), rank } : null,
         ),
     );
     /** Some move is in a chain: every row then keeps the bracket's room. */
@@ -1432,7 +1431,7 @@ export class HubMenuComponent {
         const { maxPp } = getPMDMove(name);
         const links = this.moveLinks();
         return {
-            ...moveRowFacts(name),
+            ...moveRowFacts(name, this.moveUser()),
             pp: { now: Math.min(this.movePp()?.[index] ?? maxPp, maxPp), max: maxPp },
             bracket: chainGlyph(links, index),
             chain: links[index] ? 'next' : links[index - 1] ? 'previous' : null,
@@ -1708,8 +1707,11 @@ export class HubMenuComponent {
         this.gamepad.registerAction(PAD_ACTIONS.DOWN, {
             gamepad: { buttons: [LibGamepadButton.DPAD_DOWN] },
         });
+        // One press, one row, as Enter and Space are here (`LibKeyActivation`):
+        // a held A would go on through the page the first press opened.
         this.gamepad.registerAction(PAD_ACTIONS.CONFIRM, {
             gamepad: { buttons: [LibGamepadButton.A] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD_ACTIONS.BACK, {
             gamepad: { buttons: [LibGamepadButton.B] },

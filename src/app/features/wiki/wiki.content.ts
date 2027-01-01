@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, RESCUE_SHORTCUTS, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rescueShortcutChance, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
@@ -15,11 +15,9 @@ import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flowe
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
 import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
-import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../shared/config/furniture-registry';
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
-import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
-import { packsOn } from '../../shared/config/pack-switch';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isHeldBackItem, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
@@ -45,8 +43,9 @@ import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-syste
 import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
-import { HELD_FORMES } from '../../shared/lib/pokemon-data/held-formes';
-import { megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
+import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
+import { HELD_FORMES, type HeldFormeRow } from '../../shared/lib/pokemon-data/held-formes';
+import { bossMegaFormes, megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
@@ -83,6 +82,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { bossMoveLines, dojoRuleLines, pitRuleLines } from './lib/own-rules';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
+import { IQ_GROUP_TABLE, IQ_GROUP_TEXT, IQ_SKILLS_TOPIC_ID } from './lib/iq-groups';
 import { evolutionLine } from './lib/evolution-line';
 import { blockedReason, MOVE_TYPES } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
@@ -573,9 +573,10 @@ function abilityDetail(effect: PMDAbilityEffect): string {
 /** The abilities only a Primal has (doc 109): left out while nobody can become one. */
 const PRIMAL_ABILITIES: ReadonlySet<string> = new Set(primalFormes().map(primal => primal.ability));
 
-/** Every ability the pages describe. */
+/** Every ability the pages describe. Power Construct waits for its switch (doc 114). */
 const WIKI_ABILITIES: readonly PMDAbilityEffect[] = Object.values(PMD_ABILITY_EFFECTS)
-    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name));
+    .filter(effect => BALANCE.formeItems.dropsEnabled || !PRIMAL_ABILITIES.has(effect.name))
+    .filter(effect => BALANCE.zygardeComplete.enabled || effect.name !== 'Power Construct');
 
 export const ABILITY_TABLE: WikiTable = {
     caption: 'Abilities',
@@ -592,7 +593,8 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes), with the Primals once they can be had. Names in dex order.
+ * leader takes), with the Primals and Mega Zygarde once they can be had.
+ * Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -602,7 +604,11 @@ function abilityHolders(): Map<string, string[]> {
             holders.push({ ability, name: species.name, num: species.num });
         }
     }
-    for (const mega of [...megaFormes(), ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : [])]) {
+    const fromBosses = [
+        ...(BALANCE.formeItems.dropsEnabled ? primalFormes() : []),
+        ...(BALANCE.zygardeMega.dropsEnabled ? bossMegaFormes() : []),
+    ];
+    for (const mega of [...megaFormes(), ...fromBosses]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
@@ -1175,29 +1181,74 @@ export const FORME_ITEM_TEXT: readonly string[] = [
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
     'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
-export const FORME_ITEM_TABLE: WikiTable = {
-    caption: 'Items that change a Pokémon’s form',
-    headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
-    rows: HELD_FORMES.map(row => {
-        const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
-        return [
-            row.itemName,
-            row.species,
-            `${row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
-            row.boosts?.join(', ') ?? '',
-            dungeon?.displayName ?? '',
-        ];
-    }),
-};
-export function formeItemTopics(enabled: boolean = BALANCE.formeItems.dropsEnabled): readonly WikiTopic[] {
+/** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
+export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
+function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
+    return {
+        caption: 'Items that change a Pokémon’s form',
+        headings: ['Item', 'Pokémon', 'Its form', 'Moves 20% stronger', 'Boss of'],
+        rows: rows.map(row => {
+            const dungeon = DUNGEON_REGISTRY.find(def => def.boss.species === row.species);
+            return [
+                row.itemName,
+                row.species,
+                row.mask ? row.itemName : `${row.from ? 'Mega' : row.how === 'action' ? 'Primal' : 'Origin'} ${row.species}`,
+                row.boosts === 'all' ? 'All' : (row.boosts?.join(', ') ?? ''),
+                dungeon?.displayName ?? '',
+            ];
+        }),
+    };
+}
+/** `masks` and `mega`: Ogerpon's three (doc 109 §11) and the Zygardite's row (doc 114), each with a switch of its own. */
+export function formeItemTopics(
+    enabled: boolean = BALANCE.formeItems.dropsEnabled,
+    masks: boolean = BALANCE.ogerponMasks.dropsEnabled,
+    mega: boolean = BALANCE.zygardeMega.dropsEnabled,
+): readonly WikiTopic[] {
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: FORME_ITEM_TEXT,
-            table: FORME_ITEM_TABLE,
+            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
+            table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from))),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
         : [];
+}
+
+/**
+ * Complete Zygarde (doc 114 §3), once Power Construct is on
+ * (`BALANCE.zygardeComplete.enabled`; off, nothing here is on the page), and
+ * Mega Zygarde once its boss drops the stone (`BALANCE.zygardeMega`).
+ */
+export function zygardeTopics(
+    enabled: boolean = BALANCE.zygardeComplete.enabled,
+    mega: boolean = BALANCE.zygardeMega.dropsEnabled,
+): readonly WikiTopic[] {
+    const hpAt100 = (species: string) => ownStat(species, 'maxHp', 100) ?? 0;
+    return enabled
+        ? [{
+            title: 'Complete Zygarde',
+            paragraphs: [
+                `Every Zygarde has the ability Power Construct beside its Aura Break, the 50% and the 10% Forme alike. When one on your team ends its turn with ${percent(BALANCE.abilities.powerConstructHpFraction)} of its HP or less, it changes into its Complete Forme by itself, as leader or partner. It costs no turn and needs no item.`,
+                `Complete Forme has far more HP: ${hpAt100('Zygarde-Complete')} at level 100, where the 50% Forme has ${hpAt100('Zygarde')} and the 10% Forme ${hpAt100('Zygarde-10%')}. Its HP stays at the same share of the maximum, so the change does not heal it. No Pokémon has more than ${BALANCE.boostLimits.maxHp} HP, so a Zygarde with very many Life Seeds gains less.`,
+                'It stays Complete until the floor ends, however much it heals. On the next floor it is in its own form again, or Complete at once if it still has half its HP or less. A Reviver Seed brings it back in the form it fainted in.',
+                'A wild Zygarde and the one in Southern Cavern do not change.',
+            ],
+            difference: 'In the main series it keeps the damage it has taken, so the change gives it HP, and it lasts for the battle. Here it keeps its share of HP, and it lasts for the floor.',
+        }, ...(mega ? [megaZygardeTopic()] : [])]
+        : [];
+}
+
+function megaZygardeTopic(): WikiTopic {
+    const spAtk = (species: string) => ownStat(species, 'spAtk', 100) ?? 0;
+    return {
+        title: 'Mega Zygarde',
+        paragraphs: [
+            `A Zygarde can Mega Evolve only from its Complete Forme. Give your leader the Zygardite, let it turn Complete, then open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while it is Complete. It works for the 50% and the 10% Forme alike and costs the turn. Its HP does not change.`,
+            `Mega Zygarde has ${spAtk('Zygarde-Mega')} Sp. Atk at level 100, where its Complete Forme has ${spAtk('Zygarde-Complete')}, but less Attack and Defense, and its ability is Aura Break. It stays Mega for the rest of the expedition, also as a partner after you switch leaders. Take the Zygardite off and it goes back to its own form at once, with the same share of its HP.`,
+            `The Zygardite comes from Zygarde’s own boss in ${DUNGEON_REGISTRY.find(def => def.boss.species === 'Zygarde')?.displayName ?? ''} and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without it always gives it. You get one, and another only if it is gone. Foes cannot take it, it is not lost when the team falls, and it cannot be sold or traded.`,
+        ],
+    };
 }
 
 /**
@@ -1238,7 +1289,7 @@ export const STONE_TABLE = itemTable('Mega stones and evolution items', i => !!i
 export const THROWABLE_TM_TABLE = itemTable('Throwing items and TMs', i => i.category === 'throwable' || i.category === 'tm');
 export const KEY_BOX_TABLE = itemTable('Keys, boxes and the Link Box', i => i.category === 'key' || i.category === 'box');
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
-export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
+export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool' && !i.formeFor);
 
 /**
  * Which egg items a hatchling hands over now (doc 91 §6, doc 88 §8 EX-1a):
@@ -1541,10 +1592,14 @@ export const RESCUE_CODE_STEPS = {
  */
 export function rescueShortcutBullets(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
     if (!enabled) return [];
-    const { firstRankTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { firstRankTier, lastRankTier, baseChancePercent, chancePercentPerTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const { clearsToOpen, clearsPerTier } = BALANCE.rescueShortcuts;
     const rank = RANK_TIERS.find(({ tier }) => tier === firstRankTier)?.name;
+    const most = Math.round(rescueShortcutChance(lastRankTier) * 100);
     return [
-        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team of ${rank} rank or higher sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+        `You find shortcuts from ${rank} rank up, or at any rank in a dungeon you have cleared ${clearsToOpen} times. There is one chance for every ${floorsPerRoll} floors above the rescue, and each is ${baseChancePercent}% to start with. Every rank above ${rank} adds ${chancePercentPerTier} points, and so do every ${clearsPerTier} clears of that dungeon after the first ${clearsToOpen}, up to ${most}%.`,
+        'In a party, everybody must have cleared the dungeon, and the rank and clears of the player who set out count. A dungeon you cleared before the game began to count starts at 1 clear.',
     ];
 }
 
@@ -1614,47 +1669,6 @@ export const TOWN_FEATURE_TABLE: WikiTable = {
     rows: TOWN_FEATURES.map(feature => [
         TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
         sentenceCase(townFeatureOpens(feature.id)),
-    ]),
-};
-
-// ─── Home ───
-
-/** A set's name and finished effect as en.json words them; the spec checks both. */
-export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
-    cottage: 'Woodland Cottage',
-    cafe: 'Corner Café',
-    crystal: 'Crystal Grotto',
-    music: 'Music Room',
-    spooky: 'Haunted Parlor',
-    winter: 'Winter Lodge',
-    hearth: 'Hearthside Kitchen',
-    brook: 'Brookstone Washroom',
-    chart: 'Chartroom Study',
-    burrow: 'Snug Burrow',
-    ember: 'Emberglow Parlor',
-};
-export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
-    cottage: 'fireflies drift here now',
-    cafe: 'morning light fills the room now',
-    crystal: 'the room sparkles under moonlight now',
-    music: 'music plays here now',
-    spooky: 'a hush falls over the room now',
-    winter: 'snow falls by candlelight here now',
-    hearth: 'the room glows like morning, and everyone lingers now',
-    brook: 'soap bubbles drift here, and everyone rests now',
-    chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
-    burrow: 'moonlight fills the room, and everyone dozes off now',
-    ember: 'the room glows by candlelight, and everyone lingers by the fire now',
-};
-
-export const FURNITURE_SET_TABLE: WikiTable = {
-    caption: 'Furniture sets',
-    headings: ['Set', 'Pieces', 'To finish it', 'A finished room'],
-    rows: FURNITURE_SETS.map(set => [
-        FURNITURE_SET_NAMES[set.id],
-        set.members.map(id => getItemDef(id)?.name ?? id).join(', '),
-        `Any ${set.minPieces} of the ${set.members.length} in one room`,
-        `${sentenceCase(FURNITURE_SET_EFFECTS[set.id])}.`,
     ]),
 };
 
@@ -1843,19 +1857,10 @@ export const STORY_RECIPES: readonly string[] = RECIPES_OFFERED
     .filter(recipe => recipe.learn === 'story')
     .map(recipeOutputName);
 
-/** What each rank-up's recipe makes, with the rank that teaches it: "Bronze Trophy at Bronze". */
-export const RANK_RECIPES: readonly string[] = RECIPES_OFFERED.flatMap(recipe => {
-    const gate = recipe.taughtBy;
-    if (gate?.kind !== 'rank') return [];
-    return [`${recipeOutputName(recipe)} at ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`}`];
-});
-
 /** What teaches a recipe besides a scroll, where anything does. */
-const TAUGHT_RECIPES = [
-    STORY_RECIPES.length ? `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. ` : '',
-    RANK_RECIPES.length ? `Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. ` : '',
-    STORY_RECIPES.length || RANK_RECIPES.length ? 'No scroll teaches them. ' : '',
-].join('');
+const TAUGHT_RECIPES = STORY_RECIPES.length
+    ? `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. No scroll teaches them. `
+    : '';
 
 export const CRAFT_STATION_TABLE: WikiTable = {
     caption: 'What the Crafting Table makes',
@@ -1873,7 +1878,7 @@ export const CRAFT_STATION_TABLE: WikiTable = {
 
 /** Tools no recipe asks for yet. The Watering Can is the garden's. */
 export const UNUSED_TOOLS: readonly string[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID)
+    .filter(item => item.category === 'tool' && item.id !== WATERING_CAN_ID && !item.formeFor)
     .filter(item => !RECIPES_OFFERED.some(recipe => recipe.tools?.includes(item.id)))
     .map(item => item.name)
     .sort((a, b) => a.localeCompare(b));
@@ -2243,14 +2248,15 @@ export const ZOSMA_TABLE: WikiTable = {
 
 // ─── Home ───
 
-/** Each home tier: Persian’s loan for it and the home storage it gives (`HOME_TIERS`, `BALANCE`). */
+/** Each home tier: Persian’s loan for it, and the home storage and rooms it gives (`HOME_TIERS`, `BALANCE`). */
 export const HOME_TIER_TABLE: WikiTable = {
     caption: 'Home tiers',
-    headings: ['Tier', 'Persian’s loan', 'Home storage'],
+    headings: ['Tier', 'Persian’s loan', 'Home storage', 'Rooms'],
     rows: HOME_TIERS.map(tier => [
         tier.tier === 0 ? `${sentenceCase(tier.id)} (the tent)` : sentenceCase(tier.id),
         tier.loanPoke > 0 ? `${commas(tier.loanPoke)} Poké` : 'Free',
         `${commas(BALANCE.homeStorageStacksByTier[tier.tier])} stacks`,
+        String(BALANCE.packHomeRoomsByTier[tier.tier]),
     ]),
 };
 
@@ -2546,7 +2552,7 @@ function junkPrize(entries: readonly FishingJunkEntry[]): string {
         case 'berry': return `${items}, into your bag`;
         case 'material': return `${items} ×${first.qty ?? 1}, into your bag`;
         case 'furniture': {
-            const pieces = listOr(entries.map(junk => FURNITURE_REGISTRY[junk.furnitureId ?? '']?.label ?? junk.id));
+            const pieces = listOr(entries.map(junk => getFurniturePiece(junk.furnitureId ?? '')?.label ?? junk.id));
             return `${pieces} for your home. One you already own trades for ${commas(BALANCE.fishPearlMoney)} Poké.`;
         }
         case 'lines': return `One of Whiscash’s ${BALANCE.fishLinesTotal} lost lines. Once all are found, ${commas(BALANCE.fishPearlMoney)} Poké instead.`;
@@ -2715,8 +2721,8 @@ export const POST_TABLE: WikiTable = {
     ],
 };
 
-/** The home as it is with the art packs. */
-const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
+/** The home, room by room. */
+const HOME_TOPICS: readonly WikiTopic[] = [
     { title: 'Furniture', paragraphs: [
         'Buy furniture in Sudowoodo Wares, the shop on your camp beside the west road. Everything standing in the shop is for sale. New rooms come in every day, and every room comes back.',
         'In the showrooms you can look at every furnished room there is. Track a piece, or a whole room, and the shop marks it when it is for sale.',
@@ -2725,11 +2731,7 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: 'Rooms', paragraphs: [
         'Build rooms next to each other on the floor plan, and give each its own size, walls and floor. A wall between two rooms can hold a doorway or a wide arch, or be left open.',
         `Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds rooms and home storage.`,
-    ], table: {
-        ...HOME_TIER_TABLE,
-        headings: [...HOME_TIER_TABLE.headings, 'Rooms'],
-        rows: HOME_TIER_TABLE.rows.map((row, tier) => [...row, String(BALANCE.packHomeRoomsByTier[tier])]),
-    } },
+    ], table: HOME_TIER_TABLE },
     { title: 'Your design rooms', paragraphs: [
         'Two rooms are only for trying things out. Every piece the shop has is free to use there, and only you can see them.',
     ] },
@@ -2739,25 +2741,6 @@ const NEW_HOME_TOPICS: readonly WikiTopic[] = packsOn() ? [
     { title: '3D', paragraphs: [
         'Your camp and your home are in 3D. On a slow device, Settings → Video has a simple camp instead. It runs faster but cannot be decorated. Nothing you placed is lost, and you can switch back to 3D there at any time. A device that cannot draw 3D shows the simple camp by itself.',
     ] },
-] : [];
-
-const OLD_HOME_TOPICS: readonly WikiTopic[] = [
-    { title: 'Furniture', paragraphs: [
-        'Buy furniture at Sudowoodo’s Wares, his stall on your own camp beside the west road, or craft it, then place it with the home editor. A placed piece leaves your bag. Sudowoodo buys pieces back.',
-        'Wallpaper and floors are chosen in the editor.',
-    ] },
-    { title: 'Growing the house', paragraphs: [
-        `Your plot starts as a tent, your starter’s own. Persian’s loans pay for each bigger tier: ${[BALANCE.homeLoanTier1, BALANCE.homeLoanTier2, BALANCE.homeLoanTier3, BALANCE.homeLoanTier4].map(commas).join(', ')} Poké. Each tier adds room inside and out, and more home storage.`,
-        'A tent cannot be decorated.',
-    ], table: HOME_TIER_TABLE },
-    { title: 'The 3D view', paragraphs: [
-        'On a device that can draw it, rooms in your house open in 3D. Everything works the same as in 2D. The yard and the tent stay 2D. Your choice of 2D or 3D is kept on this device.',
-    ], figure: { kind: 'capture', media: 'home-room',
-        caption: 'A room in 2D with the home editor open. Its 3D view button shows the same room in 3D.' },
-    note: '3D needs WebGL 2. Without it, the house stays 2D and says why.' },
-    { title: 'Furniture sets', paragraphs: [
-        'Place enough pieces of one set in a room to finish it, and the room takes on its mood. Sets are only for looks. The editor’s Sets tab shows what is missing.',
-    ], table: FURNITURE_SET_TABLE },
 ];
 
 export const WIKI_SECTIONS: readonly WikiSection[] = [
@@ -3263,6 +3246,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 storageOnlyStackSentence(),
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
+                `Exclusive items have a shelf of their own too, ${commas(BALANCE.exclusiveShelfSpaces)} spaces at every rank and home, one per copy.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
             ] },
             { title: 'Food, berries and drinks', paragraphs: [
@@ -3286,6 +3270,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             ...formeItemTopics(),
+            ...zygardeTopics(),
             ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
@@ -3383,6 +3368,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Recruiting', paragraphs: [
                 'When your leader knocks out a wild Pokémon, it may ask to join. A shiny always asks. If you say yes, it joins at once when your team has an open place, and goes to Kangaskhan Storage when it has none. It can join the party only once you own its Friend Area, and until then it waits in storage. Then you can give it a nickname.',
                 'In a dungeon, Send home in the Team menu sends one of your own team to Kangaskhan Storage with its level, moves and held item. It cannot come back on that expedition. The leader cannot go: switch to another member first. The Pit, the Daily, the Weekly and the dojo do not offer it.',
+                'To stop these questions, open Team in the dungeon menu and switch New recruits off. Shiny Pokémon and bosses still ask. In a party, your switch changes only your own recruits.',
                 `Chance = the species’ base rate + the leader level bonus + your rank bonus + held items (the Friend Bow adds ${percent(getItemDef('friend_bow')?.held?.recruitBonus ?? 0)}) + Fast Friend (${percent(FAST_FRIEND_RECRUIT_BONUS)}), from 0 to 100%. Some species start below zero and need bonuses before they can join.`,
                 `A beaten boss that is not shiny can join only on a later visit: ${percent(bossRecruitChance())} plus your rank bonus and held items, at most ${percent(bossRecruitChance({ rankBonus: 1 }))}. The leader level bonus and Fast Friend do not count for a boss. A shiny boss always asks.`,
                 'Solo, a boss beaten on a later visit can ask to join even if you already have one, regular or shiny, in either order. You do not need to release the one you have.',
@@ -3407,10 +3393,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
-                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
                 'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like. Berries that cure one condition go in too, a few a day (see Spinda’s Café).',
-            ] },
-            { title: 'IQ skills', paragraphs: [
+                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family. Every other later Pokémon takes its group from its Egg Group.',
+            ], keyedBullets: [IQ_GROUP_TEXT.list], more: { table: IQ_GROUP_TABLE } },
+            { id: IQ_SKILLS_TOPIC_ID, title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
@@ -3689,14 +3675,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Build, decorate and sleep in your own place, and invite friends over.',
         inShort: [
             'Your base is a camp on your plot, beside the west road. Persian’s loans grow it from a tent into a bigger house.',
-            packsOn()
-                ? 'Build it room by room, and furnish it from Sudowoodo Wares.'
-                : 'On a device that can draw it, rooms open in 3D. Everything works the same in 2D, and your choice is kept on this device.',
+            'Build it room by room, and furnish it from Sudowoodo Wares.',
         ],
         sources: [
-            'src/app/features/home/services/home-editor.store.ts',
+            'src/app/features/home/ui/dialog/pack-room-dialog/pack-room-dialog.component.ts',
             'src/app/shared/config/home.config.ts',
-            'src/app/features/home/config/furniture-sets.config.ts',
+            'src/app/features/home/view-3d/rooms/pack-sets.ts',
         ],
         topics: [
             { title: 'Your base', paragraphs: [
@@ -3705,7 +3689,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Visitors see your home but cannot change it.',
             ], links: [section(FRIEND_AREAS_SECTION_ID, 'Friend Areas: where your recruits live, and what each costs')], figure: { kind: 'capture', media: 'base-camp',
                 caption: 'A base on its camp in 2D, with the house and the yard around it.' } },
-            ...(packsOn() ? NEW_HOME_TOPICS : OLD_HOME_TOPICS),
+            ...HOME_TOPICS,
             { title: 'Sleeping', paragraphs: [
                 `Sleep in a bed at home once a game day to be well rested. Your next expedition, started that day or the next, has a Belly ${BALANCE.home.restedMaxBellyBonus} bigger.`,
                 'The Pit, the raid, the dojo and spars do not use it up.',
@@ -3715,9 +3699,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Your plot gives ${BALANCE.homeCrops.harvestsPerGameDay === 1 ? 'one harvest' : `${BALANCE.homeCrops.harvestsPerGameDay} harvests`} a game day.`,
             ] },
             { title: 'Home storage', paragraphs: [
-                packsOn()
-                    ? 'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.'
-                    : 'Any chest, dresser, wardrobe or fridge in your house opens home storage, where furniture, materials and tools are kept.',
+                'The At home tab opens home storage, where materials and tools are kept. Your furniture waits in your home’s own list.',
             ] },
         ],
     },
@@ -3740,7 +3722,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
                 `There are ${RECIPES_OFFERED.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
-                `${TAUGHT_RECIPES}You never lose a recipe, even if your rank drops.`,
+                `${TAUGHT_RECIPES}You never lose a recipe.`,
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [

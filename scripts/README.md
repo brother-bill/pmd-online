@@ -26,6 +26,11 @@ never as missing. `sync-sprite-coverage.ts`, `validate-boot-assets.ts`,
 `validate-dungeon-registry.ts`, `audit-item-assets.ts` and
 `audit-asset-refs.ts` use it.
 
+`audit-asset-refs.ts` also reports the reverse, files that are there and that
+nothing asks for, against
+[`assets/unused-assets.json`](assets/unused-assets.json)
+([how](../docs/asset-cdn.md#files-nothing-asks-for-any-more)).
+
 ## Pointing scripts at a local asset folder
 
 Every script that reads the asset tree (sprites, manifests, atlases,
@@ -199,11 +204,9 @@ to act on.
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
 | [`audit-sprite-atlases.ts`](audit-sprite-atlases.ts) | `audit:sprite-atlases` | Every Pokémon sheet's atlas JSON against its picture and manifest, and the sheets wider than a phone's GPU takes (doc 30 §1.7) |
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
-| [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7); fails on a sheet that draws as a box (no transparency, wrong frame size) and lists the strips wider than a phone's GPU takes, with their moves |
 | [`audit-move-mechanics.ts`](audit-move-mechanics.ts) `--write` / `--check` | `audit:move-mechanics` (`--check` also in `validate:content`) | Every move the game can use, its categories, who uses it, its risk flags and where it differs from Bulbapedia's Mystery Dungeon data; `--write` regenerates [doc 83a](../docs/design/83-move-balance-audit.md), `--check` fails when a move, kit or spawn table has left it stale. Verdicts: [`audit-move-mechanics.reference.ts`](audit-move-mechanics.reference.ts) |
 | [`audit-ability-coverage.ts`](audit-ability-coverage.ts) `--write` / `--check` | `audit:abilities` (`--check` also in `validate:content`) | Every ability and whether the engine does anything with it; `--write` regenerates [`docs/audit/ability-coverage.md`](../docs/audit/ability-coverage.md), `--check` fails when it is stale |
-| [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
 | [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |
 
 ## Measurements (`measure-*`)
@@ -235,7 +238,6 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-camp-3d-points.cjs`](probe-camp-3d-points.cjs) | The camp's 3D view at chosen walker points and camera stops |
 | [`probe-dialog-rows.cjs`](probe-dialog-rows.cjs) | How many list rows each dialog really shows, per viewport |
 | [`probe-gate-row-clip.cjs`](probe-gate-row-clip.cjs) | The dungeon gate's rows and focus ring at two font scales |
-| [`probe-home-editor.cjs`](probe-home-editor.cjs) | The home editor's palette pane: visible rows and sideways overflow |
 | [`probe-hover-detail.cjs`](probe-hover-detail.cjs) | Where the storage grid's hover card lands |
 | [`probe-list-keys.cjs`](probe-list-keys.cjs) | A keyboard-only walk of every retro-list chooser (doc 29 §7b) |
 | [`probe-hud-fit.cjs`](probe-hud-fit.cjs) | Which dungeon HUD panels are past the screen's edge or over each other, per window and text size |
@@ -249,12 +251,6 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-set-out-phones.cjs`](capture-set-out-phones.cjs) | Set Out on phones, on their side and upright, with an iPhone's safe area where the phone has one: a picture of each, and the box the dialog fills |
 | [`capture-party-panel.cjs`](capture-party-panel.cjs) | The dungeon's party panel with 8 players (doc 69 §3 [A]), open and folded, at 1920×1080, 1280×720, 844×390 and 390×844, at normal and largest text. Reaches every teammate by the wheel or a finger, the arrow keys and an emulated pad; a teammate out of reach, a head that scrolls away, or the panel over the log, HP, the bar or a touch control fails it |
 | [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` (`records/review/friend-area-lighting/README.md`) |
-| [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
-| [`capture-home-3d-grounding.cjs`](capture-home-3d-grounding.cjs) | The title film's room, every plant and pot, and every surface piece on a table in the 3D editor, with each model's lowest point against its support |
-| [`capture-home-3d-surfaces.cjs`](capture-home-3d-surfaces.cjs) | The empty tier-2 room in the 3D editor wearing each tileset's wall and floor swatch (`--only`, `--section wall\|floor\|both`), resumable, into labeled contact sheets and `capture.json` under `docs/art/home-surfaces/before/` (#4727). `--styles` shoots the dome's and the hut's rooms bare, on their `HOME_STYLES` fallbacks, and `--try` the candidates, under `docs/art/home-surfaces/styles/` |
-| [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
-| [`capture-home-swatch-drop.cjs`](capture-home-swatch-drop.cjs) | The nine 2D walls and floors with no strip (#7148 item 5): `before` on the old build shoots the Bag's Wall & floor list, each of the five named swatches applied and the bare dome and hut; `after` reopens that save on the new build (two walls retired, three floors kept). The before sheet is `docs/art/home-surfaces/dropped/before.png` |
-| [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
 | [`capture-boss-arenas.cjs`](capture-boss-arenas.cjs) | Every boss arena's scene and fight camera at 16:9, 4:3, 21:9 and a portrait phone (`records/review/boss-arena-framing/README.md`) |
 | [`capture-inverted-arena.cjs`](capture-inverted-arena.cjs) | Giratina's inverted arena at rest, with the grid, by the wall and with the view turned, desktop and phone (`docs/design/previews/giratina-arena/README.md`) |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |

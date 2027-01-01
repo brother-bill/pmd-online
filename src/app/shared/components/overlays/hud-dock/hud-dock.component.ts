@@ -9,8 +9,8 @@ import {
     inject,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import {
@@ -282,8 +282,13 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
 
             .hud-dock-start:has(.chat-panel.over-bar) {
-                width: max(calc(140px + 4.5em), 48%);
-                left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
+                /* Over a bar the player made narrow it ends at the Face
+                   button, its two buttons before that, and starts left of
+                   the bar where that is less than its footer needs. */
+                --line-least: calc(140px + 4.5em);
+                --line-end: calc(var(--hud-bar-tools-start, 100000px) - 12px - 64px);
+                left: max(0px, min(calc(var(--hud-bar-inline-start, 12px) - 12px), calc(var(--line-end) - var(--line-least))));
+                width: max(var(--line-least), min(48%, calc(var(--line-end) - max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px)))));
             }
 
             /* The float lane (owner 2026-12-09), out of the flow like the
@@ -498,11 +503,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
     ],
 })
 export class HudDockComponent {
+    protected readonly t = injectText();
     protected readonly dock = inject(HudDockService);
     /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     private readonly upright = inject(UprightLayoutService);
-    private readonly trans = inject(TranslationService);
     protected readonly hasItems = computed(() => this.dock.items().some(item => item.side() !== 'view' && item.side() !== 'beside'));
 
     constructor() {
@@ -626,9 +631,5 @@ export class HudDockComponent {
             right = Math.max(right, rect.right);
         }
         return left < right ? hudDockEndInlineReach({ left, right }, boxRect) : 0;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

@@ -59,7 +59,7 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
                 color: #7fe09a;
             }
             .rarity.rare {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .rarity.legendary {
                 color: #ff9de2;

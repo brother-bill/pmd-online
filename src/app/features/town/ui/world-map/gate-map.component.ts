@@ -14,7 +14,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibProgressBarComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../story/services/progression.service';
 import { WorldMapArtService, type WorldMapArtUrls } from '../../services/world-map-art.service';
@@ -380,11 +380,11 @@ const MIN_HIT_PX = 24;
 
             /* The scene curtain's bar, at the panel's size. */
             .loading-bar {
-                --lib-pb-color: var(--pmd-gold, #e8b848);
+                --lib-pb-color: var(--pmd-gold);
                 --lib-pb-track: var(--pmd-panel-bg);
                 width: min(160px, 60%);
                 height: 6px;
-                border: 1px solid var(--pmd-gold, #e8b848);
+                border: 1px solid var(--pmd-gold);
                 border-radius: 0;
             }
 
@@ -472,7 +472,7 @@ const MIN_HIT_PX = 24;
             .road-arrived,
             .road-home,
             .road-next {
-                stroke: var(--pmd-gold, #ffd76a);
+                stroke: var(--pmd-gold);
             }
 
             .road-highlight {
@@ -553,7 +553,7 @@ const MIN_HIT_PX = 24;
                 width: 42px;
                 height: 42px;
                 transform: translateX(-50%);
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
                 clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
             }
 
@@ -662,7 +662,7 @@ const MIN_HIT_PX = 24;
 
             .pin-story {
                 border-radius: 30px;
-                background: var(--pmd-gold, #ffd76a);
+                background: var(--pmd-gold);
                 color: #3a230e;
             }
 
@@ -704,7 +704,7 @@ const MIN_HIT_PX = 24;
             }
 
             .node-slot.pmd-cursor-active .node {
-                outline: 2px solid var(--pmd-gold-bright, #ffe082);
+                outline: 2px solid var(--pmd-gold-bright);
                 outline-offset: 1px;
             }
 
@@ -750,18 +750,6 @@ const MIN_HIT_PX = 24;
                 pointer-events: none;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
-
             /* Reduced motion, from still() alone: the in-game setting wins over
                the OS in either direction, which a media query here would
                break. The sea, node idle and the party marker hold frame 0; the
@@ -780,11 +768,11 @@ const MIN_HIT_PX = 24;
     ],
 })
 export class GateMapComponent {
+    protected readonly t = injectText();
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly art = inject(WorldMapArtService);
     private readonly here = inject(WorldMapHereService);
-    private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** The story route, beacons and party flags (decoration; facts in words below). */
@@ -1108,10 +1096,6 @@ export class GateMapComponent {
             stopMotion();
             observer?.disconnect();
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected frameRow(node: GateMapNode): number {

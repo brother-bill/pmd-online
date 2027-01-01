@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -18,10 +18,10 @@ import { rankForRp } from '../../../../dungeon/lib/progression';
 import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { describeItem } from '../../../../../shared/config/item-registry';
-import { furnitureSetOf } from '../../../../home/lib/furniture-sets';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
+import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
 import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
 import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
@@ -30,14 +30,16 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
+import { clampQty } from '../../../../../shared/lib/items/storage-quantity';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { tmLearners, tmLearnersCellPhrase, tmLearnersLine, tmMoveOf, type TmLearners } from '../../../lib/tm-learners';
-import { ShopCounter } from './shop-counter';
-
+import { ShopCounter, costOf } from './shop-counter';
 
 /**
  * One counter CELL, whichever tab it came from.
@@ -56,9 +58,13 @@ interface ShopRow {
     name: string;
     /** Stock on the Buy side, owned count on the Sell side. */
     qty: number;
-    /** Swatches are one-of-a-kind, so "×1" would be noise. */
+    /** False for what there is one of, where "×1" would be noise. */
     showQty: boolean;
     price: number;
+    /** What each copy costs where they are not all one price: the next to trade first. */
+    prices?: readonly number[];
+    /** The most copies one press trades. Where it is 1, there is no number to choose. */
+    most: number;
     /** Stuck copies (doc 30 §1.4), Sell side only. */
     stickyQty: number;
     /** Sold out, or a pile Kecleon will not take. */
@@ -70,40 +76,20 @@ interface ShopRow {
 // ─── Sudowoodo's day, in words ───
 
 /**
- * The Wares counter's day, in words (#4598): the three lines under the
- * dialog's title while the counter is open.
- *
- * - the server's weekday set ("Monday Items"), from the stock's `weekday`;
- * - the active season's line ("Halloween wares are in, until Oct 31"), only
- *   when the stock carries a season, its end from `season.endsDayKey`;
- * - when the stock changes ("New stock at Tue 2:00 AM"), from
- *   `nextRotationAt`, in the active language and the player's own zone.
+ * The Wares counter's day, in words (#4598): the line under the
+ * dialog's title while the counter is open, when the stock changes ("New
+ * stock at Tue 2:00 AM"), from `nextRotationAt`, in the active language and
+ * the player's own zone.
  *
  * Pure: the translator, the language and the zone are arguments, so a spec
- * can pin all three. A closed counter has no stock and so no lines; the
+ * can pin all three. A closed counter has no stock and so no line; the
  * dialog only asks while it holds one.
  */
 export interface WaresDayLines {
-    readonly weekday: string;
-    /** Null on a day outside every seasonal window. */
-    readonly season: string | null;
     readonly nextStock: string;
 }
 
 export type WaresTranslate = (key: string, params?: Record<string, string | number>) => string;
-
-/** The key of a weekday set's heading (`story.shop.wares.weekday.monday` …). */
-export function waresWeekdayKey(weekday: WaresStockResponse['weekday']): string {
-    return `story.shop.wares.weekday.${weekday}`;
-}
-
-/** The shelves left beside the packs' own shop: nothing that furnishes a home. */
-const BESIDE_PACKS: ReadonlySet<ShopTab> = new Set(['plants', 'workshop', 'ground', 'wardrobe', 'emotes']);
-
-/** The key of a season's line, with an `until` param (`story.shop.wares.season.halloween` …). */
-export function waresSeasonLineKey(season: WaresSeasonId): string {
-    return `story.shop.wares.season.${season}`;
-}
 
 /** The key of a season's name, for a seasonal row (`story.shop.wares.season_name.halloween` …). */
 export function waresSeasonNameKey(season: WaresSeasonId): string {
@@ -111,32 +97,14 @@ export function waresSeasonNameKey(season: WaresSeasonId): string {
 }
 
 export function waresDayLines(
-    stock: Pick<WaresStockResponse, 'weekday' | 'season' | 'nextRotationAt'>,
+    stock: Pick<WaresStockResponse, 'nextRotationAt'>,
     t: WaresTranslate,
     lang: string,
     timeZone?: string,
 ): WaresDayLines {
     return {
-        weekday: t(waresWeekdayKey(stock.weekday)),
-        season: stock.season
-            ? t(waresSeasonLineKey(stock.season.id), { until: formatSeasonEnd(stock.season.endsDayKey, lang) })
-            : null,
         nextStock: t('story.shop.wares.next_stock', { time: formatNextStock(stock.nextRotationAt, lang, timeZone) }),
     };
-}
-
-/**
- * A season's last day, `YYYY-MM-DD`, as a short month and day ("Oct 31").
- * A game day is a label, not an instant, so it is read and written in UTC:
- * the date never moves with the player's zone. A key that is not a date
- * comes back as it is.
- */
-export function formatSeasonEnd(dayKey: string, lang: string): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
-    if (!match) return dayKey;
-    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-    const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' };
-    return withLang(lang, locale => new Intl.DateTimeFormat(locale, options).format(date));
 }
 
 /**
@@ -172,7 +140,7 @@ export type KecleonShopDialogData = ShopDialogData;
 /**
  * A tab on some counter: the three every counter has, plus the Wares shelves.
  * `'buy'` means "everything for sale here" and only the non-Wares counters
- * use it — the Wares counter's buy side is its ten shelves. `'buyback'` is
+ * use it — the Wares counter's buy side is its shelves. `'buyback'` is
  * what the player sold this counter today, offered back at a markup
  * (`shop-buyback.ts`). `'closed'` is
  * the one tab that stands for the shelves the server stocks while Sudowoodo's
@@ -187,16 +155,7 @@ const TAB_LABEL_KEYS: Readonly<Record<ShopTab, string>> = {
     sell: 'story.shop.tab.sell',
     buyback: 'story.shop.tab.buyback',
     closed: 'story.shop.wares.closed_state.tab',
-    seating: 'story.shop.tab.seating',
-    tables: 'story.shop.tab.tables',
-    storage: 'story.shop.tab.storage',
-    'wall-art': 'story.shop.tab.wall-art',
-    statues: 'story.shop.tab.statues',
     plants: 'story.shop.tab.plants',
-    outdoor: 'story.shop.tab.outdoor',
-    rugs: 'story.shop.tab.rugs',
-    wallpaper: 'story.shop.tab.wallpaper',
-    floor: 'story.shop.tab.floor',
     workshop: 'story.shop.tab.workshop',
     ground: 'story.shop.tab.ground',
     wardrobe: 'story.shop.tab.wardrobe',
@@ -318,21 +277,13 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  *
  * ## The Wares counter browses by shelf (doc 31 §4 D1)
  *
- * Three counters have two tabs; the fourth has eleven, because a catalogue
- * that grew from six real props to fifty is one you browse rather than
- * scroll. Its Buy tab became the ten `WARES_CATEGORIES` shelves, and the old
- * Swatches tab became two of them — a swatch's section IS a category, so
- * Wallpaper and Floor need no case of their own. That is the whole change:
- * one more filter on the one list, no second cursor, no second source.
+ * Three counters have two tabs; the fourth has a shelf for each thing it
+ * sells (`WARES_CATEGORIES`), which is one more filter on the one list, no
+ * second cursor, no second source.
  *
  * A tab is a filter over `buyable()` and nothing else, which is what keeps
- * the Floor shelf able to mix a daily-roll floor prop with the swatch shelf
- * beneath it. `showQty` moved onto the ENTRY for the same reason — asking
- * "which tab am I on" would have got that row wrong.
- *
- * Wares used to badge a piece with no art (doc 31 §7, W4: a ✎ marker plus
- * words). Every furniture row has art since `floor_tiles` got its sheet on
- * 2026-11-18, so the badge went with the last placeholder row.
+ * a shelf able to mix the day's stock with rows built from the save.
+ * `showQty` is the ENTRY's for the same reason.
  *
  * ## The Wares' day stock is api-time's (#4598)
  *
@@ -340,7 +291,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
  * come from `WaresStockService.load()`, the server's one list for every
  * player; nothing here rolls them. What the player owns, knows or bought
  * today comes off AFTER that roll (`waresStockShelves`, the sales ledger at
- * refresh index 0). The shelves built from the save (swatches, emotes, the
+ * refresh index 0). The shelves built from the save (emotes, the
  * garden, the Workshop's stations, tools and materials, the Ground row) stay
  * the client's, but they are on sale only while the counter is open.
  *
@@ -380,6 +331,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.beside]': 'beside' },
     imports: [LibToolTipDirective,
+        HudIconComponent,
         OnlineUnavailableComponent,
         LibGameButtonDirective,
         PmdDialogFrameComponent,
@@ -395,13 +347,14 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         PmdItemTileComponent,
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
+        PmdQtyComponent,
         EmotePreviewComponent,
         WornPreviewComponent,
         FurniturePictureComponent,
         FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [class.many]="sellsMany" [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [pinRoom]="sellsMany ? TRADE_ROOM : 0" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -411,11 +364,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                  header slot; it is not drawn while it holds nothing. -->
             <div class="wares-day" pmdDialogHeader [class.shown]="waresDay() !== null">
                 @if (waresDay(); as day) {
-                @if (day.season) {
-                <p class="season">{{ day.season }}</p>
-                } @else if (day.weekday) {
-                <p class="weekday">{{ day.weekday }}</p>
-                }
                 <p class="next-stock">{{ day.nextStock }}</p>
                 }
             </div>
@@ -495,6 +443,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      (owner playtest 2026-11-13). Pressing a cell moves focus
                      onto its button; Escape or B comes back (back). -->
                 <app-pmd-item-shelf
+                    [class.words-last]="sellsMany"
                     [under]="beside"
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
@@ -547,15 +496,15 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 detailTone="price"
                                 [mark]="markFor(item)"
                                 [flag]="flagFor(item)"
+                                [favorite]="starred(item)"
                                 [tone]="item.disabled ? 'blocked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (iconFailed)="iconFailed($event)"
-                                (focus)="point(slot.index)"
-                                (click)="openPanel(slot.index)">
+                                (focus)="shelfFocus.point(slot.index)"
+                                (click)="shelfFocus.open(slot.index)">
                                 @if (isPictured(item.key)) {
-                                <app-furniture-picture class="art" [itemId]="item.key" (failed)="iconFailed(item.key)" />
+                                <app-furniture-picture class="art" [itemId]="item.key" />
                                 } @else if (!hasIcon(item.key)) { @if (previewFor(item.key); as preview) {
                                 <!-- A Wardrobe piece is its own pixel rows, not a bag icon;
                                      the viewBox's 2px margin keeps an 11px hat off
@@ -592,14 +541,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      control-flow block cannot reach a named slot). -->
                 <ng-container ngProjectAs="[pmdShelfArt]">
                     @if (selected(); as row) {
-                    @if (hasIcon(row.key)) {
-                    <app-item-icon
-                        class="art"
-                        [itemId]="row.key"
-                        (failed)="iconFailed(row.key)" />
-                    } @else {
-                    {{ glyphFor(row.key) }}
-                    }
+                    <app-item-icon standIn class="art" [itemId]="row.key">{{ glyphFor(row.key) }}</app-item-icon>
                     }
                 </ng-container>
                 <!-- The ware on your own Pokémon: an emote playing the way
@@ -617,7 +559,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     <!-- A seed shows what it grows into. -->
                     <app-flower-picture class="stage-preview furniture" data-testid="seed-preview" [species]="flower.species" [colour]="flower.colour" />
                     } @else if (isPictured(row.key)) {
-                    <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" (failed)="iconFailed(row.key)" />
+                    <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" />
                     } @else if (pieceFor(row.key); as piece) {
                     <app-worn-preview
                         class="stage-preview"
@@ -638,14 +580,46 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 </ng-container>
                 <ng-container ngProjectAs="[pmdShelfActions]">
                     @if (selected(); as row) {
+                    <!-- How many, before the button, as in storage and at
+                         the Imports. Opening an item still puts focus on
+                         the button, so one press is one copy. -->
+                    @if (row.most > 1) {
+                    <app-pmd-qty
+                        stepOnly
+                        class="amount"
+                        [value]="qty()"
+                        (valueChange)="picked.set($event)"
+                        [max]="row.most"
+                        (keydown)="onAmountKeydown($event)" />
+                    }
+                    <!-- The buttons go to the next row together. The first
+                         keeps the width of its longest label, so a held
+                         plus never moves them or the number. -->
+                    <div class="trades">
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action"
                         [disabled]="row.disabled"
-                        [attr.aria-label]="row.actionAria"
+                        [attr.data-longest]="actionLabel(row, row.most)"
+                        [attr.aria-label]="actionAria(row)"
                         (click)="act(row)">
-                        {{ row.action }}
+                        {{ actionLabel(row) }}
                     </button>
+                    @if (sellAllCount(row); as count) {
+                    <!-- An icon (owner, 2026-12-31): its question says what it is. -->
+                    @let sellAll = t('story.shop.action.sell_all_aria', { item: row.name, count, price: number(row.price * count) });
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action sell-all"
+                        data-testid="sell-all"
+                        [attr.aria-label]="sellAll"
+                        [libTooltip]="sellAll"
+                        libTooltipPosition="above"
+                        (click)="act(row, true)">
+                        <app-hud-icon name="sell-all" />
+                    </button>
+                    }
+                    </div>
                     @if (reduceMotion() && isEmote(row.key)) {
                     <button
                         type="button"
@@ -693,7 +667,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 </div>
                 }
                 @if (notice() || tableNote(); as line) {
-                <p class="notice" role="status">{{ line }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -704,6 +678,31 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
+            }
+
+            /* A phone at the largest sizes: the number, the row of its two
+               buttons and the words over them, with one row of tiles above,
+               are taller than the screen has left. So the body is as high as they are
+               and the column scrolls, rather than the pane's own foot
+               covering the item's name. */
+            app-pmd-dialog-frame.many {
+                --shop-pane: 226px;
+                --pmd-frame-fill-body-min: max(calc((100% - var(--pmd-frame-pin-h)) / 2), calc(var(--shop-pane) + 58px));
+                --pmd-shelf-panel-max: max(50%, min(var(--shop-pane), calc(100% - 58px)));
+            }
+
+            /* A computer: the number and both buttons on one row. */
+            @media (min-width: 701px) and (min-height: 501px) {
+                app-pmd-dialog-frame.many {
+                    --pmd-shelf-panel-w: clamp(180px, 42%, 322px);
+                }
+            }
+
+            /* Held sideways the pane is beside the tiles. */
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+                app-pmd-dialog-frame.many {
+                    --pmd-frame-fill-body-min: 184px;
+                }
             }
 
             /* In a panel (ShopDialogData.beside): no window, only what is in it. */
@@ -769,11 +768,9 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            /* The day's three lines under the title. Screen space (a CDK
+            /* When the stock changes, under the title. Screen space (a CDK
                pane), so real px and a stated unitless line-height: zoom
-               re-resolves and re-rounds 'normal' at every used size. They
-               wrap as one row, so a phone spends two lines on them at most
-               and a desktop one. */
+               re-resolves and re-rounds 'normal' at every used size. */
             .wares-day {
                 display: none;
             }
@@ -791,15 +788,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
-            }
-
-            .wares-day .weekday {
-                color: var(--pmd-gold);
-                font-size: calc(13px * var(--ui-font-scale, 1));
-            }
-
-            .wares-day .season {
-                color: var(--pmd-ok);
             }
 
             .wares-day .next-stock {
@@ -822,16 +810,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             .capacity {
                 margin-left: auto;
-                white-space: nowrap;
-            }
-
-            /* The counter's spoken form; the used/max glyphs are aria-hidden */
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
                 white-space: nowrap;
             }
 
@@ -872,55 +850,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 display: none;
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
-               measured box is what the pane had left rather than what the
-               cells add up to. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of a different height, and
-               one of those desynchronises the measured window from what it
-               measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* The grid's cell is only the tile's wrapper: the tile
-               (appPmdItemTile) is a FIXED box the fit directive sizes, and
-               the icon grid counts its columns off the drawn cell. So no
-               min-width here, which the grid would read as a cell that
-               fills. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* Stated, and it has to be: a gridcell carries tabindex="-1",
-                   which styles.scss's zero-specificity ring-clearance floor
-                   matches. The cell never takes the ring itself while it
-                   holds a widget (it delegates its tab stop), so the
-                   clearance belongs to the button inside it. */
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -950,7 +881,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 box-sizing: border-box;
                 height: var(--stage-height);
                 padding: var(--ui-space-2, 4px);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm, 4px);
                 background: rgba(255, 255, 255, 0.05);
             }
@@ -967,6 +898,41 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                    every used font size. */
                 line-height: 1;
                 padding: var(--ui-space-3) var(--ui-space-5);
+            }
+
+            /* What it does with every copy, on one line whatever the number. */
+            .trades {
+                display: flex;
+                gap: var(--ui-space-3);
+                min-width: 0;
+            }
+
+            .trades .action:not(.sell-all) {
+                --lib-game-btn-display: inline-grid;
+                gap: 0;
+            }
+
+            .trades .action[data-longest]::after {
+                content: attr(data-longest);
+                height: 0;
+                overflow: hidden;
+                visibility: hidden;
+            }
+
+            /* The game's red, for the one press that empties the pile. Its
+               icon and its question say so too: never the color alone. */
+            .action.sell-all {
+                --hud-icon-size: max(1em, calc(20 * var(--ui-real-px, 1px)));
+                flex: 0 0 auto;
+                padding: var(--ui-space-3);
+                border-color: var(--dhud-hp-low);
+                background: color-mix(in srgb, var(--dhud-hp-low) 28%, rgb(12, 18, 38));
+                color: var(--dhud-pp-out);
+            }
+
+            .amount {
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
             }
 
             /* The closed stall: centered in the pane, the portrait over
@@ -1056,7 +1022,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
             }
 
             .notice {
-                margin: var(--ui-space-4) 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
@@ -1096,6 +1062,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
     protected readonly reduceMotion = inject(UiSettingsService).reduceMotion;
     /** The emote the player asked to see move, where nothing moves by itself. */
     protected readonly playing = signal<string | null>(null);
+    /** An item's name, its number and its two buttons, one under the other: what a phone's fixed footer must leave. */
+    protected readonly TRADE_ROOM = 140;
     protected readonly TILE_MIN = ITEM_TILE_MIN_WIDTH;
     protected readonly TILE_BESIDE = 106;
     protected readonly tileHeight = this.beside ? ITEM_TILE_SHORT_HEIGHT : ITEM_TILE_HEIGHT;
@@ -1103,8 +1071,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
     /**
      * Which tabs this counter has. Three of them are Buy / Sell; the Wares
      * counter is the one that browses by SHELF (doc 31 §4 D1) — its "Buy" is
-     * ten category tabs, and the old Swatches tab is two of them (Wallpaper
-     * and Floor) because a swatch's section is a category like any other.
+     * `WARES_CATEGORIES`. The furniture is the art packs', sold in the shop the
+     * player walks round.
      *
      * A shelf with nothing on it today is still a tab, and still works: it
      * says so. Hiding it would make the strip a different shape every day,
@@ -1112,7 +1080,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
+            ? [...WARES_CATEGORIES, { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
                   key,
                   label: this.t(TAB_LABEL_KEYS[key]),
               }))
@@ -1160,18 +1128,16 @@ export class KecleonShopDialogComponent extends ShopCounter {
         () => new Set(this.freshStock().filter(row => row.qty > 0).map(row => row.itemKey)),
     );
     /**
-     * The Wares counter's day in words: the weekday set, the season's line
-     * and when the stock next changes (`waresDayLines` above). Null at a Kecleon
-     * counter, while loading and while closed, so none of the three lines
-     * is drawn then. The language is the page's (`<html lang>`, which
+     * When the Wares counter's stock next changes, in words (`waresDayLines`
+     * above). Null at a Kecleon
+     * counter, while loading and while closed, so it is not
+     * drawn then. The language is the page's (`<html lang>`, which
      * follows the active pack), the zone the player's own.
      */
     protected readonly waresDay = computed<WaresDayLines | null>(() => {
         const stock = this.serverStock();
         if (!stock) return null;
-        const lines = waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
-        // The weekday's set and the season's wares are furniture, which the packs' shop sells.
-        return this.besidePacks ? { ...lines, weekday: '', season: null } : lines;
+        return waresDayLines(stock, (key, params) => this.t(key, params), documentLocale(this.document));
     });
 
     /** Refreshes still available at this counter today. */
@@ -1196,11 +1162,28 @@ export class KecleonShopDialogComponent extends ShopCounter {
     );
     /** The cursor, mirrored out of the grid so the Buy panel can read it. */
     private readonly cursor = signal(0);
+    /**
+     * How many of the chosen item a press trades (owner 2026-12-31). Another
+     * item, another tab and a trade made all put it back to 1.
+     */
+    protected readonly picked = linkedSignal({ source: () => `${this.tab()} ${this.selected()?.key}`, computation: () => 1 });
+    /** The same within what can be traded, which a trade or a sale elsewhere lowers. */
+    protected readonly qty = computed(() => clampQty(this.picked(), this.selected()?.most ?? 0));
+    /**
+     * Kecleon's counters: several at once, and the price on the button.
+     * Sudowoodo's shelves sell one at a time here, and many in his quick shop.
+     */
+    protected readonly sellsMany = this.kind !== 'wares';
     /** An action is still landing: a second press waits for it. */
     private acting = false;
 
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({
+        grid: () => this.grid(),
+        cursor: () => this.cursor,
+        enter: () => this.enterPanel(),
+    });
 
     /**
      * Who of the player's Pokémon can learn each TM on show, by move
@@ -1231,6 +1214,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
                     qty: row.qty,
                     showQty: true,
                     price: row.price,
+                    prices: row.prices,
+                    most: this.sellsMany ? this.mostToBuyBack(row) : 1,
                     stickyQty: 0,
                     action: this.t('story.shop.action.buyback'),
                     disabled: false,
@@ -1247,6 +1232,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
                     qty: row.qty,
                     showQty: true,
                     price: row.sellPrice,
+                    most: this.sellsMany ? this.mostToSell(row) : 1,
                     stickyQty: row.stickyQty,
                     action: this.t('story.market.action.sell'),
                     disabled: row.qty - row.stickyQty <= 0,
@@ -1275,11 +1261,11 @@ export class KecleonShopDialogComponent extends ShopCounter {
             key: entry.itemKey,
             name,
             qty: entry.qty,
-            // A swatch is one-of-a-kind; "×1" on every cell is noise. The
-            // ENTRY says so, not the tab: the Floor shelf mixes floor
-            // swatches with the day's floor-decor rows (doc 31 §4 D1).
+            // The ENTRY says whether there can be a second one, not the tab.
             showQty: !entry.unique,
             price: entry.buyPrice,
+            prices: this.copyPrices(entry),
+            most: this.sellsMany ? this.mostToBuy(entry) : 1,
             stickyQty: 0,
             disabled: entry.qty === 0,
             // The Friend Areas row is a list of camps, each priced on its
@@ -1312,28 +1298,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const tab = this.tab();
         if (this.counter() === 'loading') return this.say('story.shop.loading');
         if (tab === 'sell') return this.emptyBagMessage;
-        if (tab === 'buyback') return this.say('story.shop.buyback.empty');
+        if (tab === 'buyback') return this.say(this.buybackRead() ? 'story.shop.buyback.empty' : 'story.shop.loading');
         if (!this.stockLoaded()) return this.say('story.shop.loading');
-        // The swatch shelves say WHY they are empty — it is never the roll
-        // (doc 22 §5.3), so neither line may say "today" or "tomorrow": a
-        // refresh cannot put a swatch here. Either nothing is cleared yet,
-        // or nothing cleared makes one; the second tells the player their
-        // clears DID count, which is the question an empty shelf raises.
-        if (tab === 'wallpaper' || tab === 'floor') {
-            const cleared = this.progress.clearedIds().size > 0;
-            if (tab === 'wallpaper') {
-                return this.t(
-                    cleared
-                        ? 'story.shop.swatches.wallpaper.none-here'
-                        : 'story.shop.swatches.wallpaper.none-cleared',
-                );
-            }
-            return this.t(
-                cleared
-                    ? 'story.shop.swatches.floor.none-here'
-                    : 'story.shop.swatches.floor.none-cleared',
-            );
-        }
         // The emote shelf is never a daily roll, so "come back tomorrow" would
         // be a lie: empty means you own every one of them.
         if (tab === 'emotes') {
@@ -1419,7 +1385,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
             ...this.describe(row.key),
             itemId: row.key,
             quiet: !this.needsWords(row.key),
-            kind: this.faceOwner(row.key) || this.setOf(row),
+            kind: this.faceOwner(row.key),
             note: this.learnerNote(row.key),
         };
     });
@@ -1431,7 +1397,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
      */
     protected readonly shortcutAction = computed(() => {
         const row = this.selected();
-        return row && !row.disabled ? row.action : '';
+        return row && !row.disabled ? this.counted(row.action, this.qty()) : '';
     });
 
     constructor() {
@@ -1573,6 +1539,11 @@ export class KecleonShopDialogComponent extends ShopCounter {
         return 'story.shop.grid.stock';
     }
 
+    /** A starred item of the bag's: it sells one at a time (`favorite-items.ts`). */
+    protected starred(row: ShopRow): boolean {
+        return this.tab() === 'sell' && this.favorites().has(row.key);
+    }
+
     /** Everything the icon cannot show, for the label and the Buy panel. */
     protected cellDetail(row: ShopRow): string {
         const parts = [this.t('story.shop.grid.price', { price: row.price })];
@@ -1587,6 +1558,7 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const limit = this.tab() === 'sell' ? bagLimitNote(row.key) : null;
         if (limit) parts.push(this.t(limit.key, limit.params));
         // Marker + word, never colour alone (WCAG 1.4.1).
+        if (this.starred(row)) parts.push(this.t('story.register.cell.favorite'));
         if (row.stickyQty > 0) parts.push(`${this.stickyMark()} ×${row.stickyQty}`);
         if (this.onShelf() && this.freshKeys().has(row.key)) {
             parts.push(this.t('story.shop.food.row'));
@@ -1596,8 +1568,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         }
         const season = this.seasonOf(row);
         if (season) parts.push(season);
-        const set = this.setOf(row);
-        if (set) parts.push(set);
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');
@@ -1613,24 +1583,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         const season = this.serverStock()?.season;
         if (!season) return '';
         return this.t('story.shop.wares.seasonal_row', { season: this.t(waresSeasonNameKey(season.id)) });
-    }
-
-    /**
-     * The furniture set a Buy-side row belongs to and how much of it the
-     * player owns ("Woodland Cottage set, 3 of 6 owned"), or '' for a piece
-     * in no set (#4820 part 5). In words, in the label and the Buy panel,
-     * never a tint. The Sell side does not say it, as with the season.
-     */
-    private setOf(row: ShopRow): string {
-        if (!this.onShelf()) return '';
-        const set = furnitureSetOf(row.key);
-        if (!set) return '';
-        const owned = this.ownedSetPieces();
-        return this.t('story.shop.wares.set_progress', {
-            set: this.t(set.nameKey),
-            owned: set.members.filter(id => owned.has(id)).length,
-            total: set.members.length,
-        });
     }
 
     /** The whole cell in words — what a screen reader hears on focus. */
@@ -1736,12 +1688,6 @@ export class KecleonShopDialogComponent extends ShopCounter {
         return tab === 'workshop' || tab === 'ground' || wareKindKey(key) === 'story.shop.kind.gardenTool';
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all three. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
     /**
      * Tabs share one grid, so the cursor has to come home with them: left
      * where it was it points into a shorter shelf, and the window is derived
@@ -1760,40 +1706,28 @@ export class KecleonShopDialogComponent extends ShopCounter {
     // ─── the Buy panel ───
 
     /**
-     * A cell was pressed (a click, a tap, Enter, Space or the pad's A): select
-     * it, and put focus on the panel's button so the next press buys. A ware
-     * whose action is refused (sold out, every copy stuck) keeps focus on its
-     * cell, because a disabled control cannot hold it; the panel says why.
+     * Focus on the panel's button, so the next press buys. A ware whose
+     * action is refused (sold out, every copy stuck) keeps focus on its cell,
+     * because a disabled control cannot hold it; the panel says why.
      */
-    protected openPanel(index: number): void {
-        this.point(index);
-        // The READ phase, the last of a render: ngGrid puts focus back on its
-        // active cell in an afterRenderEffect of the same render a press
-        // causes, and a hook that ran before it lost the focus to it (a mouse
-        // click left focus on the cell, measured in Chromium 2026-11-13).
-        afterNextRender(
-            {
-                read: () => {
-                    this.host.nativeElement
-                        .querySelector<HTMLElement>('.panel-actions button:not([disabled])')
-                        ?.focus();
-                },
-            },
-            { injector: this.injector },
-        );
+    private enterPanel(): void {
+        const action = this.actionButton();
+        if (!action || !this.sellsMany || !this.media.phone()) return action?.focus();
+        // Where the column scrolls, the whole pane comes into view, its
+        // item's name first, and not only the button.
+        action.focus({ preventScroll: true });
+        action.closest('.panel')?.scrollIntoView({ block: 'start' });
     }
 
-    /** Focus back on the selected cell: Escape from the panel, or after a trade. */
+    /**
+     * Focus back on the selected cell: Escape from the panel, or after a
+     * trade. Not under the terrain picker, which has the focus while it is open.
+     */
     protected returnToShelf(): void {
         const index = this.cursor();
         afterNextRender(() => {
             if (!this.terrainPickerOpen()) this.grid()?.restoreCursor(index);
         }, { injector: this.injector });
-    }
-
-    private panelHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
     }
 
     // ─── trading ───
@@ -1808,8 +1742,14 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * piece, a scroll: the panel would now show the NEXT ware, and a second
      * Enter must not buy that) or when its button was disabled under focus
      * (the last copy sold).
+     *
+     * One press is one trade: a held Enter or A does not go on selling, or
+     * paying, copy after copy (owner 2026-12-31). It trades as many as How
+     * many says; `all` is the Sell tab's other button, every loose copy at
+     * once. Two or more ask first (`ShopCounter`), and No keeps the number.
      */
-    protected async act(row: ShopRow): Promise<void> {
+    protected async act(row: ShopRow, all = false): Promise<void> {
+        this.dialogs.ignoreHeldConfirm();
         if (this.acting) return;
         // Nothing trades before the stock answers, and nothing is bought at
         // a closed stall but an emote, whichever route the press took.
@@ -1817,28 +1757,67 @@ export class KecleonShopDialogComponent extends ShopCounter {
         if (this.counter() === 'loading') return;
         if (this.counter() === 'closed' && !this.tabs().some(({ key }) => key === this.tab())) return;
         this.acting = true;
-        const fromPanel = this.panelHoldsFocus();
+        const fromPanel = this.shelfFocus.inPane();
+        const count = all ? this.sellAllCount(row) : Math.max(1, this.qty());
         try {
-            if (this.tab() === 'sell') {
-                const bagRow = this.pricedBag().find(r => r.itemId === row.key);
-                if (bagRow) await this.sell(bagRow);
-                return;
-            }
-            if (this.tab() === 'buyback') {
-                const lot = this.buyback().find(r => r.itemId === row.key);
-                if (lot) await this.buyBack(lot);
-                return;
-            }
-            const entry = this.buyable().find(e => e.itemKey === row.key);
-            if (entry) await this.buy(entry);
+            if (await this.trade(row, count, all)) this.picked.set(1);
         } finally {
             this.acting = false;
             if (fromPanel && !this.destroyRef.destroyed) {
                 const now = this.selected();
                 if (!now || now.key !== row.key || now.disabled) this.returnToShelf();
+                else this.keepPanelFocus();
             }
             if (this.plantingGuideDue) this.offerPlantingGuide();
         }
+    }
+
+    /** True when it was made: all `count` of them, or none. */
+    private async trade(row: ShopRow, count: number, all: boolean): Promise<boolean> {
+        if (this.tab() === 'sell') {
+            const bagRow = this.pricedBag().find(r => r.itemId === row.key);
+            // Sell all is an icon: its question is headed with its words.
+            return !!bagRow && this.sell(bagRow, count, all ? this.t('story.shop.action.sell_all', { count }) : undefined);
+        }
+        if (this.tab() === 'buyback') {
+            const lot = this.buyback().find(r => r.itemId === row.key);
+            return !!lot && this.buyBack(lot, count);
+        }
+        const entry = this.buyable().find(e => e.itemKey === row.key);
+        return !!entry && this.buy(entry, count);
+    }
+
+    /** Sell all goes with the last pair of an item, and the focus on it to the page: it moves on to the button beside it. */
+    private keepPanelFocus(): void {
+        afterNextRender({
+            read: () => {
+                const active = this.document.activeElement;
+                if (!active || active === this.document.body) this.actionButton()?.focus();
+            },
+        }, { injector: this.injector });
+    }
+
+    private actionButton(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('.panel-actions button.action:not([disabled])');
+    }
+
+    /** Enter on the number goes on to the button that trades them, as at the Imports. */
+    protected onAmountKeydown(event: KeyboardEvent): void {
+        if (event.key !== 'Enter' || !(event.target instanceof Element) || event.target.getAttribute('role') !== 'spinbutton') return;
+        event.preventDefault();
+        this.actionButton()?.focus();
+    }
+
+    /** What the press does: "Sell ×3 · 180 Poké". */
+    protected actionLabel(row: ShopRow, count = this.qty()): string {
+        if (!this.sellsMany || row.disabled) return row.action;
+        const price = row.prices ? costOf(row.prices, count) : row.price * count;
+        return `${this.counted(row.action, count)} · ${this.t('story.shop.grid.price', { price: this.total(price, count) })}`;
+    }
+
+    /** The same words, and what of. */
+    protected actionAria(row: ShopRow): string {
+        return !this.sellsMany || row.disabled ? row.actionAria : `${this.actionLabel(row)}, ${row.name}`;
     }
 
     /**
@@ -1853,6 +1832,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * morning stays bought out if the refresh rolls it again.
      */
     protected async performRefresh(): Promise<void> {
+        // Which refresh of the day this would be is not known before the shelf is.
+        if (!this.stockLoaded()) return;
         const count = this.refreshCount();
         const cost = this.nextRefreshCost();
 
@@ -1895,6 +1876,12 @@ export class KecleonShopDialogComponent extends ShopCounter {
     }
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
+
+    /** How many copies Sell all sells: the loose ones, and 0 where Sell already sells the only one, or the item is starred. */
+    protected sellAllCount(row: ShopRow): number {
+        const loose = row.qty - row.stickyQty;
+        return this.tab() === 'sell' && loose > 1 && !this.starred(row) ? loose : 0;
+    }
 
     /** One word for the sticky state, beside the 🔒 marker. */
     protected stickyMark(): string {

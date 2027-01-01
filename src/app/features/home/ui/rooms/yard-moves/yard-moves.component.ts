@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { CAMP_MOVABLES, type CampMovable } from '../../../lib/camp-spots';
 import type { NudgeWay } from '../../../view-3d/rooms/pack-room';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
@@ -55,6 +55,7 @@ export const MOVE_WAYS: readonly { readonly way: NudgeWay; readonly glyph: strin
     ],
 })
 export class YardMovesComponent {
+    private readonly words = injectText();
     readonly state = input.required<MoveState>();
     readonly picked = output<CampMovable | null>();
     readonly nudged = output<NudgeWay>();
@@ -62,7 +63,6 @@ export class YardMovesComponent {
 
     protected readonly both = CAMP_MOVABLES;
     protected readonly ways = MOVE_WAYS;
-    private readonly translations = inject(TranslationService);
     protected readonly status = computed(() => {
         const { which, trouble } = this.state();
         if (!which) return '';
@@ -70,6 +70,6 @@ export class YardMovesComponent {
     });
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(`packRooms.yard.move.${key}`, params) as string;
+        return this.words(`packRooms.yard.move.${key}`, params);
     }
 }

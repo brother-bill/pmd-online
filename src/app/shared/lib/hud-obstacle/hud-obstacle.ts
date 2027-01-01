@@ -47,9 +47,14 @@ function collectBoxes(element: Element, view: Window, out: NoticeRect[]): void {
  * that wears `HUD_OBSTACLE_ATTR` (or one of `attrs`). Zero-size, `display: none` and
  * `visibility: hidden` ones are skipped. A marked element that is `exclude`,
  * sits inside it or holds it is skipped too, so the panel being placed never
- * stands in its own way.
+ * stands in its own way. `skip` leaves out more of them.
  */
-export function readHudObstacles(root: ParentNode, exclude?: Element | null, attrs: readonly string[] = [HUD_OBSTACLE_ATTR]): NoticeRect[] {
+export function readHudObstacles(
+    root: ParentNode,
+    exclude?: Element | null,
+    attrs: readonly string[] = [HUD_OBSTACLE_ATTR],
+    skip: (piece: Element) => boolean = () => false,
+): NoticeRect[] {
     const doc = root instanceof Document ? root : (root as Node).ownerDocument;
     const view = doc?.defaultView;
     if (!view) return [];
@@ -58,7 +63,7 @@ export function readHudObstacles(root: ParentNode, exclude?: Element | null, att
     if (root instanceof Element && root.matches(selector)) marked.unshift(root);
     const out: NoticeRect[] = [];
     for (const element of marked) {
-        if (exclude && (element.contains(exclude) || exclude.contains(element))) continue;
+        if ((exclude && (element.contains(exclude) || exclude.contains(element))) || skip(element)) continue;
         collectBoxes(element, view, out);
     }
     return out;

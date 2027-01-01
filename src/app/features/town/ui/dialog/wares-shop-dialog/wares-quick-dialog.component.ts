@@ -1,9 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameScrollStripComponent, LibGameStepperComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -174,10 +175,11 @@ const TAB_LABELS: Readonly<Record<QuickTab, string>> = {
     ],
 })
 export class WaresQuickDialogComponent {
+    protected readonly t = injectText();
     protected readonly shop = inject(QuickWares);
     protected readonly phone = inject(PmdPointerMediaService).phone;
     private readonly dialogs = inject(DialogService);
-    private readonly translations = inject(TranslationService);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly shelf = viewChild.required<ElementRef<HTMLElement>>('shelf');
     private readonly pay = viewChild<string, ElementRef<HTMLElement>>('pay', { read: ElementRef });
 
@@ -224,10 +226,6 @@ export class WaresQuickDialogComponent {
         this.shop.start();
     }
 
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
-
     protected factsOf({ facts, owned }: QuickWare): readonly string[] {
         return [facts, owned ? this.t('packRooms.wares.have', { count: this.shop.number(owned) }) : ''].filter(Boolean);
     }
@@ -266,7 +264,16 @@ export class WaresQuickDialogComponent {
     }
 
     protected async settle(): Promise<void> {
-        await this.shop.settle();
+        const { shop } = this;
+        const [count, [line]] = [shop.copies(), shop.lines()];
+        // More than one thing for one press: asked first, with how many and for how much.
+        if (shop.ready() && count > 1) {
+            const item = shop.lines().length === 1 ? { item: line.ware.name } : {};
+            const way = shop.way() === 'sell' ? 'sell' : 'buy';
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way, count, price: shop.total(), ...item }));
+            if (!sure || this.destroyRef.destroyed) return;
+        }
+        await shop.settle();
         const outcome = this.shop.outcome();
         if (!outcome?.done.length || !outcome.left.length) return;
         // Money was spent, and not on everything: said where it cannot be missed.

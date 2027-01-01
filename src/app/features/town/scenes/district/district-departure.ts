@@ -14,7 +14,9 @@
  *   one: give the map back at once;
  * - nothing has handed off within `deadlineMs`: give the map back. A hidden
  *   tab steps no frames and so cannot fade, so its clock waits for the tab
- *   to come back rather than calling a backgrounded tab a failure;
+ *   to come back rather than calling a backgrounded tab a failure, and a
+ *   handoff already on its way (the next scene's code downloading) is
+ *   watched on, since it can still fail and leave the player here;
  * - the map shut down, or Phaser's handoff began: the road worked, and the
  *   next scene (and its curtain, which has its own Retry and way out) owns
  *   the screen.
@@ -82,8 +84,8 @@ export function runDeparture(
         timer = timers.set(() => {
             timer = undefined;
             if (settled) return;
-            if (handedOff()) return finish();
-            if (steps.hidden()) return arm();
+            if (!steps.live()) return finish();
+            if (steps.leaving() || steps.hidden()) return arm();
             giveBack('timeout');
         }, deadlineMs);
     };

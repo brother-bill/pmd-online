@@ -21,6 +21,7 @@ import { openPartyStatus } from '../party-status-dialog/party-status-dialog.comp
 import { ZosmaRowComponent } from '../../../../restaurant/ui/dialog/zosma-row/zosma-row.component';
 import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { TradePromptService, type TradeBlock } from '../../../services/trade-prompt.service';
 import type { TradeRequestRefusal } from '../../../services/trade-session.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -329,8 +330,8 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 display: flex;
                 align-items: center;
                 gap: 4px;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 5px 8px;
                 margin-bottom: 4px;
@@ -408,7 +409,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
                 gap: 4px;
                 margin-top: 6px;
                 padding-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .join-label {
@@ -454,6 +455,7 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
     ],
 })
 export class PartyDialogComponent {
+    protected readonly t = injectText();
     /**
      * Online only (a party pairs over public signaling relays): in the community build `DialogService.open`
      * shows the "not available in this build" notice instead
@@ -471,11 +473,6 @@ export class PartyDialogComponent {
      */
     protected rankBadge(peer: PeerPresence) {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
-    }
-
-    /** One keyed line of this dialog, as a string. */
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected chatHint(): string {

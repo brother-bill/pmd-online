@@ -241,7 +241,7 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
                         { itemId: 'oran_berry', qty: 10 },
                         { itemId: 'power_band', qty: 1 },
                     ],
-                    leftover: { kangaskhan: 0, home: 0, materials: 0 },
+                    leftover: { kangaskhan: 0, home: 0, materials: 0, exclusive: 0 },
                     sticky: 5,
                     kept: 0,
                 });
@@ -271,7 +271,7 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
                 await save.storeGranted('power_band', cap - 3);
                 const result = await save.depositBagToStorage();
                 expect(result.moves).toEqual([{ itemId: 'tm_dig', qty: 3 }]);
-                expect(result.leftover).toEqual({ kangaskhan: 9 + 5, home: 0, materials: 0 });
+                expect(result.leftover).toEqual({ kangaskhan: 9 + 5, home: 0, materials: 0, exclusive: 0 });
                 const usage = (await save.getStorageUsage()).kangaskhan;
                 expect(usage.used).toBe(cap);
                 expect(usage.locked).toBe(7);

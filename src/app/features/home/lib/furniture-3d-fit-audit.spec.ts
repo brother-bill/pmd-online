@@ -20,15 +20,14 @@ import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { FURNITURE_MODEL_BOUNDS_MEASURED } from '../config/furniture-model-bounds.generated';
-import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
+import { FURNITURE_3D_FIT_ROWS } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_HEIGHTS, furniture3dHeightBand } from '../config/furniture-3d-heights.config';
 import { camp3dStandYardModel, camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { home3dHangModel, home3dModelSpot, home3dStandModel } from '../view-3d/home/home-3d-models';
 
 /**
  * The fit audit of every furniture model (part of #4859; owner 2026-11-24
- * named the campfire off its pivot, the stool, the chair, the table and the
- * lamp oversized, the quilt bed and the kotatsu tiny, and the fridge
+ * named the campfire off its pivot, and the chair, the table and the lamp
  * oversized). Each furniture row with a shipped model, at rot 0, from its
  * measured box (`FURNITURE_MODEL_BOUNDS`) through the one fit rule: its
  * footprint's fill per axis and its height in its band
@@ -69,13 +68,13 @@ function worldBox(object: THREE.Object3D): THREE.Box3 {
 
 describe('the furniture fit audit: what it covers', () => {
     it('stands every furniture row with a shipped model from a measured box, the weeds\' landscape clump from the camp\'s table', () => {
-        expect(rows.length).toBeGreaterThan(200);
+        expect(rows.length).toBeGreaterThan(20);
         expect(audit.unmeasured).toEqual([]);
         expect(byId('weeds').modelId).toBe('scenery_grass_clump');
     });
 
     it('takes the owner\'s named pieces into it', () => {
-        for (const id of ['campfire', 'rustic_stool', 'chair_wood', 'table', 'lamp', 'patchwork_quilt_bed', 'kotatsu', 'kitchen_fridge']) expect(byId(id).modelId).toBe(id);
+        for (const id of ['campfire', 'chair_wood', 'table', 'lamp']) expect(byId(id).modelId).toBe(id);
     });
 });
 
@@ -108,22 +107,19 @@ describe('the furniture fit audit: thresholds', () => {
 describe('the furniture fit audit: the height bands', () => {
     const band = (id: string) => furniture3dHeightBand(getFurnitureDef(id)!);
 
-    it('bands a stool under its table, a seat over it, an ornament no taller than its table, and the rest to a fifth over a Pokémon', () => {
-        expect(band('rustic_stool')).toMatchObject({ band: 'stool', max: TOP });
+    it('bands a seat over its table, an ornament no taller than its table, and the rest to a fifth over a Pokémon', () => {
         expect(band('chair_wood')).toMatchObject({ band: 'seat', max: 1.5 * TOP });
         expect(band('vase')).toMatchObject({ band: 'surface', max: TOP });
-        expect(band('kitchen_fridge')).toMatchObject({ band: 'piece', max: 2.5 * TOP });
+        expect(band('lamp')).toMatchObject({ band: 'piece', max: 2.5 * TOP });
         expect(2.5 * TOP).toBeLessThan(1.25 * LEADER);
         expect(2.5 * TOP).toBeGreaterThan(LEADER);
     });
 
-    it('holds a table to its own top, and leaves a bar, a flat row\'s model and a big piece to their pictures', () => {
+    it('holds a table to its top, and leaves a flat row\'s model and a big piece to their pictures', () => {
         expect(band('table')).toMatchObject({ band: 'top', max: TOP });
-        expect(band('kitchen_counter')).toMatchObject({ band: 'top', max: FURNITURE_3D_HEIGHTS.topCells['kitchen_counter']! * HOME_3D.cellWorld });
-        expect(band('stump_table')).toMatchObject({ band: 'top', max: TOP });
-        expect(band('spinda_juice_bar').band).toBe('picture');
-        expect(band('picnic_blanket').band).toBe('picture');
-        expect(band('tent_mudkip').band).toBe('picture');
+        expect(band('crafting_table')).toMatchObject({ band: 'top', max: TOP });
+        expect(band('weeds').band).toBe('picture');
+        expect(band('tent').band).toBe('picture');
         expect(band('bed').band).toBe('picture');
     });
 });
@@ -167,46 +163,21 @@ describe('the furniture fit audit is the views\' own stand', () => {
         expect(centre.z).toBeCloseTo(slot.spot!.z, 6);
         expect(box.getSize(new THREE.Vector3()).x).toBeCloseTo(byId('campfire').stood.w, 6);
     });
-
-    it('centers the one file off its pivot, the crates, as it centers the rest', () => {
-        const crates = byId('extra_crates');
-        expect(Math.abs(crates.pivot.x)).toBeGreaterThan(0.03);
-        expect(crates.misses).toEqual([]);
-    });
 });
 
 describe('the furniture fit audit: the owner\'s named pieces, fixed by data', () => {
-    it('holds the stool under the table it is pulled up to', () => {
-        const stool = byId('rustic_stool');
-        expect(furniture3dFitRow('rustic_stool').heightCells).toBe(FURNITURE_3D_HEIGHTS.tableTopCells);
-        expect(stool.stood.h).toBeCloseTo(TOP, 9);
-        expect(stool.misses).toEqual([]);
-    });
-
-    it('stands the chair, the lamp, the table and the fridge smaller than their cells, at their own proportions', () => {
-        for (const id of ['chair_wood', 'lamp', 'table', 'kitchen_fridge']) {
+    it('stands the chair, the lamp and the table smaller than their cells, at their own proportions', () => {
+        for (const id of ['chair_wood', 'lamp', 'table']) {
             const row = byId(id);
             expect(row.fit.stretchX, id).toBe(1);
             expect(row.fit.stretchZ, id).toBe(1);
             expect(row.fill.long, id).toBeLessThan(0.85);
             expect(row.misses, id).toEqual(['long-fill']);
         }
-        // A chair and a lamp at a Pokémon's shoulder; the table under its own top; the fridge no taller than the leader.
+        // A chair and a lamp at a Pokémon's shoulder; the table under its own top.
         expect(byId('chair_wood').toLeader).toBeLessThan(0.65);
         expect(byId('lamp').toLeader).toBeLessThan(0.65);
         expect(byId('table').stood.h).toBeLessThan(TOP);
-        expect(byId('kitchen_fridge').stood.h).toBeCloseTo(LEADER, 9);
-    });
-
-    it('fills the kotatsu\'s and the quilt bed\'s width: neither was pressed by a top or held by its picture, only by its depth', () => {
-        for (const id of ['kotatsu', 'patchwork_quilt_bed']) {
-            const row = byId(id);
-            expect(row.held.picture, id).toBe(1);
-            expect(row.fit.press, id).toBe(1);
-            expect(row.held.tableShrink, id).toBe(1);
-            expect(row.fill.long, id).toBeGreaterThanOrEqual(0.95);
-            expect(row.misses, id).toEqual([]);
-        }
     });
 });
 

@@ -452,6 +452,30 @@ sits in the corner, so neither costs a row; the transcript takes what the
 input row leaves and scrolls. Composing may grow it; folded it is the newest
 line only. Touch keeps the end corner.
 
+**As narrow as the player likes** (owner, 2026-12-31: "resized real small
+instead of a high min width"; `panel-corner.ts`). One number is the least:
+160 CSS px, or 4.5 of the panel's own em where that is more (162 px at
+1920x1080, 324 there at the largest HUD size), so a line still wraps at words.
+The town's chat is the same panel and follows the same rule.
+
+| Panel's width | Head | Footer |
+|---|---|---|
+| wide | name, channel, handles, fold | Quick Chat with its word, field, keyboard, send |
+| under the word's room | the same | Quick Chat's icon, field, keyboard, send |
+| under 140 px + 4.5em (340 px by touch) | an icon for the channel, handles, fold | Quick Chat's icon, and one button that opens the composer |
+
+- The open composer is at least that last width, wider than the log, and the
+  log is its own width again when it closes. Where that does not fit beside
+  the bar, the composer keeps off the bar.
+- Only the player makes it that narrow: a menu in a wide log's way squeezes it
+  to 12em at the most, and then moves it aside.
+
+**In the corner.** A log dropped within 48 px of the bottom-left corner, or
+sized where it rests there, stands in it (`PanelLayout.corner`): on the party
+panel's left line and the bar's foot, up to 60% of the picture tall, with the
+party panel stopping over it. The Resize grip stops at the bar. An arrow key
+out of the corner is never pulled back.
+
 ### [G] Leader block: moved into [A] (round 2)
 
 The 2026-11-03 bottom-bar block (a 96px portrait in a conic ring that was
@@ -494,6 +518,24 @@ spec). The bar is shorter (`chrome.$bar-height`, 156px) and the leader left
 it, so it is the move cards, a vertical gem divider, then the quick items
 with Bag and Menu. The accessible name is unchanged (the whole card in
 reading order).
+
+**Sized by its left edge** (owner, 2026-12-31: "making the left edge
+draggable [...] minimum of two abilities"; `bar-size.ts`, `BarSizer`). A
+handle on the edge works as the log's do: drag it, or press it, then the
+arrows, the d-pad or the stick; A or Enter keeps it, B or Escape puts it
+back. The right edge stays, and so do the quick items, Bag and Menu.
+
+1. The cards get narrower, down to 124 design px, the least a twelve-letter
+   name is readable at. From the first step they are the compact card, whose
+   name has a line of its own.
+2. Three moves, then two, which is the least. Slots keep their numbers.
+3. A button beside them ("More") opens the move wheel. The moves out of sight
+   still work by their keys and buttons. When one of them is charging (its aim
+   is held with it) or queued, the button says so in place of "More".
+
+Only in the `roomy` and `cards` shapes (§7), never on a phone. The camera, the
+notices, the wheels and the party panel read the bar's real box, so they
+follow it.
 
 ### [I] Item quick slots, bottom bar right
 
@@ -654,6 +696,13 @@ Defaults: everything expanded, minimap small; on a phone layout the party
 cards and log default to collapsed. Reads go through try/catch like the
 other prefs. A HUD short of room (§7, "A big text size") starts with all
 three collapsed and keeps its own choices (`SNUG_HUD_FOLDS`).
+
+**Sizes** (2026-12-31). The log's place and size are `chatLayout`; the move
+bar's width is `hudPieces['move-bar']`, one map by piece id
+(`hud-piece-prefs.ts`) that another HUD piece joins with its id. Both are in
+the HUD's em (36 design px), so they hold in another window and at another HUD
+size, and each piece holds them to its own least and most when it is drawn.
+Only what the player chose is stored. Settings, Interface puts each back.
 
 ---
 
@@ -1486,7 +1535,15 @@ reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.t
 - **The floor counter is on the screen's center line** in every shape
   (`hudTopRow`). HP and Belly give way: beside it on one line, one over the
   other, then under it; then the map shrinks; the counter wraps last.
-- **The log** starts as narrow as its footer allows, and its grip widens it.
+- **The log beside the bar** (owner 2026-12-31). A log the player put in the
+  corner ([F]) stands left of the bar instead of over it, as tall as they made
+  it, while it fits the room there less 16 px (`PhoneLayoutService.logBesideBar`).
+  Made narrow enough where it rests over the bar, it goes there by itself.
+  When the room is gone, a smaller window or a wider bar, it is the one line
+  over the bar again, and it returns with the room: what is stored never
+  changes for that. The room is measured from the width the bar wants, never
+  the one it is drawn at, so the two cannot chase each other.
+- **The log** starts as narrow as its footer allows, and its grip sizes it.
   On one line over the bar, the arrow or L opens it, Enter or its chat button
   opens it on the text field, and a line sent or Escape folds it back.
 
@@ -1863,6 +1920,11 @@ R1 any time.
 
 ## §14 Open items
 
+- none (owner: a later wish, 2026-12-31) Moving and sizing every HUD piece, not
+  only the log and the move bar. The store takes them by id (§3.1); no other
+  piece has a handle yet.
+- none (proposed as a fleet ticket by job 12663) The log's one line over the
+  bar draws its two buttons past its own right end (§7).
 - #6365 done: the gate's approved concept (§4 [K]–[Q], §6.2), built on
   2026-12-12 as #6440 to #6443.
 - none (the owner's upload, `cdn.plan` with `dir=feature/gate/thumb`) G7's

@@ -9,8 +9,8 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeo
 import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { FLOWER_SPECIES, FLOWER_SPECIES_DEFS, wildRowFor } from '../../../../shared/config/flower-genetics';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import type { FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../../shared/config/furniture-registry';
+import type { FurniturePiece } from '../../../../shared/config/furniture-registry';
 import { isReplacedFurniture } from '../../../../shared/config/furniture-old.config';
 import { GARDEN_CAN_IDS, ITEM_REGISTRY, isHeldBackItem, POKE_MONEY_ITEM_ID, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
@@ -116,7 +116,7 @@ function deepestDungeonLevel(): number {
 
 /** `ITEM_REGISTRY` key for an item or furniture or swatch row. */
 function registryKey(id: string): string {
-    if (FURNITURE_REGISTRY[id]) return manifestKey('furniture', id);
+    if (getFurniturePiece(id)) return manifestKey('furniture', id);
     if (SWATCH_REGISTRY[id]) return manifestKey('swatch', id);
     return manifestKey('item', id);
 }
@@ -133,8 +133,9 @@ function addShopAndLootSources(index: SourceIndex): void {
         if (found.greenCounter) add(index, key, 'shop', 'green Kecleon counter');
         if (tmCounter.has(item.id)) add(index, key, 'shop', 'purple Kecleon counter (TMs)');
         if (item.megaStone) add(index, key, 'shop', 'Kecleon mega counter');
-        if (isHeldBackItem(item)) add(index, key, 'loot', "an evolution item's sources, once its switch is on (BALANCE.genderItem)");
-        if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.formeItems)`);
+        if (item.genderItem && isHeldBackItem(item)) add(index, key, 'loot', "an evolution item's sources, once its switch is on (BALANCE.genderItem)");
+        if (item.formeFusion) add(index, key, 'loot', 'its own boss, once its switch is on (BALANCE.fusions)');
+        else if (item.formeFor) add(index, key, 'loot', `${item.formeFor}: own boss (BALANCE.${item.formeMask ? 'ogerponMasks' : item.formeFrom ? 'zygardeMega' : 'formeItems'})`);
         if (found.importStall) add(index, key, 'shop', 'Kecleon Imports at the Post');
         if (dungeonStall.has(item.id)) {
             add(
@@ -194,9 +195,9 @@ function addWaresSources(index: SourceIndex): void {
     }
 }
 
-/** The station's own furniture label ("Potter's Wheel"), the piece a player places to craft there. */
+/** The trade a recipe is made in, all of them at the Crafting Table. */
 function stationName(recipe: CraftRecipeDef): string {
-    return Object.values(FURNITURE_REGISTRY).find(def => def.station === recipe.station)?.label ?? `${recipe.station} station`;
+    return recipe.station === 'table' ? 'Crafting Table' : `Crafting Table, ${recipe.station} trade`;
 }
 
 /** How a recipe is learned, by its source. */
@@ -204,7 +205,6 @@ const RECIPE_LEARNED: Readonly<Record<CraftRecipeDef['learn'], string>> = {
     starter: 'a starter recipe',
     scroll: 'once its recipe scroll is learned',
     story: 'once the story teaches its recipe',
-    rank: 'once a rank-up teaches its recipe',
 };
 
 /** Every recipe's output, at its station. */
@@ -309,14 +309,15 @@ function itemDraft(item: ItemDef): EntryDraft {
         kind: 'item',
         name: item.name,
         group: item.category,
-        art: [`item/${item.texture}`],
-        placeholder: 'none',
+        // No texture at all: the icon it waits for (`ItemDef.texture`).
+        art: [item.texture || !item.icon ? `item/${item.texture}` : item.icon.replace(/\.png$/, '')],
+        placeholder: item.texture ? 'none' : 'absent',
         ownership: 'instance',
         retired: item.retired === true,
     };
 }
 
-function furnitureDraft(def: FurnitureDef, item: ItemDef | undefined): EntryDraft {
+function furnitureDraft(def: FurniturePiece, item: ItemDef | undefined): EntryDraft {
     const art = def.baseTexture ? [`objects/${def.baseTexture}`] : [];
     if (item?.texture) art.push(`item/${item.texture}`);
     return {
@@ -399,7 +400,7 @@ function drafts(options: ItemManifestOptions): EntryDraft[] {
     const out: EntryDraft[] = [];
     for (const item of Object.values(ITEM_REGISTRY)) {
         if (NOT_IN_MANIFEST.has(item.id)) continue;
-        const furniture = FURNITURE_REGISTRY[item.id];
+        const furniture = getFurniturePiece(item.id);
         const swatch = SWATCH_REGISTRY[item.id];
         if (furniture) out.push(furnitureDraft(furniture, item));
         else if (swatch) out.push(swatchDraft(swatch, options.objectSheets));

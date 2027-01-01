@@ -86,6 +86,16 @@ async function installLedger(page: Page): Promise<void> {
  * element matching `root`, and return the ones that did not click.
  */
 async function walk(page: Page, surface: string, root: string, skip?: string): Promise<{ tested: number; misses: Miss[] }> {
+    // The pane can be up a render or two before its buttons are, so count them once they stand still.
+    await page.waitForFunction(selector => {
+        const w = window as unknown as { __buttonsSeen?: string };
+        const host = [...document.querySelectorAll(selector)].pop();
+        const boxes = [...(host?.querySelectorAll('button, [role="option"], [role="tab"]') ?? [])].map(el => el.getBoundingClientRect());
+        const now = boxes.filter(box => box.width > 0 && box.height > 0).map(box => [box.x, box.y, box.width].map(Math.round).join()).join(';');
+        const still = now !== '' && now === w.__buttonsSeen;
+        w.__buttonsSeen = still ? undefined : now;
+        return still;
+    }, root, { polling: 50 });
     const count = await page.evaluate(({ selector, skip }) => {
         const ledger = (window as unknown as { __activation: Ledger }).__activation;
         const host = [...document.querySelectorAll(selector)].pop();
@@ -221,6 +231,10 @@ test.describe('Enter and Space press every button-like control', () => {
             await page.keyboard.press('Escape');
             await expect(lines).toHaveCount(0);
             await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
+            // The ledger puts focus back on the row's Lines one render after
+            // the close (`focusLater`). A key sent before that lands on
+            // Lines and opens the scene's lines again over the ledger.
+            await expect(page.locator('[data-testid="scene-ledger"] [data-lines]').first()).toBeFocused();
             // The ledger's second tab opens the scene editor (doc 90 §4,
             // PS-8). Its outline rows, the scene's entry (Fold, Move, Add a
             // scene, the stage and music pickers) and its Play are walked;

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
+import { SWATCH_LIST, swatchRef } from '../../../../shared/config/swatch-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { AMBIENCE_PARTICLE, AMBIENCE_SCALE } from '../../../../shared/config/room-effects.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -12,7 +13,7 @@ import { ObjectFrameType } from '../../../../shared/types/dungeon-object-types';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { DIG_MARKER_COLOUR } from '../../lib/garden-verbs';
 import { ambienceEmitterCells } from '../../lib/room-effects';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dDigBars, home3dRingRocks } from './home-3d-effects';
@@ -20,6 +21,9 @@ import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dShell, type Home3dDefLookup }
 import { home3dModelSpots } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dTextureSource } from './home-3d-room';
 import { Home3dScene } from './home-3d-scene';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The 3D room's parity effects (the bell's rock, the dig-up outline and the
@@ -238,14 +242,15 @@ class HeadlessHome3dScene extends Home3dScene {
     }
 }
 
-/** `Petal_Dance_Flower_Pink.None` as `particle/manifest.json` lists it (2026-11-19). */
-const PETALS: ParticleFlipbookSheet = {
-    key: 'Petal_Dance_Flower_Pink.None', image: 'Petal_Dance_Flower_Pink.None.png',
+/** A sheet under the sparkles' key, as `particle/manifest.json` lists one. */
+const SPARKLES: ParticleFlipbookSheet = {
+    key: 'Event_Gather_Sparkle.None', image: 'Event_Gather_Sparkle.None.png',
     rows: 1, frames_per_row: 8, frame_width: 16, frame_height: 16, row_directions: ['down'],
 };
 
 describe('Home3dScene — the ring, the dig target and the ambience, frame by frame', () => {
-    const carpet = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug' && def.effects?.ambience === 'petals')!;
+    /** A floor that sparkles. */
+    const SPARKLING = swatchRef(SWATCH_LIST.find(def => def.section === 'floor' && def.effects?.ambience === 'sparkles')!);
     /** The scene reads the registry: the real Chimecho Bell Stand, a card, rung. */
     const SCENE_ROOM: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{ instanceId: 'bell', furnitureId: 'chimecho_bell_stand', x: 1, y: 2, rot: 0, layer: 'object' }] };
     const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
@@ -274,7 +279,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         const image = vi.spyOn(PmdAssetTextures.prototype, 'image').mockImplementation(
             options.picture ?? (async () => new THREE.DataTexture(new Uint8Array(128 * 16 * 4), 128, 16)),
         );
-        const sheetFor = vi.fn((key: string) => (key === AMBIENCE_PARTICLE.petals && options.sheet !== null ? options.sheet ?? PETALS : null));
+        const sheetFor = vi.fn((key: string) => (key === AMBIENCE_PARTICLE.sparkles && options.sheet !== null ? options.sheet ?? SPARKLES : null));
         const scene = new HeadlessHome3dScene(document.createElement('canvas'), layout, {
             camera: { step: () => pose },
             frame,
@@ -349,18 +354,18 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
     });
 
     it('drifts the room\'s ambience from the 2D sheet over the 2D emitter cells, as one draw', async () => {
-        const layout: RoomLayout = { ...SCENE_ROOM, placed: [...SCENE_ROOM.placed, item(carpet.id, 1, 4)] };
+        const layout: RoomLayout = { ...SCENE_ROOM, floor: SPARKLING };
         const { scene, stage, image, sheetFor } = open(layout, () => frameWith({}));
         await scene.ambienceSettled();
         scene.start();
         callback!(16);
-        expect(sheetFor).toHaveBeenCalledWith(AMBIENCE_PARTICLE.petals);
-        expect(image).toHaveBeenCalledWith('particle/Petal_Dance_Flower_Pink.None.png');
+        expect(sheetFor).toHaveBeenCalledWith(AMBIENCE_PARTICLE.sparkles);
+        expect(image).toHaveBeenCalledWith('particle/Event_Gather_Sparkle.None.png');
         const ambience = stage.getObjectByName('home-3d-ambience') as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
         expect(ambience.geometry.instanceCount).toBe(ambienceEmitterCells(layout).length);
-        expect((ambience.material.uniforms['uSize']!.value as THREE.Vector2).x).toBeCloseTo(16 * HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE.petals, 9);
+        expect((ambience.material.uniforms['uSize']!.value as THREE.Vector2).x).toBeCloseTo(16 * HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE.sparkles, 9);
         expect(effectDraws(stage)).toBe(1);
-        expect(scene.effects().ambience).toEqual({ key: PETALS.key, emitters: 5 });
+        expect(scene.effects().ambience).toEqual({ key: SPARKLES.key, emitters: 5 });
 
         // Reduce Motion turns it off rather than freezing it, and it comes back after.
         scene.setReducedMotion(true);
@@ -371,7 +376,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         callback!(32);
         expect(effectDraws(stage)).toBe(1);
 
-        // The carpet taken up: the room has no ambience, and no draw.
+        // Another floor laid: the room has no ambience, and no draw.
         scene.showRoom(SCENE_ROOM, { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null }, '');
         callback!(48);
         expect(effectDraws(stage)).toBe(0);
@@ -379,7 +384,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
     });
 
     it('draws nothing, and raises nothing, when the manifest has no sheet or the picture never comes', async () => {
-        const layout: RoomLayout = { ...SCENE_ROOM, placed: [...SCENE_ROOM.placed, item(carpet.id, 1, 4)] };
+        const layout: RoomLayout = { ...SCENE_ROOM, floor: SPARKLING };
         const missing = open(layout, () => frameWith({}), { sheet: null });
         await settle();
         missing.scene.start();

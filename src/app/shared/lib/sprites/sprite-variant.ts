@@ -13,7 +13,7 @@ import {
     resolveMega,
     townFormeSpecies,
 } from '../pokemon-data';
-import type { ArrivedFormName, MegaForme } from '../pokemon-data';
+import type { ArrivedFormName, FusionNote, MegaForme } from '../pokemon-data';
 import type { PokemonManifest, PokemonVariant } from '../../types/sprite-manifest';
 import { hasSpotPattern, isSpotSeed, spotSeedOf } from './spot-seed';
 import { substituteVariantOf } from './substitute-doll';
@@ -127,6 +127,8 @@ export interface SpriteVariantSource {
      * (`inBodyForme`).
      */
     forme?: string;
+    /** The partner it is fused with (`PmdRosterEntry.fusedWith`, doc 113): drawn in their form, as `forme` is. */
+    fusedWith?: FusionNote | null;
     /** Its look, look n (`PmdRosterEntry.look`, altcolor-look.ts); absent = usual colors. */
     look?: number | null;
     /** Its spot seed (`PmdRosterEntry.spotSeed`, v17); a Spinda without one derives it from `id`. */
@@ -210,10 +212,10 @@ function lookOf(species: string, shiny: boolean, look: number | null | undefined
     return lookForm({ species, shiny, look });
 }
 
-/** The species a roster Pokémon is drawn as outside a dungeon: its held item's or its kept forme's, else its own. */
+/** The species a roster Pokémon is drawn as outside a dungeon: its fusion's, its held item's or its kept forme's, else its own. */
 function keptFormeSpecies(entry: SpriteVariantSource): string {
-    if (!entry.forme && !entry.heldItem) return entry.species;
-    return entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme, heldItem: entry.heldItem });
+    if (!entry.forme && !entry.heldItem && !entry.fusedWith) return entry.species;
+    return entryFormeSpecies({ ...entry, moves: entry.moves ?? [] });
 }
 
 /**
@@ -222,13 +224,14 @@ function keptFormeSpecies(entry: SpriteVariantSource): string {
  * is kept in in town, which only decides the forme a run starts in. A
  * Meloetta kept in Pirouette that sings Relic Song back to Aria draws as
  * Aria. Nor the one its roster entry's item gives it (doc 109), which the
- * body's own hand decides. Hand the result to `spriteVariantFor`.
+ * body's own hand decides, nor its fusion's, which the body's forme already
+ * is. Hand the result to `spriteVariantFor`.
  */
 export function inBodyForme<T extends SpriteVariantSource>(
     entry: T,
     formeSpecies: string | undefined,
-): Omit<T, 'forme' | 'heldItem'> {
-    const { forme: _kept, heldItem: _held, ...body } = entry;
+): Omit<T, 'forme' | 'heldItem' | 'fusedWith'> {
+    const { forme: _kept, heldItem: _held, fusedWith: _partner, ...body } = entry;
     return formeSpecies ? { ...body, species: formeSpecies } : body;
 }
 
@@ -239,7 +242,7 @@ export interface PeerCoatSource {
     mega?: string;
     /** The forme the peer's held stone shows in town (`PeerPresence.tm`). */
     tm?: string;
-    /** The Primal or Origin forme the peer's held item shows in town (`PeerPresence.tf`, doc 109). */
+    /** The form the peer's held item or its fusion shows in town (`PeerPresence.tf`, docs 109 and 113). */
     tf?: string;
     /** The forme a move put the peer in, dungeon only (`PeerPresence.fm`). */
     fm?: string;

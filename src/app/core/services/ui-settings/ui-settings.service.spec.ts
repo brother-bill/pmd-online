@@ -449,6 +449,25 @@ describe('Warn before moves that hit my team persistence', () => {
     });
 });
 
+describe('New recruits persistence (owner 2026-12-30)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is on until the player turns it off, and writes nothing while on', () => {
+        expect(freshService().wildRecruits()).toBe(true);
+        freshService().setScale(1.25);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('wildRecruits');
+    });
+
+    it('survives a reload off, and back on', () => {
+        freshService().setWildRecruits(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ wildRecruits: false });
+        expect(freshService().wildRecruits()).toBe(false);
+        freshService().setWildRecruits(true);
+        expect(freshService().wildRecruits()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('wildRecruits');
+    });
+});
+
 describe('Chat Show / Hide persistence', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -604,5 +623,18 @@ describe('Walk by clicking the ground persistence', () => {
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, mouseWalk }));
             expect(freshService().mouseWalk(), JSON.stringify(mouseWalk)).toBe(true);
         }
+    });
+});
+
+describe('Hold right click to aim, left click to attack: persistence (owner 2026-12-30)', () => {
+    it('is on until turned off, survives a reload off, and reads only a real false', () => {
+        expect(freshService().mouseAttack()).toBe(true);
+        freshService().setMouseAttack(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ mouseAttack: false });
+        expect(freshService().mouseAttack()).toBe(false);
+        freshService().setMouseAttack(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('mouseAttack');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, mouseAttack: 'false' }));
+        expect(freshService().mouseAttack()).toBe(true);
     });
 });

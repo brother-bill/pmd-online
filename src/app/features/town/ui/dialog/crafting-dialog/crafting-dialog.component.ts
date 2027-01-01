@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -10,11 +9,9 @@ import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-str
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
-import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { warePicture } from '../../../../../shared/config/pack-assets';
 import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
 import { CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, offeredCraftRecipes, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
@@ -30,17 +27,14 @@ import type { GrantSpace } from '../../../../../core/services/grant/grant-space'
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import type { CraftDelivery, CraftResult } from '../../../../../core/services/craft-bench/crafting.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
-
-/** A rank's name on the ladder. Every `rank` recipe's tier is a real row (`craft-recipes.config.spec.ts`). */
-function rankName(tier: number): string {
-    return RANK_TIERS.find(row => row.tier === tier)?.name ?? String(tier);
-}
 
 /** One recipe row: a recipe this station makes, whether it is learned, and what it makes. */
 interface RecipeRow {
@@ -124,10 +118,11 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  * Two deliberate presses, so a mis-tap never spends materials, and a held A,
  * Enter or Space counts as one (`DialogService.ignoreHeldConfirm`): it neither
  * runs on into Craft nor crafts twice. Left/Right leave the list through the
- * directive's hand-off to the dialog walk.
+ * directive's hand-off to the dialog walk. Several at once ask first
+ * (`manyQuestion`).
  *
  * A recipe nobody has learned yet is still a row: focusable, selectable,
- * and saying in words what teaches it: a recipe scroll, a rank or the story.
+ * and saying in words what teaches it: a recipe scroll or the story.
  * The story's line names no beat, so it gives nothing away. A row that cannot
  * take focus would break "cursor index n is row n" (doc 29 §3.2). It is
  * shown as a silhouette (doc 53 §15): the row names only what kind of thing
@@ -204,18 +199,16 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
         <ng-template #thumb let-row let-lazy="lazy">
             <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
                 @if (pictureOf(row); as picture) {
-                <img class="art" alt="" [src]="picture" [attr.loading]="lazy ? 'lazy' : null" (error)="iconFailed(row.recipe.output.id)" />
-                } @else if (hasIcon(iconOf(row))) {
-                <app-item-icon class="art" [itemId]="iconOf(row)" [lazy]="!!lazy" (failed)="iconFailed(iconOf(row))" />
-                } @else { ? }
+                <img class="art" alt="" [src]="picture" [attr.loading]="lazy ? 'lazy' : null" (error)="lost.add(row.recipe.output.id)" />
+                } @else {
+                <app-item-icon standIn class="art" [itemId]="iconOf(row)" [lazy]="!!lazy">?</app-item-icon>
+                }
             </span>
         </ng-template>
         <!-- A picture, or its question mark: a material's or a tool's. -->
         <ng-template #itemThumb let-itemId>
             <span class="thumb" aria-hidden="true">
-                @if (hasIcon(itemId)) {
-                <app-item-icon class="art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
-                } @else { ? }
+                <app-item-icon standIn class="art" [itemId]="itemId">?</app-item-icon>
             </span>
         </ng-template>
         <!-- Where a short material or a missing tool comes from, in one running
@@ -751,7 +744,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 gap: var(--ui-space-2);
                 flex: none;
                 padding-top: var(--ui-space-3);
-                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+                border-top: 1px solid var(--pmd-hairline);
             }
 
             .make {
@@ -949,12 +942,10 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     ],
 })
 export class CraftingDialogComponent {
+    protected readonly t = injectText({ live: true });
     static readonly dialogKey = CRAFTING_DIALOG;
 
     protected readonly data = injectDialogData(CRAFTING_DIALOG);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -1002,7 +993,7 @@ export class CraftingDialogComponent {
     /** Room in the bag and storage for an output; null until first read (no room limit then). */
     private readonly space = signal<GrantSpace | null>(null);
     private readonly busy = signal(false);
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+    protected readonly lost = inject(LostPictures);
     protected readonly announcement = signal('');
 
     /** Every recipe of this trade, with its category. */
@@ -1156,16 +1147,10 @@ export class CraftingDialogComponent {
         this.cramped.set(clientHeight < (clientWidth <= STACKED_WIDTH ? CRAMPED_STACKED_HEIGHT : CRAMPED_HEIGHT));
     }
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
-
     private async load(): Promise<void> {
         try {
             await this.crafting.load();
-            // What the story and the ranks have taught by now (doc 53 §15). A
+            // What the story has taught by now (doc 53 §15). A
             // failure is reported and the bench still opens: the next one retries.
             await this.crafting.learnTaught().catch(this.crashReports.reportRejection('crafting-dialog-taught'));
             await this.refreshCounts();
@@ -1227,7 +1212,7 @@ export class CraftingDialogComponent {
 
     /** The picture of a piece of the art packs; null for all else, which an item's icon shows. */
     protected pictureOf({ recipe: { output } }: RecipeRow): string | null {
-        return output.kind === 'ware' && !this.brokenIcons().has(output.id) ? warePicture(output.id) : null;
+        return output.kind === 'ware' && !this.lost.has(output.id) ? warePicture(output.id) : null;
     }
 
     protected rowState(row: RecipeRow): string {
@@ -1245,7 +1230,7 @@ export class CraftingDialogComponent {
 
     /**
      * The row's label: the output's name, or for a recipe not yet learned
-     * only what kind of thing it makes ("Undiscovered statue").
+     * only what kind of thing it makes ("Undiscovered decoration").
      */
     protected rowLabel(row: RecipeRow): string {
         if (row.known) return this.outputLabel(row.recipe);
@@ -1254,40 +1239,20 @@ export class CraftingDialogComponent {
 
     /** An undiscovered row's state: what kind of thing teaches it. */
     private lockedState(recipe: CraftRecipeDef): string {
-        switch (recipe.taughtBy?.kind) {
-            case 'rank':
-                return this.t('story.crafting.row.locked-rank');
-            case 'beat':
-                return this.t('story.crafting.row.locked-story');
-            case undefined:
-                return this.t('story.crafting.row.locked');
-        }
+        return this.t(recipe.taughtBy ? 'story.crafting.row.locked-story' : 'story.crafting.row.locked');
     }
 
     /** Why Craft refuses an undiscovered recipe. */
     private lockedReason(recipe: CraftRecipeDef): string {
-        switch (recipe.taughtBy?.kind) {
-            case 'rank':
-                return this.t('story.crafting.why.locked-rank', { rank: rankName(recipe.taughtBy.tier) });
-            case 'beat':
-                return this.t('story.crafting.why.locked-story');
-            case undefined:
-                return this.t('story.crafting.why.locked');
-        }
+        return this.t(recipe.taughtBy ? 'story.crafting.why.locked-story' : 'story.crafting.why.locked');
     }
 
     /**
-     * How an undiscovered recipe is learned: the rank that teaches it, the
-     * story (never which beat), or a scroll from the shelf and the biomes
-     * whose clears can teach it.
+     * How an undiscovered recipe is learned: the story (never which beat), or
+     * a scroll from the shelf and the biomes whose clears can teach it.
      */
     protected learnLine(recipe: CraftRecipeDef): string {
-        switch (recipe.taughtBy?.kind) {
-            case 'rank':
-                return this.t('story.crafting.learn.rank', { rank: rankName(recipe.taughtBy.tier) });
-            case 'beat':
-                return this.t('story.crafting.learn.story');
-        }
+        if (recipe.taughtBy) return this.t('story.crafting.learn.story');
         const tags = recipe.themeTags ?? [];
         return tags.length > 0
             ? this.t('story.crafting.learn.scroll-haul', { biomes: this.biomeList(tags) })
@@ -1380,14 +1345,6 @@ export class CraftingDialogComponent {
         return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set([...set, itemId]));
-    }
-
     /** Every missing tool and every short input, in one or two sentences. */
     private shortfall(check: Craftability): string {
         const parts: string[] = [];
@@ -1427,12 +1384,20 @@ export class CraftingDialogComponent {
         }
         // Focus stays on Craft: each craft takes its own press.
         this.dialogs.ignoreHeldConfirm();
+        const count = this.count();
+        if (count > 1) {
+            const { inputs, output } = row.recipe;
+            const used = inputs.reduce((all, { qty }) => all + qty, 0) * count;
+            const sure = await this.dialogs.confirm(
+                manyQuestion((key, params) => this.t(key, params), { way: 'craft', count: output.qty * count, item: this.outputName(row.recipe), used }),
+            );
+            if (!sure || this.busy()) return;
+        }
         this.busy.set(true);
         // Cleared first, so the same sentence twice in a row is two
         // announcements: the craft's own awaits render the empty state.
         this.announcement.set('');
         try {
-            const count = this.count();
             const result = await this.crafting.craftRecipe(row.recipe, count > 1 ? { interactive: true, count } : { interactive: true });
             await this.refreshCounts();
             this.announcement.set(this.resultSentence(result));

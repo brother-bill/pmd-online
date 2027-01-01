@@ -2,7 +2,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../../../shared/lib/util/rng';
 import type { ColosseumOdds } from './colosseum-odds';
-import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
+import { isColosseumRules, type ColosseumRules } from './colosseum-rules';
+import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
 /**
  * The matchup bank (doc 64 §2.2): rows the harness generated and measured
@@ -21,10 +22,18 @@ import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 export interface ColosseumBankRow {
     matchup: ColosseumMatchup;
     odds: ColosseumOdds;
+    /**
+     * The side that fights an army, where it is not the one the odds would
+     * name (`opponentSide`): a row measured again keeps the side it dealt, so
+     * the runs already holding it keep their card.
+     */
+    opponent?: ColosseumSide;
 }
 
 export interface ColosseumBank {
     simVersion: string;
+    /** The rules its odds were measured by (`colosseum-rules.ts`); absent is before they were numbered. */
+    rules?: ColosseumRules;
     rows: ColosseumBankRow[];
 }
 
@@ -73,6 +82,7 @@ function parseRow(v: unknown): ColosseumBankRow | null {
     return {
         matchup: { id: m['id'], bout: m['bout'], archetype: m['archetype'], red, blue, pit: { w: pit['w'], h: pit['h'] } },
         odds: { red: odds.red, blue: odds.blue, draw: odds.draw, sims: odds.sims, medianTurns: odds.medianTurns },
+        ...(v['opponent'] === 'red' || v['opponent'] === 'blue' ? { opponent: v['opponent'] } : {}),
     };
 }
 
@@ -80,7 +90,8 @@ function parseRow(v: unknown): ColosseumBankRow | null {
 export function parseColosseumBank(v: unknown): ColosseumBank | null {
     if (!isObj(v) || !isStr(v['simVersion']) || !Array.isArray(v['rows'])) return null;
     const rows = v['rows'].map(parseRow).filter((r): r is ColosseumBankRow => r !== null);
-    return { simVersion: v['simVersion'], rows };
+    // Not a reason to refuse it: the odds say who the favorite is, never how a bout is fought.
+    return { simVersion: v['simVersion'], ...(isColosseumRules(v['rules']) ? { rules: v['rules'] } : {}), rows };
 }
 
 /** The rows for one bout. */

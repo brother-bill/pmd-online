@@ -15,15 +15,19 @@ import { ONLINE_UNAVAILABLE_DIALOG, onlineOnlyMark } from './online-only';
 import type { OnlineUnavailableDialogData } from './online-only';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import { PMD_SCROLL_REGION_ATTR, pinnedInsets, visibleHeight } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { LostPictures } from '../../../shared/components/item-icon/lost-pictures';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { ConfirmGrace } from '../../../shared/lib/input/confirm-grace';
+import { ConfirmHold } from '../../../shared/lib/input/confirm-hold';
+import { PointerGrace } from '../../../shared/lib/input/pointer-grace';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { DialogPageInputService, PMD_PAGE_OWNER_ATTR } from '../input/dialog-page-input.service';
 import { DIALOG_REGISTRATIONS, loadedDialog } from './dialog-key';
 import type { DialogKey, DialogRegistration, KeyedDialogArgs } from './dialog-key';
 import { InputBindingsService } from '../input/input-bindings.service';
+import { SaveQuestionLayer } from './save-question-layer';
 
 /**
  * A panel that owns the pad while it is showing — an anchored row menu lifted
@@ -102,6 +106,18 @@ export interface PmdDialogOptions {
      * under whatever the player was pressing.
      */
     prompt?: boolean;
+    /**
+     * A question about the player's save, raised by the game rather than by a
+     * press: it stays the top layer and keeps the focus, the keys and the pad
+     * until it is answered, whatever opens after it (`SaveQuestionLayer`).
+     * Every such question passes this; none handles its own layer. Opened
+     * with `disableClose`, since nothing under it can be reached meanwhile.
+     *
+     * It has a prompt's grace as well (`ConfirmGrace`), and the same for the
+     * mouse and a finger (`PointerGrace`): the press the player was making
+     * when it came up is not their choice of a save.
+     */
+    saveQuestion?: boolean;
 }
 
 /**
@@ -210,6 +226,9 @@ const PAD_ACTIONS = {
     CANCEL: 'pmdDialogCancel',
 } as const;
 
+/** The pad's A among `ConfirmHold`'s sources; a key is its own `event.key`. */
+const PAD_CONFIRM = 'pad';
+
 /** How far one scroll press travels — see `BALANCE.dialogScrollLineFraction`. */
 type ScrollStep = 'line' | 'page';
 
@@ -227,6 +246,9 @@ type ScrollStep = 'line' | 'page';
  *   controls with wrap-around, A clicks, B closes (unless disableClose).
  *   Elements that use arrows natively (sliders, selects, text inputs) keep
  *   them, and anything that takes typed text keeps its letters.
+ * - A confirm that is held (Enter, Space, the pad's A) activates only the
+ *   control it was pressed on (`ConfirmHold`), so an action that takes its
+ *   row away never runs on through the rows after it.
  *
  * Accessible name and role belong to the CDK container, which is the
  * `role="dialog"` AT announces — pass `ariaLabel` (and `role: 'alertdialog'`
@@ -243,6 +265,7 @@ export class DialogService {
     private readonly documentRef = inject(DOCUMENT);
     private readonly bindings = inject(InputBindingsService);
     private readonly pageInput = inject(DialogPageInputService);
+    private readonly saveQuestions = inject(SaveQuestionLayer);
     /** False in the community build, where an online-only dialog opens as its notice. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly onlineStandIn = inject(ONLINE_UNAVAILABLE_DIALOG);
@@ -251,7 +274,7 @@ export class DialogService {
         (inject(DIALOG_REGISTRATIONS, { optional: true }) ?? []).map(registration => [registration.key, registration]),
     );
 
-    /** Open refs, oldest → newest; the last entry is the top dialog. */
+    /** Open refs, oldest → newest, save questions after the rest; the last entry is the top dialog. */
     private readonly openRefs: DialogRef<unknown>[] = [];
     /** Panels that have taken the pad off the dialog, oldest → newest. */
     private readonly inputClaims: DialogInputClaim[] = [];
@@ -260,16 +283,26 @@ export class DialogService {
     private lastClosedAt = 0;
     /** The pad press the dialog layer is acting on, until its dispatch ends (see `handledPadPress`). */
     private handledPress: LibGamepadButtonEvent | null = null;
-    /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
+    /** The dialogs opened as a yes/no prompt (`prompt`) — see `promptWaiting`. */
+    private readonly prompts = new WeakSet<DialogRef<unknown>>();
+    /** The prompts' and the save questions' answer gates, by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
     /** The same gates for the claims that asked for one (`guardConfirm`). */
     private readonly claimGraces = new WeakMap<DialogInputClaim, ConfirmGrace>();
+    /** The save questions' gates for a click or a tap. */
+    private readonly pointerGraces = new WeakMap<DialogRef<unknown>, PointerGrace>();
+    /** The mouse and the fingers that are down right now, whether or not anything is open. */
+    private readonly pointersDown = new Set<number>();
+    /** The pointer that lifted last, until the click it makes: not every browser's click names it. */
+    private pointerLifted: number | null = null;
     /**
      * Is the pad's A down right now? Tracked whether or not anything is open,
      * because a prompt has to know what it opened ONTO — an A held through
      * the beat that raised it is not an answer (`ConfirmGrace`).
      */
     private padConfirmHeld = false;
+    /** What each confirm that is down was pressed on: its repeats press nothing else. */
+    private readonly confirmHold = new ConfirmHold();
     /** A direction key held since before `ignoreHeldDirections` was asked for: its repeats move nothing. */
     private ignoresHeldKey = false;
     /** The same for a held Enter or Space (`ignoreHeldConfirm`): its repeats press nothing. */
@@ -307,6 +340,10 @@ export class DialogService {
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);
+        this.documentRef.addEventListener('pointerdown', this.onPointerDown, true);
+        this.documentRef.addEventListener('pointerup', this.onPointerEnd, true);
+        this.documentRef.addEventListener('pointercancel', this.onPointerEnd, true);
+        this.documentRef.addEventListener('click', this.onClick, true);
         // …and taken off again with the injector that owns this service.
         //
         // In the app that is the end of the page, so this changes nothing.
@@ -321,6 +358,10 @@ export class DialogService {
         inject(DestroyRef).onDestroy(() => {
             this.documentRef.removeEventListener('keydown', this.onKeydown, true);
             this.documentRef.removeEventListener('keyup', this.onKeyup, true);
+            this.documentRef.removeEventListener('pointerdown', this.onPointerDown, true);
+            this.documentRef.removeEventListener('pointerup', this.onPointerEnd, true);
+            this.documentRef.removeEventListener('pointercancel', this.onPointerEnd, true);
+            this.documentRef.removeEventListener('click', this.onClick, true);
         });
         this.gamepad.registerAction(PAD_ACTIONS.UP, {
             gamepad: { buttons: [LibGamepadButton.DPAD_UP] },
@@ -352,6 +393,10 @@ export class DialogService {
         });
         inject(DestroyRef).onDestroy(() => pages.unsubscribe());
         this.gamepad.buttonEvents().subscribe(event => {
+            // The pad repeats a held button as more "down"s, so a "down" with
+            // A already down is one of those.
+            const heldConfirm = event.type === 'down' && this.padConfirmHeld;
+            if (event.action === PAD_ACTIONS.CONFIRM && !heldConfirm) this.confirmHold.press(PAD_CONFIRM, null);
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
@@ -378,27 +423,20 @@ export class DialogService {
                     // A prompt opened onto a held A, or pressed too soon
                     // after it appeared, is not answered (`ConfirmGrace`)
                     if (!confirmAnswers) break;
-                    const active = this.documentRef.activeElement as HTMLElement | null;
-                    if (active && this.inPanes(active)) {
-                        active.click();
+                    const control = this.padConfirmTarget();
+                    // Held: only ever the control it was pressed on. With focus
+                    // nowhere (its row went), it does not walk to another either.
+                    if (heldConfirm) {
+                        if (!control || this.isPane(control) || !this.confirmHold.continues(PAD_CONFIRM, control)) break;
+                    } else {
+                        this.confirmHold.press(PAD_CONFIRM, control);
+                    }
+                    if (!control) {
+                        this.moveFocus(1);
                         break;
                     }
-                    // Focus is outside the pane (touch: Safari's compat mouse
-                    // events focus the on-screen A button itself, so focus
-                    // NEVER lands in the pane on its own). A single-control
-                    // dialog (story text box) is unambiguous — activate it;
-                    // multi-control dialogs get focus walked as before. A
-                    // scroll region is not a control: a story box whose text
-                    // overflows still has exactly one thing A can mean.
-                    const items = this.focusables().filter(
-                        el => !this.isScrollRegion(el) && !this.isScrollbar(el),
-                    );
-                    if (items.length === 1) {
-                        items[0].focus();
-                        items[0].click();
-                    } else {
-                        this.moveFocus(1);
-                    }
+                    if (control !== this.documentRef.activeElement) control.focus();
+                    control.click();
                     break;
                 }
                 case PAD_ACTIONS.CANCEL: {
@@ -460,23 +498,68 @@ export class DialogService {
                 ...(continuation ? ['pmd-dialog-continuation'] : []),
                 ...(config?.panelClass ? [config.panelClass].flat() : []),
             ],
+            // What its pictures could not load is remembered while it is open,
+            // beside whatever the caller provides.
+            providers: (ref, dialogConfig, container) => [
+                { provide: LostPictures, useFactory: () => new LostPictures(), deps: [] },
+                ...(typeof config?.providers === 'function'
+                    ? config.providers(ref, dialogConfig, container)
+                    : (config?.providers ?? [])),
+            ],
         };
         const ref = this.dialog.open(component, mergedConfig);
         this.arrival.set(ref, ++this.arrivals);
         // Every prompt, not only the ones that spend something: the input
         // that raised it is still under the player's thumb when it opens.
         if (options?.prompt) {
+            this.prompts.add(ref as DialogRef<unknown>);
             this.confirmGraces.set(ref as DialogRef<unknown>, new ConfirmGrace(Date.now(), this.padConfirmHeld));
         }
-        this.openRefs.push(ref as DialogRef<unknown>);
+        if (options?.saveQuestion) {
+            this.guardSaveQuestion(ref as DialogRef<unknown>);
+            this.openRefs.push(ref as DialogRef<unknown>);
+            this.saveQuestions.hold(ref.overlayRef);
+        } else {
+            this.openRefs.splice(this.openRefs.length - this.saveQuestions.count, 0, ref as DialogRef<unknown>);
+            this.saveQuestions.slipUnder(ref.overlayRef);
+        }
         this.openCount.set(this.openRefs.length);
         ref.closed.subscribe(() => {
             const index = this.openRefs.indexOf(ref as DialogRef<unknown>);
             if (index >= 0) this.openRefs.splice(index, 1);
+            if (options?.saveQuestion) {
+                this.saveQuestions.release(ref.overlayRef);
+                // One it was covering comes up by itself too.
+                const next = this.openRefs.at(-1);
+                if (next && index === this.openRefs.length && this.saveQuestions.has(next.overlayRef)) {
+                    this.guardSaveQuestion(next);
+                }
+                this.focusAfterSaveQuestion();
+            }
             this.openCount.set(this.openRefs.length);
             this.lastClosedAt = Date.now();
         });
         return ref;
+    }
+
+    /** `ref` is a save question that has just come up: no press made before now, or just after, answers it. */
+    private guardSaveQuestion(ref: DialogRef<unknown>): void {
+        const now = Date.now();
+        this.confirmGraces.set(ref, new ConfirmGrace(now, this.padConfirmHeld));
+        this.pointerGraces.set(ref, new PointerGrace(now, this.pointersDown));
+    }
+
+    /**
+     * The last save question is answered: a surface that opened under it asked
+     * for the focus then and was refused, so it gets it now. With nothing
+     * under it the focus is the CDK's to restore, or the menu's to take.
+     */
+    private focusAfterSaveQuestion(): void {
+        if (this.saveQuestions.count > 0) return;
+        const wanted = this.saveQuestions.takeTurnedAway();
+        if (!wanted || !this.driving() || this.inPanes(this.documentRef.activeElement)) return;
+        const target = this.inPanes(wanted) && !this.isPane(wanted) ? wanted : (this.focusables()[0] ?? this.topPane());
+        target?.focus();
     }
 
     /**
@@ -527,8 +610,9 @@ export class DialogService {
             DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
             'data'
         >,
+        options?: Pick<PmdDialogOptions, 'saveQuestion'>,
     ): Promise<boolean> {
-        return this.ask(data, config).answer;
+        return this.ask(data, config, options).answer;
     }
 
     /**
@@ -545,6 +629,7 @@ export class DialogService {
             DialogConfig<ConfirmData, DialogRef<boolean, ConfirmDialogComponent>, BasePortalOutlet>,
             'data'
         >,
+        options?: Pick<PmdDialogOptions, 'saveQuestion'>,
     ): { readonly ref: DialogRef<boolean, ConfirmDialogComponent>; readonly answer: Promise<boolean> } {
         const ref = this.open<ConfirmDialogComponent, ConfirmData, boolean>(
             ConfirmDialogComponent,
@@ -556,7 +641,7 @@ export class DialogService {
                 ...config,
                 data,
             },
-            { prompt: true },
+            { ...options, prompt: true },
         );
         return { ref, answer: firstValueFrom(ref.closed).then(answer => answer === true) };
     }
@@ -621,6 +706,23 @@ export class DialogService {
         if (claim && this.claimOnTop()) return this.claimGraces.get(claim);
         const top = this.openRefs[this.openRefs.length - 1];
         return top ? this.confirmGraces.get(top) : undefined;
+    }
+
+    /**
+     * What the pad's A presses: the focused control, or with focus outside
+     * the pane the one thing A can mean there, or null (A walks focus in).
+     *
+     * On touch, Safari's compat mouse events focus the on-screen A button
+     * itself, so focus NEVER lands in the pane on its own. A single-control
+     * dialog (story text box) is unambiguous. A scroll region is not a
+     * control: a story box whose text overflows still has exactly one thing
+     * A can mean.
+     */
+    private padConfirmTarget(): HTMLElement | null {
+        const active = this.documentRef.activeElement as HTMLElement | null;
+        if (active && this.inPanes(active)) return active;
+        const items = this.focusables().filter(el => !this.isScrollRegion(el) && !this.isScrollbar(el));
+        return items.length === 1 ? items[0] : null;
     }
 
     /**
@@ -709,12 +811,14 @@ export class DialogService {
      * prompt raised over it afterwards (the pond's make-room panel) is on top
      * of it on screen and must get the pad too —
      * before, the d-pad walked the surface underneath the prompt.
+     * Never over a save question, which a later claim does not cover.
      */
     private claimOnTop(): boolean {
         const claim = this.inputClaims[this.inputClaims.length - 1];
         if (!claim) return false;
         const top = this.openRefs[this.openRefs.length - 1];
         if (!top) return true;
+        if (this.saveQuestions.has(top.overlayRef)) return false;
         return (this.arrival.get(claim) ?? 0) > (this.arrival.get(top) ?? 0);
     }
 
@@ -786,7 +890,7 @@ export class DialogService {
      */
     promptWaiting(): boolean {
         const top = this.openRefs[this.openRefs.length - 1];
-        return !!top && !this.claimOnTop() && this.confirmGraces.has(top) && top.config.disableClose === true;
+        return !!top && !this.claimOnTop() && this.prompts.has(top) && top.config.disableClose === true;
     }
 
     /**
@@ -1189,8 +1293,62 @@ export class DialogService {
     }
 
     private readonly onKeyup = (event: KeyboardEvent): void => {
-        if (this.driving()) this.refusesConfirmKey(event);
+        if (this.driving() && !this.refusesConfirmKey(event)) this.refuseKeyupElsewhere(event);
+        this.confirmHold.release(event.key);
     };
+
+    private readonly onPointerDown = (event: PointerEvent): void => {
+        this.pointersDown.add(event.pointerId);
+        this.pointerLifted = null;
+        const now = Date.now();
+        for (const ref of this.openRefs) this.pointerGraces.get(ref)?.down(event.pointerId, now);
+    };
+
+    private readonly onPointerEnd = (event: PointerEvent): void => {
+        this.pointersDown.delete(event.pointerId);
+        this.pointerLifted = event.type === 'pointerup' ? event.pointerId : null;
+    };
+
+    /**
+     * A click or a tap on a save question's answer that was not made for it
+     * (`PointerGrace`). `detail` is 0 for a click no pointer made (Enter,
+     * Space, the pad's A), and those have their own gate.
+     */
+    private readonly onClick = (event: MouseEvent): void => {
+        if (event.detail === 0) return;
+        const pointerId = this.pointerLifted;
+        this.pointerLifted = null;
+        const target = event.target as Node | null;
+        const ref = this.openRefs.find(open => this.pointerGraces.has(open) && open.overlayRef.overlayElement.contains(target));
+        if (!ref || this.pointerGraces.get(ref)?.click(pointerId, Date.now())) return;
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
+    /**
+     * A Space let go on another control than the one it went down on. Only
+     * the default (the button's own click) is canceled, as in
+     * `refusesConfirmKey`: Phaser still has to see the key come up.
+     */
+    private refuseKeyupElsewhere(event: KeyboardEvent): void {
+        if (!ConfirmGrace.activates(event.key) || this.selfDriven()) return;
+        const target = event.target;
+        if (!(target instanceof Element) || !this.inPanes(target)) return;
+        if (this.confirmHold.endsElsewhere(event.key, target)) event.preventDefault();
+    }
+
+    /** A repeat of a held Enter or Space that focus has carried to another control (`ConfirmHold`). */
+    private heldOntoAnother(event: KeyboardEvent): boolean {
+        if (!event.repeat || !ConfirmGrace.activates(event.key)) return false;
+        const target = event.target;
+        if (!(target instanceof Element) || !this.inPanes(target) || this.isPane(target)) return false;
+        return !this.confirmHold.continues(event.key, target);
+    }
+
+    /** The pane itself has focus while a dialog is opening: no control, so a held confirm has not reached one. */
+    private isPane(element: Element): boolean {
+        return this.panes().some(pane => pane === element);
+    }
 
     /**
      * A direction already held moves nothing until it is let go: an arrow or
@@ -1217,8 +1375,10 @@ export class DialogService {
 
     /**
      * An A already held presses nothing more until it is let go, and nor do
-     * the repeats of a held Enter or Space. For focus that moves under the
-     * press that moved it: the A that opened an item's details in storage
+     * the repeats of a held Enter or Space. A held confirm never reaches
+     * another control by itself (`ConfirmHold`); this also ends it on the
+     * control it is on, for an action that takes a press each (Craft, Swap).
+     * First written for focus that moves under the press that moved it: the A that opened an item's details in storage
      * deposited the item on its next repeat (nightly 2026-12-28). Armed once
      * the press's own dispatch is over, as `ignoreHeldCancel` is.
      *
@@ -1268,6 +1428,9 @@ export class DialogService {
 
     private readonly onKeydown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
+        if (!event.repeat && ConfirmGrace.activates(event.key)) {
+            this.confirmHold.press(event.key, event.target instanceof Element ? event.target : null);
+        }
         if (this.isHeldDirection(event) || this.isHeldConfirm(event)) {
             event.preventDefault();
             event.stopPropagation();
@@ -1275,6 +1438,11 @@ export class DialogService {
         }
         if (!this.driving() || this.selfDriven()) return;
         if (this.refusesConfirmKey(event)) return;
+        if (this.heldOntoAnother(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         if (this.pageKey(event)) return;
         if (this.scrollbarHomeEnd(event)) return;
         if (event.key === 'Enter' && this.activateFocusedCheckbox()) {

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../services/party-session.service';
 import { ChatService } from '../../../services/chat.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import {
     PARTY_INVITE_OUTCOME_KEYS,
     PartyInviteService,
@@ -244,6 +244,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class WorldRosterDialogComponent {
+    protected readonly t = injectText();
     /**
      * Online only (Zosma is the world relay): in the community build `DialogService.open`
      * shows the "not available in this build" notice instead
@@ -251,7 +252,6 @@ export class WorldRosterDialogComponent {
      */
     static readonly onlineOnly = { titleKey: 'story.zosma.roster.title' } as const;
 
-    private readonly trans = inject(TranslationService);
     private readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);
     private readonly invites = inject(PartyInviteService);
@@ -289,10 +289,6 @@ export class WorldRosterDialogComponent {
         // players you can ask along, never yourself or your own party.
         return this.data?.invitableOnly ? rows.filter(row => row.canInvite) : rows;
     });
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected whereText(row: WorldRosterRow): string {
         switch (row.where.kind) {

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
@@ -201,8 +201,8 @@ let headingIds = 0;
     ],
 })
 export class StashLabelsOverlayComponent {
+    protected readonly t = injectText();
     private readonly stash = inject(StashLabelsService);
-    private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly titleKey = STASH_LABELS_TITLE_KEY;
@@ -258,9 +258,5 @@ export class StashLabelsOverlayComponent {
             clearLeave();
             stopMotion();
         });
-    }
-
-    protected t(key: string, params?: Readonly<Record<string, string>>): string {
-        return String(this.trans.instant(key, params));
     }
 }

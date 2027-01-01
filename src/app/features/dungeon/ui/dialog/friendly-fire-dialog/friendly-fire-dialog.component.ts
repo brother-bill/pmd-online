@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 /** The move about to be cast (a registry name, shown as is) and how many teammates stand in its blast. */
@@ -107,9 +107,9 @@ export interface FriendlyFireWarningAnswer {
     ],
 })
 export class FriendlyFireDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<FriendlyFireWarningAnswer>>(DialogRef);
     protected readonly data = inject<FriendlyFireWarningData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly snooze = signal(false);
     protected readonly title = this.t('dungeon.hud.friendlyFire.title');
@@ -124,10 +124,5 @@ export class FriendlyFireDialogComponent {
 
     protected answer(go: boolean): void {
         this.dialogRef.close({ go, snooze: this.snooze() });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

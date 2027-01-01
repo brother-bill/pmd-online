@@ -29,7 +29,6 @@ function setup(opts: {
         scene: { isActive: () => true },
         roomScene: opts.roomScene ?? false,
         terrain: { id: 'forest' },
-        home3d: { isOpen: () => false }, home3dWalk: { isOpen: () => false },
         visits: { operation: () => 0, readOnly: () => opts.readOnly ?? false },
         mapPreview: { active: () => opts.preview ?? false },
         interactionDb: db,

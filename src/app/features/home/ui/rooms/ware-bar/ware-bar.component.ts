@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { piecePicture } from '../../../view-3d/rooms/pack-yard';
@@ -56,7 +56,7 @@ export interface ChosenWare {
                 <span class="line" data-testid="wares-money">{{ purse() }}</span>
             </div>
             <div class="does">
-                <button type="button" libGameBtn class="buy" data-testid="wares-buy" [attr.aria-disabled]="!canBuy() || null" (click)="canBuy() && bought.emit()"><app-room-icon name="buy" />{{ t('packRooms.wares.buy') }}</button>
+                <button type="button" libGameBtn class="buy" data-testid="wares-buy" [attr.data-pmd-hold-subject]="piece()?.picture" [attr.aria-disabled]="!canBuy() || null" (click)="canBuy() && bought.emit()"><app-room-icon name="buy" />{{ t('packRooms.wares.buy') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="piece-track" [attr.aria-pressed]="tracking()" [attr.aria-disabled]="!piece() || null" (click)="track()"><app-room-icon name="track" />{{ t('packRooms.wares.track') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="wares-alike" [attr.aria-disabled]="!piece() || null" (click)="piece() && alike.emit()">{{ t('packRooms.wares.alike') }}</button>
             </div>
@@ -102,6 +102,7 @@ export interface ChosenWare {
     ],
 })
 export class WareBarComponent {
+    protected readonly t = injectText();
     /** The furniture chosen, which has a picture and can be tracked; a wall or a floor has neither. */
     readonly piece = input<CatalogPiece | null>(null);
     readonly ware = input.required<ChosenWare | null>();
@@ -125,11 +126,6 @@ export class WareBarComponent {
         const piece = this.piece();
         return !!piece && this.tracked.has(piece);
     });
-    private readonly translations = inject(TranslationService);
-
-    protected t(key: string): string {
-        return this.translations.instant(key) as string;
-    }
 
     protected track(): void {
         const piece = this.piece();

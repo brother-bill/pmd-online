@@ -8,9 +8,10 @@ import { map } from 'rxjs';
  * The active language ("en", "es", "ja") as a signal.
  *
  * `TranslationService.instant` is a plain call, so under OnPush and zoneless
- * nothing repaints a component that only calls it. A component that reads
- * this signal in its own `t()` has every string it translates, in its
- * template and in its `computed`s, follow a language switch.
+ * nothing repaints a component that only calls it. `injectText({ live: true })`
+ * (`inject-text.ts`) reads this signal with every lookup, so each string a
+ * component translates with it, in its template and in its `computed`s,
+ * follows a language switch.
  *
  * English unless `providePageLanguage()` says otherwise (`app.config.ts`),
  * so a spec that fakes `TranslationService` alone needs nothing more, and

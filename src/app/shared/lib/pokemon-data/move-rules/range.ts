@@ -14,8 +14,8 @@ import {
  * Priority and area reach (doc 83 §3.5, §3.13, §4.2, §4.3).
  *
  * The adapter resolves a move's reach in doc 83 §2's order: the override
- * row, then the Explorers of Sky row (`CANON_MOVE_RANGES`, which holds
- * every EoS move), then the owner's hand choices (`CHOSEN_MOVE_RANGES`), then
+ * row, then the owner's hand choices (`CHOSEN_MOVE_RANGES`), then the
+ * Explorers of Sky row (`CANON_MOVE_RANGES`, which holds every EoS move), then
  * the two rules below, then `classifyMove`'s shape heuristics. So these rules
  * only ever answer for a move EoS never had.
  *
@@ -126,15 +126,15 @@ export function resolvePriority(input: MoveRuleInput): Resolved<number> {
 
 /**
  * The adapter's range, with the layer it came from: the override row's
- * `range`, the EoS row (`CANON_MOVE_RANGES`), a hand choice
- * (`CHOSEN_MOVE_RANGES`, an override too), one of this file's rules, or
+ * `range`, a hand choice (`CHOSEN_MOVE_RANGES`, an override too), the EoS row
+ * (`CANON_MOVE_RANGES`), one of this file's rules, or
  * `classifyMove`'s shape heuristics (the dex).
  */
 export function resolveRange(input: MoveRuleInput): Resolved<PMDMoveRange> {
     let source: Resolved<PMDMoveRange>['source'] = 'dex';
     if (input.override?.range !== undefined) source = 'override';
-    else if (getCanonMoveRange(input.id)) source = 'eos';
     else if (getChosenMoveRange(input.id)) source = 'override';
+    else if (getCanonMoveRange(input.id)) source = 'eos';
     else {
         const classified = classifiedDex(input);
         if (classified && ruleReach(classified)) source = 'rule';

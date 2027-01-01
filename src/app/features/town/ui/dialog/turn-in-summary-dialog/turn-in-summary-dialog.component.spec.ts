@@ -214,7 +214,8 @@ describe('TurnInSummaryDialogComponent', () => {
         expect(icon.getAttribute('alt')).toBe('');
         icon.dispatchEvent(new Event('error'));
         fixture.detectChanges();
-        expect(lines[1].querySelector('app-item-icon')).toBeNull();
+        expect(lines[1].querySelector('app-item-icon img')).toBeNull();
+        expect(lines[1].querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('contents');
         expect(lines[1].textContent).toContain('Max Elixir');
     });
 

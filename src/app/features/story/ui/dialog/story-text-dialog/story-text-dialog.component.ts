@@ -17,7 +17,6 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { portraitCoatKey } from '../../../../../shared/lib/portraits/portrait-face';
@@ -34,6 +33,7 @@ import { StoryVowPageComponent, VowPen } from './story-vow-page';
 import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 /**
  * A speaking character, drawn as a PMD portrait beside the text box.
@@ -591,6 +591,7 @@ export type StoryTextResult = Record<string, string>;
                             type="button"
                             class="advance-hint"
                             [class.ready]="advanceReady()"
+                            data-pmd-hold-reads-on="story"
                             [attr.data-prompt]="currentChoice() && !vowPage() ? '' : null"
                             [attr.aria-label]="t('story.box.advance')"
                             (click)="advance(); $event.stopPropagation()">
@@ -1124,6 +1125,7 @@ export type StoryTextResult = Record<string, string>;
     ],
 })
 export class StoryTextDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<StoryTextResult>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     protected readonly tutorialSkip = this.data.tutorialSkip;
@@ -1135,7 +1137,6 @@ export class StoryTextDialogComponent {
         (this.onOfferLine() || this.tutorialSkip.menuOpen()));
     private readonly portraits = inject(PortraitLoaderService);
     private readonly soundFx = inject(LibSoundFxService);
-    private readonly trans = inject(TranslationService);
     private readonly documentRef = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly inputDevice = inject(InputDeviceService);
@@ -1909,11 +1910,6 @@ export class StoryTextDialogComponent {
             view.removeEventListener('resize', onResize);
             this.documentRef.removeEventListener('animationend', onAnimationEnd, true);
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

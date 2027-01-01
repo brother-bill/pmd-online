@@ -1,4 +1,4 @@
-import { ACCESSORY_FIT_FACINGS, HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_FACINGS, ACCESSORY_FIT_MAX_TOKENS, HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
 import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -29,6 +29,9 @@ import {
 import type { HomeSnapshot } from './home-snapshot';
 import { EXTERIOR_ID, PERCH_RULES, roomDoor, unreachableCells } from '../home-layout/placement';
 import { resolveRoomEffects } from '../../../features/home/lib/room-effects';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The MP-1 boundary (doc 22 §6): everything a peer or a server can say about
@@ -534,7 +537,18 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             if (Object.keys(expected).length === 0) expect('fit' in out.residents[0]).toBe(false);
         });
 
-        it('reads no more tokens than there are slots', () => {
+        it('round-trips the longest look there is: every slot and facing far off its seat', () => {
+            const far = { x: 200, y: -300, rotation: 30, layer: 'behind' as const };
+            const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, far]));
+            const fit: AccessoryFit = { hat: { ...far, facings }, face: { ...far, facings }, neck: { ...far, facings } };
+            const ids = ['straw-hat', 'gold-pendant', 'sunglasses'];
+            const snap = homeResidentSnap({ species: 'Eevee' }, ids, fit);
+            expect(snap.fit).toHaveLength(ACCESSORY_FIT_MAX_TOKENS);
+            const out = sanitizeHomeSnapshot({ ...validSnapshot(), residents: [snap] })!;
+            expect(residentLook(out.residents[0])).toEqual({ ids, fit });
+        });
+
+        it('reads no more tokens than one look\'s nudges take', () => {
             const flood = Array.from({ length: 500 }, () => 'not-a-token');
             const out = sanitizeHomeSnapshot({
                 ...validSnapshot(),
@@ -542,7 +556,7 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
             })!;
             // The hat's token sits past the bound, so it is never read.
             expect('fit' in out.residents[0]).toBe(false);
-            expect(MAX_RESIDENT_FIT_TOKENS).toBe(3);
+            expect(MAX_RESIDENT_FIT_TOKENS).toBe(ACCESSORY_FIT_MAX_TOKENS);
         });
 
         it('loads an old snapshot with ids and no fit as the pieces on their own seats', () => {

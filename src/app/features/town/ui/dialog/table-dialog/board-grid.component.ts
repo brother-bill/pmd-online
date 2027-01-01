@@ -2,14 +2,13 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    inject,
     input,
     output,
     signal,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
 import type { MinigameArt, MinigameCell, MinigameView } from '../../../../../shared/lib/minigames/minigame-def';
 
@@ -287,7 +286,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
                which is now the rule everywhere. */
 
             .cell.is-selected {
-                box-shadow: inset 0 0 0 3px var(--pmd-gold, #e0b83c);
+                box-shadow: inset 0 0 0 3px var(--pmd-gold);
             }
 
             /* The hint is a SHAPE with a light border; colour is decoration.
@@ -302,7 +301,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
                 height: calc(var(--cell) * 0.2);
                 border-radius: 50%;
                 border: max(1px, calc(var(--cell) * 0.045)) solid rgba(255, 255, 255, 0.92);
-                background: var(--pmd-gold-bright, #ffd54f);
+                background: var(--pmd-gold-bright);
             }
 
             /* Fills the padding box, which IS the ring clearance above — so
@@ -336,7 +335,7 @@ export function boardRows(view: MinigameView): { index: number; cells: BoardGrid
     ],
 })
 export class BoardGridComponent {
-    private readonly trans = inject(TranslationService);
+    private readonly text = injectText();
 
     readonly view = input.required<MinigameView>();
     /** False for spectators and while it isn't your turn — board stays readable. */
@@ -443,10 +442,5 @@ export class BoardGridComponent {
         this.focused.set(index);
         const cells = this.gridEl()?.nativeElement.querySelectorAll<HTMLElement>('.cell');
         cells?.[index]?.focus();
-    }
-
-    private text(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

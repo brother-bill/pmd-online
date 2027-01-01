@@ -19,6 +19,7 @@ import {
     type SnugHudFolds,
 } from './dungeon-hud-prefs';
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
+import { type HudPieceId, type HudPiecePrefs, type HudPiecePrefsMap, parseHudPiecePrefs } from './hud-piece-prefs';
 import { type FloatingPanelId, type PanelPrefs, type PanelPrefsMap, parsePanelPrefs } from './panel-prefs';
 import type { PanelLayout } from '../../../shared/lib/floating-panel/panel-layout';
 
@@ -53,6 +54,8 @@ interface StoredSettings {
     chatLayout?: ChatLayout;
     /** Written only while the player has moved, resized or folded one — see `panel`. */
     panels?: PanelPrefsMap;
+    /** Written only once a piece is sized, see `hud-piece-prefs.ts`. */
+    hudPieces?: HudPiecePrefsMap;
     /** Written only while Xbox — see `touchFaceLayout`. */
     touchFaceLayout?: TouchFaceLayout;
     /** Written only while D-pad — see `touchPad`. */
@@ -61,6 +64,10 @@ interface StoredSettings {
     warnFriendlyFire?: boolean;
     /** Written only while off — see `mouseWalk`. */
     mouseWalk?: boolean;
+    /** Written only while off — see `wildRecruits`. */
+    wildRecruits?: boolean;
+    /** Written only while off — see `mouseAttack`. */
+    mouseAttack?: boolean;
 }
 
 /**
@@ -193,10 +200,13 @@ export class UiSettingsService {
     private readonly _chatLogFilter = signal<ChatLogFilter>(CHAT_LOG_FILTER_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readonly _panels = signal<PanelPrefsMap>({});
+    private readonly _hudPieces = signal<HudPiecePrefsMap>({});
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _warnFriendlyFire = signal(true);
     private readonly _mouseWalk = signal(true);
+    private readonly _wildRecruits = signal(true);
+    private readonly _mouseAttack = signal(true);
     private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
@@ -320,6 +330,22 @@ export class UiSettingsService {
      */
     readonly mouseWalk = this._mouseWalk.asReadonly();
 
+    /**
+     * The dungeon menu's Team page, "New recruits" (owner 2026-12-30). On,
+     * the default: a beaten wild Pokémon may ask to join. Off: a plain one
+     * never asks; a shiny or a boss still does. Read by the turn engine after
+     * the recruit roll (`TurnEngine.plainWildsMayJoin`).
+     */
+    readonly wildRecruits = this._wildRecruits.asReadonly();
+
+    /**
+     * Settings → Controls, "Hold right click to aim, left click to attack"
+     * (owner 2026-12-30). On, the default: on a dungeon floor a left press
+     * while the right button is held attacks toward the pointer. Off: it
+     * only turns the leader. Read by `DungeonPointerWalk`.
+     */
+    readonly mouseAttack = this._mouseAttack.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -361,6 +387,7 @@ export class UiSettingsService {
                 }
                 this._chatLayout.set(parseChatLayout(stored.chatLayout));
                 this._panels.set(parsePanelPrefs(stored.panels));
+                this._hudPieces.set(parseHudPiecePrefs(stored.hudPieces));
                 if (isTouchFaceLayout(stored.touchFaceLayout)) {
                     this._touchFaceLayout.set(stored.touchFaceLayout);
                 }
@@ -372,6 +399,12 @@ export class UiSettingsService {
                 }
                 if (stored.mouseWalk === false) {
                     this._mouseWalk.set(false);
+                }
+                if (stored.wildRecruits === false) {
+                    this._wildRecruits.set(false);
+                }
+                if (stored.mouseAttack === false) {
+                    this._mouseAttack.set(false);
                 }
             }
         } catch {
@@ -438,6 +471,16 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setWildRecruits(value: boolean): void {
+        this._wildRecruits.set(value !== false);
+        this.persist();
+    }
+
+    setMouseAttack(value: boolean): void {
+        this._mouseAttack.set(value !== false);
+        this.persist();
+    }
+
     setChatUi(value: ChatUi): void {
         if (!isChatUi(value)) return;
         this._chatUi.set(value);
@@ -487,6 +530,33 @@ export class UiSettingsService {
 
     private setPanel(id: FloatingPanelId, prefs: PanelPrefs): void {
         this._panels.set(parsePanelPrefs({ ...this._panels(), [id]: prefs }));
+        this.persist();
+    }
+
+    /** What the player chose for a HUD piece; undefined for its own size. */
+    hudPiece(id: HudPieceId): HudPiecePrefs | undefined {
+        return this._hudPieces()[id];
+    }
+
+    /** Remember a sized HUD piece; a width that cannot be one is ignored. */
+    setHudPiece(id: HudPieceId, prefs: HudPiecePrefs): void {
+        const parsed = parseHudPiecePrefs({ [id]: prefs })[id];
+        if (!parsed) return;
+        this._hudPieces.update(pieces => ({ ...pieces, [id]: parsed }));
+        this.persist();
+    }
+
+    /** A HUD piece back to its own size. */
+    resetHudPiece(id: HudPieceId): void {
+        const { [id]: _dropped, ...kept } = this._hudPieces();
+        this._hudPieces.set(kept);
+        this.persist();
+    }
+
+    /** The resting log over the dungeon's bar back to its one line. */
+    foldSnugLog(): void {
+        const { log: _opened, ...kept } = this._dungeonHudSnug();
+        this._dungeonHudSnug.set(kept);
         this.persist();
     }
 
@@ -566,12 +636,15 @@ export class UiSettingsService {
                     ...(this._chatLogFilter() === CHAT_LOG_FILTER_DEFAULT ? {} : { chatLogFilter: this._chatLogFilter() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
                     ...(this.panelsChosen() ? { panels: this._panels() } : {}),
+                    ...(Object.keys(this._hudPieces()).length > 0 ? { hudPieces: this._hudPieces() } : {}),
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),
                     ...(this._touchPad() === TOUCH_PAD_DEFAULT ? {} : { touchPad: this._touchPad() }),
                     ...(this._warnFriendlyFire() ? {} : { warnFriendlyFire: false }),
                     ...(this._mouseWalk() ? {} : { mouseWalk: false }),
+                    ...(this._wildRecruits() ? {} : { wildRecruits: false }),
+                    ...(this._mouseAttack() ? {} : { mouseAttack: false }),
                 } satisfies StoredSettings),
             );
         } catch {

@@ -1,39 +1,29 @@
 import { DOCUMENT, Injectable, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { CraftingService } from '../../../core/services/craft-bench/crafting.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { craftOutputName } from '../../../shared/lib/craft-resolver/craft-output-name';
 import { documentLocale } from '../../../shared/lib/util/intl-locale';
 
 /**
- * The square's word for a recipe the story or a rank taught (doc 53 §3.3,
- * §15): one notice naming every new one, never a dialog. It also covers a
- * rank reached with no ceremony (a first clear's points) and a save that was
+ * The square's word for a recipe the story taught (doc 53 §3.3, §15): one
+ * notice naming every new one, never a dialog. It also covers a save that was
  * past a beat before its recipe existed.
  */
 @Injectable({ providedIn: 'root' })
 export class TaughtRecipesNoticeService {
+    private readonly t = injectText();
     private readonly crafting = inject(CraftingService);
     private readonly notices = inject(ScreenNoticeService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
-    /** Recipes learned without a word (`hold`, or a notice in the way), for the next notice. */
+    /** Recipes learned without a word, a notice being in the way, for the next one. */
     private readonly held = new Set<string>();
     /** The last notice this service showed, and the recipes on it. */
     private last: { noticeId: number; recipeIds: readonly string[] } | null = null;
 
     /**
-     * Recipes somebody else's `learnTaught` learned and did not name: the
-     * rank-up ceremony names its own tier's alone, and `learnTaught` reports a
-     * recipe as new only once.
-     */
-    hold(recipeIds: readonly string[]): void {
-        for (const id of recipeIds) this.held.add(id);
-    }
-
-    /**
-     * Learn what the story and the ranks have taught, and show one notice if
+     * Learn what the story has taught, and show one notice if
      * any of it is new. True when it did.
      *
      * One screen notice is up at a time. While another service's is, nothing
@@ -47,7 +37,7 @@ export class TaughtRecipesNoticeService {
      */
     async noticeIfTaught(): Promise<boolean> {
         if (this.othersShown()) return false;
-        this.hold(await this.crafting.learnTaught());
+        for (const id of await this.crafting.learnTaught()) this.held.add(id);
         if (this.othersShown()) return false;
         const fresh = new Set(this.held);
         if (fresh.size === 0) return false;
@@ -76,10 +66,5 @@ export class TaughtRecipesNoticeService {
     /** `names` as a short list in the active pack's language ("a, b, c"). */
     private listText(names: readonly string[]): string {
         return new Intl.ListFormat(documentLocale(this.document), { type: 'unit', style: 'short' }).format(names);
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

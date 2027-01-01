@@ -14,6 +14,9 @@ import { home3dPickCell, home3dPieces, home3dShell, type Home3dWallDecal } from 
 import { home3dModelSpots } from './home-3d-models';
 import { home3dPanelEdges, home3dPanelGeometry } from './home-3d-panel';
 import { home3dPieceMesh, Home3dRoom, type Home3dModelSource, type Home3dTextureSource } from './home-3d-room';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * The room's wall pieces (#4720, the wall rows): 27 rows stand as lit

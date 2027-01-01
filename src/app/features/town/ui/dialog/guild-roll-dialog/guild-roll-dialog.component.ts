@@ -34,6 +34,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -654,6 +655,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     ],
 })
 export class GuildRollDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = GUILD_ROLL_DIALOG;
 
     private readonly trans = inject(TranslationService);
@@ -814,11 +816,6 @@ export class GuildRollDialogComponent {
                 this.start();
             }
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected label(guild: { name: string; tag: string }): string {

@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type {
     RhythmParticipantRow,
     RhythmRowStatus,
@@ -193,7 +193,7 @@ export function placedKey(rank: number): string {
                 font-variant-numeric: tabular-nums;
             }
             tbody tr {
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
             tbody tr > :first-child {
                 border-left: 3px solid transparent;
@@ -203,10 +203,10 @@ export function placedKey(rank: number): string {
                 background: rgba(255, 215, 106, 0.1);
             }
             tbody tr.self > :first-child {
-                border-left-color: var(--pmd-gold, #ffd76a);
+                border-left-color: var(--pmd-gold);
             }
             tbody tr.self .name {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
             .came-in {
                 display: block;
@@ -250,12 +250,8 @@ export function placedKey(rank: number): string {
     ],
 })
 export class RhythmStandingsComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The standings, best first (`rankStandings`), already translated. */
     readonly rows = input.required<readonly RhythmStandingView[]>();
-
-    protected t(key: string): string {
-        return this.trans.instant(key);
-    }
 }

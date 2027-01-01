@@ -13,6 +13,7 @@ import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialo
 import { MIRROR_RIBBON_ID, getItemDef, tmItemId } from '../../../../shared/config/item-registry';
 import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { TownItemUseService } from './town-item-use.service';
+import { FusionService } from '../../../dungeon/services/fusion/fusion.service';
 import { GenderItemService } from './gender-item.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
@@ -58,6 +59,11 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
     const reannounceIdentity = vi.fn(async () => undefined);
     const offerRoomFor = vi.fn(async () => false);
     const genderUse = vi.fn(async () => ({ kind: 'gender-changed' as const, name: 'Charmander', gender: 'F' as const }));
+    const fusion = {
+        fuse: vi.fn(async () => ({ kind: 'fused' as const, name: 'Kyurem', partner: 'Zekrom', form: 'Black Kyurem' })),
+        separate: vi.fn(async () => ({ kind: 'refused' as const, reason: 'no-member' as const })),
+        team: vi.fn(async () => 'the team'),
+    };
     const forgetAnswer = { value: null as string | null };
     const opened: unknown[] = [];
     TestBed.configureTestingModule({
@@ -69,6 +75,8 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
             { provide: ItemGrantService, useValue: { offerRoomFor } },
             // Its own rules are `gender-item.service.spec.ts`'s.
             { provide: GenderItemService, useValue: { use: genderUse, blocks: async () => ({ boxed: 'away' }), asking: () => false } },
+            // Its own rules are `fusion.service.spec.ts`'s.
+            { provide: FusionService, useValue: fusion },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             {
                 provide: DialogService,
@@ -85,7 +93,7 @@ function setup(seed: { roster?: Row[]; bag?: Row[]; storage?: Row[] } = {}) {
     const rosterRow = (id: string) => fake.collections.pmdRoster.rows.find(r => r['id'] === id) as unknown as PmdRosterEntry;
     const qty = (collection: 'pmdBag' | 'pmdStorage', itemId: string, field = 'qty') =>
         (fake.collections[collection].rows.find(r => r['itemId'] === itemId)?.[field] as number | undefined) ?? 0;
-    return { use, fake, genderUse, markDirty, reannounceIdentity, offerRoomFor, forgetAnswer, opened, rosterRow, qty };
+    return { use, fake, fusion, genderUse, markDirty, reannounceIdentity, offerRoomFor, forgetAnswer, opened, rosterRow, qty };
 }
 
 describe('TownItemUseService — the Mirror Ribbon (doc 111)', () => {
@@ -101,6 +109,37 @@ describe('TownItemUseService — the Mirror Ribbon (doc 111)', () => {
         const h = setup();
         expect(await h.use.genderBlocks(getItemDef(MIRROR_RIBBON_ID)!, [])).toEqual({ boxed: 'away' });
         expect(await h.use.genderBlocks(getItemDef('power_band')!, [])).toEqual({});
+    });
+});
+
+describe('TownItemUseService — the fusion tools (doc 113 §3)', () => {
+    const bag = [{ itemId: 'dna_splicers', qty: 1 }];
+
+    it('are FusionService’s to use: two named fuse, one named separates, and nobody is given one to hold', async () => {
+        const h = setup({ bag });
+        expect(await h.use.fuse('dna_splicers', 'storage', 'leader', 'boxed')).toMatchObject({ kind: 'fused', form: 'Black Kyurem' });
+        expect(h.fusion.fuse).toHaveBeenCalledWith('dna_splicers', 'storage', 'leader', 'boxed');
+        expect(await h.use.use('dna_splicers', 'bag', 'leader')).toEqual({ kind: 'refused', reason: 'no-member' });
+        expect(h.fusion.separate).toHaveBeenCalledWith('leader');
+        expect(h.rosterRow('leader').heldItem).toBeUndefined();
+        expect(h.qty('pmdBag', 'dna_splicers')).toBe(1);
+    });
+
+    it('have a team to ask, and no other item has', async () => {
+        const h = setup();
+        expect(await h.use.fusionTeam(getItemDef('dna_splicers')!, [])).toBe('the team');
+        expect(await h.use.fusionTeam(getItemDef('power_band')!, [])).toBeNull();
+    });
+
+    it('a held item is neither given to the partner inside nor taken for it', async () => {
+        const h = setup({
+            bag: [{ itemId: 'power_band', qty: 1 }],
+            roster: [member('k', 'Kyurem', 0, { nickname: 'Frost', fusedWith: { id: 'z', species: 'Zekrom' } }), member('z', 'Zekrom', -1, { heldItem: 'special_band' })],
+        });
+        expect(await h.use.use('power_band', 'bag', 'z')).toEqual({ kind: 'refused', reason: 'fused', name: 'Zekrom', held: 'special_band', into: 'Frost' });
+        expect([h.rosterRow('z').heldItem, h.qty('pmdBag', 'power_band')]).toEqual(['special_band', 1]);
+        // The fused one may hold anything: it is a Kyurem like any other.
+        expect(await h.use.use('power_band', 'bag', 'k')).toMatchObject({ kind: 'given', name: 'Frost' });
     });
 });
 
@@ -282,7 +321,7 @@ describe('TownItemUseService — TMs', () => {
         expect(h.opened).toEqual([
             {
                 key: MOVE_REPLACE_DIALOG,
-                data: { speciesName: 'Bulbasaur', newMove: MOVE, currentMoves: four },
+                data: { speciesName: 'Bulbasaur', newMove: MOVE, currentMoves: four, user: { species: 'Bulbasaur' } },
                 options: { prompt: true },
             },
         ]);

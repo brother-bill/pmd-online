@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LibGameButtonDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { entityName } from '../../lib/turn-system/log-ref';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { xpToNextLevel } from '../../lib/progression';
 import { DungeonHudExpRingComponent, expRingLabel } from './leader-panel/hud-exp-ring.component';
@@ -210,6 +210,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
     ],
 })
 export class DungeonStatusPanelComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
 
     /** The party panel is collapsed to its compact column. */
@@ -223,11 +224,6 @@ export class DungeonStatusPanelComponent {
      * focus mode): the leader's id, for the ground menu's member page.
      */
     readonly openMember = output<string>();
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected readonly player = this.store.playerEntity;
     protected readonly name = computed(() => {

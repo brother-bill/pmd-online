@@ -1,5 +1,5 @@
-import { accessoryFitForFacing } from '@singularity/pmd-contracts';
-import type { AccessoryFit, AccessoryNudge } from '@singularity/pmd-contracts';
+import { ACCESSORY_FIT_RULES, accessoryFitForFacing, normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, AccessoryFitRange, AccessoryFitReach, AccessoryNudge } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../../types/grid';
 import { PMD_DIRECTIONS } from '../grid/grid-util';
 import { lensCut } from './eyewear-lenses';
@@ -201,6 +201,52 @@ export function measuredSeat(definition: AccessoryDefinition, directionIndex: nu
     return fit?.[definition.slot]?.[directionIndex] ?? null;
 }
 
+/** A body's resting frame: Idle's untrimmed cell, and the dots in it. */
+export interface AccessoryCell {
+    readonly width: number;
+    readonly height: number;
+    readonly offsets: OffsetData;
+}
+
+/** Whole pixels from `seat` to either edge of a cell `size` long, never less than `least`. */
+function reachWithin(seat: number, size: number, least: AccessoryFitRange): AccessoryFitRange {
+    return {
+        min: Math.min(least.min, Math.ceil(0 - seat)),
+        max: Math.max(least.max, Math.floor(size - seat)),
+        step: least.step,
+    };
+}
+
+/**
+ * How far a nudge may move a piece on this body in one facing (owner,
+ * 2026-12-30): its pivot may reach any place inside the body's resting frame.
+ * THE limit, for the wardrobe, its save and every body drawn, a peer's
+ * included. `cell` and `fit` are the Pokémon's in the form it wears.
+ *
+ * Measured from the piece's seat on Idle's first frame and held for every
+ * animation: a limit read off each frame would shake a piece near an edge as
+ * the head bobs. It is never less than `ACCESSORY_FIT_RULES`' ±6 and ±8, so
+ * no look saved before 2026-12-30 moves (a hat seated a pixel from the top of
+ * its cell could always go 8 up). With no cell yet (not loaded, or no dot in
+ * it) it is exactly those.
+ */
+export function accessoryReach(
+    definition: AccessoryDefinition,
+    direction: Direction8,
+    cell: AccessoryCell | undefined,
+    fit: CosmeticBodyFit | undefined,
+): AccessoryFitReach {
+    const directionIndex = PMD_DIRECTIONS.indexOf(direction);
+    const dot = anchorPoint(cell?.offsets.find(row => row.direction === directionIndex)?.frames[0], definition.anchor);
+    if (!cell || !dot) return ACCESSORY_FIT_RULES;
+    const { offset } = { ...definition.placement, ...definition.directions?.[direction] };
+    const seat = seatedOffset(definition, direction, directionIndex, offset, fit);
+    return {
+        x: reachWithin(dot.x + seat.x, cell.width, ACCESSORY_FIT_RULES.x),
+        y: reachWithin(dot.y + seat.y, cell.height, ACCESSORY_FIT_RULES.y),
+    };
+}
+
 /**
  * THE placement: where a worn piece's pivot lands on one displayed frame, in
  * untrimmed frame pixels, and on which side of the body it draws. Every
@@ -217,7 +263,8 @@ export function measuredSeat(definition: AccessoryDefinition, directionIndex: nu
  * used whole, or the slot's "all directions" one with its `x` mirrored for the
  * left side and straight up. Its `x` and `y` are added as they come back, its
  * rotation is added to the authored one, and a `front` or `behind` layer
- * replaces the placement's (`auto` keeps it). A placement that is hidden (the
+ * replaces the placement's (`auto` keeps it). It moves the piece no further
+ * than `accessoryReach` allows on `cell`, whoever sent it. A placement that is hidden (the
  * necklace from behind, anything during Sleep, Faint or Tumble) stays hidden:
  * the nudge is never read for it. With no nudge for the slot the pose is
  * exactly what it was before nudges existed.
@@ -228,6 +275,7 @@ export function resolveAccessoryPose(
     offsets: OffsetData | undefined,
     fit?: CosmeticBodyFit,
     nudge?: AccessoryFit,
+    cell?: AccessoryCell,
 ): AccessoryPose | null {
     const placement = { ...definition.placement, ...definition.directions?.[frame.direction] };
     for (const rule of definition.frameRules ?? []) {
@@ -255,7 +303,12 @@ export function resolveAccessoryPose(
         ...(lenses ? { lenses } : {}),
     };
     const slotNudge = nudge?.[definition.slot];
-    return slotNudge ? applyNudge(pose, placement.rotation, accessoryFitForFacing(slotNudge, frame.direction)) : pose;
+    if (!slotNudge) return pose;
+    const drawn = normalizeAccessorySlotFit(
+        accessoryFitForFacing(slotNudge, frame.direction),
+        accessoryReach(definition, frame.direction, cell, fit),
+    );
+    return applyNudge(pose, placement.rotation, drawn);
 }
 
 /**

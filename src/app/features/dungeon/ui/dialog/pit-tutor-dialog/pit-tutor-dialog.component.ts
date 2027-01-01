@@ -7,9 +7,8 @@ import {
     type LibGameMenuOption,
     type LibGameMenuSelectEvent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
 import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
@@ -89,7 +88,7 @@ let nextDetailsId = 0;
             <div class="counter" [class.with-details]="shownMove() !== null">
                 <!-- The list owns Up/Down; Left/Right hand focus to the
                      dialog's walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner [appMoveColumns]="rows()">
+                <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="step()" [appMoveColumns]="rows()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"
@@ -123,7 +122,7 @@ let nextDetailsId = 0;
 
                 @if (shownMove(); as move) {
                 <div class="details" aria-live="polite" aria-atomic="true">
-                    <app-move-details [id]="detailsId" [move]="move" />
+                    <app-move-details [id]="detailsId" [move]="move" [user]="member()?.user" />
                 </div>
                 }
             </div>
@@ -217,11 +216,9 @@ let nextDetailsId = 0;
     ],
 })
 export class PitTutorDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<PitTutorChoice | null>>(DialogRef);
     protected readonly data = inject<PitTutorSheet>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
 
     private readonly injector = inject(Injector);
@@ -235,7 +232,7 @@ export class PitTutorDialogComponent {
     private readonly pending = signal('');
     protected readonly detailsId = `pit-tutor-details-${nextDetailsId++}`;
 
-    private readonly member = computed(() => this.data.members.find(member => member.id === this.memberId()) ?? null);
+    protected readonly member = computed(() => this.data.members.find(member => member.id === this.memberId()) ?? null);
 
     protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
         switch (this.step()) {
@@ -294,11 +291,6 @@ export class PitTutorDialogComponent {
         }
     });
 
-    protected t(key: string, params?: Record<string, unknown>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
-
     private stockOptions(): LibGameMenuOption<string>[] {
         const rows = (this.member()?.stock ?? []).map(offer => ({
             label: offer.move,
@@ -324,7 +316,7 @@ export class PitTutorDialogComponent {
 
     private row(name: string, note = ''): TutorRow {
         const full = getPMDMove(name).pp;
-        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, note };
+        return { name, ...moveRowFacts(name, this.member()?.user), pp: { now: full, max: full }, note };
     }
 
     private rowAria(row: TutorRow): string {

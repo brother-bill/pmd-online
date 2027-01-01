@@ -198,6 +198,7 @@ import { lastPlace, lastPlaceAct, lastPlaceItemId } from './last-place';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { joinablePartyRuns, type JoinablePartyRun } from './footer/party-runs';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
 /** Visit [region] (doc 68 §5, doc 69 R2): walk to the region's own map. */
@@ -1404,15 +1405,6 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 color: var(--pmd-info);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
-
             .empty {
                 margin: var(--ui-space-3) 0;
                 font-size: 12px;
@@ -1423,6 +1415,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
     ],
 })
 export class SetOutDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<SetOutResult | undefined>>(DialogRef);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
@@ -1596,10 +1589,6 @@ export class SetOutDialogComponent {
     private readonly list = viewChild(PmdCursorListDirective);
     private readonly detailPane = viewChild(SetOutDetailComponent);
     private readonly detailScroller = viewChild<ElementRef<HTMLElement>>('detailScroller');
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
-    }
 
     private readonly translate = (key: string, params?: Record<string, string | number>): string =>
         this.t(key, params);

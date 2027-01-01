@@ -296,6 +296,22 @@ describe("a non-host's own ordered KO settles the recruit roll and the Collector
         expect(draws).not.toHaveBeenCalled();
     });
 
+    it('with our New recruits switch off our own KO asks nobody, for the same draws, and the box still falls', async () => {
+        const played = async (on: boolean) => {
+            const draws = vi.fn(() => 0);
+            setGameplayRng(draws);
+            const { clock, scene, engine, offers, placed } = harness({ collector: true });
+            engine.plainWildsMayJoin = () => on;
+            call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
+            await settle(clock);
+            return { offers: offers.length, placed, draws: draws.mock.calls.length };
+        };
+        const on = await played(true);
+        const off = await played(false);
+        expect(on.offers).toBe(1);
+        expect(off).toEqual({ ...on, offers: 0 });
+    });
+
     it('(g) a leader with Collector IQ gets its box roll on its own ordered KO', async () => {
         winningDraws();
         const { clock, scene, placed, offers } = harness({ collector: true });

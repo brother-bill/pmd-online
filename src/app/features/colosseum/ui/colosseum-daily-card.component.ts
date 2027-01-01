@@ -129,7 +129,7 @@ import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-boa
                 font-weight: normal;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             p {
                 margin: 0;
@@ -149,7 +149,7 @@ import { ColosseumDailyBoardDialogComponent } from './dialog/colosseum-daily-boa
                 color: #fff;
                 background: rgba(0, 0, 0, 0.45);
                 /* White at 0.5 on the panel's navy: the field's edge (WCAG 1.4.11). */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
             .note:empty,

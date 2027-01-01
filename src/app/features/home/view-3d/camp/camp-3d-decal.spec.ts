@@ -14,6 +14,9 @@ import { campDecalRelief } from './camp-3d-decal-relief';
 import { buildCampGround } from './camp-3d-ground';
 import { Camp3dProps, camp3dYardPieces } from './camp-3d-props';
 import { campWorld } from './camp-world';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * A floor or rug picture in the camp's yard drawn as a piece of the ground

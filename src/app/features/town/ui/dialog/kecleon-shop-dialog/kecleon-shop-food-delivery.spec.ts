@@ -43,6 +43,7 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         money = 10_000;
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getBag = async () => [];
@@ -127,7 +128,7 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         cell.click();
         fixture.detectChanges();
         await fixture.whenStable();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
     }
 

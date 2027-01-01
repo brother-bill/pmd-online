@@ -13,14 +13,18 @@
  * It is a tool, not a test (`vitest.pit-sim.config.ts`). PIT_SIM_SEEDS sets
  * the runs per row and partner (default 4), PIT_SIM_LAST_FLOOR how deep one
  * may go (default 150), PIT_SIM_LEADERS a comma list of groups ("Groudon"),
+ * PIT_SIM_WEIGHS_STATS ("1") a player who picks moves by the attacking stat too,
+ * PIT_SIM_MEGA_ZYGARDE_SPA another base Sp. Atk for Mega Zygarde (doc 114 §8's 180),
  * PIT_SIM_SHARD ("1/3") a share of the seeds, each shard writing its runs to
  * `node_modules/.cache/pit-sim/` and the last one printing the table.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describe, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { PIT_BOSS_INTERVAL } from '../../app/shared/config/pit-config';
+import { createEntityStats } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import { getPMDSpecies } from '../../app/shared/lib/pokemon-data';
 import { PitRunSim, type PitSimOptions } from './pit-run-sim';
 import { PACKED } from './pit-sim-teams';
 
@@ -30,10 +34,13 @@ const LAST_FLOOR = Number(env['PIT_SIM_LAST_FLOOR'] ?? 150);
 const [SHARD, SHARDS] = (env['PIT_SIM_SHARD'] ?? '1/1').split('/').map(Number);
 const WANTED = env['PIT_SIM_LEADERS']?.split(',');
 const OUT = resolve(env['PIT_SIM_OUT'] ?? 'node_modules/.cache/pit-sim');
+/** Moves picked by the stat behind them as well, which doc 114 measures with and doc 109 did not. */
+const WEIGHS_STATS = env['PIT_SIM_WEIGHS_STATS'] === '1';
+const MEGA_ZYGARDE_SPA = Number(env['PIT_SIM_MEGA_ZYGARDE_SPA'] ?? 0);
 const PARTNERS = ['Metagross', 'Swampert', 'Togekiss'];
 const REST: PitSimOptions['rest'] = { rule: { ...BALANCE.pitRest, enabled: true }, use: 'heal' };
 
-type Form = NonNullable<PitSimOptions['leaderForm']>;
+type Form = NonNullable<PitSimOptions['leaderForm']> & Pick<PitSimOptions, 'abilityForme' | 'megaWhenOffered' | 'growsAsOwn'>;
 const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Groudon: {
         Groudon: {},
@@ -48,7 +55,26 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, Form>>>> = {
     Dialga: { Dialga: {}, 'Origin Dialga': { species: 'Dialga-Origin', heldItem: 'adamant_crystal' } },
     Palkia: { Palkia: {}, 'Origin Palkia': { species: 'Palkia-Origin', heldItem: 'lustrous_globe' } },
     Giratina: { Giratina: {}, 'Origin Giratina': { species: 'Giratina-Origin', heldItem: 'griseous_core' } },
-    Rayquaza: { Rayquaza: {}, 'Mega Rayquaza': { species: 'Rayquaza-Mega', mega: 'Mega' } },
+    // Power Construct is an ability, not an item: it changes the leader in the middle of a fight (doc 114)
+    Zygarde: {
+        Zygarde: {},
+        'Zygarde, Power Band': { heldItem: 'power_band' },
+        'Zygarde, turns Complete': { abilityForme: true },
+        'Mega Zygarde, once it is Complete': { abilityForme: true, megaWhenOffered: true, heldItem: 'zygardite' },
+        'Mega Zygarde from the first floor': { species: 'Zygarde-Mega', mega: 'Mega', heldItem: 'zygardite' },
+    },
+    Rayquaza: {
+        Rayquaza: {},
+        'Mega Rayquaza': { species: 'Rayquaza-Mega', mega: 'Mega' },
+        'Mega Rayquaza, with the growth it has today': { species: 'Rayquaza-Mega', mega: 'Mega', growsAsOwn: true },
+    },
+    Ogerpon: {
+        Ogerpon: {},
+        'Ogerpon, Power Band': { heldItem: 'power_band' },
+        'Wellspring Mask': { species: 'Ogerpon-Wellspring', heldItem: 'wellspring_mask' },
+        'Hearthflame Mask': { species: 'Ogerpon-Hearthflame', heldItem: 'hearthflame_mask' },
+        'Cornerstone Mask': { species: 'Ogerpon-Cornerstone', heldItem: 'cornerstone_mask' },
+    },
     Mewtwo: { Mewtwo: {}, 'Mega Mewtwo Y': { species: 'Mewtwo-Mega-Y', mega: 'Mega-Y', heldItem: 'mewtwonite_y' } },
 };
 
@@ -77,24 +103,37 @@ describe('Pit forme sim', () => {
         // Every strike logs a line; a run is tens of thousands of them
         const quiet = (['log', 'debug', 'info'] as const).map(name => vi.spyOn(console, name).mockImplementation(() => undefined));
         const mine: Floors = {};
+        const changedOn: number[] = [];
+        const megaOn: number[] = [];
+        // What is measured is the game with the switch on
+        (BALANCE.zygardeComplete as { enabled: boolean }).enabled = true;
+        if (MEGA_ZYGARDE_SPA) {
+            const before = createEntityStats('Zygarde-Mega', 50).spAtk;
+            (getPMDSpecies('Zygarde-Mega')!.baseStats as { spa: number }).spa = MEGA_ZYGARDE_SPA;
+            expect(createEntityStats('Zygarde-Mega', 50).spAtk).not.toBe(before);
+        }
         for (const [group, rows] of Object.entries(GROUPS)) {
             if (WANTED && !WANTED.includes(group)) continue;
             mine[group] = Object.fromEntries(Object.keys(rows).map(name => [name, []]));
             for (const [p, partner] of PARTNERS.entries()) {
                 for (let i = 0; i < SEEDS; i++) {
                     if (i % SHARDS !== SHARD - 1) continue;
-                    for (const [name, leaderForm] of Object.entries(rows)) {
+                    for (const [name, { abilityForme, megaWhenOffered, growsAsOwn, ...leaderForm }] of Object.entries(rows)) {
                         const run = await new PitRunSim({
                             seed: 1 + p * 1000 + i, players: [{ starter: group, partner, bag: PACKED }],
-                            rest: REST, leaderForm, lastFloor: LAST_FLOOR,
+                            rest: REST, leaderForm, abilityForme, megaWhenOffered, growsAsOwn, weighsStats: WEIGHS_STATS, lastFloor: LAST_FLOOR,
                         }).descend();
+                        if (abilityForme && !megaWhenOffered) changedOn.push(run.changedOn);
+                        if (megaWhenOffered) megaOn.push(run.megaOn);
                         mine[group][name]!.push(run.reached);
                     }
                 }
             }
         }
         for (const spy of quiet) spy.mockRestore();
-        const file = (shard: number) => join(OUT, `formes-${SEEDS}-to-${LAST_FLOOR}${WANTED ? `-${WANTED.join('-')}` : ''}-${shard}of${SHARDS}.json`);
+        if (changedOn.length > 0) console.log(`Turned on ${mean(changedOn).toFixed(1)} floors of a run`);
+        if (megaOn.length > 0) console.log(`Took its Mega on floor ${mean(megaOn.filter(Boolean)).toFixed(1)} on average, never in ${megaOn.filter(floor => !floor).length} of ${megaOn.length} runs`);
+        const file = (shard: number) => join(OUT, `formes-${SEEDS}-to-${LAST_FLOOR}${WANTED ? `-${WANTED.join('-')}` : ''}${MEGA_ZYGARDE_SPA ? `-spa${MEGA_ZYGARDE_SPA}` : ''}-${shard}of${SHARDS}.json`);
         writeFileSync(file(SHARD), JSON.stringify(mine));
         const all: Floors = {};
         for (let shard = 1; shard <= SHARDS; shard++) {

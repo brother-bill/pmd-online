@@ -8,9 +8,9 @@ import {
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -232,7 +232,7 @@ interface Hole {
             }
 
             .pot {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .notice:empty {
@@ -280,7 +280,7 @@ interface Hole {
                 align-items: center;
                 gap: 8px;
                 margin-bottom: 6px;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .hud .score {
@@ -350,7 +350,7 @@ interface Hole {
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 6px;
                 background: color-mix(in srgb, var(--pmd-panel-bg) 85%, black);
                 cursor: pointer;
@@ -384,11 +384,11 @@ interface Hole {
                 align-items: center;
                 justify-content: center;
                 font-size: calc(var(--dig-cell) * 0.45);
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .hole.dugtrio {
-                border-color: var(--pmd-gold-bright, #ffd54f);
+                border-color: var(--pmd-gold-bright);
             }
 
             .key {
@@ -404,7 +404,7 @@ interface Hole {
                never the only channel (1.4.1). One 180ms fade, so nothing
                here can reach three changes a second (2.3.1). */
             .flash-hit {
-                background: color-mix(in srgb, var(--pmd-gold, #c8a951) 45%, black);
+                background: color-mix(in srgb, var(--pmd-gold) 45%, black);
             }
 
             .flash-miss {
@@ -412,7 +412,7 @@ interface Hole {
             }
 
             .board.live .hole {
-                border-color: var(--pmd-gold, #c8a951);
+                border-color: var(--pmd-gold);
             }
 
             @keyframes dig-rise {
@@ -435,12 +435,12 @@ interface Hole {
     ],
 })
 export class DailyDigComponent {
+    protected readonly t = injectText();
     private readonly daily = inject(DailyCycleService);
     private readonly town = inject(TownRecordsService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
-    private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly destroyRef = inject(DestroyRef);
     /** This stay at the patch, for the player numbers. */
@@ -744,11 +744,5 @@ export class DailyDigComponent {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

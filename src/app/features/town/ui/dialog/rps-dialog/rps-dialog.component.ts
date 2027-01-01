@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import {
     DEFAULT_RPS_OPPONENT,
@@ -304,9 +304,9 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
     ],
 })
 export class RpsDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<RpsMatchResult | undefined>>(DialogRef);
     private readonly data = inject<RpsDialogData | undefined>(DIALOG_DATA, { optional: true });
-    private readonly trans = inject(TranslationService);
     private readonly serverClock = inject(ServerClock);
     /** This talk with the opponent, for the player numbers. A round of it is a whole set. */
     private readonly visit = inject(MINIGAME_VISITS).open('rock-paper-scissors');
@@ -449,11 +449,6 @@ export class RpsDialogComponent {
 
     protected line(key: string, params?: Record<string, string | number>): string {
         return this.t(key, params);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private freshMatch(): RpsMatch {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { LibIconComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
@@ -43,7 +43,7 @@ export const PINCH_HINT_FADE_MS = 600;
             border-radius: 50%;
             background: var(--dhud-panel-bg, rgba(11, 22, 51, 0.72));
             border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-            color: var(--pmd-gold, #ffd76a);
+            color: var(--pmd-gold);
             opacity: 1;
             transition: opacity 600ms ease-out;
         }
@@ -54,8 +54,8 @@ export const PINCH_HINT_FADE_MS = 600;
     `],
 })
 export class View3dPinchHintComponent {
+    protected readonly t = injectText();
     private readonly touch = inject(View3dTouchService);
-    private readonly trans = inject(TranslationService);
     protected readonly ui = inject(UiSettingsService);
 
     /** Shown until a pinch, then fading, then gone; a device that has pinched before starts gone. */
@@ -78,10 +78,5 @@ export class View3dPinchHintComponent {
         inject(DestroyRef).onDestroy(() => {
             if (timer !== null) clearTimeout(timer);
         });
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

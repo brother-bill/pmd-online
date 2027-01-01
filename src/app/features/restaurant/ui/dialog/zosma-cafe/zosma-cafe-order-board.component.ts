@@ -13,9 +13,9 @@ import {
 import type { ElementRef } from '@angular/core';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { CafeOrder } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CAFE_MEAL_KEYS, cafeMealBuff } from '../../../../../shared/config/cafe/cafe-meals.config';
@@ -167,7 +167,7 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
     ],
 })
 export class ZosmaCafeOrderBoardComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogs = inject(DialogService);
 
     /** The dishes on the menu, in the head chef's order (`cafeMenu`). */
@@ -266,9 +266,5 @@ export class ZosmaCafeOrderBoardComponent {
 
     protected stateName(order: CafeOrder): string {
         return this.t(CAFE_ORDER_STATE_KEYS[order.st]);
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }

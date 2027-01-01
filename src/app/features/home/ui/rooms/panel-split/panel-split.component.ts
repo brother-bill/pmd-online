@@ -1,8 +1,9 @@
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { LIB_STORAGE, TranslationService } from '@singularity/ngx-utils';
+import { LIB_STORAGE } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 /** The panel's usual part of the space, beside the picture and under it. Its style has the same two. */
 const USUAL = { beside: 0.36, under: 0.66 } as const;
@@ -95,6 +96,7 @@ const LARGE_STEP = 0.1;
     ],
 })
 export class PanelSplitComponent {
+    protected readonly t = injectText();
     /** Which screen's split this is: each keeps its own. */
     readonly place = input.required<string>();
 
@@ -109,7 +111,6 @@ export class PanelSplitComponent {
 
     private readonly dialogs = inject(DialogService);
     private readonly storage = inject(LIB_STORAGE);
-    private readonly translations = inject(TranslationService);
     private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
     private readonly side = viewChild.required<ElementRef<HTMLElement>>('side');
     /** As it was changed here; 'usual' once it was put back. */
@@ -135,10 +136,6 @@ export class PanelSplitComponent {
 
     constructor() {
         afterNextRender(() => this.measure());
-    }
-
-    protected t(key: string): string {
-        return this.translations.instant(key) as string;
     }
 
     /** Give the panel room again, where something is to be seen in it. */

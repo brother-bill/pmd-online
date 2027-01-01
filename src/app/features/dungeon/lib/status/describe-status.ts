@@ -25,6 +25,7 @@ import { liveTypes } from '../turn-system/live-types';
 import type { DungeonEntity, EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import type { FusionNote } from '../../../../shared/lib/pokemon-data';
 import {
     DEFAULT_PMD_STAT_STAGES,
     entryFormeSpecies,
@@ -818,6 +819,8 @@ export interface RosterStatusEntry {
     moves?: readonly string[];
     /** The forme chosen for it in town (schema v14), read through `entryFormeSpecies`. */
     forme?: string;
+    /** The partner it is fused with (schema v18), read through `entryFormeSpecies`. */
+    fusedWith?: FusionNote;
 }
 
 /** The town bag as the Status panel reads it: `SaveService.getBag` and `CarriedEgg.itemBindings`. */
@@ -833,7 +836,8 @@ export interface RosterStatusBag {
  * that order, because the IQ trades are multiplicative and must land last).
  * A Pokémon kept in a forme (a Meloetta in Pirouette) shows that forme's
  * stats, types and ability, the forme it enters in (`entryFormeSpecies`), and
- * so does one its held item puts in a forme (Origin Dialga, doc 109).
+ * so does one its held item puts in a forme (Origin Dialga, doc 109) or one that
+ * is fused with another (Black Kyurem, doc 113).
  *
  * `bag` is the town bag: its exclusive items that help this Pokémon are in the
  * numbers and listed, by the dungeon's own bag hook (`exclusiveGrants`), as
@@ -847,7 +851,7 @@ export interface RosterStatusBag {
  * speed rule, which is the whole of "no dungeon-only rows".
  */
 export function rosterStatusSubject(entry: RosterStatusEntry, bag?: RosterStatusBag): StatusSubject {
-    const forme = entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme, heldItem: entry.heldItem });
+    const forme = entryFormeSpecies({ ...entry, moves: entry.moves ?? [] });
     const stats = createRosterStats({ ...entry, xp: 0 }, forme);
     const member = { id: 'member', species: entry.species, rosterId: entry.id ?? null };
     const set = exclusiveBagEntries(

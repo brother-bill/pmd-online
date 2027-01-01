@@ -7,7 +7,7 @@ import {
     LibGamepadButton,
     LibPanelTitleComponent,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../../../core/services/input/input-device.service';
 import { RegionIconComponent } from '../../../../../../shared/components/region-icon/region-icon.component';
 import { gateDetailIcon, kickerGlyph, type GateDetail } from './gate-detail';
@@ -413,18 +413,6 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
                 vertical-align: middle;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
-
             .kickers {
                 display: flex;
                 flex-wrap: wrap;
@@ -707,7 +695,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
                 flex-direction: column;
                 padding: var(--ui-space-3) var(--ui-space-4);
                 margin-bottom: var(--ui-space-2);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
             }
 
@@ -756,7 +744,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
     ],
 })
 export class SetOutDetailComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     readonly detail = input<GateDetail | null>(null);
@@ -791,10 +779,6 @@ export class SetOutDetailComponent {
     readonly accepting = input(false);
     readonly storyNotice = input('');
     readonly takeStoryQuests = output<void>();
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected readonly kickerGlyph = kickerGlyph;
 

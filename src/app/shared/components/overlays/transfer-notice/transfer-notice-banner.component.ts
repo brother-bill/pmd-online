@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { AuthFlowHostService } from '../../../../core/services/auth/auth-flow-host.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
@@ -100,7 +100,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                    shorthand invalid, so the declaration was dropped and no
                    edge drawn. White at 0.5 over --pmd-panel-bg is 5.2:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
@@ -127,8 +127,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class TransferNoticeBannerComponent {
+    protected readonly t = injectText();
     protected readonly notices = inject(TransferNoticeService);
-    private readonly trans = inject(TranslateService);
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly crashReports = inject(CrashReportService);
     private readonly issueReport = inject(IssueReportInputService);
@@ -155,9 +155,5 @@ export class TransferNoticeBannerComponent {
 
     protected place(dungeonId: string): string {
         return suspendedRunPlace(dungeonId, key => this.t(key));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

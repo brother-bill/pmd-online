@@ -229,4 +229,66 @@ describe('a saved run at the dungeon door, when the save changes hands while its
         expect(h.store.floorNumber()).toBe(2);
         expect(h.said()).toBe('story.rescue.wallet-back');
     });
+
+    it.each(['a read', 'a write'])('%s that fails part way through handing an old run back: back to the square, the run kept, and its goods home once', async what => {
+        const h = await harness();
+        const save = TestBed.inject(SaveService);
+        await h.db.saveRunState({
+            dungeonId: DUNGEON.id, runSeed: SEED, floorNumber: 2, belly: 50, status: 'active', money: 30,
+            inventory: [{ itemKey: 'heal_seed', count: 2, sticky: false }, { itemKey: 'reviver_seed', count: 1, sticky: false }],
+        });
+        const { money } = await save.getProfile();
+        const failure = new Error(`${what} failed`);
+        const bag = h.mine.collections['pmdBag'];
+        // The first item is home by the time the second one's turn fails.
+        const insert = bag.insert.bind(bag);
+        const find = bag.findOne.bind(bag);
+        const second = (id: unknown) => JSON.stringify(id ?? null).includes('reviver_seed');
+        if (what === 'a write') {
+            vi.spyOn(bag, 'insert').mockImplementation(async row => {
+                if (second(row)) throw failure;
+                return insert(row);
+            });
+        } else {
+            vi.spyOn(bag, 'findOne').mockImplementation((id => {
+                if (second(id)) throw failure;
+                return find(id);
+            }) as typeof bag.findOne);
+        }
+        // Another run of the same dungeon, whose entry save goes to that row.
+        h.run.startRun(DUNGEON, SEED + 5);
+        await expect(h.enter()).rejects.toBeInstanceOf(SceneLoadCancelled);
+
+        expect(h.changeScene).toHaveBeenCalledOnce();
+        expect(h.run.isActive()).toBe(false);
+        expect(h.reports).toEqual([failure]);
+        expect(await h.db.getRunState(DUNGEON.id)).toMatchObject({ runSeed: SEED, inventory: [{ itemKey: 'heal_seed' }, { itemKey: 'reviver_seed' }] });
+
+        vi.restoreAllMocks();
+        h.run.startRun(DUNGEON, SEED + 5);
+        await expect(h.enter()).rejects.toThrow('the floor was built');
+        // Everything of the old run is home, once, and its row is gone before the new run's first save.
+        expect(Object.fromEntries((await save.getBag()).map(({ itemId, qty }) => [itemId, qty])))
+            .toEqual({ oran_berry: 4, heal_seed: 2, reviver_seed: 1 });
+        // The Poké it found, and the 200 it held.
+        expect((await save.getProfile()).money).toBe(money + 30 + 200);
+        expect(await h.db.getRunState(DUNGEON.id)).toBeNull();
+    });
+
+    it('a saved run that cannot be read is never entered over: back to the square, and the next try finds it', async () => {
+        const h = await harness();
+        const before = await contents(h.mine);
+        const failure = new Error('The read failed');
+        vi.spyOn(h.db, 'getRunState').mockRejectedValueOnce(failure);
+        // Another run of the same dungeon, whose entry save goes to that row.
+        h.run.startRun(DUNGEON, SEED + 5);
+
+        await expect(h.enter()).rejects.toBeInstanceOf(SceneLoadCancelled);
+
+        expect(h.changeScene).toHaveBeenCalledOnce();
+        expect(h.run.isActive()).toBe(false);
+        expect(h.reports).toEqual([failure]);
+        expect(await contents(h.mine)).toEqual(before);
+        expect(await h.db.getRunState(DUNGEON.id)).toMatchObject({ runSeed: SEED, inventory: [{ itemKey: 'heal_seed', count: 2 }] });
+    });
 });

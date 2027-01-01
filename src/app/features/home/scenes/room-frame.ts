@@ -1,11 +1,10 @@
 import type { Direction8 } from '../../../shared/types/grid';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
-import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../services/home-3d-overlay.service';
-import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkPromptTarget, WalkShadeFrame } from '../services/walk-frame';
+import type { Home3dKeyedActorFrame } from '../services/home-3d-frame';
+import type { WalkDigFrame, WalkEffectFrame, WalkEmoteFrame, WalkShadeFrame } from '../services/walk-frame';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { peerFacing } from '../../multiplayer/lib/presence-pose';
-import { ROOM_ORIGIN } from './room-map';
 
 /** Where a room-scene peer is: whose plot, and which room on it. */
 export interface RoomPeerFilter {
@@ -80,34 +79,6 @@ export interface DrawnGhostPose {
     readonly moving: boolean;
 }
 
-/** Everything `roomFrame` reads, in the room scene's WORLD px. */
-export interface RoomFrameInput extends RoomPeerFilter, WalkExtrasInput {
-    readonly leader: WorldActor & { readonly running: boolean; readonly sitting: boolean };
-    /** Every peer the session knows; `roomPeers` picks the ones here. */
-    readonly peers: readonly PeerPresence[];
-    readonly residents: readonly (WorldActor & { readonly id: string })[];
-    /**
-     * The walk-up prompt as `updatePrompt` left it: its text, whether it is
-     * showing, and the point it names (null: it rides on the leader).
-     */
-    readonly prompt: {
-        readonly text: string;
-        readonly visible: boolean;
-        readonly anchor: { readonly x: number; readonly y: number } | null;
-        /** What it is about, for a 3D view's outline (`WalkPromptTarget`); absent or null for nothing drawn as one object. */
-        readonly target?: WalkPromptTarget | null;
-    } | null;
-    /** The room's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
-    readonly chat?: readonly Home3dChatLine[];
-    /** The garden's day the scene draws its flowers on (`flowerLook`); absent before the first roll. */
-    readonly gardenDay?: string;
-}
-
-/** World px → cell-space px (doc 58 §1.2). */
-function cellSpace<T extends { x: number; y: number }>(point: T): T {
-    return { ...point, x: point.x - ROOM_ORIGIN.x, y: point.y - ROOM_ORIGIN.y };
-}
-
 /**
  * A peer's ghost as a frame body, in the scene's WORLD px and its town
  * coat. The room frame moves it into cell space; the camp's (`plot-frame.ts`)
@@ -143,31 +114,6 @@ export function ghostFrames(
 ): Home3dKeyedActorFrame[] {
     return roomPeers(peers, here).map(peer =>
         peerGhostFrame(peer, bodies.ghostAnimation?.(peer.peerId), bodies.ghostDrawn?.(peer.peerId)));
-}
-
-/**
- * The room this frame, as the 3D view draws it (doc 58 §1.2). Pure: the
- * scene gathers what it holds and this decides what the renderer sees —
- * which ghosts, where in cell space, and whether there is a prompt at all.
- * A prompt the 2D room is not showing (UI captured, nothing in reach) is
- * null here too.
- */
-export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
-    const leader = cellSpace(input.leader);
-    const prompt = input.prompt;
-    const anchor = prompt?.anchor ? cellSpace(prompt.anchor) : leader;
-    return {
-        roomId: input.roomKey,
-        leader,
-        ghosts: ghostFrames(input.peers, input, input).map(cellSpace),
-        residents: input.residents.map((resident): Home3dKeyedActorFrame => cellSpace(resident)),
-        prompt: prompt?.visible && prompt.text.trim()
-            ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }
-            : null,
-        chat: input.chat ?? [],
-        ...walkExtras(input, cellSpace),
-        ...(input.gardenDay ? { gardenDay: input.gardenDay } : {}),
-    };
 }
 
 /**

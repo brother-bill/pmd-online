@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { UnstuckService } from '../../services/unstuck.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 /**
  * Unstuck's home since the owner's 2026-11-03 playtest ("'Unstuck' and
@@ -62,8 +62,8 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
     ],
 })
 export class UnstuckRowComponent {
+    protected readonly t = injectText();
     protected readonly unstuck = inject(UnstuckService);
-    private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogRef = inject(DialogRef, { optional: true });
     private readonly now = signal(Date.now());
@@ -75,10 +75,6 @@ export class UnstuckRowComponent {
     constructor() {
         if (this.unstuck.cooldownLeftMs() > 0) this.tick();
         inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     /** Run it now (a refusal while cooling down does nothing). */

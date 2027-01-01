@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
@@ -55,16 +55,6 @@ const BAZAAR_STYLES = `
         margin-left: auto;
         white-space: nowrap;
     }
-
-    /* The counter's spoken form; the used/max glyphs are aria-hidden */
-    .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-    }
 `;
 
 @Component({
@@ -115,9 +105,9 @@ const BAZAAR_STYLES = `
     styles: [COUNTER_STYLES, BAZAAR_STYLES],
 })
 export class SecretBazaarDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<string | null>>(DialogRef);
     protected readonly data = inject<BazaarSheet>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly store = inject(DungeonTurnStore);
 
     /** The purse line's bag counter params, live off the run store. */
@@ -146,10 +136,5 @@ export class SecretBazaarDialogComponent {
             ...labelParams,
             item: itemNameFromEnglish(item, (key, params) => this.t(key, params)),
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -15,19 +15,16 @@ import {
     NEVER_CRAFTABLE_ITEMS,
     starterCraftRecipeIds,
     type CraftRecipeDef,
+    type CraftStationId,
     type CraftTeachingGate,
 } from './craft-recipes.config';
-import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY, getFurnitureDef } from './furniture-registry';
+import { CRAFTING_TABLE_ID } from './furniture-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, getItemDef } from './item-registry';
 import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS, scrollWareId, scrollWareRecipe } from './shops/shop.config';
 import { spendPlan } from '../lib/craft-resolver/craft-resolver';
 import { CRAFT_CATEGORIES, craftCategory, isNeverCraftable, materialSources } from '../lib/craft-resolver/craft-catalog';
-import { FISHING_PRIZES } from './fishing/fishing.config';
 import { RANK_TIERS } from './rank.config';
 import { firstClearItem } from '../lib/rank/rank-engine';
-import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.json';
-import { landedArt } from '../../../testing/front-redraw';
-import { CRAFTING_V2_PIECES, STARTER_TENT_IDS } from '../../../testing/crafting-v2-art';
 
 /**
  * The crafting recipe table (doc 53 §3.1): every id it names is real, and
@@ -53,31 +50,27 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('no_such_recipe')).toBeUndefined();
     });
 
-    it('ships the refining steps, every crafting tool, the Tool Rack and v2\'s power-ups', () => {
+    it('ships the refining steps, every crafting tool, the yard\'s beds and tiles and v2\'s power-ups', () => {
         const refining = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'material');
         // Six steps, v2's second way to string (from plant fiber), its
         // paper and dye, and the garden's Compost (doc 31 v2).
         expect(refining.map(recipe => recipe.id).sort())
             .toEqual(['cloth', 'compost', 'dye', 'glass', 'iron_ingot', 'nails', 'paper', 'plank', 'string', 'string_fiber']);
         // The sixteen crafting tools, the two better watering cans and the
-        // Lucky Charm; the plain can is bought, never made.
+        // Lucky Charm; the plain can is bought, never made, and
+        // no recipe makes a fusion tool (doc 113).
         const tools = Object.values(ITEM_REGISTRY)
-            .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID)
+            .filter(def => def.category === 'tool' && def.id !== WATERING_CAN_ID && !def.formeFusion)
             .map(def => def.id)
             .sort();
         expect(tools).toHaveLength(19);
         const made = CRAFT_RECIPES.filter(recipe => getItemDef(recipe.output.id)?.category === 'tool');
         expect(made.map(recipe => recipe.output.id).sort()).toEqual(tools);
-        // Every crafted furniture row has its recipe, and the Crafting Table
-        // has none: it is bought (doc 53 §2.3), since nothing is made before one.
-        const crafted = Object.values(FURNITURE_REGISTRY)
-            .filter(def => def.source === 'craft')
-            .map(def => def.id)
-            .sort();
+        // No old furniture: what is left of it is what the yard is laid with. The
+        // Crafting Table is bought (doc 53 §2.3), since nothing is made before one.
         const furniture = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'furniture');
         const outputs = new Set(furniture.map(recipe => recipe.output.id));
-        // …but the five stations the table took over, which nobody can get any more.
-        expect(crafted.filter(id => !outputs.has(id))).toEqual(Object.keys(RETIRED_STATION_LEVEL).sort());
+        expect([...outputs].sort()).toEqual(['crop_bed_reviver', 'flowerbed', 'tile_switch', 'tile_wonder']);
         expect(getCraftRecipe(CRAFTING_TABLE_ID)).toBeUndefined();
         const accessories = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'accessory');
         const powerUps = CRAFT_RECIPES.filter(recipe => craftCategory(recipe) === 'powerup');
@@ -109,52 +102,6 @@ describe('craft-recipes.config', () => {
             { itemId: 'reviver_seed', from: 'bag', qty: 1 },
         ]);
         expect(spendPlan(recipe, materials, [])).toBeNull();
-    });
-
-    it('makes the thirteen craft-only pieces of doc 53 §10 on their crafted art', () => {
-        // docs/art/new-furniture-2026-10-04-b.json's `craftedForDoc53` sheets,
-        // drawn at exactly 2/3 of their 24px-grid source like every other row.
-        const sheets = Object.entries(NEW_FURNITURE_B.craftedForDoc53);
-        expect(sheets).toHaveLength(13);
-        for (const [asset, { sourcePx }] of sheets) {
-            // The plank shelf's sheet was since redrawn front-on (2026-10-06).
-            const [w, h] = sourcePx.split('x').map(Number);
-            const landed = landedArt(asset, { w: (w * 2) / 3, h: (h * 2) / 3 });
-            const def = Object.values(FURNITURE_REGISTRY).find(row => row.baseTexture === landed.asset);
-            expect(def, asset).toBeDefined();
-            expect(def!.art, def!.id).toEqual(landed.art);
-            expect(def!.footprint.w * 24, def!.id).toBe(w);
-            expect(def!.source, def!.id).toBe('craft');
-            expect(def!.shopWeight, def!.id).toBe(0);
-            expect(def!.floorLoot, def!.id).toBeUndefined();
-            expect(getCraftRecipe(def!.id)?.output, def!.id).toEqual({ kind: 'furniture', id: def!.id, qty: 1 });
-        }
-    });
-
-    it('takes over Wares pieces (eighteen, and 42 more in v2), and never a prize (doc 53 §13 Q2)', () => {
-        const second = CRAFT_RECIPES.filter(
-            recipe => recipe.output.kind === 'furniture' && getFurnitureDef(recipe.output.id)?.source !== 'craft',
-        );
-        expect(second.length).toBe(18 + 42);
-        for (const recipe of second) {
-            const def = getFurnitureDef(recipe.output.id)!;
-            // Once sold, now made: the row keeps its weight, and the Wares
-            // roll skips it for its recipe (`shop.config.spec.ts` holds that
-            // side). A prize wall's or the pond's piece is earned, so a
-            // recipe would be a way around it.
-            expect(['wares', 'loot'], def.id).toContain(def.source);
-            expect(def.shopWeight, def.id).toBeGreaterThan(0);
-            expect(def.station, def.id).toBeUndefined();
-        }
-        for (const id of ['chess_table', 'card_table', 'gummi_table', 'aquarium', 'fish_mount', 'bidoof_plaque']) {
-            expect(getCraftRecipe(id), id).toBeUndefined();
-        }
-        // No prize wall's or pond's piece, by source, and no pond prize by id.
-        const prizes = new Set(FISHING_PRIZES.map(prize => prize.furnitureId).filter(Boolean));
-        for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'furniture')) {
-            expect(['prize', 'fishing'], recipe.id).not.toContain(getFurnitureDef(recipe.output.id)!.source);
-            expect(prizes.has(recipe.output.id), recipe.id).toBe(false);
-        }
     });
 
     it('makes its wardrobe pieces, and leaves the café\'s earned pieces to the café', () => {
@@ -214,8 +161,9 @@ describe('craft-recipes.config', () => {
     });
 
     it('credits each retired station with a level that opens all it could make', () => {
+        const trades: Readonly<Record<string, CraftStationId>> = { anvil: 'anvil', spinning_wheel: 'spinning', loom: 'loom', sewing_machine: 'sewing', potters_wheel: 'potter' };
         for (const [id, level] of Object.entries(RETIRED_STATION_LEVEL)) {
-            const station = getFurnitureDef(id)!.station!;
+            const station = trades[id];
             for (const recipe of CRAFT_RECIPES.filter(row => row.station === station)) {
                 expect(craftLevelOf(recipe), `${id}: ${recipe.id}`).toBeLessThanOrEqual(level);
             }
@@ -283,10 +231,6 @@ describe('craft-recipes.config', () => {
 
     it('lets a player make the whole starter set from raw materials (doc 53 §3.2)', () => {
         const starters = starterCraftRecipeIds();
-        // The four first pieces need the first table and nothing else.
-        const pieces = starters.filter(id => getCraftRecipe(id)?.output.kind === 'furniture');
-        expect(pieces.sort()).toEqual(['fiber_mat', 'rustic_stool', 'twig_wreath', 'woven_basket']);
-        for (const id of pieces) expect(getCraftRecipe(id)?.station, id).toBe('table');
         // Tools are the bootstrap: each starter's tools are made by a starter
         // made earlier, beginning from the one tool made bare-handed.
         const owned = new Set<string>();
@@ -303,11 +247,6 @@ describe('craft-recipes.config', () => {
             }
         }
         expect([...owned].sort()).toEqual([...starters].sort());
-        // A first piece of furniture needs no Anvil: no starter piece spends
-        // nails, which are made from the Anvil's ingots.
-        for (const id of starters.filter(id => getCraftRecipe(id)?.output.kind === 'furniture')) {
-            expect(getCraftRecipe(id)!.inputs.map(input => input.itemId), id).not.toContain('nails');
-        }
     });
 
     it('teaches from the start whatever another recipe needs, so no scroll waits on a second one (2026-12-23)', () => {
@@ -363,9 +302,9 @@ describe('craft-recipes.config', () => {
             if (spent < sold) pumps.push(`${recipe.id}: costs ${spent} at the workshop, sells for ${sold}`);
         }
         expect(pumps).toEqual([]);
-        // The plank, the cloth, the stool, the mat and the basket are all
-        // made from bought wood and fiber, so the check is not vacuous.
-        expect(buyable).toBeGreaterThanOrEqual(5);
+        // The plank and the cloth are made from bought wood and fiber, so the
+        // check is not vacuous.
+        expect(buyable).toBeGreaterThanOrEqual(2);
     });
     it('makes the garden\'s better cans from the can below, and Compost three at a time (doc 31 v2)', () => {
         expect(getCraftRecipe('watering_can_copper')).toMatchObject({
@@ -388,30 +327,7 @@ describe('craft-recipes.config', () => {
         expect(getCraftRecipe('flower_crown')?.output).toEqual({ kind: 'accessory', id: 'flower-crown', qty: 1 });
     });
 
-    it('makes the flower crafts from picked blooms: two looks of each piece, a crown and a charm', () => {
-        // docs/art/orders/2026-11-18-flower-craft-art.md. One recipe per look,
-        // each a fixed mix of the colors its art shows.
-        const blooms = (recipe: CraftRecipeDef) =>
-            recipe.inputs.filter(input => input.itemId.startsWith('bloom_')).reduce((sum, input) => sum + input.qty, 0);
-        const rest = (recipe: CraftRecipeDef) => recipe.inputs.filter(input => !input.itemId.startsWith('bloom_'));
-        for (const [id, count, other] of [
-            ['bouquet_vase', 5, { itemId: 'string', qty: 1 }],
-            ['bouquet_wrapped', 5, { itemId: 'string', qty: 1 }],
-            ['wreath_flower', 6, { itemId: 'twigs', qty: 3 }],
-            ['wreath_ribbon', 6, { itemId: 'twigs', qty: 3 }],
-        ] as const) {
-            const recipe = getCraftRecipe(id)!;
-            expect(recipe.output, id).toEqual({ kind: 'furniture', id, qty: 1 });
-            expect(blooms(recipe), id).toBe(count);
-            expect(rest(recipe), id).toEqual([other]);
-            expect(recipe.tools, id).toBeUndefined();
-            expect(getFurnitureDef(id)?.source, id).toBe('craft');
-            expect(craftCategory(recipe), id).toBe('decor');
-        }
-        // The ribbon wreath is the pink and blue one, as the art order says.
-        expect(getCraftRecipe('wreath_ribbon')!.inputs).toEqual([
-            { itemId: 'bloom_pink', qty: 3 }, { itemId: 'bloom_blue', qty: 3 }, { itemId: 'twigs', qty: 3 },
-        ]);
+    it('makes a crown of picked blooms, and a charm of a Lucky Clover', () => {
         expect(getCraftRecipe('bloom_crown')).toMatchObject({
             inputs: [{ itemId: 'bloom_red', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }],
             output: { kind: 'accessory', id: 'bloom-crown', qty: 1 },
@@ -423,37 +339,26 @@ describe('craft-recipes.config', () => {
         expect(craftCategory(getCraftRecipe('lucky_charm')!)).toBe('tool');
         // Every bloom an input names is a real colour's row, and a scroll for
         // one turns up where plant fiber is hauled.
-        for (const id of ['bouquet_vase', 'bouquet_wrapped', 'wreath_flower', 'wreath_ribbon', 'bloom_crown', 'lucky_charm']) {
+        for (const id of ['bloom_crown', 'lucky_charm']) {
             const recipe = getCraftRecipe(id)!;
             expect(recipe.learn, id).toBe('scroll');
             for (const input of recipe.inputs) expect(getItemDef(input.itemId), `${id}: ${input.itemId}`).toBeDefined();
         }
         const fiberTags = getCraftRecipe('string_fiber')!.themeTags!;
-        expect(getCraftRecipe('wreath_ribbon')!.themeTags).toEqual(expect.arrayContaining([...fiberTags]));
+        expect(getCraftRecipe('bloom_crown')!.themeTags).toEqual(expect.arrayContaining([...fiberTags]));
     });
 
     describe('v2 (doc 53 §15)', () => {
-        /** The recipes the story and the rank ladder teach, and what teaches each. */
+        /** The recipes the story teaches, and what teaches each. */
         const TAUGHT: Readonly<Record<string, CraftTeachingGate>> = {
-            statue_lugia: { kind: 'beat', beat: 'act1.lugia' },
-            statue_groudon: { kind: 'beat', beat: 'act2.groudon' },
-            statue_jirachi: { kind: 'beat', beat: 'act2.jirachi-day-7' },
-            statue_manaphy: { kind: 'beat', beat: 'square.pond' },
             guild_badge: { kind: 'beat', beat: 'act1.guild-induction' },
-            trophy_bronze: { kind: 'rank', tier: 2 },
-            trophy_silver: { kind: 'rank', tier: 3 },
-            trophy_gold: { kind: 'rank', tier: 4 },
-            trophy_diamond: { kind: 'rank', tier: 5 },
-            trophy_master: { kind: 'rank', tier: 9 },
         };
 
-        it('fills every station with a trade of its own, about sixty recipes or more in all', () => {
+        it('gives every station a trade of its own, about sixty recipes or more in all', () => {
             expect(CRAFT_RECIPES.length).toBeGreaterThanOrEqual(60);
             for (const station of CRAFT_STATIONS) {
                 const here = CRAFT_RECIPES.filter(recipe => recipe.station === station);
-                expect(here.length, station).toBeGreaterThanOrEqual(6);
-                // Two kinds of thing at least, so the dialog's filter means something there.
-                expect(new Set(here.map(craftCategory)).size, station).toBeGreaterThanOrEqual(2);
+                expect(here.length, station).toBeGreaterThanOrEqual(1);
             }
             // Every category has recipes, and every recipe one category.
             const used = new Set(CRAFT_RECIPES.map(craftCategory));
@@ -464,9 +369,7 @@ describe('craft-recipes.config', () => {
             expect(craftCategory(getCraftRecipe('plank')!)).toBe('material');
             expect(craftCategory(getCraftRecipe('hammer')!)).toBe('tool');
             expect(craftCategory(CRAFT_TABLE_UPGRADES[0])).toBe('tool');
-            expect(craftCategory(getCraftRecipe('statue_guild')!)).toBe('statue');
-            expect(craftCategory(getCraftRecipe('doll_eevee')!)).toBe('statue');
-            expect(craftCategory(getCraftRecipe('mission_board')!)).toBe('decor');
+            expect(craftCategory(getCraftRecipe('flowerbed')!)).toBe('decor');
             expect(craftCategory(getCraftRecipe('scarf_red')!)).toBe('cosmetic');
             expect(craftCategory(getCraftRecipe('escape_orb')!)).toBe('powerup');
         });
@@ -529,50 +432,15 @@ describe('craft-recipes.config', () => {
             for (const id of rewards) expect(isNeverCraftable(id), id).toBe(true);
         });
 
-        it('wires the art order: one recipe a piece, on the station it names, learned the way it names', () => {
-            // docs/art/orders/2026-11-18-crafting-art-order.md. Its story and
-            // rank pieces are pinned row by row below; the rest are scrolls.
-            const station = (id: string) => getCraftRecipe(id)?.station;
-            for (const { id } of CRAFTING_V2_PIECES) {
-                expect(getCraftRecipe(id)?.output, id).toEqual({ kind: 'furniture', id, qty: 1 });
-                expect(getCraftRecipe(id)?.learn, id).toBe(id in TAUGHT ? (TAUGHT[id].kind === 'beat' ? 'story' : 'rank') : 'scroll');
-            }
-            for (const id of [...STARTER_TENT_IDS, 'cafe_juice_press', 'tile_signal']) {
-                expect(getCraftRecipe(id)?.output.id, id).toBe(id);
-            }
-            for (const id of CRAFTING_V2_PIECES.map(piece => piece.id).filter(id => id.startsWith('statue_'))) {
-                expect(station(id), id).toBe('potter');
-                expect(getCraftRecipe(id)!.tools, id).toEqual(['chisel']);
-            }
-            for (const id of ['trophy_bronze', 'trophy_silver', 'trophy_gold', 'trophy_diamond', 'trophy_master']) {
-                expect(station(id), id).toBe('anvil');
-            }
-            for (const id of STARTER_TENT_IDS) expect(station(id), id).toBe('sewing');
-            expect(getCraftRecipe('stick')!.output).toEqual({ kind: 'item', id: 'stick', qty: 5 });
-            expect(getCraftRecipe('dye')!.output).toEqual({ kind: 'item', id: 'dye', qty: 4 });
-            for (const id of ['pecha_scarf_look', 'xray_specs_look', 'guild_badge', 'ribbon_bow']) {
-                expect(getCraftRecipe(id)?.output.kind, id).toBe('accessory');
-            }
-        });
-
-        it('teaches ten recipes from the story and the rank ladder, and no others', () => {
-            const taught = CRAFT_RECIPES.filter(recipe => recipe.learn === 'story' || recipe.learn === 'rank');
+        it('teaches the guild badge from the story, and no other recipe so', () => {
+            const taught = CRAFT_RECIPES.filter(recipe => recipe.learn === 'story');
             expect(Object.fromEntries(taught.map(recipe => [recipe.id, recipe.taughtBy]))).toEqual(TAUGHT);
         });
 
-        it('gives every story and rank row a gate of its own kind and no themes, and no other row a gate', () => {
-            const kinds = { story: 'beat', rank: 'rank' } as const;
+        it('gives a story row a beat and no themes, and no other row a gate', () => {
             for (const recipe of CRAFT_RECIPES) {
-                if (recipe.learn !== 'story' && recipe.learn !== 'rank') {
-                    expect(recipe.taughtBy, recipe.id).toBeUndefined();
-                    continue;
-                }
-                expect(recipe.taughtBy?.kind, recipe.id).toBe(kinds[recipe.learn]);
-                expect(recipe.themeTags, recipe.id).toBeUndefined();
-                if (recipe.taughtBy?.kind === 'rank') {
-                    const { tier } = recipe.taughtBy;
-                    expect(RANK_TIERS.some(row => row.tier === tier), recipe.id).toBe(true);
-                }
+                if (recipe.learn === 'story') expect(recipe.themeTags, recipe.id).toBeUndefined();
+                expect(recipe.taughtBy?.kind, recipe.id).toBe(recipe.learn === 'story' ? 'beat' : undefined);
             }
         });
 

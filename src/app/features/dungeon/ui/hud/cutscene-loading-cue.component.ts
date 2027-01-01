@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 import { LibSpinnerComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { CutsceneLoadingCueService } from '../../../../core/services/scene/cutscene-loading-cue.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 
@@ -56,7 +56,7 @@ import { HudAnnouncerService } from './hud-announcer.service';
             }
 
             .spinner {
-                color: var(--pmd-gold-bright, #ffe08a);
+                color: var(--pmd-gold-bright);
             }
 
             .label {
@@ -68,17 +68,13 @@ import { HudAnnouncerService } from './hud-announcer.service';
     ],
 })
 export class CutsceneLoadingCueComponent {
+    protected readonly t = injectText();
     protected readonly cue = inject(CutsceneLoadingCueService);
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(HudAnnouncerService);
 
     constructor() {
         effect(() => {
             if (this.cue.visible()) untracked(() => this.announcer.announce(this.t('dungeon.hud.cutscene_loading')));
         });
-    }
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 }

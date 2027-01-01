@@ -112,7 +112,7 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
 /**
  * The 3D views' camera buttons (owner 2026-11-04: they drew as the
  * browser's own buttons, in a serif face, in both the camp and the house):
- * ONE strip for both, `Camp3dViewComponent` and `Home3dViewComponent`, so
+ * ONE strip for the camp (`Camp3dViewComponent`) and the lake, so
  * the two cannot drift again.
  *
  * - **Look**: the HUD's panel family, `.pmd-hud-panel` in styles.scss (the
@@ -291,8 +291,8 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
             min-height: var(--view3d-row-tool);
             justify-content: center;
         }
-        .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
-        .tool app-hud-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
+        .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold); }
+        .tool app-hud-icon { font-size: 1.2em; color: var(--pmd-gold); }
         :host(.drawn) .tool :is(lib-icon, app-hud-icon) { color: inherit; }
         .label { white-space: nowrap; }
         /* A phone's screen (owner 2026-12-01, an iPhone 13 Pro: "showing 6

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmParticipantRow } from '../services/rhythm-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LANE_GLYPH, RHYTHM_LANES, type RhythmLane } from '../config/rhythm.config';
@@ -272,7 +273,7 @@ export function peerLanePips(
             }
             /* The pad's pick (LB / RB): gold, the app's own "this one". */
             .peer[data-target='true'] {
-                --lib-game-btn-border-color: var(--pmd-gold, #ffd76a);
+                --lib-game-btn-border-color: var(--pmd-gold);
             }
             .peer[data-cooling='true'],
             .cheer[data-cooling='true'] {
@@ -312,7 +313,7 @@ export function peerLanePips(
             }
             .sent {
                 top: 8%;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 animation: sent 900ms ease-out forwards;
             }
             @keyframes sent {
@@ -383,7 +384,7 @@ export function peerLanePips(
                 --rh-lane: #7fe0ff;
             }
             [data-lane='down'] {
-                --rh-lane: var(--pmd-gold, #ffd76a);
+                --rh-lane: var(--pmd-gold);
             }
             [data-lane='up'] {
                 --rh-lane: #ff9de2;
@@ -477,6 +478,7 @@ export function peerLanePips(
     ],
 })
 export class RhythmPeerLanesComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
 
     /** The run's scoreboard rows (`RhythmService.participants`), ourselves included. */
@@ -503,10 +505,6 @@ export class RhythmPeerLanesComponent {
     readonly shake = output<string>();
     /** The cheer button pressed. */
     readonly cheer = output<void>();
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params);
-    }
 
     protected judgeKey(judgement: RhythmJudgement): string {
         return JUDGE_KEY[judgement];

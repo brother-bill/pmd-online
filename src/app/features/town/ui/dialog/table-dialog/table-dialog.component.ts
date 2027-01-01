@@ -6,7 +6,6 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { TableSessionService } from '../../../../multiplayer/services/table-session.service';
 import { getPersona } from '../../../../../shared/config/yard-personas';
@@ -21,6 +20,7 @@ import { YardPrizeWallComponent } from './yard-prize-wall.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TABLE_DIALOG } from '../../../../../core/dialogs/table.dialog';
 import { injectDialogData, injectDialogRef } from '../../../../../core/services/dialog/dialog-key';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 
 /** Munchlax's two tabs (doc 26 §5): the tables, and the prize wall. */
 type YardTab = 'tables' | 'prizes';
@@ -333,7 +333,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 margin: 10px 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 font-weight: normal;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             ul,
@@ -406,7 +406,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 margin: 0 0 8px;
                 min-height: calc(15px * var(--ui-font-scale, 1));
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             /* No scroller of its own: the frame body owns the dialog's only
@@ -456,11 +456,11 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     ],
 })
 export class TableDialogComponent {
+    protected readonly t = injectText();
     static readonly dialogKey = TABLE_DIALOG;
 
     protected readonly dialogRef = injectDialogRef(TABLE_DIALOG);
     protected readonly table = inject(TableSessionService);
-    private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly data = injectDialogData(TABLE_DIALOG);
@@ -565,11 +565,6 @@ export class TableDialogComponent {
             if (this.clockTimer) clearInterval(this.clockTimer);
             this.table.close();
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected subtitle(): string {

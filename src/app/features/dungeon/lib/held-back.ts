@@ -3,6 +3,8 @@ import type {
     PmdRosterEntry,
     PmdRunPartyMember,
 } from '../../../core/services/database/database.service';
+import { plainMoves } from '../../../shared/lib/pokemon-data';
+import { ownFormeVitals } from './turn-system/entity-stats-factory';
 import type { PartyCarry } from './turn-system/leader-switch';
 
 /**
@@ -43,8 +45,8 @@ export function waitingCarry(carry: PartyCarry | undefined): PartyCarry | undefi
 /** Its vitals in a parked run, or null when the resume should bring it back fresh. */
 export function heldBackVitals(ally: HeldBackAlly): PmdRunPartyMember | null {
     if (!ally.entry || !ally.carry) return null;
-    const { stats, pp } = ally.carry;
-    return { rosterId: ally.entry.id, hp: stats.hp, maxHp: stats.maxHp, pp: [...(pp ?? [])] };
+    const { stats, formeSpecies, megaForme, pp } = ally.carry;
+    return { rosterId: ally.entry.id, ...ownFormeVitals({ speciesName: ally.entry.species, formeSpecies, megaForme, stats }), pp: [...(pp ?? [])] };
 }
 
 /**
@@ -61,7 +63,7 @@ export function heldBackCopy(ally: HeldBackAlly): PmdPitPartyMember | null {
         dexNo: entry.dexNo,
         level: carry?.stats.level ?? entry.level,
         xp: carry?.stats.xp ?? entry.xp,
-        moves: [...(carry?.moves ?? entry.moves)],
+        moves: plainMoves(entry.species, carry?.moves ?? entry.moves),
         ...(moveLinks ? { moveLinks: [...moveLinks] } : {}),
         heldItem: (carry?.held ? carry.held.item : entry.heldItem) ?? null,
     };

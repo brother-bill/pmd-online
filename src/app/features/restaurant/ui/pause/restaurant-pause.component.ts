@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { pauseOptions } from './restaurant-pause.model';
 import type { RestaurantPauseChoice, RestaurantPauseData } from './restaurant-pause.model';
@@ -61,7 +61,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: 13px;
                 line-height: 1.3;
                 text-align: center;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .menu {
                 display: grid;
@@ -84,18 +84,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class RestaurantPauseComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<RestaurantPauseChoice>>(DialogRef);
     protected readonly data = inject<RestaurantPauseData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly rows = pauseOptions(this.data);
 
     protected pick(choice: RestaurantPauseChoice): void {
         this.dialogRef.close(choice);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

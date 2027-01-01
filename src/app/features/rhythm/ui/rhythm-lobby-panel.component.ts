@@ -8,8 +8,8 @@ import {
     input,
     output,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmLobby, RhythmLobbyMember, RhythmRoomRun } from '../services/rhythm-session.service';
 import type { RhythmPhase } from '../services/rhythm.service';
 import type { RhythmSyncNotice } from './rhythm-overlay.component';
@@ -286,12 +286,12 @@ export function lobbyMemberChanges(
                 gap: 10px;
                 padding: 4px 10px;
                 border-left: 3px solid transparent;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
             .member.self {
-                border-left-color: var(--pmd-gold, #ffd76a);
+                border-left-color: var(--pmd-gold);
             }
             .name {
                 flex: 1 1 auto;
@@ -301,7 +301,7 @@ export function lobbyMemberChanges(
                 white-space: nowrap;
             }
             .tag {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
             /* The word carries it; the colour is trim. */
             .state {
@@ -312,7 +312,7 @@ export function lobbyMemberChanges(
                 color: var(--pmd-ok);
             }
             .countdown {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 animation: rh-lobby-pulse 1s ease-in-out infinite;
             }
             @keyframes rh-lobby-pulse {
@@ -348,7 +348,7 @@ export function lobbyMemberChanges(
     ],
 })
 export class RhythmLobbyPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly view = input.required<RhythmLobbyView>();
     readonly act = output<RhythmLobbyAction>();
@@ -362,9 +362,5 @@ export class RhythmLobbyPanelComponent {
         // never again — see the class doc.
         const host = inject<ElementRef<HTMLElement>>(ElementRef);
         afterNextRender(() => host.nativeElement.querySelector<HTMLButtonElement>('button')?.focus());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params);
     }
 }

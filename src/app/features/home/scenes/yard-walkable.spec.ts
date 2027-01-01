@@ -8,6 +8,9 @@ import { yardOrigin } from './base-ground';
 import { yardPieceBox } from './plot-prop-colliders';
 import { yardCellsWalkable } from './yard-walkable';
 import type { YardCell } from './yard-walkable';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 const origin = { x: 100, y: 100 };
 const base = { origin, width: 400, height: 400, home: { x: 60, y: 60 } };

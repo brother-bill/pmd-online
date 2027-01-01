@@ -26,6 +26,7 @@ import { translateLine, type LogLine } from '../../../shared/lib/log-line/log-li
 import { toLogLine } from '../../../shared/lib/log-line/log-line-model';
 import { enInstant } from '../../../../testing/en-pack';
 import { deliver, FloorNet, type NetClient } from '../../../../testing/floor-net';
+import { FloorWaitService } from '../services/floor-wait/floor-wait.service';
 import { useRescueShortcuts } from '../../../../testing/rescue-shortcuts-switch';
 
 /**
@@ -198,6 +199,7 @@ describe('a shortcut in a party', () => {
             unfinishedFloorMissions: () => [],
             stairsVote: null,
             waitingAtStairs: false,
+            floorWaitScreen: new FloorWaitService(),
             leavingQuestion: null,
             leavingQuestionBuild: 0,
             exitPlace: 0,

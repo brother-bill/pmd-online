@@ -56,6 +56,11 @@ Three facts that follow from it and are worth having in one place:
   seeded by `hash(dateUTC + 'shop')` — same rotation for everyone, matching
   the daily board; stock quality/size scales with team rank tier.
 - Buy/sell at registry prices. Money is the existing `Player.money`.
+- **How many** (owner 2026-12-31): Buy, Sell and Buy back have a number, from
+  1 to what can really be traded: the stock, the purse and the bag's room;
+  the loose copies; the copies listed. Holding the minus or plus moves it.
+  Holding the button never trades twice, and two or more ask first. A trade
+  of many is one trade: all of it or none. A starred item sells one at a time.
 - (In-dungeon Kecleon shops — PIGO already generates the tiles — reuse the
   same overlay with floor-local stock and the classic "pay before you leave
   the carpet" rule; thief mode = every enemy aggros, is a post-launch gag.)

@@ -5,6 +5,7 @@ import {
     getPMDSpecies,
     defaultMovesetFrom,
     levelUpLearnset,
+    megaFormeByName,
     rollEosMoveset,
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
@@ -15,7 +16,7 @@ import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.co
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PermanentStat } from '../../../../shared/config/item-registry';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
-import { PERMANENT_STATS, countedBoost, heldToMaxHp, type PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
+import { PERMANENT_STATS, countedBoost, moveMaxHp, type PermanentBoosts } from '../../../../shared/lib/permanent-boosts/boost-limits';
 import { traversalFor } from './terrain-traversal';
 import { isMoveImplemented } from './move-support';
 import type { EntityStats, FoeStrength } from './entity-types';
@@ -62,9 +63,8 @@ export function applyPermanentBoosts(stats: EntityStats, boosts: PermanentBoosts
 export function raisePermanently(stats: EntityStats, stat: PermanentStat, amount: number): void {
     if (amount <= 0) return;
     if (stat === 'maxHp') {
-        stats.maxHp += amount;
-        stats.hp += amount;
-        heldToMaxHp(stats);
+        moveMaxHp(stats, amount);
+        stats.hp = Math.min(stats.maxHp, stats.hp + amount);
     } else {
         stats[stat] += amount;
         if (stat !== 'speed') addCombatBonus(stats, stat, amount);
@@ -169,16 +169,21 @@ const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as c
  * forme's, and so does its terrain, plus any crossing the old forme had
  * that its species did not give it (an IQ skill's).
  *
+ * Max HP stops at the most a Pokémon has, and the body keeps what was cut off
+ * (`moveMaxHp`).
+ *
  * A round trip (A → B → A) gives back the stats it started from, HP's
- * rounding aside. Aggressor and Defender scale whole stats, so on a body
+ * rounding aside, and HP's too when B has the more HP. Aggressor and Defender scale whole stats, so on a body
  * that has one the species share moves by the unscaled amount.
  */
 export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: string): EntityStats {
     const from = createFoeStats(fromSpecies, stats.level, stats.strength);
     const to = createFoeStats(toSpecies, stats.level, stats.strength);
-    const shift = (key: 'maxHp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'): number =>
+    const shift = (key: 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'): number =>
         Math.max(1, stats[key] - from[key] + to[key]);
-    const maxHp = shift('maxHp');
+    const pool = { maxHp: stats.maxHp, maxHpCut: stats.maxHpCut };
+    moveMaxHp(pool, to.maxHp - from.maxHp);
+    const { maxHp, maxHpCut } = pool;
     const hp =
         stats.hp <= 0 ? stats.hp : Math.max(1, Math.round((maxHp * stats.hp) / Math.max(1, stats.maxHp)));
     let traversal = to.traversal;
@@ -192,6 +197,7 @@ export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: 
         ...stats,
         hp,
         maxHp,
+        maxHpCut,
         atk: shift('atk'),
         def: shift('def'),
         spAtk: shift('spAtk'),
@@ -204,6 +210,24 @@ export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: 
         secondAbility: to.secondAbility,
         traversal,
     };
+}
+
+/**
+ * A body's HP as its own forme has it, which is what a parked run keeps: a
+ * resumed run builds everyone in their own forme again, so the HP of a
+ * Complete Zygarde would come back as a heal (doc 114 §3.2).
+ */
+export function ownFormeVitals(body: {
+    readonly speciesName: string;
+    readonly formeSpecies?: string;
+    readonly megaForme?: string;
+    readonly stats: EntityStats;
+}): { hp: number; maxHp: number } {
+    // Mega Zygarde is the one Mega with more HP than its species.
+    const mega = body.megaForme ? megaFormeByName(body.speciesName, body.megaForme)?.megaSpecies : undefined;
+    const forme = mega ?? body.formeSpecies;
+    const { hp, maxHp } = forme ? reformStats(body.stats, forme, body.speciesName) : body.stats;
+    return { hp, maxHp };
 }
 
 /**

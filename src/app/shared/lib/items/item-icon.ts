@@ -1,5 +1,5 @@
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurniturePiece } from '../../config/furniture-registry';
 import { getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
 
@@ -75,9 +75,9 @@ function ownArt(itemId: string): ItemIcon | undefined {
     const def = getItemDef(itemId);
     const icon = def?.icon ?? def?.lookalike?.icon;
     if (icon) return { path: icon, strip: false };
-    const furniture = getFurnitureDef(itemId);
+    const furniture = getFurniturePiece(itemId);
     if (furniture) {
-        if (furniture.placeholder || !furniture.baseTexture) return undefined;
+        if (!furniture.baseTexture) return undefined;
         if (FLOWER_STAGE_STRIP_SHEETS.has(furniture.baseTexture)) return undefined;
         return { path: `objects/${furniture.baseTexture}.png`, strip: furniture.animated === true };
     }

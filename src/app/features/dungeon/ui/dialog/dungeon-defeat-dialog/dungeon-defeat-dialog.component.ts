@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { AccordionGroup, AccordionPanel, AccordionTrigger } from '@angular/aria/accordion';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -20,7 +20,7 @@ import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.dungeon.defeat.title')">
-            <h2 class="title" id="defeat-title">{{ headline() }}</h2>
+            <h2 class="title" id="defeat-title" pmdDialogHeader>{{ headline() }}</h2>
             <p id="defeat-status">
                 @if (cause; as hit) {
                     {{ t('story.dungeon.defeat.health', { hp: hit.hpBefore, max: hit.maxHp }) }}
@@ -60,9 +60,9 @@ import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
     `],
 })
 export class DungeonDefeatDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
     private readonly store = inject(DungeonTurnStore);
-    private readonly trans = inject(TranslationService);
     protected readonly cause = this.store.fatalDamage();
     protected readonly floor = this.store.floorNumber();
     protected readonly messages = this.store.defeatMessages();
@@ -100,9 +100,5 @@ export class DungeonDefeatDialogComponent {
      */
     private blow(value: DamageSourceName): string {
         return typeof value === 'string' ? itemNameFromEnglish(value, this.translate) : this.name(value);
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
     }
 }

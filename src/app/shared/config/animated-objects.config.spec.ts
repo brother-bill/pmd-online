@@ -9,9 +9,6 @@ import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
 import { HOUSES } from './home/house-registry';
 import { artSize } from '../lib/home-draw/furniture-draw';
-import { isUnpaddedRedraw } from '../../../testing/front-redraw';
-import { CRAFTING_V2_IDS, CRAFTING_V2_PIECES } from '../../../testing/crafting-v2-art';
-import { ROOM_SET_FAMILIES } from './furniture-family';
 import { FLOWER_STAGE_STRIP_SHEETS, FLOWER_SPECIES, FLOWER_SPECIES_DEFS } from './flower-genetics';
 import { FLOWER_STRIP_FRAMES } from './flower-species.config';
 
@@ -71,18 +68,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     const turnaroundSheets = new Set(Object.values(FURNITURE_REGISTRY).flatMap(
         def => def.turnaround ? [def.turnaround.sheet] : [],
     ));
-    // Explicit retained art, not a blanket Turn* exemption: every replacement
-    // must be active and both immutable keys must remain in the real manifest.
-    const supersededTurnarounds = new Map([
-        ['Turn2_kotatsu', {
-            replacement: 'Turn2_kotatsu_grounded_oct8', retainedFrames: 2, replacementFrames: 2,
-            notes: 'Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67.',
-        }],
-        ['Turn8_driftwood_table', {
-            replacement: 'Turn4_driftwood_table_V2', retainedFrames: 8, replacementFrames: 4,
-            notes: 'Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66.',
-        }],
-    ]);
+    // The turnarounds of the old furniture: nothing draws them any more. They stay
+    // on the CDN, and so in the fixture, until their removal is approved.
+    const retiredTurnarounds = new Set(MANIFEST.sheets.map(sheet => sheet.key).filter(key => /^Turn[248]_/.test(key) && !turnaroundSheets.has(key)));
     // A house's door and night-flicker atlas (rows closed / ajar / open) is
     // read by the house renderer through its `visual`, never played as a strip.
     const houseAtlases = new Set(HOUSES.flatMap(house => house.visual ? [house.visual.day, house.visual.night] : []));
@@ -94,7 +82,7 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     // rate for (`objects-manifest-stills.ts`), and neither is a flower's
     // stage strip: the garden draws one frame of it a stage.
     const animatedInManifest = MANIFEST.sheets.filter(
-        s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key) &&
+        s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !retiredTurnarounds.has(s.key) &&
             !houseAtlases.has(s.key) && !retiredHouseAtlases.has(s.key) && !FLOWER_STAGE_STRIP_SHEETS.has(s.key),
     );
 
@@ -123,8 +111,8 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('registers directional strips explicitly, with cardinal views and no playback rate', () => {
-        expect(turnaroundSheets.has('Turn4_driftwood_table_V2')).toBe(true);
-        for (const key of turnaroundSheets) {
+        expect(turnaroundSheets.size + retiredTurnarounds.size).toBeGreaterThan(0);
+        for (const key of [...turnaroundSheets, ...retiredTurnarounds]) {
             const sheet = SHEETS.get(key);
             expect(sheet, `${key} is not in objects/manifest.json`).toBeDefined();
             expect(sheet!.rows, key).toBe(1);
@@ -133,7 +121,7 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         }
     });
 
-    it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
+    it('keeps every sheet the CDN has, the retired ones too', () => {
         // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19),
         // then the 32 hero-house day/night stills and Floor_Tiles.None (2026-11-18),
         // then House_Dome.None and House_Tree.None (2026-11-18),
@@ -145,20 +133,6 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // (2026-11-24: Snug Burrow 10, Chartroom Study 8, Brookstone
         // Washroom 10, Emberglow Parlor 9), whichever set ships first.
         expect(MANIFEST.count).toBe(564);
-        for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
-            expect(turnaroundSheets.has(retained), retained).toBe(false);
-            expect(turnaroundSheets.has(replacement), replacement).toBe(true);
-            for (const [key, frames] of [[retained, retainedFrames], [replacement, replacementFrames]] as const) {
-                expect(SHEETS.get(key), key).toMatchObject({
-                    key, image: `${key}.png`, json: `${key}.json`,
-                    width: frames * 68, height: 68, rows: 1,
-                    frames_per_row: frames, frame_width: 68, frame_height: 68,
-                    row_directions: ['down'], flip_hint: false,
-                });
-                expect(ANIMATED_OBJECTS[key], `${key} must not animate`).toBeUndefined();
-            }
-            expect(SHEETS.get(retained)?.notes).toEqual([notes]);
-        }
     });
 
     it('names only sheets that really are multi-frame strips', () => {
@@ -278,70 +252,20 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
 
     /**
      * The six original props (doc 22 §8) predate the rule below and were
-     * hand-sized — `Chest` is a 40px square in one cell, `Tent` 80px in
+     * hand-sized — `Tent` is an 80px square in
      * 3×2 — so they are named here rather than exempted by a vague
      * predicate. Do not add to this list: a new prop derives its footprint.
      */
-    const HAND_SIZED = new Set(['chest', 'sign', 'pot', 'tent', 'fence', 'campfire']);
+    const HAND_SIZED = new Set(['sign', 'pot', 'tent', 'fence', 'campfire']);
 
     // Doc 42 authors new pieces on a 24px grid and draws them at 2/3 scale.
     // Their gameplay footprints predate the artwork and must not grow.
-    // The thirty PixelLab pieces of 2026-10-04 are authored the same way (on
-    // the 24px grid, height padded to a multiple of 3) for rows whose
-    // footprints were set while they were placeholders.
     const AUTHORED_24 = new Set([
-        'table', 'chair_wood', 'teaset', 'crate', 'barrel', 'bench', 'bell',
-        'aquarium', 'banner', 'bed', 'bidoof_plaque', 'bookshelf', 'candle', 'chair_soft', 'clock',
-        'cushion', 'fish_mount', 'flowerbed', 'lamp', 'lantern_paper', 'lantern_stone', 'mailbox',
-        'painting_large', 'painting_small', 'plant_leafy', 'plant_tall', 'punching_bag', 'rug_round',
-        'trophy_shelf', 'card_table', 'chess_table', 'driftwood_table', 'gummi_table', 'vase', 'weeds',
-        'well', 'window',
+        'table', 'chair_wood', 'teaset', 'crate', 'barrel', 'bench', 'bed', 'bidoof_plaque', 'bookshelf',
+        'candle', 'clock', 'flowerbed', 'lamp', 'lantern_paper', 'lantern_stone', 'mailbox', 'painting_small',
+        'plant_leafy', 'vase', 'weeds', 'window', 'rug_long', 'crafting_table',
         // Doc 58's landed crop is a 24×24 frame displayed at 16×16.
         'crop_bed_reviver',
-        // The 2026-10-04 collection (docs/art/new-furniture-2026-10-04.json),
-        // rug_long's real art among it: every row drawn at exactly 2/3.
-        'arcade_cabinet', 'bathtub', 'beach_ball', 'beach_lifebuoy', 'beach_sandcastle',
-        'beach_shell_lamp', 'beach_surfboard', 'beach_tiki_torch', 'bed_double', 'bookcase_wide',
-        'bunk_bed', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack',
-        'cafe_herb_pot', 'cafe_menu_board', 'campfire_set', 'cottage_acorn_lamp',
-        'cottage_birdhouse', 'cottage_fern', 'cottage_honey_pot', 'cottage_log_stool',
-        'cottage_mushroom_stool', 'craft_barrel_of_wood', 'crystal_cluster', 'crystal_geode',
-        'crystal_glow_shroom', 'crystal_lamp', 'crystal_stool', 'crystal_vase', 'desk_study',
-        'dining_table', 'dresser', 'explorer_bag', 'explorer_compass', 'explorer_globe',
-        'explorer_map', 'explorer_poster', 'explorer_scrolls', 'extra_armchair_leather',
-        'extra_bookcase_tall', 'extra_crates', 'extra_desk_writing', 'extra_dresser_small',
-        'extra_fireplace_small', 'extra_fireplace_tools', 'extra_globe_blue',
-        'extra_grandfather_clock', 'extra_grandfather_clock_2', 'extra_mirror_gold',
-        'extra_rug_rolled', 'extra_side_table_lamp', 'extra_succulent', 'extra_teapot',
-        'extra_wardrobe_small', 'festival_daruma', 'festival_drum', 'festival_fan',
-        'festival_koi_flag', 'festival_lantern_stand', 'festival_wind_chime', 'fireplace',
-        'fountain_stone', 'garden_beehive', 'garden_bird_bath', 'garden_lantern_post',
-        'garden_scarecrow', 'garden_sunflower', 'garden_wheelbarrow', 'hammock', 'hot_spring',
-        'kitchen_counter', 'kotatsu', 'market_stall', 'music_drum', 'music_gramophone',
-        'music_guitar', 'music_harp', 'music_stand', 'music_violin', 'piano_upright',
-        'picnic_blanket', 'pokeball_bin', 'pokeball_clock', 'pokeball_cushion', 'pokeball_lamp',
-        'pokeball_shelf', 'pokeball_stool', 'rug_long', 'sofa_cozy', 'spooky_candelabra',
-        'spooky_cauldron', 'spooky_crystal_ball', 'spooky_ghost_lamp', 'spooky_gravestone',
-        'spooky_pumpkin', 'tech_console', 'tech_lava_lamp', 'tech_pc', 'tech_radio', 'tech_speaker',
-        'tech_tv', 'tent_camping', 'toys_ball_pit', 'toys_blocks', 'toys_kite', 'toys_plush',
-        'toys_rocking_horse', 'toys_train', 'wall_calendar', 'wall_guild_tapestry', 'wall_mirror',
-        'wall_plant_shelf', 'wall_star_chart', 'wall_wreath', 'wardrobe_closet',
-        'winter_candy_cane', 'winter_cocoa', 'winter_pine', 'winter_present', 'winter_snowman',
-        'winter_stocking',
-        // …and its second batch (docs/art/new-furniture-2026-10-04-b.json).
-        'bath_rubber_duck', 'bath_sink', 'bath_toilet', 'bath_towel_rack', 'bed_canopy',
-        'doll_bulbasaur', 'doll_charmander', 'doll_eevee', 'doll_jigglypuff', 'doll_mudkip',
-        'doll_psyduck', 'doll_squirtle', 'doll_togepi', 'kitchen_fridge', 'kitchen_microwave',
-        'kitchen_stove_small', 'pool_table', 'snorlax_beanbag',
-        // …and the crafting stations it left for doc 53 (its `ownedBy` rows).
-        'anvil', 'crafting_table', 'loom', 'potters_wheel', 'sewing_machine', 'spinning_wheel',
-        'tool_rack',
-        // …and what those stations make (its `craftedForDoc53` sheets).
-        'clay_planter', 'clay_vase', 'cloth_banner', 'fiber_mat', 'glass_lamp', 'iron_lantern',
-        'patchwork_quilt_bed', 'plank_shelf', 'plank_table', 'rustic_stool', 'twig_wreath',
-        'woven_basket', 'yarn_cushion',
-        // Spinda's juice press, a 24×48 sheet given its row by crafting v2.
-        'cafe_juice_press',
     ]);
 
     /**
@@ -350,17 +274,7 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
      * them. By the frame rule each would be a 2×2 piece, and a bouquet on a
      * table is not.
      */
-    const FLOWER_CRAFT_32 = new Set(['bouquet_vase', 'bouquet_wrapped', 'wreath_flower', 'wreath_ribbon', 'weeds_clover']);
-
-    /**
-     * The approved whole-room sets' NEW rows (docs/art/furniture-sets-2026-11,
-     * `art-order/<set>.json`): authored on the 24px grid and drawn at 2/3 to
-     * the nearest px, so a 24×32 base module draws at 16×21. Every row with a
-     * set's prefix is one.
-     */
-    const ROOM_SET_24 = new Set(
-        Object.keys(FURNITURE_REGISTRY).filter(id => ROOM_SET_FAMILIES.some(family => id.startsWith(`${family}_`))),
-    );
+    const FLOWER_CRAFT_32 = new Set(['weeds_clover']);
 
     /** doc 31 §3's ceiling for a sheet: 1×1 to 4×3, art may overhang upward. */
     const MAX_W = 4;
@@ -376,37 +290,17 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
         // at runtime complains about it.
         const derived = all.filter(
             def => !def.placeholder && !def.animated && !HAND_SIZED.has(def.id) && !AUTHORED_24.has(def.id) &&
-                !CRAFTING_V2_IDS.has(def.id) && !FLOWER_CRAFT_32.has(def.id) && !ROOM_SET_24.has(def.id),
+                !FLOWER_CRAFT_32.has(def.id),
         );
-        // 35 since floor_tiles' 32×32 still landed (2026-11-18) on its 2×2,
-        // 51 with crafting v2's sixteen starter tents (120² frames, 4×3), and
-        // 87 with the twelve new flowers' 36 beds (one 32² stage frame, 2×2).
-        expect(derived.length).toBe(87);
+        // 36 of them the twelve new flowers' beds (one 32² stage frame, 2×2).
+        expect(derived.length).toBe(44);
         for (const def of derived) {
             const sheet = SHEETS.get(def.baseTexture);
             expect(sheet, `${def.id} → ${def.baseTexture}`).toBeDefined();
-            // Doc 58 §2.6: statues keep their 32² art on an explicit 2×1
-            // footprint, with height above the floor rather than a second row.
-            if (def.id.startsWith('statue_')) {
-                expect(def.footprint, def.id).toEqual({ w: 2, h: 1 });
-                continue;
-            }
             expect(def.footprint, def.id).toEqual({
                 w: cells(sheet!.frame_width, MAX_W),
                 h: cells(sheet!.frame_height, MAX_H),
             });
-        }
-    });
-
-    it('draws the whole-room sets\' new rows at 2/3 of their frames, to the nearest px', () => {
-        expect(ROOM_SET_24.size).toBeGreaterThan(0);
-        for (const id of ROOM_SET_24) {
-            const def = FURNITURE_REGISTRY[id];
-            const sheet = SHEETS.get(def.baseTexture);
-            expect(sheet, id).toMatchObject({ rows: 1 });
-            expect(realFramesPerRow(sheet!), id).toBe(1);
-            const frame = realFrameSize(sheet!);
-            expect(artSize(def, 0), id).toEqual({ w: Math.round((frame.w * 2) / 3), h: Math.round((frame.h * 2) / 3) });
         }
     });
 
@@ -429,31 +323,9 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             expect(realFramesPerRow(sheet), id).toBe(1);
             expect(sheet.rows, id).toBe(1);
             const frame = realFrameSize(sheet);
-            // The 2026-10-06 front-on redraws and the 2026-10 perspective
-            // picks are not padded to a multiple of 3, so their art is 2/3
-            // to the nearest px.
-            const scale = (px: number) => (isUnpaddedRedraw(def.baseTexture) ? Math.round((px * 2) / 3) : (px * 2) / 3);
+            // A frame that is not padded to a multiple of 3 is 2/3 to the nearest px.
+            const scale = (px: number) => Math.round((px * 2) / 3);
             expect(artSize(def, 0), id).toEqual({ w: scale(frame.w), h: scale(frame.h) });
-        }
-    });
-
-    it('fits every crafting v2 piece into its footprint near 2/3, keeping its frame\'s aspect', () => {
-        // Cropped to content, so no width is a multiple of 24 and an exact
-        // 2/3 would overhang a cell or fall short of two. The width goes to
-        // within 4px of the footprint's (projection rule (a)), the height
-        // follows the frame, and the scale stays near the standard 2/3.
-        for (const { id, sheet, source } of CRAFTING_V2_PIECES) {
-            const def = FURNITURE_REGISTRY[id];
-            expect(def, id).toBeDefined();
-            expect(def.baseTexture, id).toBe(sheet);
-            const frame = realFrameSize(SHEETS.get(sheet)!);
-            expect(frame, id).toEqual(source);
-            const art = artSize(def, 0);
-            expect(Math.abs(art.w - def.footprint.w * CELL_PX), id).toBeLessThanOrEqual(4);
-            expect(Math.abs(art.w / art.h / (frame.w / frame.h) - 1), id).toBeLessThanOrEqual(0.1);
-            expect(art.w / frame.w, id).toBeGreaterThanOrEqual(0.58);
-            expect(art.w / frame.w, id).toBeLessThanOrEqual(0.75);
-            expect(def.footprint.h, `${id} collides under its base only`).toBe(1);
         }
     });
 
@@ -474,17 +346,6 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             expect(def.art.w, `${def.id} art is more than a cell wider than its base`)
                 .toBeLessThanOrEqual((def.footprint.w + 1) * CELL_PX);
             expect(def.art.h, def.id).toBeGreaterThan(0);
-        }
-    });
-
-    it('sizes the statues to the full 32² their sheets draw', () => {
-        // doc 31 §4 D1's stated exception, and D2's fix for it: one cell of
-        // floor, two cells of picture.
-        for (const id of ['statue_guild', 'statue_dungeon', 'statue_friend']) {
-            const def = FURNITURE_REGISTRY[id];
-            const sheet = SHEETS.get(def.baseTexture)!;
-            expect(def.art, id).toEqual({ w: sheet.frame_width, h: sheet.frame_height });
-            expect(def.art!.h, id).toBeGreaterThan(def.footprint.h * CELL_PX);
         }
     });
 });

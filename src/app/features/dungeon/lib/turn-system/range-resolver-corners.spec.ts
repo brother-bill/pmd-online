@@ -121,6 +121,28 @@ describe('the regular attack and front moves keep the corner rule (CanAttackInDi
     });
 });
 
+describe('the corner rows corrected against the games (owner 2026-12-31)', () => {
+    it.each([
+        'Dream Eater', 'Thrash', "Forest's Curse", 'Topsy-Turvy', 'Baby-Doll Eyes', 'Clear Smog', 'Draining Kiss',
+        'Final Gambit', 'Hex', 'Icicle Crash', 'Infestation', 'Leaf Tornado', 'Play Nice', 'Quash', 'Smack Down',
+        'Stored Power', 'Tearful Look', 'Venoshock',
+    ])('%s stops at a wall corner, for the strike and the AI', moveName => {
+        expect(strike(moveName, { x: 6, y: 6 }, [])).toEqual(['foe']);
+        expect(strike(moveName, { x: 6, y: 6 }, ONE_SIDE)).toEqual([]);
+        expect(aiReach(moveName, { x: 6, y: 6 }, ONE_SIDE)).toEqual([]);
+    });
+
+    it('Mimic passes one', () => {
+        expect(strike('Mimic', { x: 6, y: 6 }, BOTH_SIDES)).toEqual(['foe']);
+        expect(aiReach('Mimic', { x: 6, y: 6 }, BOTH_SIDES)).toEqual(['foe']);
+    });
+
+    it('an AI aims Ice Shard round one, as it aims Vine Whip', () => {
+        expect(aiReach('Ice Shard', { x: 7, y: 7 }, BOTH_SIDES)).toEqual(['foe']);
+        expect(strike('Ice Shard', { x: 7, y: 7 }, BOTH_SIDES)).toEqual(['foe']);
+    });
+});
+
 describe('2-tile moves cut corners (EoS RANGE_FRONT_2)', () => {
     it('Quick Attack hits the foe on the first tile past a wall corner', () => {
         expect(strike('Quick Attack', { x: 6, y: 6 }, BOTH_SIDES)).toEqual(['foe']);

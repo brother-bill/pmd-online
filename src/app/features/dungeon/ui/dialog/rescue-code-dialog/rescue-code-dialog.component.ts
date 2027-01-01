@@ -9,8 +9,8 @@ import {
 import type { ElementRef, WritableSignal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { TEAM_AWAITING_RESCUE_KEY } from '../../../../../core/services/save/parked-job';
 import { RescueCodeService } from '../../../services/rescue-code.service';
@@ -356,7 +356,7 @@ const KEYS_PER_ROW = 8;
                 margin: 0 0 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .body {
@@ -392,7 +392,7 @@ const KEYS_PER_ROW = 8;
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 
@@ -489,28 +489,14 @@ const KEYS_PER_ROW = 8;
                 justify-content: flex-end;
                 margin-top: 8px;
             }
-
-            /* Visible to assistive tech, not to the eye — the fields carry
-               their own visible headings, so a second on-screen label would
-               only repeat them. */
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
         `,
     ],
 })
 export class RescueCodeDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<RescueCodeDialogResult>>(DialogRef);
     protected readonly data = inject<RescueCodeDialogData>(DIALOG_DATA, { optional: true }) ?? {};
     private readonly codes = inject(RescueCodeService);
-    private readonly trans = inject(TranslationService);
     private readonly progress = inject(ProgressService);
 
     private readonly entry = viewChild<ElementRef<HTMLInputElement>>('entry');
@@ -595,12 +581,6 @@ export class RescueCodeDialogComponent {
                 });
         }
     });
-
-    /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     /** A dungeon's name in the player's language. */
     protected nameOf(def: DungeonDef): string {

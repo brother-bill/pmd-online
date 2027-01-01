@@ -31,6 +31,7 @@
 import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
 import { RECIPES, dishTexture } from '../src/app/shared/config/cafe/recipes.config.ts';
+import { OLD_FURNITURE_ROWS } from '../src/app/shared/config/furniture-old-rows.config.ts';
 import { assetBase } from './assets/asset-base.ts';
 import { PENDING_UPLOAD } from './assets/asset-refs.ts';
 import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
@@ -59,6 +60,7 @@ const itemTextures = [
             ...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g),
             ...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g),
         ].map(m => m[1]),
+        ...Object.values(OLD_FURNITURE_ROWS).map(row => row.itemTexture),
         ...exclusiveItemTextures(),
     ]),
     ...rankBadgeImages(),
@@ -147,7 +149,9 @@ const propTextures = [
             ...read('furniture-registry.ts').matchAll(
                 /\b(?:animated)?[Pp]rop\(\s*'[a-z0-9_]+',\s*'([A-Za-z0-9_]+\.(?:None|Flip))'/g,
             ),
-        ].map(m => m[1]),
+        ].map(m => m[1])
+            // A piece nothing stands any more still has its icon, off the same sheet.
+            .concat(Object.values(OLD_FURNITURE_ROWS).map(row => row.baseTexture)),
     ),
 ];
 

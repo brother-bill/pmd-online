@@ -369,3 +369,21 @@ export const FURNITURE_REFUNDS: readonly (readonly [id: string, kind: 'money' | 
     ['wall_guild_tapestry', 'money', 850],
     ['wonder_tile_plinth', 'money', 260],
 ];
+
+/** The recipes for old furniture that were learned from a scroll, each by the piece it made: a scroll's price comes back for each. */
+export const OLD_SCROLLS: readonly string[] = `
+    apple_display banner beach_sandcastle bed berry_basket_blue berry_basket_red block_guild bookshelf bouquet_vase bouquet_wrapped brook_bath_mat
+    brook_soap_dish brook_stone_stool brook_wall_shelf burrow_bed_bench burrow_book_stack burrow_curtains burrow_floor_cushion burrow_peg_rail
+    cafe_juice_press campfire candle chair_soft chart_compass_rug chart_inkstand chart_spyglass chest chimecho_bell_stand clay_planter clay_vase clock
+    cloth_banner cottage_birdhouse crate crystal_cluster crystal_geode cushion dojo_dummy doll_bulbasaur doll_charmander doll_eevee doll_jigglypuff
+    doll_mudkip doll_psyduck doll_squirtle doll_togepi ember_drapes ember_floor_cushion ember_log_hoop ember_photo_frames expedition_map_wall
+    explorer_bag explorer_campfire_set explorer_compass explorer_globe explorer_map extra_fireplace_tools festival_daruma festival_lantern_stand
+    festival_wind_chime garden_bird_bath garden_lantern_post garden_scarecrow glass_lamp guild_banner_wigglytuff guild_lantern gummi_jar_shelf
+    hearth_crock_set hearth_cutting_board hearth_pot_rack hearth_rag_rug hearth_spice_shelf hearth_work_table iron_lantern kangaskhan_rock
+    kecleon_wares_crate lamp mailbox mission_board outlaw_board painting_large painting_small patchwork_quilt_bed pelipper_post_box picnic_blanket
+    plank_shelf plank_table plant_leafy plant_tall rug_long rug_round sign spinda_juice_bar spooky_gravestone statue_chatot statue_chikorita
+    statue_cyndaquil statue_dungeon statue_eevee statue_friend statue_guild statue_pikachu statue_piplup statue_riolu statue_totodile
+    statue_wigglytuff tent_bulbasaur tent_charmander tent_chikorita tent_chimchar tent_cyndaquil tent_mudkip tent_phanpy tent_pikachu tent_piplup
+    tent_riolu tent_shinx tent_squirtle tent_torchic tent_totodile tent_treecko tent_turtwig tile_signal tool_rack toys_kite toys_plush
+    treasure_chest_deluxe vase wall_guild_tapestry well window wonder_tile_plinth wreath_flower wreath_ribbon yarn_cushion
+`.trim().split(/\s+/);

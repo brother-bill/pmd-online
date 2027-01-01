@@ -5,6 +5,8 @@ import { NEVER } from 'rxjs';
 import type { joinRoom } from './room-transport';
 import {
     ACCESSORY_FIT_FACINGS,
+    ACCESSORY_FIT_MAX_TOKENS,
+    ACCESSORY_FIT_REACH,
     ACCESSORY_FIT_RULES,
     ACCESSORY_FIT_SLOTS,
     CAFE_DISH_RE,
@@ -638,9 +640,12 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const facings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, corner]));
             const fit = Object.fromEntries(ACCESSORY_FIT_SLOTS.map(slot => [slot, corner]));
             const packed = Object.fromEntries(ACCESSORY_FIT_SLOTS.map(slot => [slot, { ...corner, facings }]));
-            for (const nudges of [fit, packed]) {
+            const far = { ...corner, x: ACCESSORY_FIT_REACH.x.max, y: ACCESSORY_FIT_REACH.y.max, rotation: ACCESSORY_FIT_RULES.rotation.max };
+            const farFacings = Object.fromEntries(ACCESSORY_FIT_FACINGS.map(facing => [facing, far]));
+            const wide = Object.fromEntries(ACCESSORY_FIT_SLOTS.map(slot => [slot, { ...far, facings: farFacings }]));
+            for (const [nudges, tokens] of [[fit, ACCESSORY_SLOTS.length], [packed, ACCESSORY_SLOTS.length], [wide, ACCESSORY_FIT_MAX_TOKENS]] as const) {
                 const look = formatAccessoryLook(longest, nudges);
-                expect(look.split(',')).toHaveLength(2 * ACCESSORY_SLOTS.length);
+                expect(look.split(',')).toHaveLength(ACCESSORY_SLOTS.length + tokens);
                 expect(isWorldPresenceValue('accessories', look), look).toBe(true);
             }
             expect(isWorldPresenceValue('accessories', formatAccessoryLook(longest, {}))).toBe(true);
@@ -668,7 +673,10 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const town = { name: 'Team', species: 'Dialga', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
             for (const tf of ['', ...TOWN_FORMES]) expect(parsePresence({ ...town, tf })?.tf).toBe(tf);
             expect(parsePresence({ ...town, tf: 'Eternamax' })?.tf).toBe('');
-            expect(TOWN_FORMES).toEqual(['Primal', 'Origin']);
+            // The last four are fusions (doc 113).
+            expect(TOWN_FORMES).toEqual([
+                'Primal', 'Origin', 'Wellspring', 'Hearthflame', 'Cornerstone', 'Black', 'White', 'Dusk-Mane', 'Dawn-Wings',
+            ]);
             for (const suffix of TOWN_FORMES) expect(isWorldPresenceValue('tm', suffix)).toBe(false);
         });
 

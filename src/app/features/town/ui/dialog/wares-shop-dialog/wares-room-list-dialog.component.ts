@@ -1,11 +1,13 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -160,13 +162,15 @@ interface Row extends Kind {
     ],
 })
 export class WaresRoomListDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<WaresRoomListData>(DIALOG_DATA);
     protected readonly tracked = inject(WaresTrackedService);
     private readonly homes = inject(PackHomeService);
     private readonly today = inject(WaresTodayService);
     private readonly till = inject(WaresSale);
     private readonly crashes = inject(CrashReportService);
-    private readonly translations = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly destroyRef = inject(DestroyRef);
     protected readonly money = toSignal(inject(SaveService).profileChanges().pipe(map(({ money }) => money)));
 
     protected readonly most = ORDER_MOST;
@@ -218,10 +222,6 @@ export class WaresRoomListDialogComponent {
             shown = day;
             this.say(this.t('story.shop.wares.changed'), true);
         });
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 
     /** This dialog's own words. */
@@ -280,9 +280,15 @@ export class WaresRoomListDialogComponent {
 
     protected async buy(): Promise<void> {
         if (!this.canBuy()) return;
+        const order = this.order();
+        const count = order.reduce((all, line) => all + line.count, 0);
+        if (count > 1) {
+            const item = order.length === 1 ? { item: this.rows().find(({ ware }) => ware === order[0].ware)!.name } : {};
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'buy', count, price: this.total(), ...item }));
+            if (!sure || this.destroyRef.destroyed || !this.canBuy()) return;
+        }
         this.buying.set(true);
         this.say('');
-        const order = this.order();
         const had = this.owned();
         try {
             const done = await this.sell(order);

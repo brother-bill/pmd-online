@@ -60,11 +60,11 @@ import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, x
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -98,6 +98,11 @@ import {
     pmdGenerations,
     battleFormeDisplayName,
     entryFormeSpecies,
+    entryMoveUser,
+    fusedFormeSpecies,
+    fusedWithWhom,
+    fusionLinks,
+    inFusionMoves,
     speciesFormeToggle,
     storedFormeValue,
     townFormeChoices,
@@ -110,7 +115,8 @@ import {
     moveRankProgressFor,
     knowsOnlyFirstIqSkills,
 } from '../../../../../shared/lib/pokemon-data';
-import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
+import { fusionOf, type FusionLinks } from '../../../../../shared/lib/pokemon-data/fusions';
+import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress, MoveUser } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
 import { MoveColumnsDirective } from '../../../../../shared/components/move-row/move-columns.directive';
@@ -131,6 +137,7 @@ import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog
 import { RecruitRegisterPaneComponent } from '../recruit-register-dialog/recruit-register-pane.component';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { HeldItemService, type HeldItemOutcome } from '../../../services/held-item/held-item.service';
+import { FusionService } from '../../../services/fusion/fusion.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../lib/mega-floor-hint';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
@@ -158,6 +165,8 @@ interface MemberTypeWords {
 
 /** Expanded per-member card (doc 08 §5 info panels). */
 interface MemberDetails {
+    /** The member as the user of `moves`, for the type its form gives one. */
+    moveUser: MoveUser;
     types: MemberTypeWords[];
     ability: string;
     iq: string;
@@ -220,11 +229,12 @@ type BoardPanel = 'list' | 'details' | 'give' | 'iq';
 
 /**
  * The actions a cell's menu offers, in the order the menu lists them. Nine
- * on every row, a tenth, `forme`, on a species with formes to pick, and an
- * eleventh, `colors`, on a Pokémon with alternate colors to pick.
+ * on every row, a tenth, `forme`, on a species with formes to pick, an
+ * eleventh, `colors`, on a Pokémon with alternate colors to pick, and a
+ * twelfth, `separate`, on the two of a fusion (doc 113 §3).
  * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'wardrobe' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'free';
+type RowAction = 'info' | 'wardrobe' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'separate' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -357,6 +367,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * of a quiz retake (`permanentReason`) carry an ⚓, no way of marking takes
  * them, and a press says why in the notice line. A retake's starter can still
  * be set free on its own, from its cell's menu.
+ *
+ * ## Fused Pokémon (doc 113 §3)
+ *
+ * The partner inside a fusion stays in the box with its own page. It cannot
+ * join, lead, be the Town look or hand over what it holds, and neither of the
+ * two can be set free: each item is soft-disabled and says with whom it is
+ * fused. Separate is in both cells' menus and on both pages, and needs no item
+ * (`FusionService`).
  */
 @Component({
     selector: 'app-team-management-dialog',
@@ -523,6 +541,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <button type="button" libGameBtn variant="secondary" class="action nickname" (click)="openNickname()">
                         {{ t('story.nickname.action') }}
                     </button>
+                    @if (panelMember(); as pm) { @if (fusedWith(pm); as other) {
+                    <button type="button" libGameBtn variant="secondary" class="action separate" (click)="separate(pm)">
+                        {{ t('story.fusion.menu', { name: nameOf(other) }) }}
+                    </button>
+                    } }
                     }
                 </div>
                 @if (panelDetails(); as d) {
@@ -537,6 +560,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         @if (formeWords(pm); as forme) {
                         <div class="fact" data-testid="panel-forme">
                             <dt>{{ t('story.register.detail.forme') }}</dt><dd>{{ forme }}</dd>
+                        </div>
+                        }
+                        @if (fusionLine(pm); as line) {
+                        <div class="fact" data-testid="panel-fusion">
+                            <dt>{{ t('story.fusion.label') }}</dt><dd>{{ line }}</dd>
                         </div>
                         }
                         }
@@ -556,7 +584,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
                         @if (d.held) {
                         <!-- The effect text is English in every language, so only it says so. -->
-                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd><app-item-icon standIn class="held-art" [itemId]="d.held.itemId" />{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
                         }
                         @if (panelMember(); as pm) {
                         @if (art.status(memberPortrait(pm)); as status) {
@@ -647,7 +675,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             <app-move-rank-meter [progress]="mv.rank" />
                             }
                         </app-move-row>
-                        <app-move-info-tip [move]="mv.name" [points]="mv.points" />
+                        <app-move-info-tip [move]="mv.name" [points]="mv.points" [user]="d.moveUser" />
                         <!-- The wiki, open on this move (doc 101 §8, ticket 13). -->
                         <app-wiki-move-button [move]="mv.name" [compact]="true" />
                     </li>
@@ -673,9 +701,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
-                        @if (showsIcon(entry.itemId)) {
-                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
-                        }
+                        <app-item-icon standIn class="held-art" [itemId]="entry.itemId" />
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -893,7 +919,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     [attr.aria-haspopup]="selectMode() ? null : 'menu'"
                                     [attr.aria-expanded]="selectMode() ? null : menuMemberId() === member.id"
                                     [attr.aria-pressed]="pressedState(member)"
-                                    [attr.aria-disabled]="selectMode() && isPermanent(member) ? 'true' : null"
+                                    [attr.aria-disabled]="selectMode() && isUnmarkable(member) ? 'true' : null"
                                     (focus)="pointAt(box, grid, slot.index)"
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
@@ -1004,6 +1030,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     @if (arrivedLine(m); as line) {
                     <p class="detail-row" appAutoScrollLine data-testid="arrived-as">{{ line }}</p>
                     }
+                    @if (fusionLine(m); as line) {
+                    <p class="detail-row" appAutoScrollLine data-testid="fusion">{{ line }}</p>
+                    }
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.types') }}</span>{{ typesOf(m) }}
                     </p>
@@ -1013,7 +1042,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
+                        <app-item-icon standIn class="held-art" [itemId]="held" />{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -1129,7 +1158,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </div>
 
-                <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
+                <p class="live sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
                 <p class="notice" role="status" [class.empty]="!registryNotice() && !notice()">
                     {{ registryNotice() || notice() }}
                 </p>
@@ -1373,52 +1402,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 line-height: 1.2;
             }
 
-            .box-grid {
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Uniform by arithmetic, and it must NEVER wrap: a wrapped row is
-               a row of a different height, and one of those desynchronises
-               the measured window from what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* A box the grid sizes, counted off its minimum (appPmdIconGrid's
-               markup contract). No padding: a gridcell carries tabindex="-1", which the
-               styles.scss ring-clearance floor matches, and the cell never
-               takes the ring itself while it holds a widget — the button
-               inside it does, and keeps the floor. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                width: auto;
-                min-width: 0;
-                height: auto;
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -1430,8 +1415,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
@@ -1451,7 +1436,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .cell.party .icon.pmd-cursor-active {
-                border-color: rgba(128, 216, 255, 0.65);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* An open party slot: the frame and its slot word, nothing else. */
@@ -1472,8 +1457,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             /* The cursor cell, so the detail pane's subject is visible at a
                glance — alongside the focus ring, never instead of it. */
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* One select mode can never mark: the ⚓ on the face and the words in
@@ -1509,7 +1494,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-height: 0;
                 overflow: hidden;
                 padding-left: calc(10px * var(--ui-chrome, 1));
-                border-left: 1px solid rgba(255, 255, 255, 0.2);
+                border-left: 1px solid var(--pmd-divider);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
@@ -1528,7 +1513,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) 0 0;
                 border-left: 0;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 /* Up against the box's last row (hub UI audit 2026-11-06: a
                    short roster left ~200px between the box and the details
                    on a 390x844 phone). The box keeps the whole height it
@@ -1894,12 +1879,24 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 min-height: var(--ui-target-min, 24px);
             }
 
+            /* The page rail and the buttons share a row where they fit, as
+               in the frame's own footer; the notice has one to itself. */
             .footer {
                 display: flex;
-                flex-direction: column;
+                flex-flow: row wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-4);
                 flex: 0 0 auto;
                 /* No rule of its own above it: the frame's foot band draws
                    the divider and the padding (a second hr here doubled it). */
+            }
+
+            .footer > app-pmd-cursor-rail {
+                flex: 1000 1 auto;
+            }
+
+            .footer > .notice {
+                flex: 1 0 100%;
             }
 
             /* Wraps, so on a portrait phone the controls stack instead of
@@ -1907,6 +1904,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                overflow: clip there would take Close off the dialog. */
             .pager {
                 display: flex;
+                flex: 1 1 auto;
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: flex-end;
@@ -1944,26 +1942,15 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             .notice.empty {
                 display: none;
             }
-
-            .live,
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
-            }
         `,
     ],
 })
 
 export class TeamManagementDialogComponent {
+    protected readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly heldItems = inject(HeldItemService);
+    private readonly fusion = inject(FusionService);
     private readonly carriedEgg = inject(CARRIED_EGG);
     private readonly grants = inject(ItemGrantService);
     private readonly clock = inject(ServerClock);
@@ -2228,6 +2215,8 @@ export class TeamManagementDialogComponent {
      * free or renamed is never shown stale.
      */
     protected readonly townLook = signal<PmdRosterEntry | null>(null);
+    /** Who is fused with whom (doc 113 §3), of the whole roster: the other one may be on another page. */
+    private readonly fusions = signal<FusionLinks<PmdRosterEntry>>(fusionLinks([]));
     /** Owned camps (doc 65): who may join the party. Null until the first read. */
     private readonly housing = signal<HousingContext | null>(null);
 
@@ -2398,6 +2387,8 @@ export class TeamManagementDialogComponent {
         // refusal is the menu's own soft-disable, the camp named in the hint.
         const homeless = this.homeNeeded(member);
         const homeHint = homeless ? this.needsHomeLine(homeless) : null;
+        // The partner inside a fusion (doc 113 §3): it stays as it is until the two are separated.
+        const inside = this.insideLine(member);
         return [
             {
                 id: 'info' satisfies RowAction,
@@ -2412,19 +2403,19 @@ export class TeamManagementDialogComponent {
             {
                 id: 'lead' satisfies RowAction,
                 label: this.t('story.register.menu.lead'),
-                hint: homeHint ?? this.t(
+                hint: inside ?? homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.lead_refused'
                         : 'story.register.menu.lead_hint',
                 ),
-                disabled: leader || homeless !== null,
+                disabled: leader || homeless !== null || inside !== null,
             },
             {
                 id: 'party' satisfies RowAction,
                 label: this.t(
                     resting ? 'story.register.menu.join' : 'story.register.menu.rest',
                 ),
-                hint: homeHint ?? this.t(
+                hint: inside ?? homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.party_refused'
                         : resting
@@ -2432,7 +2423,7 @@ export class TeamManagementDialogComponent {
                           : 'story.register.menu.rest_hint',
                     PARTY_SIZE_PARAMS,
                 ),
-                disabled: leader || homeless !== null,
+                disabled: leader || homeless !== null || inside !== null,
             },
             {
                 id: 'item' satisfies RowAction,
@@ -2444,14 +2435,14 @@ export class TeamManagementDialogComponent {
                 // still announced, with the hint carrying the reason. That is
                 // this menu's whole idiom for "no, and here is why", so a
                 // stuck held item says it in the same voice as the rest.
-                hint: this.t(
+                hint: inside ?? this.t(
                     stuck
                         ? 'story.register.menu.take_refused'
                         : held
                           ? 'story.register.menu.take_hint'
                           : 'story.register.menu.give_hint',
                 ),
-                disabled: stuck,
+                disabled: stuck || inside !== null,
             },
             {
                 // Switch learned IQ skills on and off (owner 2026-12-10).
@@ -2477,22 +2468,25 @@ export class TeamManagementDialogComponent {
             {
                 // The Town look (owner 2026-12-06, dec7 review): cosmetic,
                 // and the hint says so, because a player who picks it must
-                // not think the dungeon team changed. Never refused: any
-                // Pokémon on the team may be the look, the leader included.
+                // not think the dungeon team changed. Any Pokémon on the team
+                // may be the look, the leader included, but the partner
+                // inside a fusion.
                 id: 'look' satisfies RowAction,
                 label: this.t(
                     this.townLook()?.id === member.id
                         ? 'story.register.menu.town_look_end'
                         : 'story.register.menu.town_look',
                 ),
-                hint: this.t(
+                hint: inside ?? this.t(
                     this.townLook()?.id === member.id
                         ? 'story.register.menu.town_look_end_hint'
                         : 'story.register.menu.town_look_hint',
                 ),
+                disabled: inside !== null,
             },
             ...this.formeMenuItem(member),
             ...this.colorsMenuItem(member),
+            ...this.separateMenuItem(member),
             {
                 // Last, away from the everyday actions: the one that cannot
                 // be undone. Refused in the same voice as the leader's two.
@@ -2564,6 +2558,44 @@ export class TeamManagementDialogComponent {
                 ),
             },
         ];
+    }
+
+    /** Separate (doc 113 §3), on the two of a fusion alone. */
+    private separateMenuItem(member: PmdRosterEntry): PmdRowMenuItem[] {
+        const other = this.fusedWith(member);
+        if (!other) return [];
+        return [
+            {
+                id: 'separate' satisfies RowAction,
+                label: this.t('story.fusion.menu', { name: this.nameOf(other) }),
+                hint: this.t('story.fusion.menu_hint'),
+            },
+        ];
+    }
+
+    /** The other one of the fusion this Pokémon is in, or undefined. */
+    protected fusedWith(member: PmdRosterEntry): PmdRosterEntry | undefined {
+        return fusedWithWhom(this.fusions(), member.id);
+    }
+
+    /** "Black Kyurem, fused with Zekrom" on the fused Pokémon, "Fused with Kyurem" on the one inside, else ''. */
+    protected fusionLine(member: PmdRosterEntry): string {
+        const other = this.fusedWith(member);
+        if (!other) return '';
+        const form = fusionOf(member)?.displayName;
+        const name = this.nameOf(other);
+        return form ? this.t('story.fusion.as', { form, name }) : this.t('story.fusion.with', { name });
+    }
+
+    /** Why this Pokémon cannot leave its fusion any other way, in words, or null when it is in none. */
+    private fusedRefusal(member: PmdRosterEntry): string | null {
+        const other = this.fusedWith(member);
+        return other ? this.t('story.fusion.blocked', { name: this.nameOf(member), other: this.nameOf(other) }) : null;
+    }
+
+    /** The same, for what only the partner inside cannot do. */
+    private insideLine(member: PmdRosterEntry): string | null {
+        return this.fusions().insideOf.has(member.id) ? this.fusedRefusal(member) : null;
     }
 
     /**
@@ -2707,12 +2739,6 @@ export class TeamManagementDialogComponent {
                 }
             });
         });
-    }
-
-    /** One keyed string; a missing key renders as the key (StoryScript rule). */
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**
@@ -2945,6 +2971,11 @@ export class TeamManagementDialogComponent {
         return this.permanent(member) !== null;
     }
 
+    /** Nor is either one of a fusion, for as long as it lasts; it carries no ⚓. */
+    protected isUnmarkable(member: PmdRosterEntry): boolean {
+        return this.isPermanent(member) || this.fusedWith(member) !== undefined;
+    }
+
     protected isSelected(id: string): boolean {
         return this.selected().has(id);
     }
@@ -2966,8 +2997,8 @@ export class TeamManagementDialogComponent {
 
     /**
      * Why this Pokémon cannot be set free, in words, or null when it can:
-     * the story's two anchors (by name), and the leader, which a save always
-     * has (`releaseFromRoster` refuses it too). The menu item's hint. Select
+     * the story's two anchors (by name), the two of a fusion, and the leader,
+     * which a save always has (`releaseFromRoster` refuses them too). The menu item's hint. Select
      * mode refuses more than this (`markRefusal`).
      */
     protected freeRefusal(member: PmdRosterEntry): string | null {
@@ -2977,14 +3008,15 @@ export class TeamManagementDialogComponent {
                 level: member.level,
             });
         }
-        return member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null;
+        return this.fusedRefusal(member)
+            ?? (member.partySlot === 0 ? this.t('story.register.menu.free_refused_leader') : null);
     }
 
     /** Why select mode cannot mark this Pokémon, in words, or null when it can. */
     private markRefusal(member: PmdRosterEntry): string | null {
         switch (this.permanent(member)) {
             case null:
-                return null;
+                return this.fusedRefusal(member);
             case 'leader':
                 return this.t('story.register.free.refused_leader');
             case 'starter':
@@ -3014,7 +3046,7 @@ export class TeamManagementDialogComponent {
      * marked one by one, less the starred ones. Never the party's cells.
      */
     private readonly pageMarkable = computed(() =>
-        this.rows().filter(member => !member.favorite && !this.isPermanent(member)),
+        this.rows().filter(member => !member.favorite && !this.isUnmarkable(member)),
     );
 
     /** Every one of them is marked already, so the button takes them back off. */
@@ -3142,7 +3174,7 @@ export class TeamManagementDialogComponent {
 
     /** aria-pressed: only in select mode, and never on a Pokémon it cannot mark. */
     protected pressedState(member: PmdRosterEntry): boolean | null {
-        if (!this.selectMode() || this.isPermanent(member)) return null;
+        if (!this.selectMode() || this.isUnmarkable(member)) return null;
         return this.isSelected(member.id);
     }
 
@@ -3163,6 +3195,7 @@ export class TeamManagementDialogComponent {
         try {
             // Over the whole roster, not the view: a mark may be from another one.
             const spares = await this.save.spareDuplicates(defaultRosterFilters());
+            if (this.destroyRef.destroyed) return;
             const spareIds = new Set(spares.map(member => member.id));
             const members = [...this.selected().values()];
             if (members.length === 0) return;
@@ -3191,6 +3224,8 @@ export class TeamManagementDialogComponent {
             this.crashReports.reportRejection('team/spare-thanks-preview')(error);
             return null;
         });
+        // The window closed before the question was asked: nobody is set free.
+        if (this.destroyRef.destroyed) return;
         const confirmed = await confirmRelease(
             this.dialogs,
             members.map(member => ({
@@ -3215,17 +3250,22 @@ export class TeamManagementDialogComponent {
             this.selected.set(new Map());
             this.selectMode.set(false);
             // Set free (n) goes with the mode, and it held focus: hand focus
-            // to the Select toggle beside it, never to the page body.
-            afterNextRender(
-                () => this.host.nativeElement.querySelector<HTMLElement>('.select-toggle')?.focus(),
-                { injector: this.injector },
-            );
+            // to the Select toggle beside it, never to the page body. Closed
+            // during the save, there is no toggle, and asking a destroyed view
+            // for a render throws NG0911, which skipped the seal and the
+            // Gummis below (PMD-ONLINE-93).
+            if (!this.destroyRef.destroyed) {
+                afterNextRender(
+                    () => this.host.nativeElement.querySelector<HTMLElement>('.select-toggle')?.focus(),
+                    { injector: this.injector },
+                );
+            }
         }
         // Only the register can un-seal a released Pokémon; queued offline.
         await this.registry.release(outcome.freed);
 
         const refused = outcome.refused.find(
-            r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader',
+            r => r.reason === 'hero' || r.reason === 'partner' || r.reason === 'leader' || r.reason === 'fused',
         );
         const thanked = outcome.thanks ? await this.deliverThanks(outcome.thanks) : '';
         const done = outcome.stored.length
@@ -3415,7 +3455,10 @@ export class TeamManagementDialogComponent {
     protected readonly reorderRows = computed((): MoveReorderRow[] => {
         const order = this.reordering();
         if (!order) return [];
-        return order.moves.map((name, i) => {
+        // Named as the list above it names them: a fused Pokémon's as its form has them.
+        const member = this.panelMember();
+        const shown = member ? inFusionMoves({ ...member, moves: order.moves }).moves : order.moves;
+        return shown.map((name, i) => {
             const max = getPMDMove(name).maxPp;
             return {
                 name,
@@ -3513,7 +3556,9 @@ export class TeamManagementDialogComponent {
      */
     private buildDetails(member: PmdRosterEntry): MemberDetails {
         const gen = pmdGenerations.get(9);
-        const species = getPMDSpecies(member.species);
+        // Fused, it is its form in every dungeon: the form's types, ability and moves.
+        const body = this.bodyOf(member);
+        const species = getPMDSpecies(body);
         const types: TypeName[] = species?.types ?? ['Normal'];
 
         // Both abilities, as a dungeon body has them (Explorers of Sky).
@@ -3527,7 +3572,7 @@ export class TeamManagementDialogComponent {
                 .modifiers.filter(row => row.source === 'ability')
                 .map(row => row.name),
         );
-        const abilityLines = eosAbilities(member.species).map(name => {
+        const abilityLines = eosAbilities(body).map(name => {
             const text = getPMDAbilityDesc(name);
             const desc = text && inSheet.has(name) ? undefined : (text ?? gen.abilities.get(name)?.shortDesc);
             return desc ? `${name} — ${desc}` : name;
@@ -3554,12 +3599,13 @@ export class TeamManagementDialogComponent {
 
         const rankPoints = this.rankPoints();
         const translate = (key: string, params?: Record<string, unknown>) => this.t(key, params);
-        const moves = member.moves.map((name, i): MemberMoveDetail => {
+        const user = entryMoveUser(member);
+        const moves = inFusionMoves(member).moves.map((name, i): MemberMoveDetail => {
             const move = getPMDMove(name);
             // A save can hold more than the move's own max (a rank or an IQ skill
             // raises it in a dungeon); the row stops at the max, as the hub menu's does.
             const pp = { now: Math.min(member.pp?.[i] ?? move.maxPp, move.maxPp), max: move.maxPp };
-            const facts = moveRowFacts(name);
+            const facts = moveRowFacts(name, user);
             const points = rankPoints[moveRankKey(name)] ?? 0;
             const rank = moveRankProgressFor(name, points);
             const state = pp.now <= 0 ? this.t('dungeon.hud.moves.no_pp') : '';
@@ -3599,7 +3645,7 @@ export class TeamManagementDialogComponent {
             ...(member.isBossRecruit ? [this.t('story.register.detail.footer-boss')] : []),
         ].join(' · ');
 
-        const iqGroup = iqGroupFor(member.dexNo, species?.eggGroups ?? []);
+        const iqGroup = iqGroupFor(member.dexNo, getPMDSpecies(member.species)?.eggGroups ?? []);
 
         return {
             types: types.map(type => ({ type, words: type })),
@@ -3610,6 +3656,7 @@ export class TeamManagementDialogComponent {
             resist,
             held,
             moves,
+            moveUser: user,
             footer,
         };
     }
@@ -3643,11 +3690,16 @@ export class TeamManagementDialogComponent {
     }
 
     protected typesOf(member: PmdRosterEntry): string {
-        return (getPMDSpecies(member.species)?.types ?? []).join(' / ') || '—';
+        return (getPMDSpecies(this.bodyOf(member))?.types ?? []).join(' / ') || '—';
+    }
+
+    /** The species whose types and ability it has: its form's while it is fused (doc 113), else its own. */
+    private bodyOf(member: PmdRosterEntry): string {
+        return fusedFormeSpecies(member) ?? member.species;
     }
 
     protected abilityOf(member: PmdRosterEntry): string {
-        return eosAbilities(member.species).join(' / ') || '—';
+        return eosAbilities(this.bodyOf(member)).join(' / ') || '—';
     }
 
     /**
@@ -3662,11 +3714,12 @@ export class TeamManagementDialogComponent {
      */
     /**
      * The camp a resting member is waiting for (doc 65), or null when it has
-     * a home or is already in the party (a party member is never benched).
+     * a home, is already in the party (a party member is never benched), or is
+     * inside a fusion, where it needs none.
      */
     protected homeNeeded(member: PmdRosterEntry): FriendAreaSlug | null {
         const housing = this.housing();
-        if (!housing || member.partySlot >= 0) return null;
+        if (!housing || member.partySlot >= 0 || this.fusions().insideOf.has(member.id)) return null;
         const home = housingFor(member, housing);
         return home.housed ? null : home.habitat;
     }
@@ -3705,6 +3758,8 @@ export class TeamManagementDialogComponent {
         if (species) parts.push(species);
         const arrived = this.arrivedLine(member);
         if (arrived) parts.push(arrived);
+        const other = this.fusedWith(member);
+        if (other) parts.push(this.t('story.register.cell.fused', { name: this.nameOf(other) }));
         // "Caught in Cobblemon" / "From Twitch" (owner 2026-12-06), as the detail pane's mark says it.
         const mark = registerOriginBadge(member.origin);
         if (mark) parts.push(this.t(mark.labelKey));
@@ -3739,7 +3794,9 @@ export class TeamManagementDialogComponent {
                 this.t(
                     this.isPermanent(member)
                         ? 'story.register.cell.anchor'
-                        : this.isSelected(member.id)
+                        : this.isUnmarkable(member)
+                          ? 'story.register.cell.unmarkable'
+                          : this.isSelected(member.id)
                           ? 'story.register.cell.selected'
                           : 'story.register.cell.unselected',
                 ),
@@ -3850,6 +3907,9 @@ export class TeamManagementDialogComponent {
             case 'colors':
                 void this.switchColors(member);
                 break;
+            case 'separate':
+                void this.separate(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
@@ -3946,6 +4006,33 @@ export class TeamManagementDialogComponent {
     }
 
     /**
+     * Separate the two of a fusion (doc 113 §3), from either one's menu or
+     * page. Asked first; the button goes with the fusion, so focus goes to the
+     * one beside it, never to the page body.
+     */
+    protected async separate(member: PmdRosterEntry): Promise<void> {
+        const outcome = await this.fusion.separate(member.id);
+        switch (outcome.kind) {
+            case 'separated':
+                this.notice.set(this.t('story.fusion.done.separated', { name: outcome.name, partner: outcome.partner }));
+                break;
+            case 'fusion-refused':
+                this.notice.set(
+                    this.t('story.bag.target.refused', {
+                        name: outcome.name,
+                        reason: translateLine(outcome.why, (key, params) => this.t(key, params)),
+                    }),
+                );
+                break;
+            default:
+                return;
+        }
+        await this.refresh();
+        if (outcome.kind !== 'separated' || this.panel() !== 'details' || this.destroyRef.destroyed) return;
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.action.nickname')?.focus(), { injector: this.injector });
+    }
+
+    /**
      * Make this Pokémon the Town look, or end it (the town draws the leader
      * again). Presence is re-derived at once, so the party's ghost of us
      * changes body without waiting for a heartbeat; the walker itself is
@@ -3953,7 +4040,10 @@ export class TeamManagementDialogComponent {
      */
     protected async toggleTownLook(member: PmdRosterEntry): Promise<void> {
         const on = this.townLook()?.id !== member.id;
-        if (!(await this.save.setTownLook(on ? member.id : null))) return;
+        if (!(await this.save.setTownLook(on ? member.id : null))) {
+            this.notice.set(this.insideLine(member) ?? '');
+            return;
+        }
         this.notice.set(
             on
                 ? this.t('story.register.notice.town_look_on', { name: this.nameOf(member) })
@@ -3964,11 +4054,7 @@ export class TeamManagementDialogComponent {
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {
-        const homeless = this.homeNeeded(member);
-        if (homeless) {
-            this.notice.set(this.needsHomeLine(homeless));
-            return;
-        }
+        if (this.refusesToJoin(member)) return;
         await this.save.setLeader(member.id);
         this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
@@ -3998,12 +4084,16 @@ export class TeamManagementDialogComponent {
         });
     }
 
-    protected async toParty(member: PmdRosterEntry): Promise<void> {
+    /** One that may neither lead nor join, for want of a home or inside a fusion, says why. */
+    private refusesToJoin(member: PmdRosterEntry): boolean {
         const homeless = this.homeNeeded(member);
-        if (homeless) {
-            this.notice.set(this.needsHomeLine(homeless));
-            return;
-        }
+        const why = this.insideLine(member) ?? (homeless ? this.needsHomeLine(homeless) : null);
+        if (why) this.notice.set(why);
+        return why !== null;
+    }
+
+    protected async toParty(member: PmdRosterEntry): Promise<void> {
+        if (this.refusesToJoin(member)) return;
         const ok = await this.save.moveToParty(member.id);
         this.notice.set(
             ok
@@ -4021,17 +4111,6 @@ export class TeamManagementDialogComponent {
 
     protected itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**
@@ -4086,6 +4165,8 @@ export class TeamManagementDialogComponent {
         switch (outcome.reason) {
             case 'stuck':
                 return this.t('story.bag.sticky.heldBlocked', { item: held, pokemon: this.nameOf(member) });
+            case 'fused':
+                return this.t('story.fusion.blocked', { name: outcome.name, other: outcome.into ?? '' });
             case 'no-room':
                 return this.t(
                     action === 'give'
@@ -4110,7 +4191,9 @@ export class TeamManagementDialogComponent {
         const look = lookId ? (await this.save.getTownLook()).look : undefined;
         this.townLook.set(look && look.id === lookId ? look : null);
         this.capUsed.set(await this.save.getRosterCount());
-        this.housing.set(await this.save.campHousing());
+        const roster = await this.save.getRoster();
+        this.fusions.set(fusionLinks(roster));
+        this.housing.set(await this.save.campHousing(roster));
         const [party, bag, bindings] = await Promise.all([
             this.save.queryRoster({
                 page: 0,

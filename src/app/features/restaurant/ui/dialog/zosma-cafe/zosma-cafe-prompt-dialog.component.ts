@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { cafeCountdownSpoken, cafeSecondsLeft } from '../../../lib/kitchen/zosma-cafe-view';
 
@@ -99,7 +99,7 @@ const SPEAK_DELAY_MS = 150;
     ],
 })
 export class ZosmaCafePromptDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<ZosmaCafePromptAnswer>>(DialogRef);
     protected readonly data = inject<ZosmaCafePromptData>(DIALOG_DATA);
 
@@ -137,10 +137,6 @@ export class ZosmaCafePromptDialogComponent {
                 last = s;
             });
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected answer(answer: ZosmaCafePromptAnswer): void {

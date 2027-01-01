@@ -9,8 +9,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { aprilFoolsTranslate } from '../../../../../shared/lib/april-fools/april-fools';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { timesSuffix } from '../../../../../shared/lib/log-line/fold-ticks';
@@ -78,7 +78,7 @@ export function injectLanguageChanges() {
     `],
 })
 export class DungeonLogPagesComponent {
-    private readonly trans = inject(TranslationService);
+    private readonly t = injectText();
     private readonly clock = inject(GAME_CLOCK);
 
     /** Oldest first, as the store keeps them. */
@@ -133,9 +133,5 @@ export class DungeonLogPagesComponent {
 
     protected changePage(delta: number): void {
         this.page.update(page => Math.max(0, Math.min(this.pageCount() - 1, page + delta)));
-    }
-
-    private t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
     }
 }

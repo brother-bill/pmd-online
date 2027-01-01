@@ -11,11 +11,11 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
@@ -127,7 +127,7 @@ interface PartnerCard {
             <button
                 #confirmButton
                 type="button"
-                pmdDialogFooter
+                pmdDialogFooter data-pmd-foot-line
                 libGameBtn class="confirm"
                 [class.blocked]="!selected()"
                 [attr.aria-disabled]="selected() ? null : 'true'"
@@ -150,35 +150,13 @@ interface PartnerCard {
             app-pmd-dialog-frame {
                 --partner-cell-w: calc(84px * var(--ui-font-scale, 1));
                 --partner-cell-h: calc(88px * var(--ui-font-scale, 1));
-                --partner-gap: calc(6px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(6px * var(--ui-font-scale, 1));
             }
 
             /* size="full" for the residents dialog's reason: a grid of
                portraits is a workspace, and at 1920x1080 (pane zoom 3) the
                old 440px-wide, 72dvh frame left the body room for ONE row of
                cards. Full gives it two rows of six, and pages the rest. */
-
-            /* The grid host. No flex or overflow here: the directive
-               host-binds flex 1 1 0, min-height 0 and overflow hidden, so
-               the measured box is what the frame body had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--partner-gap);
-            }
-
-            /* Uniform and never wrapping: a wrapped row is a row of a
-               different height, which desynchronises the measured window
-               from what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--partner-gap);
-                flex: 0 0 auto;
-            }
 
             /* A FIXED box, which is what makes the column count measurable.
                Padding 0: the cell delegates its tab stop to the card and
@@ -219,7 +197,7 @@ interface PartnerCard {
                glance — alongside the focus ring, never instead of it. */
             .card.pmd-cursor-active {
                 background: rgba(128, 216, 255, 0.16);
-                border-color: rgba(128, 216, 255, 0.65);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* The chosen card. After the cursor rule, so a card that is both
@@ -262,9 +240,9 @@ interface PartnerCard {
     ],
 })
 export class PartnerSelectDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<string>>(DialogRef);
     private readonly data = inject<PartnerSelectData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
 
@@ -313,11 +291,5 @@ export class PartnerSelectDialogComponent {
         // Nothing chosen yet: back to the cards rather than a dead press.
         this.grid()?.focusCursor();
         this.dialogs.ignoreHeldConfirm();
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

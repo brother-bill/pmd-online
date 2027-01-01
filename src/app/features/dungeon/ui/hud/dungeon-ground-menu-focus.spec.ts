@@ -78,7 +78,7 @@ async function render(opts: { coop?: boolean } = {}) {
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: dialogs },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, isPit: () => false, isDojo: () => false } },
             { provide: PARTY_ROSTER, useValue: { isActive: () => !!opts.coop, peers: () => peers } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
@@ -182,7 +182,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         expect(view.label(view.focused())).toBe('Team');
         view.focused()!.click();
         await view.settle();
-        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
     });
 
     // Owner, 2026-11-06: Space did nothing here while Enter worked, because
@@ -195,11 +195,11 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         expect(view.label(view.focused())).toBe('Team');
         expect(pressActivationKey(view.focused()!, ' ')).toBe(true);
         await view.settle();
-        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
         await view.press('dungeonGroundMenuBack');
         expect(pressActivationKey(view.focused()!, 'Enter')).toBe(true);
         await view.settle();
-        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
     });
 
     it('back from a submenu restores focus to the row it came from, and the next key steps from there', async () => {
@@ -226,10 +226,11 @@ describe('ground menu — the cursor row holds DOM focus', () => {
             'Squirtle (you)',
             'Charmander',
             'Mira (Eevee)',
+            'New recruits',
             'Connection',
         ]);
         expect(view.info()).toBe(enNode('story.party.menu.hint'));
-        await view.press('dungeonGroundMenuDown', 3);
+        await view.press('dungeonGroundMenuDown', 4);
         expect(view.label(view.focused())).toBe('Connection');
         expect(view.focused()).toBe(view.rows().at(-1));
         expect(view.info()).toBe(enNode('dungeon.hud.party.connection_hint'));
@@ -246,7 +247,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
             await view.keyOnFocus('ArrowDown');
             expect(pressActivationKey(view.focused()!, 'Enter')).toBe(true); // Team
             await view.settle();
-            for (let i = 0; i < 3; i++) await view.keyOnFocus('ArrowDown');
+            for (let i = 0; i < 4; i++) await view.keyOnFocus('ArrowDown');
             expect(view.label(view.focused())).toBe('Connection');
             expect(pressActivationKey(view.focused()!, key)).toBe(true);
             await view.settle();

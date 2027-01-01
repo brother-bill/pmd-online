@@ -1,5 +1,9 @@
 # 56 — How a home looks
 
+_The old rooms and their editor were deleted on 2026-12-27 ([doc 22 §6.1](22-home-building.md)). What §4 says of the 3D view
+is history. The projection audit, the redraw scoring and the starter tents and houses (§1, §3) were
+deleted on 2027-01-01 ([doc 22 §5.2a](22-home-building.md))._
+
 **Status 2026-10-13: BUILT, bar the art.** Every section below has landed:
 the projection audit (#684), applied (#691), and 31 front-on redraws (#698)
 — §1.3; the style floor and wall and the two-cell back wall (#685, #692) —

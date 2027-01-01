@@ -9,7 +9,6 @@ import {
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { FISHING_JUNK } from '../../config/fishing/fishing.config';
 import { FLOWER_COLOURS, HONEY_ITEM_ID, LUCKY_CLOVER_ITEM_ID, bloomItemId } from '../../config/flower-genetics';
-import { getFurnitureDef } from '../../config/furniture-registry';
 import { GARDEN_CAN_IDS, WATERING_CAN_ID, getItemDef, type ItemCategoryId } from '../../config/item-registry';
 import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS } from '../../config/shops/shop.config';
 
@@ -22,28 +21,22 @@ import { WORKSHOP_MATERIALS, WORKSHOP_TOOLS } from '../../config/shops/shop.conf
 /**
  * What a recipe makes, as the dialog's filter groups it.
  * - `decor`    — furniture and base decorations
- * - `statue`   — statues, figures and plush (`FurnitureCategory` `statues`)
  * - `cosmetic` — Wardrobe pieces
  * - `powerup`  — everyday dungeon items
- * - `tool`     — tools, the Tool Rack and the Crafting Table's upgrades
+ * - `tool`     — tools and the Crafting Table's upgrades
  * - `material` — refining steps (planks, ingots, string …)
  */
-export type CraftCategory = 'decor' | 'statue' | 'cosmetic' | 'powerup' | 'tool' | 'material';
+export type CraftCategory = 'decor' | 'cosmetic' | 'powerup' | 'tool' | 'material';
 
 /** Every category, in the order the dialog's filter shows them. */
-export const CRAFT_CATEGORIES: readonly CraftCategory[] = ['decor', 'statue', 'cosmetic', 'powerup', 'tool', 'material'];
+export const CRAFT_CATEGORIES: readonly CraftCategory[] = ['decor', 'cosmetic', 'powerup', 'tool', 'material'];
 
 /** The category a recipe sits under, derived from its output so no row can name the wrong one. */
 export function craftCategory(recipe: CraftRecipeDef): CraftCategory {
     const { kind, id } = recipe.output;
     if (kind === 'accessory') return 'cosmetic';
     if (kind === 'level') return 'tool';
-    if (kind === 'ware') return 'decor';
-    if (kind === 'furniture') {
-        const def = getFurnitureDef(id);
-        if (def?.category === 'workshop') return 'tool';
-        return def?.category === 'statues' ? 'statue' : 'decor';
-    }
+    if (kind === 'ware' || kind === 'furniture') return 'decor';
     const category = getItemDef(id)?.category;
     if (category === 'material') return 'material';
     if (category === 'tool') return 'tool';
@@ -65,7 +58,7 @@ export function isNeverCraftable(itemId: string): boolean {
     if (itemId.endsWith('_gummi') || itemId.startsWith('golden_')) return true;
     const def = getItemDef(itemId);
     if (!def) return false;
-    return NEVER_CRAFTABLE_CATEGORIES.has(def.category) || def.megaStone === true || def.evolutionItem === true;
+    return NEVER_CRAFTABLE_CATEGORIES.has(def.category) || def.megaStone === true || def.evolutionItem === true || def.formeFor !== undefined;
 }
 
 /**

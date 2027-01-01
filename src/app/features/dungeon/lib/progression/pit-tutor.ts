@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getMoveMechanics, getPMDMove, totalStrikeFactor } from '../../../../shared/lib/pokemon-data';
+import { bodyMoveUser, getMoveMechanics, getPMDMove, moveInForme, totalStrikeFactor, type MoveUser } from '../../../../shared/lib/pokemon-data';
 import { entityName } from '../turn-system/log-ref';
 import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
@@ -97,10 +97,12 @@ export function tutorTeaches(name: string): boolean {
  * its CURRENT level (`relearnableMoves`, the town counter's first page), in
  * the order it learns them. Known ones are marked rather than dropped, so a
  * list a move is missing from never reads as the keeper not having it, and
- * so are the ones too strong for him to teach here.
+ * so are the ones too strong for him to teach here. A fused member is offered
+ * each under the name its form has it by (`moveInForme`, doc 113 §2).
  */
 export async function tutorStock(member: TutorMember): Promise<TutorMove[]> {
-    const stock = await relearnableMoves(member.speciesName, member.stats.level);
+    const stock = (await relearnableMoves(member.speciesName, member.stats.level))
+        .map(move => moveInForme(move, member.formeSpecies));
     return stock.map(move => ({ move, known: member.moves.includes(move), tooStrong: !tutorTeaches(move) }));
 }
 
@@ -144,6 +146,8 @@ export interface PitTutorMember {
     level: number;
     moves: readonly string[];
     stock: readonly TutorMove[];
+    /** The member as its moves' user, for the type its forme gives one. */
+    user?: MoveUser;
 }
 
 /** The counter as it stood when it was opened: everything its dialog draws. */
@@ -172,6 +176,7 @@ export async function pitTutorSheet(
             level: member.stats.level,
             moves: [...member.moves],
             stock: stocks[i],
+            user: bodyMoveUser(member),
         })),
         money,
         price: BALANCE.pitRest.relearnCost,

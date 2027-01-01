@@ -34,8 +34,6 @@ import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
-import { compareBySet, furnitureSetsIn } from '../lib/furniture-sets';
-import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {
     EXTERIOR_ID,
     footprintBox,
@@ -373,16 +371,6 @@ export class HomeEditorStore {
      */
     private readonly _pieceMenu = signal<{ roomId: string; instanceId: string } | null>(null);
 
-    /**
-     * Sets already complete, or already announced, this editor session —
-     * `"<room>:<set>"` keys (doc 58 §4.2.1). A completion is said ONCE: a set
-     * the room already had when the editor opened is not news, and neither is
-     * the same set re-completed after an undo or a pick-up broke it. Seeded
-     * on every load, so nothing here is saved; a set is derived from the
-     * placements and so is whether it has been heard.
-     */
-    private announcedSets = new Set<string>();
-
     /** Monotonic instance counter — never Date.now() (doc 22 §4). */
     private instanceCounter = 0;
 
@@ -479,14 +467,6 @@ export class HomeEditorStore {
         return room ? roomSlotCap(this._tier(), room) : slotCap(this._tier(), false);
     });
 
-    /**
-     * The active room's furniture sets, every one in table order with its
-     * progress — the Sets pane's rows (doc 58 §4.2.1). Derived from the
-     * placements, like the room's effects, so it can never disagree with
-     * what is on the floor.
-     */
-    readonly sets = computed<FurnitureSetProgress[]>(() => furnitureSetsIn(this.room()));
-
     // ─── lifecycle ───
 
     /**
@@ -572,7 +552,6 @@ export class HomeEditorStore {
             this._undo.set(null);
             this._pieceMenu.set(null);
             this.instanceCounter = this.highestCounter() + 1;
-            this.announcedSets = new Set(this._rooms().flatMap(room => this.completeSetKeys(room)));
             await this.refreshCatalogue();
             return true;
         } finally {
@@ -689,15 +668,13 @@ export class HomeEditorStore {
     /**
      * The door the scene has published (`decorate-entry.ts`): where the
      * player stands on their own ground (the room or the yard) and whether
-     * the editor may open there, or null where the ground is not theirs to
-     * decorate. The plot scene sets it once the room or the yard is staged;
-     * the overlay reads it to offer "Decorate" — which is how the editor is
-     * opened by tap, since a touch device has no F key and no face buttons
-     * (doc 22 §5.5).
+     * it may be decorated, or null where the ground is not theirs. The plot
+     * scene sets it once the room or the yard is staged; `HomeEntryComponent`
+     * reads it to offer Decorate and Residents.
      */
     private readonly _door = signal<HouseDoor | null>(null);
     readonly door = this._door.asReadonly();
-    /** Whether the player is standing in a room the editor may open on right now. */
+    /** Whether the player is standing in a room of their own house right now. */
     readonly insideHouse = computed(() => {
         const door = this._door();
         return door?.place === 'room' && door.access === 'open';
@@ -708,14 +685,14 @@ export class HomeEditorStore {
      * the 3D furniture has no 2D art, so there is nothing to decorate with.
      */
     readonly entry = computed<DecorateEntry>(() =>
-        this.view2d.locked() ? { kind: 'hidden' } : decorateEntry(this._door(), this._open()));
+        this.view2d.locked() ? { kind: 'hidden' } : decorateEntry(this._door()));
     /**
      * Which scene last set the door (`setHouseDoor`'s `owner`), so a scene
      * leaving late takes down only its own (`leaveHouse`). Null when nobody
      * in particular did (a spec, the test API, the store's own revoke).
      */
     private houseOwner: object | null = null;
-    /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene walks the player through its door. */
+    /** The yard's way in (`setHouseDoor`'s `walkIn`): the scene opens its furnishing. */
     private walkIn: (() => void) | null = null;
     /**
      * Counts doors shut under the player. An `openEditor` whose load spans
@@ -724,13 +701,6 @@ export class HomeEditorStore {
      * room under it and the walker held.
      */
     private doorEpoch = 0;
-    /**
-     * What the player's own close does next (`whenClosed`), once: the yard's
-     * Decorate walks them back out to where they stood (`decorate-return.ts`).
-     * `owner` is the scene that armed it, so a scene going away late drops
-     * only its own (`forgetWhenClosed`).
-     */
-    private closeReturn: { readonly then: () => void; readonly owner: object | null } | null = null;
     /** The blocked entry's line, said where the player pressed it (the dock), until the door changes. */
     private readonly _doorNotice = signal<{ key: string; params?: Record<string, string>; seq: number } | null>(null);
     readonly doorNotice = this._doorNotice.asReadonly();
@@ -748,36 +718,8 @@ export class HomeEditorStore {
         this._door.set(door);
         if (wasInside && !this.insideHouse()) this.doorEpoch++;
         if (!this.insideHouse() && this._open()) {
-            // A door shut under the editor is the scene's own way out, never
-            // the player's close: whatever it leads to is that scene's.
-            this.closeReturn = null;
             this.close();
         }
-    }
-
-    /**
-     * The player's next close of the editor (Done, the last Back: `close`)
-     * runs `then` once it is put away, and only then. A door shut under the
-     * editor (`setHouseDoor`) drops it, as does `forgetWhenClosed`. The yard's
-     * Decorate arms it, so closing the editor walks the player back out to
-     * the spot they pressed it on (owner playtest 2026-11-21).
-     */
-    whenClosed(then: () => void, owner: object | null = null): void {
-        this.closeReturn = { then, owner };
-    }
-
-    /** Drop what `whenClosed` armed: `owner`'s only, or whatever is armed with no owner given. */
-    forgetWhenClosed(owner?: object): void {
-        if (owner !== undefined && this.closeReturn && this.closeReturn.owner !== owner) return;
-        this.closeReturn = null;
-    }
-
-    /** The door changes under an editor the caller puts away itself. The owner stays. */
-    private shutDoor(door: HouseDoor | null): void {
-        const wasInside = this.insideHouse();
-        if (!sameHouseDoor(this._door(), door)) this._doorNotice.set(null);
-        this._door.set(door);
-        if (wasInside && !this.insideHouse()) this.doorEpoch++;
     }
 
     /**
@@ -794,18 +736,14 @@ export class HomeEditorStore {
     }
 
     /**
-     * The Decorate entry, pressed (the dock's button, F, the pad's Y): open
-     * the editor in the room, walk in from the yard, or say why not. False
-     * when there is no entry here at all.
+     * The Decorate entry, pressed (the dock's button, F, the pad's Y): the
+     * camp's own way in, or why not. False when there is no entry here at all.
      */
     pressDecorate(): boolean {
         const entry = this.entry();
         switch (entry.kind) {
             case 'hidden':
                 return false;
-            case 'open':
-                void this.openEditor();
-                return true;
             case 'walk-in':
                 this.walkIn?.();
                 return true;
@@ -816,20 +754,6 @@ export class HomeEditorStore {
                 });
                 return true;
         }
-    }
-
-    /**
-     * Open the editor on the Yard: the yard's Decorate walked the player in
-     * (`walk-in`), and the room the door led to calls this once it stands.
-     */
-    async openOnYard(): Promise<boolean> {
-        if (!(await this.openEditor())) return false;
-        const yard = this._rooms().findIndex(room => room.id === EXTERIOR_ID);
-        if (yard >= 0 && this._activeRoom() !== yard) {
-            this.selectRoom(yard);
-            this.announce('story.home.editor.room-shown', `story.home.room.${EXTERIOR_ID}`);
-        }
-        return true;
     }
 
     /**
@@ -849,9 +773,6 @@ export class HomeEditorStore {
         this.homes.markDirty();
         this.visits.notifyHomeChanged();
         this.announce('story.home.editor.closed');
-        const after = this.closeReturn;
-        this.closeReturn = null;
-        after?.then();
     }
 
     // ─── cursor and selection ───
@@ -974,44 +895,6 @@ export class HomeEditorStore {
         this._bag.set(null);
         this.setTurn(0);
         this.announce('story.home.editor.selected', def.nameKey);
-    }
-
-    /**
-     * A Sets row's "yes" (doc 58 §4.2.1): pick up the first piece the set is
-     * still missing from this room that the player owns, in the set's own
-     * order — the panel is the shopping list, and this is the shortcut from
-     * the list to the floor. One route for Enter, pad A and a tap, ending in
-     * `select`, so it is the palette's take and nothing else.
-     *
-     * Says why when there is nothing to take: every member already placed,
-     * or none of the missing ones in the storeroom or the bag.
-     */
-    takeFromSet(setId: string): boolean {
-        if (this.refuseWhileSaving()) return false;
-        const progress = this.sets().find(entry => entry.set.id === setId);
-        if (!progress) return false;
-        const set = { set: progress.set.nameKey };
-        if (progress.missing.length === 0) {
-            this.refuse('story.home.editor.sets.all-placed', undefined, undefined, set);
-            return false;
-        }
-        const owned = this.takeableFrom(progress);
-        if (!owned) {
-            this.refuse('story.home.editor.sets.none-owned', undefined, undefined, set);
-            return false;
-        }
-        this.select(owned);
-        return this._held() === owned;
-    }
-
-    /**
-     * The piece `takeFromSet` would pick up for this row, or undefined when
-     * it would refuse. The row names it before the press ("Place Honey
-     * Pot"), so a piece landing in hand is never a surprise; one rule here
-     * keeps the words and the take from disagreeing.
-     */
-    takeableFrom(progress: FurnitureSetProgress): string | undefined {
-        return progress.missing.find(id => this.ownedCount(id) > 0);
     }
 
     /**
@@ -1321,8 +1204,7 @@ export class HomeEditorStore {
                 this.refuse(refusalKey(result.reason), def.nameKey);
                 return false;
             }
-            const placedRoom = { ...room, placed: [...room.placed, candidate] };
-            const rooms = this._rooms().map(r => r.id === room.id ? placedRoom : r);
+            const rooms = this._rooms().map(r => r.id === room.id ? { ...room, placed: [...room.placed, candidate] } : r);
             this.announce('story.home.editor.saving');
             if (lifted) {
                 // A move is ONE layout write and no transfer: the piece was
@@ -1335,9 +1217,7 @@ export class HomeEditorStore {
                 this.setTurn(0);
                 this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
                 this.sync.markDirty();
-                if (!this.announceSetCompleted(placedRoom)) {
-                    this.announce('story.home.editor.moved', def.nameKey);
-                }
+                this.announce('story.home.editor.moved', def.nameKey);
                 return true;
             }
             const patch = this.homePatch(rooms);
@@ -1368,9 +1248,7 @@ export class HomeEditorStore {
                 .filter(row => row.owned > 0));
             if (!this.ownedCount(def.id)) this._held.set(null);
             this.sync.markDirty();
-            if (!this.announceSetCompleted(placedRoom)) {
-                this.announce('story.home.editor.placed', def.nameKey);
-            }
+            this.announce('story.home.editor.placed', def.nameKey);
             return true;
         } catch {
             this.refuse('story.home.editor.save-failed', def.nameKey);
@@ -1742,11 +1620,7 @@ export class HomeEditorStore {
                     def: FURNITURE_REGISTRY[id],
                     owned,
                 }))
-                // Grouped by set, in the sets table's order, so a set's
-                // pieces sit together; then by label, and the pieces in no
-                // set last (#4820 part 5). One flat list still: the cursor
-                // walks it row by row, and each row names its set in words.
-                .sort((a, b) => compareBySet(a.furnitureId, b.furnitureId) || a.def.label.localeCompare(b.def.label)),
+                .sort((a, b) => a.def.label.localeCompare(b.def.label)),
         );
 
         // What the fit table does not offer (#4727) is left out, so it cannot
@@ -2142,33 +2016,6 @@ export class HomeEditorStore {
             x: Math.max(0, Math.min(room.w - 1, cell.x)),
             y: Math.max(0, Math.min(room.h - 1, cell.y)),
         };
-    }
-
-    /** `"<room>:<set>"` for every set the room completes (see `announcedSets`). */
-    private completeSetKeys(room: RoomLayout): string[] {
-        return furnitureSetsIn(room)
-            .filter(progress => progress.complete)
-            .map(progress => `${room.id}:${progress.set.id}`);
-    }
-
-    /**
-     * Say "Set complete" for a set this placement completed and that has not
-     * been said this session. A piece is in at most one set
-     * (`furniture-sets.config.spec.ts`), so one placement completes at most
-     * one, and the line replaces "placed" rather than queueing behind it —
-     * the live region is one line, and the piece is on the floor either way.
-     */
-    private announceSetCompleted(room: RoomLayout): boolean {
-        const fresh = furnitureSetsIn(room).find(
-            progress => progress.complete && !this.announcedSets.has(`${room.id}:${progress.set.id}`),
-        );
-        if (!fresh) return false;
-        this.announcedSets.add(`${room.id}:${fresh.set.id}`);
-        this.announce('story.home.editor.set-complete', undefined, undefined, {
-            set: fresh.set.nameKey,
-            effect: fresh.set.effectKey,
-        });
-        return true;
     }
 
     private announce(

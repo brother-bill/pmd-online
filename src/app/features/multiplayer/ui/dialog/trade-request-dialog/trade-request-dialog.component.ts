@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -79,7 +79,7 @@ export interface TradeRequestDialogData {
     ],
 })
 export class TradeRequestDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<TradeRequestAnswer>>(DialogRef);
     protected readonly data = inject<TradeRequestDialogData>(DIALOG_DATA);
     protected readonly timeoutSeconds = Math.round(BALANCE.trade.askTimeoutMs / 1000);
@@ -87,10 +87,6 @@ export class TradeRequestDialogComponent {
     constructor() {
         const timer = setTimeout(() => this.answer('decline'), BALANCE.trade.askTimeoutMs);
         inject(DestroyRef).onDestroy(() => clearTimeout(timer));
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected answer(answer: TradeRequestAnswer): void {

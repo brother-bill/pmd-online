@@ -149,8 +149,10 @@ and the next Tab comes back in at the start.
 2. The minimap's button (Enter opts in to its cursor, doc 86 §2.3), then
    the requests.
 3. The bottom bar, left to right: the view toolbar (one stop), the move
-   cards (one stop), the quick items (one stop), then Bag and Menu (one
-   stop, Left and Right between them).
+   cards (one stop, the button for the moves out of sight with them), the
+   handle that sizes the bar (the arrows size it; on a pad, Down from a move
+   card reaches it and A grabs it), the quick items (one stop), then Bag and
+   Menu (one stop, Left and Right between them).
 4. The chat panel (below).
 
 **In town**, the scene draws no HUD of its own, so it starts at the dock:
@@ -167,7 +169,8 @@ move handle, the fold arrow, the resize handle), the log (ONE stop, a scrollable
 `role="log"`: while composing, Up and Down walk its rows' mute toggles and
 Reports, Home and End go to the oldest and the newest), Quick Chat, the field
 (its focus opens the composer, as a click does), the on-screen keyboard and
-Send.
+Send. A log made too narrow for the field has one button there instead, which
+opens the composer.
 
 **The game keeps its keys.** Focus on the canvas or the page is the game's:
 the walker's arrows, Escape for the menu, the HUD's direct keys. Keyboard
@@ -197,6 +200,40 @@ rests the composer and hands them back, with the draft kept.
 A new HUD control goes in this order where its DOM position puts it, and in
 the walk spec's `STOP_NAMES`; a new list or toolbar in the HUD is one stop.
 
+## A held confirm stays on its control
+
+_Since 2026-12-31 (a held Enter at the shop sold one item after another)._
+
+A held Enter repeats as keydown and a held A as another press, each on
+whatever has focus by then. So `DialogService` keeps to one rule for every
+dialog and every panel that claims the pad (`ConfirmHold`,
+`src/app/shared/lib/input/confirm-hold.ts`):
+
+- **A confirm that is held activates only the control it was pressed on.**
+  Once a repeat meets another control the press is spent until it is let go,
+  and with focus on nothing (the row went, and its button with it) a held A no
+  longer walks to the next control.
+- **One button that serves many rows says which row it is on**:
+  `data-pmd-hold-subject` on it or around it. A detail pane's Sell is the same
+  button for every item, and `lib-game-menu` draws every page on the same
+  buttons, so the element alone cannot tell. `app-pmd-item-shelf` sets it from
+  its detail (`rowKey`, else `itemId`, else `label`): give a `rowKey` where two
+  rows can be of one item.
+- **A press that sells, pays or uses something up counts once.** Copies of one
+  thing go on while a button is held only where they can be put back
+  (Deposit). Everywhere else the action calls
+  `DialogService.ignoreHeldConfirm`, and several at once is a button of its
+  own that asks first (`docs/audit/bulk-actions.md`).
+- **Reading on is the exception**: the story box's button carries
+  `data-pmd-hold-reads-on`, so a held press reads line after line, and stops at
+  a choice and at whatever comes after the story.
+- **F and Y are one press, one move**, and so is A in the town and dungeon
+  menus: their pad actions do not repeat.
+
+A new list needs nothing. A pane or a menu whose buttons are reused for another
+row needs the subject. Press it in a spec with `holdKey` and `holdPad`
+(`src/testing/hold-confirm.ts`).
+
 ## Item windows: focus and a held button
 
 _Since 2026-12-29 (owner: "A must be released and pressed again before it
@@ -215,7 +252,8 @@ follow one set of rules:
   or Space repeats, so it is dropped until it is let go
   (`DialogService.ignoreHeldConfirm`). The shelf calls it whenever focus
   crosses between the items and the details, either way, so a window on the
-  shelf adds nothing. A fresh press held on Deposit goes on depositing.
+  shelf adds nothing. A fresh press held on Deposit goes on depositing, for
+  copies of that item only (next section).
 - **Focus never stays on a control that went or was disabled.** A window
   whose action can do that puts focus on the item, or on the "empty" line.
 - **Tab goes tabs, filters, items, details, footer, X.** The X is last in

@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
+import { warmPortraitsBounded } from '../../../shared/lib/portraits/warm-portraits';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import {
     playRewardScene,
@@ -97,6 +99,7 @@ const SAY_CONFIG: StorySayConfig = {
  */
 @Injectable({ providedIn: 'root' })
 export class RewardSceneService {
+    private readonly t = injectText();
     private readonly sceneService = inject(SceneService);
     private readonly storySay = inject(StorySayService);
     private readonly storyState = inject(StoryStateService);
@@ -162,7 +165,7 @@ export class RewardSceneService {
     ): Promise<RewardSceneOutcome> {
         this.session.updateLocalStatus({ inCutscene: 1 });
         try {
-            await this.portraits.preloadPortraitsFor(this.dexNos(paid));
+            await warmPortraitsBounded(this.portraits, this.dexNos(paid));
             return await playRewardScene({ ...ctx, staging: null }, paid);
         } finally {
             this.session.updateLocalStatus({ inCutscene: 0 });
@@ -191,11 +194,6 @@ export class RewardSceneService {
             padHint: this.t('story.reward.skip.padHint'),
             skip: () => skip.skip(),
         };
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private chime(last: boolean): void {

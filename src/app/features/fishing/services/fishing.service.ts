@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     fishingPrizesOffered,
@@ -34,7 +34,7 @@ import {
     furnitureOwed,
     isFishingGrantId,
 } from '../../../shared/lib/fishing-records/fishing-records';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurniturePiece } from '../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import { PrizeHomeLoader } from '../../home/services/prize-home.lazy';
 import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
@@ -147,6 +147,7 @@ export function catchTier(caught: FishingCatch): Fish3dTier {
  */
 @Injectable({ providedIn: 'root' })
 export class FishingService {
+    private readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly homes = inject(PrizeHomeLoader);
@@ -155,7 +156,6 @@ export class FishingService {
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly session = inject(PartySessionService);
-    private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly serverClock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
@@ -941,7 +941,7 @@ export class FishingService {
         furnitureId: string | undefined,
         opts: { interactive?: boolean } = {},
     ): Promise<GrantResult | null> {
-        if (!furnitureId || !getFurnitureDef(furnitureId)) return null;
+        if (!furnitureId || !getFurniturePiece(furnitureId)) return null;
         return this.grants.grant({
             id: fishingPrizeGrantId(prizeId),
             itemId: furnitureId,
@@ -959,10 +959,5 @@ export class FishingService {
 
     private pushMessage(text: string): void {
         this._messages.set([...this._messages(), text].slice(-8));
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

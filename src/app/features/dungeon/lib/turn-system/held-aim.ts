@@ -48,6 +48,23 @@ export function takeChargedRelease(body: ChargingBody): EntityAction | null {
 }
 
 /**
+ * A charge lost with nothing going off, and what a Bide had stored with it
+ * (owner 2026-12-30, as in Explorers of Sky, doc 83 §3.8). The body is back in
+ * reach at once: where it hides is read off the charge (`hiddenPlaceOf`).
+ * False when it held none. The PP the charge cost stays spent.
+ */
+export function dropCharge(body: Pick<DungeonEntity, 'stats'>): boolean {
+    const { stats } = body;
+    if (!stats.charging) return false;
+    stats.charging = undefined;
+    if (stats.lastDamageTaken?.bide !== undefined) {
+        const { bide: _stored, ...memory } = stats.lastDamageTaken;
+        stats.lastDamageTaken = memory;
+    }
+    return true;
+}
+
+/**
  * A resumed run's member gets back the charge it was parked in the middle of
  * (`parkedCharge`), facing the way it was aimed. A saved move that no longer
  * charges is dropped.

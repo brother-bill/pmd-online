@@ -14,7 +14,6 @@ import {
 import type { OnInit, TemplateRef } from '@angular/core';
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../services/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../services/casino.service';
 import { prefersReducedMotion } from '../../../../../shared/lib/motion/reduced-motion';
@@ -42,6 +41,8 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { MINIGAME_VISITS, type MinigameVisit } from '../../../../../core/services/play-numbers/minigame-visits';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
@@ -476,24 +477,14 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
                 flex-wrap: wrap;
                 gap: 6px;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-                border: 0;
-            }
         `,
     ],
 })
 export class CasinoTableComponent implements OnInit {
+    private readonly words = injectText();
     readonly game = input<'coin' | 'blackjack'>('blackjack');
     private readonly casino = inject(CasinoService);
-    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
     private readonly soundFx = inject(LibSoundFxService);
     protected readonly rules = BALANCE.casino;
     private readonly layout = BALANCE.casino.layout;
@@ -756,6 +747,9 @@ export class CasinoTableComponent implements OnInit {
 
     private async run(work: () => Promise<CasinoResult>, choice?: CoinSide): Promise<void> {
         const restoreFocus = this.owns(document.activeElement);
+        // One press is one bet or one play: focus comes back to a bet button,
+        // and a held Enter or A would go on staking there.
+        this.dialogs.ignoreHeldConfirm();
         this.busy.set(true);
         this.error.set('');
         try {
@@ -970,7 +964,6 @@ export class CasinoTableComponent implements OnInit {
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(`story.casino.${key}`, params);
-        return typeof value === 'string' ? value : key;
+        return this.words(`story.casino.${key}`, params);
     }
 }

@@ -70,7 +70,7 @@ const cleanups: (() => void)[] = [];
 const tidy = () => { for (const cleanup of cleanups.splice(0)) cleanup(); };
 
 /** A visit to `floor`: a new scene on a new run, resumed from `row` when there is one. */
-function visit(floor: number, over: { def?: typeof DEF; row?: PmdRunState; jobs?: Mission[]; rankPoints?: number; cleared?: boolean; dueBeats?: string[] } = {}) {
+function visit(floor: number, over: { def?: typeof DEF; row?: PmdRunState; jobs?: Mission[]; rankPoints?: number; clears?: number; cleared?: boolean; dueBeats?: string[] } = {}) {
     // An earlier visit is over: its scene hears no more stairs
     tidy();
     TestBed.resetTestingModule();
@@ -130,6 +130,7 @@ function visit(floor: number, over: { def?: typeof DEF; row?: PmdRunState; jobs?
             session: { isActive: () => party.active, peersOnFloor: () => [], supportsShortcuts: () => false },
             progress: { whenLoaded: async () => undefined, isCleared: () => over.cleared ?? true },
             saveService: { getProfile: async () => ({ rankPoints: over.rankPoints ?? DIAMOND }) },
+            townRecords: { dungeonClears: async (id: string) => (id === (over.def ?? DEF).id ? over.clears ?? 1 : 0) },
             storyDirector: { floorBeatsAt: async () => over.dueBeats ?? [] },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             auth: { isSignedIn: () => false },
@@ -434,6 +435,16 @@ describe('a shortcut at the stairs (doc 105)', () => {
             await at.call('advanceFloor');
             expect(at.store.floorNumber()).toBe(STAIRS + 1);
         });
+    });
+
+    it('a team below Diamond has it from its tenth clear of the dungeon on, and tells whoever joins', async () => {
+        const nine = await visit(STAIRS, { rankPoints: 0, clears: 9 }).stairs(false);
+        expect(nine.asked[0].plain).toEqual(stairsPrompt(enInstant));
+        const ten = visit(STAIRS, { rankPoints: 0, clears: 10 });
+        const { asked } = await ten.stairs('stay');
+        expect(asked[0].offer).toEqual(OFFER);
+        // The tier is all a member needs, also one on a build from before clears counted
+        expect(ten.run.shortcutsTold()).toEqual({ shortcuts: { rankTier: 5, skipped: 0, landing: 0 } });
     });
 
     it('a teammate who joins the run is told its jobs still open, and works out the same shortcut', async () => {

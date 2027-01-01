@@ -1,13 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { GatheringLineService } from '../../services/gathering-line.service';
+import type { SquareWait } from '../../services/gathering-line.service';
 
-/** The line's words: one key, in all three packs. */
-export const GATHERING_LINE_KEY = 'story.hub.party_missions.gathering';
+/** Each line's words, in all three packs. */
+export const SQUARE_WAIT_KEYS: Record<SquareWait, string> = {
+    party: 'story.hub.party_missions.gathering',
+    rescue: 'story.hub.sos.checking',
+};
 
 /**
  * "Gathering the party…" on the square while the gate waits for the party's
- * mission offers or a rescue claim read, before the handoff
+ * mission offers or a rescue claim read, before the handoff, and "Checking on
+ * your team's rescue…" while an arrival asks after a team awaiting rescue
  * (`GatheringLineService`, doc 66 §4). Small, in the top-left corner, so the
  * square and the story box at the bottom stay clear: the party starter may
  * still be asked which side quest the run advances.
@@ -15,8 +20,9 @@ export const GATHERING_LINE_KEY = 'story.hub.party_missions.gathering';
  * The status region is always in the page and empty when the line is down,
  * so a screen reader hears the words once, as they arrive (a region added
  * WITH its text is not reliably announced at all). Nothing in it changes
- * while it is up, so nothing is announced again. It takes no focus and no
- * pointer input: there is nothing to press.
+ * while it is up, so nothing is announced again. A rescue line that comes
+ * back in the same visit is hidden from the screen reader, which has heard
+ * it. It takes no focus and no pointer input: there is nothing to press.
  *
  * Screen space, a sibling of the canvas (ui-scale.config.ts): ONE font size
  * off `--ui-magnification` on the host, every other length in `em` off it.
@@ -28,7 +34,7 @@ export const GATHERING_LINE_KEY = 'story.hub.party_missions.gathering';
     template: `
         <div class="line" role="status" data-testid="gathering-line" [class.shown]="gathering.visible()">
             @if (gathering.visible()) {
-                <span class="text">{{ text() }}</span>
+                <span class="text" [attr.aria-hidden]="gathering.alreadyHeard() ? 'true' : null">{{ text() }}</span>
             }
         </div>
     `,
@@ -65,11 +71,12 @@ export const GATHERING_LINE_KEY = 'story.hub.party_missions.gathering';
     ],
 })
 export class GatheringLineComponent {
+    private readonly words = injectText();
     protected readonly gathering = inject(GatheringLineService);
-    private readonly trans = inject(TranslationService);
+
+    private readonly key = computed(() => SQUARE_WAIT_KEYS[this.gathering.line() ?? 'party']);
 
     protected text(): string {
-        const value: unknown = this.trans.instant(GATHERING_LINE_KEY);
-        return typeof value === 'string' ? value : GATHERING_LINE_KEY;
+        return this.words(this.key());
     }
 }

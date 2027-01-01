@@ -16,10 +16,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'The lake canvas\'s tabindex="0": the scene takes focus so the strike keys reach it and a screen reader lands on its name. Every button is libGameBtn.',
         },
-        'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
-            count: 1,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
         'src/app/features/wiki/wiki.component.html': {
             count: 1,
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
@@ -90,10 +86,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'canvas.lake-canvas:focus only: the canvas takes focus (the strike keys, the scene\'s name for a screen reader) and the global game-focus-ring never draws on a canvas. The reel button\'s held look is ngx-ui\'s aria-pressed (2026-11-20).',
         },
-        'src/app/features/home/view-3d/home/home-3d-view.component.ts': {
-            count: 2,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
         'src/app/features/wiki/wiki.component.scss': {
             count: 2,
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
@@ -134,7 +126,7 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/features/multiplayer/ui/chat/chat-keyboard.component.ts': {
+        'src/app/shared/components/chat-keyboard/chat-keyboard.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
@@ -145,10 +137,6 @@ export const LIB_ALLOWLIST = {
         'src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts': {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
-        },
-        'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts': {
-            count: 1,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
             count: 1,
@@ -163,18 +151,6 @@ export const LIB_ALLOWLIST = {
         'src/app/features/dev-tools/ui/debug-menu/debug-asset-gallery.component.ts': {
             count: 1,
             reason: 'Dev tools hub tab, outside any pane: undoes the shared parts\' pane arithmetic there.',
-        },
-        'src/app/features/home/ui/home-3d/home-3d-walk-host.component.ts': {
-            count: 2,
-            reason: 'Not in a dialog pane: a full-screen layer over the canvas, which sets the scale its content is authored for (2026-12-21, when the rule landed).',
-        },
-        'src/app/features/home/ui/home-editor/bag/home-editor-bag.component.ts': {
-            count: 1,
-            reason: 'The docked editor\'s bag sets its own target size inside the editor\'s zoom; read the token once the editor drops that zoom.',
-        },
-        'src/app/features/home/ui/home-editor/home-editor.component.ts': {
-            count: 3,
-            reason: 'The docked editor undoes the HUD\'s zoom over the canvas and re-applies the model by hand; goes when it becomes a full view.',
         },
         'src/app/features/town/ui/player-card/player-card.component.ts': {
             count: 1,

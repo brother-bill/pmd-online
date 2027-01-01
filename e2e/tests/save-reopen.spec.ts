@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
+import { answerSaveQuestion } from '../helpers/save-question';
 
 /**
  * The browser closing the save under the tab, and the tab opening it again
@@ -202,7 +203,7 @@ test.describe('the save the browser closed under the tab', () => {
 
         // Reload reopens the save as it is on disk.
         const reload = closedPrompt(page).getByRole('button', { name: 'Reload' });
-        await Promise.all([page.waitForEvent('load'), reload.click()]);
+        await Promise.all([page.waitForEvent('load'), answerSaveQuestion(reload)]);
         await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 60_000 });
         expect(await money(page)).toBe(kept);
         await expect(closedPrompt(page)).toHaveCount(0);

@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, comp
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { ColosseumPlacementStore } from '../../services/colosseum-placement.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { ColosseumHudStore } from '../../services/colosseum-hud.store';
@@ -173,7 +173,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             .title {
                 margin: 0 0 6px;
                 font-size: calc(16px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .intro,
             .keys,
@@ -186,13 +186,13 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 color: var(--pmd-info, #9fd3ff);
             }
             .status {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .bet {
                 margin: 10px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .placement-menu {
                 display: flex;
@@ -234,10 +234,10 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
     ],
 })
 export class ColosseumPlacementComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(ColosseumPlacementStore);
     private readonly gamepad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
-    private readonly trans = inject(TranslationService);
     private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('choice');
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
     private readonly dialogs = inject(DialogService);
@@ -366,11 +366,6 @@ export class ColosseumPlacementComponent {
                 queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
             }
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** A pointer or Tab into the menu while in grid mode hands the arrows back to it. */

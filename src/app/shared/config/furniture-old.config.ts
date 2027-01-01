@@ -4,6 +4,7 @@
  * (`furniture-swaps.config.ts`) is not needed yet.
  * `furniture-swaps.config.spec.ts` holds the two lists to that table.
  */
+import { OLD_FURNITURE_ROWS } from './furniture-old-rows.config';
 import { furnitureConverts } from './furniture-switch';
 
 /** The pieces something of the art packs takes the place of. */
@@ -72,7 +73,13 @@ export function isRefundedFurniture(id: string | undefined): boolean {
     return furnitureConverts() && id !== undefined && REFUNDED.has(id);
 }
 
-/** The same as `isConvertedFurniture`, of a piece standing in a saved room. */
+/**
+ * A piece in a saved room that no longer stands there: one that is converted,
+ * and in every build one that is only a name by now
+ * (`furniture-old-rows.config.ts`). It is neither drawn nor counted, and it
+ * stays in the save as it is, for the conversion to find.
+ */
 export function isConvertedPiece(piece: Readonly<Record<string, unknown>> | null | undefined): boolean {
-    return isConvertedFurniture(String(piece?.['furnitureId']));
+    const id = String(piece?.['furnitureId']);
+    return isConvertedFurniture(id) || Object.hasOwn(OLD_FURNITURE_ROWS, id);
 }

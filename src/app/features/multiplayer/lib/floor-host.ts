@@ -615,7 +615,12 @@ export class FloorHost {
             case 'wait': {
                 if (this.allowanceSpent(state, from, intent.spd)) return [];
                 return this.spendAndMaybeAdvance(state, [
-                    this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
+                    this.emit({
+                        kind: 'peerWaited',
+                        peerId: from,
+                        spd: intent.spd,
+                        ...(intent.chargeLost ? { chargeLost: true as const } : {}),
+                    }),
                 ]);
             }
 

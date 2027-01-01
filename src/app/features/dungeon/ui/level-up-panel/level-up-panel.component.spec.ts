@@ -146,6 +146,19 @@ describe('LevelUpPanelComponent', () => {
         expect(onScreen()).toBeNull();
     });
 
+    it('goes away for a left click while the right button is held, which has no pointerdown', () => {
+        const { raise, pass, onScreen } = setUp();
+        phone.set(true);
+        raise(summary('Pikachu'));
+        pass(INTRO);
+        document.dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 1 }));
+        pass(LEVEL_UP_TIMING.outMs);
+        expect(onScreen()).not.toBeNull();
+        document.dispatchEvent(new MouseEvent('mousedown', { button: 0, buttons: 3 }));
+        pass(LEVEL_UP_TIMING.outMs);
+        expect(onScreen()).toBeNull();
+    });
+
     it('is never over a dialog', () => {
         const { fixture, raise, onScreen } = setUp();
         phone.set(true);

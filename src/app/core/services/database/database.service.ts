@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { Injectable, isDevMode, inject, signal } from '@angular/core';
-import { from, map, switchMap, type Observable } from 'rxjs';
+import { DestroyRef, Injectable, isDevMode, inject, signal } from '@angular/core';
+import { defer, from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
 import { RETIRED_SAVE_COLLECTIONS, RUN_COATS_TAKEN_MAX, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
+import { retryFailedRead } from './failed-save-read';
 import { localRows, type PmdLocalRow } from './local-rows';
 import type {
     PendingPrize,
@@ -16,6 +17,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
+import type { FusionNote } from '../../../shared/lib/pokemon-data/fusions';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
@@ -32,7 +34,9 @@ import {
     webLock,
     type ResetMigration,
 } from './open-save-database';
-import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { deleteRetiredDatabase, dexieDatabaseName, retireMigratedStorage } from './retire-migrated-database';
+import { deferOpenFailure, isUnreadableError, unreadableOpenError } from './save-unreadable';
+import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
@@ -52,6 +56,7 @@ import type { StoredRestaurantRecord } from '../../../shared/types/records/resta
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
+import type { PmdDungeonClearsRecord } from '../../../shared/lib/records/dungeon-clears';
 import { isSameCoat, withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
@@ -71,7 +76,9 @@ import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
+import { mintId } from '../../../shared/lib/util/mint-id';
 import { RunStateEvents } from './run-state-events';
+import { UnlockEvents } from './unlock-events';
 export type {
     PmdFurnitureTransfer,
     PmdFurnitureTransferDirection,
@@ -328,6 +335,18 @@ export interface PmdRosterEntry {
      * paints the same spots.
      */
     spotSeed?: number;
+    /**
+     * The Pokémon it is fused with (schema v18, doc 113 §4), by roster id and
+     * species; absent = not fused. This note is the whole fusion: the partner
+     * stays on the roster as it is, so taking the key off separates the two
+     * (`SaveService.setFusedWith`). Read through `entryFormeSpecies`
+     * (`shared/lib/pokemon-data/battle-formes.ts`), never raw, and removed
+     * when it is no longer true (`SaveService.endFalseFusions`).
+     *
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it, and an
+     * entry that arrives without one is not fused.
+     */
+    fusedWith?: FusionNote;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -827,6 +846,12 @@ export interface PmdTownRecords {
      */
     bossesTaken?: PmdBossesTakenRecord;
     /**
+     * How often each dungeon was cleared (doc 105 §4, schema v13). Written
+     * only through `TownRecordsService.recordDungeonClear`; read with
+     * `TownRecordsService.dungeonClears`.
+     */
+    dungeonClears?: PmdDungeonClearsRecord;
+    /**
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
@@ -1059,6 +1084,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // resumed run may not give twice). Absent = none noted — identity.
             // v12 added optional `pendingReceipts` (doc 28 §3.1.16, each yes
             // to a Pokémon until it is settled). Absent = none waits — identity.
+            // v13 added optional `dungeonClears` (doc 105 §4, how often each
+            // dungeon was cleared). Absent = none counted yet — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1072,6 +1099,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
                 12: (d: unknown) => d,
+                13: (d: unknown) => d,
             },
         },
         pmdBag: {
@@ -1257,8 +1285,11 @@ export class DatabaseService {
     private readonly openPutAway = inject(SaveOpenPutAwayService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** Told when `saveUnlocks` has opened a door. Absent on a service a spec builds without its constructor. */
+    private readonly unlockEvents? = inject(UnlockEvents);
     /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
     private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
+    private readonly destroyRef = inject(DestroyRef);
 
     private database: MyDatabase | null = null;
     /**
@@ -1317,6 +1348,20 @@ export class DatabaseService {
         const operation = (this.saveOperations ?? Promise.resolve()).then(replace);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
+    }
+
+    /** What each holder of unwritten progress does before the tab lets go of the save (`onSaveLetGo`). */
+    private readonly letGoListeners = new Set<() => Promise<unknown>>();
+
+    /**
+     * Write what is held only in memory, when a newer build has asked this
+     * tab for the save (`save-handover.ts`): the last moment a write of this
+     * tab is kept. Waited for, but not for long
+     * (`BALANCE.saveHandover.letGoMs`). Returns the unsubscribe.
+     */
+    onSaveLetGo(write: () => Promise<unknown>): () => void {
+        this.letGoListeners.add(write);
+        return () => { this.letGoListeners.delete(write); };
     }
 
     /**
@@ -1383,6 +1428,7 @@ export class DatabaseService {
                     ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
                     onCreate: (dexie, name) => {
                         this.reopen.connectionCreated(dexie);
+                        if (this.isLiveDatabase(name)) deferOpenFailure(dexie);
                         watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
                     },
                 }),
@@ -1390,6 +1436,11 @@ export class DatabaseService {
             saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
             name => this.reopen.connectionRemoved(name),
+            name => {
+                // Its delete is still queued, so this is still this tab's own doing.
+                this.retiringDatabases.add(name);
+                this.logger.warn(`Another tab still holds ${name}: its delete waits, the migration goes on`);
+            },
         ),
         () => this.closedSave.writable(),
         (instance, unguarded) => this.reopen.track(instance, unguarded),
@@ -1478,8 +1529,10 @@ export class DatabaseService {
                     storage: this.storage,
                     collections: this.collectionCreators,
                     folds: saveFolds(),
+                    beforeMigrations: versions => this.askOtherTabs(versions),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
+                    checkReadable: () => this.checkReadable(),
                 }),
             )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
@@ -1502,6 +1555,7 @@ export class DatabaseService {
             // too (COL21 on every call after); say so at once, not on the
             // next read.
             watchSaveCollections(database.collections, (via, detail) => this.saveConnectionClosed(via, detail));
+            this.answerNewerBuilds();
             // Before `ready`, so nothing reads the save first: a Pokémon
             // above level 100 fails the save contract and stops the whole
             // save uploading (level-cap-repair.ts), and one saved with dex
@@ -1544,6 +1598,46 @@ export class DatabaseService {
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /** Whether `dexieName` holds one of the collections this build plays on, at this build's version. */
+    private isLiveDatabase(dexieName: string): boolean {
+        return Object.entries(saveStorageVersions(this.collectionCreators)).some(
+            ([collection, version]) => dexieDatabaseName(this.DB_NAME, version, collection) === dexieName,
+        );
+    }
+
+    /**
+     * The last step of an open: read every collection once, because an open
+     * that succeeded has not shown that any can be (`save-unreadable.ts`).
+     * When the browser cannot open a collection's file, its connection is
+     * opened once more, with the tab visible (iOS refuses a hidden one) and
+     * after a pause (Dexie has just tried four times without one). Still
+     * unreadable: the open fails, and the save-failed dialog goes up.
+     *
+     * Only that failure counts. Anything else a read meets here is left to
+     * whoever reads next, as before: a repair that fails for a reason of its
+     * own does not keep a save that reads and writes from being played.
+     */
+    private async checkReadable(): Promise<void> {
+        const { firstReadMs, settleMs, timeoutMs } = BALANCE.saveReopen;
+        const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+        const unreadable = async () => {
+            const failed = await this.reopen.unreadable(firstReadMs);
+            const deleted = failed.find(({ error }) => isSaveStorageDeletedError(error));
+            if (deleted) throw deleted.error;
+            return failed.filter(({ error }) => isUnreadableError(error));
+        };
+        const first = await unreadable();
+        if (first.length === 0) return;
+        const collections = first.map(({ collection }) => collection);
+        // Bounded: this tab holds the lock the other tabs open behind.
+        await Promise.race([whenVisible(typeof document === 'undefined' ? undefined : document), pause(timeoutMs)]);
+        await pause(settleMs);
+        await Promise.race([this.reopen.openAgain(collections), pause(timeoutMs)]);
+        const [still] = await unreadable();
+        if (still) throw unreadableOpenError(still);
+        this.logger.warn('The browser could not open part of the save at first; it opened on the second try:', collections);
     }
 
     /**
@@ -1593,6 +1687,70 @@ export class DatabaseService {
                 }, BALANCE.saveDeletedMidOpen.openGraceMs);
             });
         });
+    }
+
+    /**
+     * This build is about to migrate the save: the tabs still on an older
+     * one write what they hold and let go of it first (`save-handover.ts`).
+     * Never rejects, and goes on without the ones that do not.
+     */
+    private async askOtherTabs(versions: Record<string, number>): Promise<void> {
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        const outcome = await askTabsToLetGo(channel, mintId('ask'), versions, BALANCE.saveHandover);
+        channel.close();
+        if (outcome.answered > 0) this.logger.info('Asked the other tabs for the save before migrating it:', outcome);
+    }
+
+    /** True once this tab answers the builds that ask for the save (`answerNewerBuilds`). */
+    private answering = false;
+
+    /** From the first open on, let go of the save when a newer build asks (`save-handover.ts`). */
+    private answerNewerBuilds(): void {
+        if (this.answering) return;
+        const channel = openHandoverChannel(this.DB_NAME);
+        if (!channel) return;
+        this.answering = true;
+        const own = Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version]));
+        answerHandover(channel, mintId('tab'), own, collection => this.letGoOfSave(collection));
+        this.destroyRef.onDestroy(() => channel.close());
+    }
+
+    /**
+     * A newer build is about to migrate `collection`. Every write waiting
+     * lands (`landWaitingWrites`), then the save is closed for good, as a
+     * `versionchange` closes it: no write starts after it, and the
+     * save-closed prompt asks for the reload. A tab that cannot finish in
+     * time closes all the same, because the migration does not wait longer.
+     */
+    private async letGoOfSave(collection: string): Promise<void> {
+        const database = this.database;
+        if (!database || this.closedSave.isLost() || this.closedSave.replacing()) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<void>(resolve => (timer = setTimeout(resolve, BALANCE.saveHandover.letGoMs)));
+        await Promise.race([this.landWaitingWrites(database).catch(() => undefined), late]);
+        clearTimeout(timer);
+        // Replaced while the writes landed: this is no longer the save that was asked for.
+        if (this.database !== database) return;
+        this.saveConnectionClosed('handover', { collection });
+        this.reopen.closeAll();
+    }
+
+    /**
+     * Everything this tab has not written yet, written: what its services
+     * hold in memory (`onSaveLetGo`), the queued save operations, and what
+     * RxDB has under way. Again while more came in meanwhile. A save that is
+     * reopening is waited for first; its writes are waiting on that too.
+     */
+    private async landWaitingWrites(database: MyDatabase): Promise<void> {
+        if (!(await this.closedSave.writable())) return;
+        await Promise.allSettled([...this.letGoListeners].map(write => write()));
+        let seen: Promise<unknown>;
+        do {
+            seen = this.saveOperations;
+            await seen;
+            await database.requestIdlePromise();
+        } while (seen !== this.saveOperations);
     }
 
     /**
@@ -1964,7 +2122,7 @@ export class DatabaseService {
      */
     progressChanges(): Observable<PmdProgress | null> {
         return from(this.collections()).pipe(
-            switchMap(collections => collections.pmdProgress.findOne('main').$),
+            switchMap(collections => defer(() => collections.pmdProgress.findOne('main').$).pipe(retryFailedRead())),
             map(doc => (doc ? (doc.toJSON() as PmdProgress) : null)),
         );
     }
@@ -2011,6 +2169,7 @@ export class DatabaseService {
             updatedAt: new Date().toISOString(),
         };
         await (await this.collections()).pmdProgress.upsert(updated);
+        this.unlockEvents?.emit();
         return updated;
     }
 

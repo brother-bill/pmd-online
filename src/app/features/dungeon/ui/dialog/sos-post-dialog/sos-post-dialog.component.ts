@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameCheckboxDirective, LibGameChoiceDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 
 export interface SosPostData {
@@ -120,9 +120,9 @@ export interface SosPostAnswer {
     ],
 })
 export class SosPostDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<SosPostAnswer | false>>(DialogRef);
     protected readonly data = inject<SosPostData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     protected readonly friendsOnly = signal(false);
 
@@ -132,10 +132,6 @@ export class SosPostDialogComponent {
 
     protected post(): void {
         this.dialogRef.close({ friendsOnly: this.friendsOnly() });
-    }
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
     }
 }
 

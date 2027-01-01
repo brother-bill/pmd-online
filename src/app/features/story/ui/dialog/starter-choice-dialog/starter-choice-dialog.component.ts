@@ -5,7 +5,6 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import type { TypeName } from '@pkmn/data';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
@@ -15,6 +14,7 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
 import type { QuizNewcomer } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
@@ -213,7 +213,7 @@ interface StarterCard {
                  stay in view while it asks. The slot element is always
                  there (projection cannot reach into an @if); before a pick
                  it holds the hint and the way to the other view. -->
-            <div pmdDialogFooter class="confirm" [class.compact]="view() === 'grid' || genderOptions().length > 1" aria-live="polite">
+            <div pmdDialogFooter data-pmd-foot-line class="confirm" [class.compact]="view() === 'grid' || genderOptions().length > 1" aria-live="polite">
                 @if (selected(); as name) {
                     <div class="asking">
                         <!-- The gender again beside the question, so the live
@@ -282,7 +282,7 @@ interface StarterCard {
             }
 
             app-pmd-dialog-frame {
-                --starter-gap: 6px;
+                --pmd-icon-gap: 6px;
             }
 
             .cards-box {
@@ -369,16 +369,7 @@ interface StarterCard {
                 padding: 0;
                 display: flex;
                 flex-direction: column;
-                row-gap: var(--starter-gap);
-            }
-
-            /* Uniform and never wrapping, so the measured window matches
-               what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--starter-gap);
-                flex: 0 0 auto;
+                row-gap: var(--pmd-icon-gap);
             }
 
             /* The box shared out over --cols and --rows, so no strip of it
@@ -394,8 +385,8 @@ interface StarterCard {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: calc((100% - (var(--cols) - 1) * var(--starter-gap)) / var(--cols) - 1px);
-                height: max(57px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
+                width: calc((100% - (var(--cols) - 1) * var(--pmd-icon-gap)) / var(--cols) - 1px);
+                height: max(57px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--pmd-icon-gap) + 1px)) / var(--rows)));
                 padding: 0;
             }
 
@@ -489,7 +480,7 @@ interface StarterCard {
             .suggested {
                 font-size: 0.75rem;
                 line-height: 1.1;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .hint {
@@ -716,7 +707,7 @@ interface StarterCard {
 
                 .cell {
                     --rows: 1;
-                    height: max(92px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
+                    height: max(92px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--pmd-icon-gap) + 1px)) / var(--rows)));
                 }
 
                 @container (min-height: 193px) {
@@ -743,9 +734,9 @@ interface StarterCard {
     ],
 })
 export class StarterChoiceDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<StarterChoiceResult>>(DialogRef);
     protected readonly data = inject<StarterChoiceData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly dialogs = inject(DialogService);
 
@@ -837,12 +828,6 @@ export class StarterChoiceDialogComponent {
         afterNextRender(() => (this.cardButtons()[0] ?? this.neitherButton())?.nativeElement.focus(), {
             injector: this.injector,
         });
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** The gender the quiz gives `species` (`starterGender`), decided on first ask and kept. */

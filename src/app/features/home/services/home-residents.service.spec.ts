@@ -6,8 +6,7 @@ import {
 } from './home-residents.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { FURNITURE_SETS } from '../config/furniture-sets.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import en from '../../../../../public/i18n/en.json';
@@ -85,6 +84,26 @@ describe('HomeResidentsService (doc 22 §7)', () => {
         expect(await service.assign('p')).toEqual({ ok: false, reason: 'is-partner' });
     });
 
+    it('has no room, no view and no offer for the partner inside a fusion, and keeps the room it had (doc 113 §3)', async () => {
+        const { service, save } = setup(s => {
+            s.home['residents'] = ['zekrom'];
+            s.roster = [member('kyurem', -1, 'Kyurem'), member('zekrom', -1, 'Zekrom')];
+        });
+        const note = (on: boolean) => Object.assign(save.roster[0], { fusedWith: on ? { id: 'zekrom', species: 'Zekrom' } : undefined });
+        const ids = (rows: readonly { id: string }[]) => rows.map(({ id }) => id);
+        expect(ids(await service.residents())).toEqual(['zekrom']);
+        note(true);
+        expect(await service.residents()).toEqual([]);
+        expect(ids(await service.candidates())).toEqual(['kyurem']);
+        save.home['residents'] = [];
+        expect(ids(await service.candidates())).toEqual(['kyurem']);
+        expect(await service.assign('zekrom')).toEqual({ ok: false, reason: 'fused' });
+        expect(await service.assign('kyurem')).toEqual({ ok: true });
+        save.home['residents'] = ['zekrom'];
+        note(false);
+        expect(ids(await service.residents())).toEqual(['zekrom']);
+    });
+
     it('refuses when the house is full', async () => {
         const { service } = setup(s => {
             s.home = { id: 'main', tier: 1 }; // capacity 1
@@ -157,62 +176,22 @@ describe('HomeResidentsService (doc 22 §7)', () => {
         expect(keys.size).toBeGreaterThan(1);
     });
 
-    it('notices completed sets and resolved moods deterministically, keeping the rotation', () => {
+    it('says a room\'s mood on some days, and keeps the rotation on the rest', () => {
         const { service } = setup();
         const entry = member('a', -1);
-        const resolve = (pack: unknown, key: string): unknown =>
-            key.split('.').reduce<unknown>((value, part) =>
-                value && typeof value === 'object'
-                    ? (value as Record<string, unknown>)[part]
-                    : undefined, pack);
-        for (const set of FURNITURE_SETS) {
-            const room: RoomLayout = {
-                id: 'main', w: 8, h: 8,
-                placed: set.members.slice(0, set.minPieces).map((furnitureId, x) => ({
-                    furnitureId, instanceId: furnitureId, x, y: 0, rot: 0,
-                    layer: getFurnitureDef(furnitureId)!.layer,
-                })),
-            };
+        for (const mood of ['lively', 'restful'] as const) {
+            const swatch = SWATCH_LIST.find(row => row.section === 'floor' && row.effects?.mood === mood)!;
+            const room: RoomLayout = { id: 'main', w: 8, h: 8, placed: [], floor: swatchRef(swatch) };
             const keys = new Set<string>();
             for (let day = 1; day <= 100; day++) {
-                const dayKey = String(day);
-                const key = service.lineKey(entry as never, dayKey, room);
-                expect(service.lineKey(entry as never, dayKey, room)).toBe(key);
-                expect(service.lineKey(entry as never, dayKey, {
-                    ...room, placed: [...room.placed].reverse(),
-                })).toBe(key);
-                for (const pack of [en, es, ja]) {
-                    expect(resolve(pack, key)).toEqual(expect.any(String));
-                }
+                const key = service.lineKey(entry as never, String(day), room);
+                expect(service.lineKey(entry as never, String(day), room)).toBe(key);
                 keys.add(key);
             }
-            expect(keys.has('story.home.resident.set.' + set.id)).toBe(true);
+            expect([...keys].filter(key => key.includes('.room-mood.'))).toEqual(['story.home.resident.room-mood.' + mood]);
             expect([...keys].some(key => /\.(settled|restless|fond)\.[12]$/.test(key))).toBe(true);
-            const unfinished = { ...room, placed: room.placed.slice(0, set.minPieces - 1) };
-            expect(service.lineKey(entry as never, '1', unfinished))
-                .toBe(service.lineKey(entry as never, '1'));
-
-            for (const mood of ['cosy', 'lively', 'restful', 'solemn'] as const) {
-                const swatch = SWATCH_LIST.find(row => row.section === 'floor' && row.effects?.mood === mood);
-                const overridden: RoomLayout = swatch
-                    ? { ...room, floor: swatchRef(swatch) }
-                    : { ...room, placed: [...room.placed, {
-                        furnitureId: 'carpet_blossom', instanceId: 'rug',
-                        x: 0, y: 1, rot: 0, layer: 'rug',
-                    }] };
-                const moodKeys = new Set<string>();
-                for (let day = 1; day <= 100; day++) {
-                    const key = service.lineKey(entry as never, String(day), overridden);
-                    moodKeys.add(key);
-                    for (const pack of [en, es, ja]) {
-                        expect(resolve(pack, key)).toEqual(expect.any(String));
-                    }
-                }
-                expect(moodKeys.has('story.home.resident.room-mood.' + mood)).toBe(true);
-                expect([...moodKeys].filter(key => key.includes('.room-mood.')))
-                    .toEqual(['story.home.resident.room-mood.' + mood]);
-            }
         }
+        for (const pack of [en, es, ja]) expect(Object.keys(pack.story.home.resident['room-mood']).sort()).toEqual(['cosy', 'lively', 'restful', 'solemn']);
     });
 
     it('names a species variant per doc 13 §13', () => {

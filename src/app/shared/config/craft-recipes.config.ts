@@ -7,12 +7,13 @@
  * and a dish is never an item. These rows are named `CRAFT_RECIPES` so the
  * two can never be imported for each other.
  *
- * The rows are the refining steps, the sixteen tools, the Tool Rack, the
- * craft-only furniture and
- * wardrobe pieces (doc 53 §10), the Wares pieces crafting took over, v2's
- * power-ups, statues, decorations and Wardrobe pieces (doc 53 §15), the
- * garden's two better watering cans and Compost (doc 31 v2), and the flower
- * crafts: two Bouquets, two Wreaths, the Bloom Crown and the Lucky Charm.
+ * The rows are the refining steps, the sixteen tools, the wardrobe pieces
+ * (doc 53 §10), the yard's own beds and floor tiles, the garden's two better
+ * watering cans and Compost (doc 31 v2), the power-ups (doc 53 §15), the
+ * Bloom Crown and the Lucky Charm. Furniture is made of the art packs' pieces
+ * (`PACK_PIECE_RECIPES`). The old furniture has no recipe any more, and what
+ * a player learned for it is paid back (`OLD_SCROLLS`,
+ * `furniture-swaps.config.ts`).
  * What tab a recipe sits under in the dialog is derived from its output
  * (`craftCategory` in `shared/lib/craft-resolver/craft-catalog.ts`), so no
  * row names one.
@@ -20,11 +21,7 @@
  * A recipe GATES its piece (the owner, 2026-10-05, reversing doc 53 §13 Q2):
  * a furniture or wardrobe piece any row here makes is crafted, not bought,
  * so the Wares roll skips it (`isCraftGated` in `shop.config.ts`, the one
- * rule) while the counter still buys an owned one back. A Wares piece given a recipe
- * keeps its `shopWeight` row untouched — the gate is this table, not the
- * weight. Prize and pond pieces get no recipe: a prize wall's piece is
- * earned, the way the café's wardrobe pieces are, and a recipe would be a
- * way around it.
+ * rule) while the counter still buys an owned one back.
  *
  * Quantities keep doc 53 §7's first invariant: what a recipe spends sells
  * for less than what it makes, so crafting a find always beats selling it
@@ -34,7 +31,6 @@
  * §15). `craft-recipes.config.spec.ts` holds every row to its rule.
  */
 
-import { isConvertedFurniture } from './furniture-old.config';
 import { furnitureConverts } from './furniture-switch';
 import { BALANCE } from './balance.config';
 import type { ThemeTag } from './dungeon-registry';
@@ -90,8 +86,8 @@ export interface CraftOutput {
     qty: number;
 }
 
-/** What teaches a `story` or `rank` recipe: a beat that has played, or a rank reached. */
-export type CraftTeachingGate = Extract<Gate, { kind: 'beat' } | { kind: 'rank' }>;
+/** What teaches a `story` recipe: a beat that has played. */
+export type CraftTeachingGate = Extract<Gate, { kind: 'beat' }>;
 
 export interface CraftRecipeDef {
     /** Snake_case like item ids; the output's own id unless two recipes make it. */
@@ -108,14 +104,14 @@ export interface CraftRecipeDef {
      * `starter`: known from the first Crafting Table (doc 53 §3.2), whatever
      * level its trade opens at. Every material and tool another recipe needs
      * is one, so no scroll waits on a second scroll. `scroll`: learned from a recipe scroll
-     * (§3.3). `story` and `rank`: taught by `taughtBy` alone (§15), so the
+     * (§3.3). `story`: taught by `taughtBy` alone (§15), so the
      * haul never drops one and the Workshop never sells one.
      */
-    learn: 'starter' | 'scroll' | 'story' | 'rank';
+    learn: 'starter' | 'scroll' | 'story';
     /** Biomes that can teach this scroll on a clear; only a `scroll` row has them. */
     themeTags?: readonly ThemeTag[];
     /**
-     * The beat or rank that teaches it; only a `story` or `rank` row has one.
+     * The beat that teaches it; only a `story` row has one.
      * Read by `recipesTaughtBy` (`shared/lib/craft-resolver/craft-teaching.ts`).
      */
     taughtBy?: CraftTeachingGate;
@@ -139,7 +135,7 @@ function recipeThemes(inputs: readonly CraftIngredient[]): ThemeTag[] {
     );
 }
 
-/** How a row is learned, as its helper takes it: a teaching gate implies `story` or `rank`. */
+/** How a row is learned, as its helper takes it: a teaching gate implies `story`. */
 type LearnSource = 'starter' | 'scroll' | CraftTeachingGate;
 
 function learnedFrom(
@@ -148,7 +144,7 @@ function learnedFrom(
 ): Pick<CraftRecipeDef, 'learn' | 'themeTags' | 'taughtBy'> {
     if (source === 'starter') return { learn: source };
     if (source === 'scroll') return { learn: source, themeTags: recipeThemes(inputs) };
-    return { learn: source.kind === 'beat' ? 'story' : 'rank', taughtBy: source };
+    return { learn: 'story', taughtBy: source };
 }
 
 function item(id: string, qty = 1): CraftOutput {
@@ -254,140 +250,25 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     },
 
     // ─── flower crafts (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md) ───
-    // Made from picked blooms. An input is one item id, so the v2 handoff's
-    // "blooms of any colors" is a fixed mix per look, the colors its art
-    // shows; each look of the Bouquet and the Wreath is its own piece and
-    // recipe. The Bloom Crown is the v2 crown of picked blooms; the older
-    // Flower Crown below keeps its fiber and twigs. The Lucky Charm is the
-    // one use of a Lucky Clover: carried, it helps the garden breed.
-    piece(
-        'bouquet_vase',
-        'table',
-        [{ itemId: 'bloom_red', qty: 2 }, { itemId: 'bloom_yellow', qty: 2 }, { itemId: 'bloom_white', qty: 1 }, { itemId: 'string', qty: 1 }],
-        [],
-    ),
-    piece(
-        'bouquet_wrapped',
-        'table',
-        [{ itemId: 'bloom_pink', qty: 2 }, { itemId: 'bloom_blue', qty: 2 }, { itemId: 'bloom_yellow', qty: 1 }, { itemId: 'string', qty: 1 }],
-        [],
-    ),
-    piece(
-        'wreath_flower',
-        'table',
-        [{ itemId: 'bloom_red', qty: 2 }, { itemId: 'bloom_white', qty: 2 }, { itemId: 'bloom_blue', qty: 2 }, { itemId: 'twigs', qty: 3 }],
-        [],
-    ),
-    piece('wreath_ribbon', 'table', [{ itemId: 'bloom_pink', qty: 3 }, { itemId: 'bloom_blue', qty: 3 }, { itemId: 'twigs', qty: 3 }], []),
+    // The Bloom Crown is the v2 crown of picked blooms; the older Flower
+    // Crown below keeps its fiber and twigs. The Lucky Charm is the one use of
+    // a Lucky Clover: carried, it helps the garden breed.
     wearable('bloom-crown', 'table', [{ itemId: 'bloom_red', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], []),
     tool('lucky_charm', [{ itemId: 'lucky_clover', qty: 1 }, { itemId: 'string', qty: 1 }], []),
 
     // The Crafting Table is bought, never made: nothing can be crafted before
     // there is one. Its upgrades are `CRAFT_TABLE_UPGRADES`.
-    piece('tool_rack', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
 
-    // ─── craft-only furniture (doc 53 §10) ───
-    // The four starters are what a first table makes from one forest clear
-    // and the workshop's bulk fiber (doc 53 §3.2), so none of them needs the
-    // Anvil's nails.
-    piece('rustic_stool', 'table', [{ itemId: 'plank', qty: 4 }], ['saw'], 'starter'),
-    piece('fiber_mat', 'table', [{ itemId: 'plant_fiber', qty: 8 }], [], 'starter'),
-    piece('twig_wreath', 'table', [{ itemId: 'twigs', qty: 3 }], [], 'starter'),
-    piece('woven_basket', 'table', [{ itemId: 'plant_fiber', qty: 3 }], [], 'starter'),
-    piece('plank_shelf', 'table', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
-    piece('plank_table', 'table', [{ itemId: 'plank', qty: 6 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
-    piece('iron_lantern', 'table', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'glass', qty: 1 }], ['hammer', 'tongs']),
-    piece(
-        'glass_lamp',
-        'table',
-        [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'string', qty: 1 }],
-        ['tongs'],
-    ),
-    piece('clay_vase', 'potter', [{ itemId: 'clay', qty: 6 }], []),
+    // ─── the yard's own beds and tiles ───
     piece(
         'crop_bed_reviver',
         'table',
         [{ itemId: 'plank', qty: 2 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'reviver_seed', qty: 1 }],
         [],
     ),
-    piece('clay_planter', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 2 }], ['shovel']),
-    piece('yarn_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 2 }], ['needle']),
-    piece(
-        'patchwork_quilt_bed',
-        'sewing',
-        [{ itemId: 'cloth', qty: 4 }, { itemId: 'plank', qty: 6 }, { itemId: 'wool_tuft', qty: 4 }],
-        ['needle', 'saw'],
-    ),
-    piece('cloth_banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'twigs', qty: 2 }], ['needle']),
-
-    // ─── Wares pieces now made, not bought ───
-    // The thirty pieces that got art in #609, less the eleven a prize wall or
-    // the pond hands out and the weeds a thirsty flower turns into. Once a
-    // second route to the counter, now the only one: a recipe takes its piece
-    // off the Wares roll (the owner, 2026-10-05; doc 53 §13 Q2).
-    piece('banner', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }, { itemId: 'twigs', qty: 1 }], ['needle']),
-    piece(
-        'bed',
-        'table',
-        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'cloth', qty: 2 }],
-        ['saw', 'hammer'],
-    ),
-    piece('bookshelf', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
-    piece('candle', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'string', qty: 1 }], ['tongs']),
-    piece(
-        'chair_soft',
-        'sewing',
-        [{ itemId: 'plank', qty: 4 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
-        ['saw', 'needle'],
-    ),
-    piece(
-        'clock',
-        'table',
-        [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'nails', qty: 2 }],
-        ['saw', 'hammer'],
-    ),
-    piece('cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
     piece('flowerbed', 'table', [{ itemId: 'clay', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }], ['shovel']),
-    piece(
-        'lamp',
-        'table',
-        [{ itemId: 'plank', qty: 1 }, { itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }],
-        ['saw'],
-    ),
-    piece(
-        'mailbox',
-        'table',
-        [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 1 }, { itemId: 'copper_ore', qty: 1 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'painting_large',
-        'table',
-        [{ itemId: 'plank', qty: 2 }, { itemId: 'cloth', qty: 2 }, { itemId: 'feather', qty: 2 }],
-        ['saw', 'paintbrush'],
-    ),
-    piece(
-        'painting_small',
-        'table',
-        [{ itemId: 'plank', qty: 1 }, { itemId: 'cloth', qty: 1 }, { itemId: 'feather', qty: 1 }],
-        ['paintbrush'],
-    ),
-    piece('plant_leafy', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }], ['shovel']),
-    piece(
-        'plant_tall',
-        'potter',
-        [{ itemId: 'clay', qty: 6 }, { itemId: 'wood', qty: 4 }, { itemId: 'plant_fiber', qty: 6 }],
-        ['shovel'],
-    ),
-    piece('rug_round', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 6 }], ['scissors']),
-    piece('vase', 'potter', [{ itemId: 'clay', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'plant_fiber', qty: 2 }], []),
-    piece(
-        'well',
-        'table',
-        [{ itemId: 'clay', qty: 10 }, { itemId: 'plank', qty: 6 }, { itemId: 'iron_ingot', qty: 1 }, { itemId: 'string', qty: 2 }],
-        ['shovel', 'saw', 'hammer'],
-    ),
-    piece('window', 'table', [{ itemId: 'glass', qty: 4 }, { itemId: 'plank', qty: 3 }], ['saw']),
+    piece('tile_wonder', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'sand', qty: 1 }], []),
+    piece('tile_switch', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'shell', qty: 1 }], []),
 
     // ─── wardrobe pieces (doc 53 §10) ───
     // Sewn or woven. The café's earned pieces stay the café's (doc 45
@@ -450,79 +331,6 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         [],
     ),
 
-    // Statues: guild and dungeon figures in clay and stone at the potter,
-    // the starter plush at the sewing machine.
-    piece('statue_guild', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'gold_nugget', qty: 1 }], ['chisel']),
-    piece('statue_dungeon', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel']),
-    piece('statue_friend', 'potter', [{ itemId: 'clay', qty: 12 }, { itemId: 'copper_ore', qty: 2 }], ['chisel']),
-    piece('crystal_geode', 'potter', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'clay', qty: 2 }], ['chisel']),
-    piece('crystal_cluster', 'potter', [{ itemId: 'crystal_shard', qty: 3 }, { itemId: 'clay', qty: 4 }], ['chisel']),
-    piece('beach_sandcastle', 'potter', [{ itemId: 'sand', qty: 8 }, { itemId: 'shell', qty: 3 }], ['shovel']),
-    piece('spooky_gravestone', 'potter', [{ itemId: 'clay', qty: 8 }, { itemId: 'sand', qty: 2 }], ['chisel']),
-    piece('festival_daruma', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }], ['paintbrush']),
-    piece('explorer_globe', 'table', [{ itemId: 'plank', qty: 1 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'plant_fiber', qty: 4 }], ['saw']),
-    piece(
-        'explorer_compass',
-        'anvil',
-        [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'glass', qty: 1 }, { itemId: 'iron_ingot', qty: 1 }],
-        ['tongs'],
-    ),
-    ...['bulbasaur', 'charmander', 'squirtle', 'eevee', 'jigglypuff', 'togepi', 'psyduck', 'mudkip'].map(species =>
-        piece(`doll_${species}`, 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
-    ),
-    piece('toys_plush', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }], ['needle']),
-
-    // Base decorations: the guild's board and sign, an explorer's kit, a
-    // Kecleon crate, a treasure chest, berry baskets and dungeon tiles.
-    piece('sign', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 1 }], ['saw', 'hammer']),
-    piece(
-        'mission_board',
-        'table',
-        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'plant_fiber', qty: 10 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'chest',
-        'table',
-        [{ itemId: 'plank', qty: 6 }, { itemId: 'nails', qty: 4 }, { itemId: 'iron_ingot', qty: 1 }],
-        ['saw', 'hammer'],
-    ),
-    piece('crate', 'table', [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }], ['saw', 'hammer']),
-    piece('campfire', 'table', [{ itemId: 'wood', qty: 6 }, { itemId: 'twigs', qty: 6 }, { itemId: 'clay', qty: 4 }], ['axe']),
-    piece(
-        'cottage_birdhouse',
-        'table',
-        [{ itemId: 'plank', qty: 2 }, { itemId: 'nails', qty: 1 }, { itemId: 'twigs', qty: 2 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'garden_scarecrow',
-        'table',
-        [{ itemId: 'wood', qty: 3 }, { itemId: 'plant_fiber', qty: 8 }, { itemId: 'string', qty: 2 }],
-        ['saw'],
-    ),
-    piece('berry_basket_blue', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'oran_berry', qty: 2 }], []),
-    piece('berry_basket_red', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'cheri_berry', qty: 2 }], []),
-    piece('explorer_map', 'table', [{ itemId: 'plant_fiber', qty: 6 }, { itemId: 'feather', qty: 1 }], ['paintbrush']),
-    piece(
-        'festival_lantern_stand',
-        'table',
-        [{ itemId: 'plank', qty: 1 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'string', qty: 1 }],
-        ['saw'],
-    ),
-    piece('garden_lantern_post', 'anvil', [{ itemId: 'iron_ingot', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
-    piece('extra_fireplace_tools', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'wood', qty: 2 }], ['tongs']),
-    piece('festival_wind_chime', 'anvil', [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'string', qty: 1 }], ['tongs']),
-    piece('wall_guild_tapestry', 'loom', [{ itemId: 'cloth', qty: 3 }, { itemId: 'string', qty: 3 }], []),
-    piece('picnic_blanket', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], []),
-    piece('toys_kite', 'spinning', [{ itemId: 'string', qty: 4 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'twigs', qty: 2 }], []),
-    piece('rug_long', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 6 }], ['scissors']),
-    piece('explorer_bag', 'sewing', [{ itemId: 'leather', qty: 2 }, { itemId: 'string', qty: 1 }], ['needle']),
-    piece('tile_wonder', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'sand', qty: 1 }], []),
-    piece('tile_switch', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'shell', qty: 1 }], []),
-    piece('garden_bird_bath', 'potter', [{ itemId: 'clay', qty: 6 }, { itemId: 'shell', qty: 2 }], []),
-    piece('block_guild', 'potter', [{ itemId: 'clay', qty: 4 }, { itemId: 'copper_ore', qty: 1 }], ['chisel']),
-
     // Cosmetics: Wardrobe pieces a crafter can make. A recipe takes its
     // piece off the Wardrobe shelf, as it does a Wares piece of furniture.
     wearable('scarf-red', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], []),
@@ -540,9 +348,8 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
     wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
     // ─── v2, wired (2026-11-18): the art order's rows ───
-    // docs/art/orders/2026-11-18-crafting-art-order.md, recipe for recipe. The
-    // story teaches five (Lugia, Jirachi, Manaphy, Groudon, the guild badge)
-    // and the rank ladder teaches the five trophies; the rest are scrolls.
+    // docs/art/orders/2026-11-18-crafting-art-order.md. The story teaches the
+    // guild badge; the rest are scrolls.
 
     // Two new materials: paper from fiber, dye from two berries.
     {
@@ -559,144 +366,6 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         output: item('dye', 4),
         learn: 'starter',
     },
-
-    // Stone statues at the potter, on a chisel.
-    piece(
-        'statue_wigglytuff',
-        'potter',
-        [{ itemId: 'stone', qty: 16 }, { itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 2 }],
-        ['chisel'],
-    ),
-    piece(
-        'statue_chatot',
-        'potter',
-        [{ itemId: 'stone', qty: 8 }, { itemId: 'feather', qty: 4 }, { itemId: 'dye', qty: 1 }],
-        ['chisel'],
-    ),
-    ...['pikachu', 'piplup', 'riolu', 'chikorita', 'cyndaquil', 'totodile', 'eevee'].map(species =>
-        piece(`statue_${species}`, 'potter', [{ itemId: 'stone', qty: 10 }, { itemId: 'dye', qty: 1 }], ['chisel']),
-    ),
-    piece('statue_lugia', 'potter', [{ itemId: 'stone', qty: 16 }, { itemId: 'crystal_shard', qty: 2 }], ['chisel'], { kind: 'beat', beat: 'act1.lugia' }),
-    // The last day of Jirachi's week.
-    piece('statue_jirachi', 'potter', [{ itemId: 'stone', qty: 8 }, { itemId: 'crystal_shard', qty: 1 }], ['chisel'], { kind: 'beat', beat: 'act2.jirachi-day-7' }),
-    // Manaphy has no act beat of its own: this is the scene where it opens the pond.
-    piece(
-        'statue_manaphy',
-        'potter',
-        [{ itemId: 'stone', qty: 8 }, { itemId: 'shell', qty: 6 }, { itemId: 'dye', qty: 1 }],
-        ['chisel'],
-        { kind: 'beat', beat: 'square.pond' },
-    ),
-    piece('statue_groudon', 'potter', [{ itemId: 'stone', qty: 18 }, { itemId: 'iron_ore', qty: 4 }], ['chisel'], { kind: 'beat', beat: 'act2.groudon' }),
-    piece('kangaskhan_rock', 'potter', [{ itemId: 'stone', qty: 20 }, { itemId: 'clay', qty: 6 }], ['chisel']),
-    piece('wonder_tile_plinth', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'crystal_shard', qty: 1 }], []),
-
-    // Rank trophies at the anvil, one cup shape in five metals.
-    piece('trophy_bronze', 'anvil', [{ itemId: 'copper_ore', qty: 4 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 2 }),
-    piece('trophy_silver', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 3 }),
-    piece('trophy_gold', 'anvil', [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 4 }),
-    piece('trophy_diamond', 'anvil', [{ itemId: 'crystal_shard', qty: 1 }, { itemId: 'stone', qty: 4 }], ['tongs'], { kind: 'rank', tier: 5 }),
-    piece(
-        'trophy_master',
-        'anvil',
-        [{ itemId: 'gold_nugget', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'stone', qty: 4 }],
-        ['tongs'],
-        { kind: 'rank', tier: 9 },
-    ),
-
-    // Base decorations.
-    piece(
-        'guild_lantern',
-        'table',
-        [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 1 }, { itemId: 'dye', qty: 1 }],
-        ['saw'],
-    ),
-    piece(
-        'treasure_chest_deluxe',
-        'table',
-        [{ itemId: 'plank', qty: 6 }, { itemId: 'iron_ingot', qty: 1 }, { itemId: 'gold_nugget', qty: 1 }, { itemId: 'nails', qty: 4 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'kecleon_wares_crate',
-        'table',
-        [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }, { itemId: 'dye', qty: 1 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'chimecho_bell_stand',
-        'anvil',
-        [{ itemId: 'copper_ore', qty: 3 }, { itemId: 'plank', qty: 2 }, { itemId: 'string', qty: 1 }],
-        ['tongs'],
-    ),
-    piece(
-        'expedition_map_wall',
-        'table',
-        [{ itemId: 'paper', qty: 4 }, { itemId: 'string', qty: 2 }, { itemId: 'plank', qty: 1 }],
-        ['paintbrush'],
-    ),
-    piece(
-        'outlaw_board',
-        'table',
-        [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 6 }, { itemId: 'paper', qty: 6 }],
-        ['saw', 'hammer'],
-    ),
-    piece('apple_display', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'apple_red', qty: 3 }], ['saw']),
-    piece(
-        'gummi_jar_shelf',
-        'potter',
-        [{ itemId: 'glass', qty: 3 }, { itemId: 'plank', qty: 1 }, { itemId: 'dye', qty: 2 }],
-        [],
-    ),
-    piece(
-        'spinda_juice_bar',
-        'table',
-        [{ itemId: 'plank', qty: 6 }, { itemId: 'glass', qty: 2 }, { itemId: 'dye', qty: 2 }, { itemId: 'nails', qty: 4 }],
-        ['saw', 'hammer'],
-    ),
-    piece(
-        'cafe_juice_press',
-        'anvil',
-        [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }, { itemId: 'plank', qty: 1 }],
-        ['tongs'],
-    ),
-    piece(
-        'dojo_dummy',
-        'sewing',
-        [{ itemId: 'plant_fiber', qty: 4 }, { itemId: 'cloth', qty: 1 }, { itemId: 'wood', qty: 2 }],
-        ['needle'],
-    ),
-    piece(
-        'pelipper_post_box',
-        'table',
-        [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }, { itemId: 'dye', qty: 1 }],
-        ['saw'],
-    ),
-    piece(
-        'guild_banner_wigglytuff',
-        'loom',
-        [{ itemId: 'cloth', qty: 1 }, { itemId: 'dye', qty: 1 }, { itemId: 'string', qty: 1 }],
-        [],
-    ),
-    piece(
-        'explorer_campfire_set',
-        'table',
-        [{ itemId: 'wood', qty: 6 }, { itemId: 'stone', qty: 8 }, { itemId: 'iron_ingot', qty: 1 }],
-        ['axe'],
-    ),
-    piece('tile_signal', 'potter', [{ itemId: 'clay', qty: 1 }, { itemId: 'sand', qty: 2 }], []),
-    // The sixteen starter tents, sewn from cloth on a plank frame.
-    ...[
-        'bulbasaur', 'charmander', 'chikorita', 'chimchar', 'cyndaquil', 'mudkip', 'phanpy', 'pikachu',
-        'piplup', 'riolu', 'shinx', 'squirtle', 'torchic', 'totodile', 'treecko', 'turtwig',
-    ].map(species =>
-        piece(
-            `tent_${species}`,
-            'sewing',
-            [{ itemId: 'cloth', qty: 4 }, { itemId: 'string', qty: 4 }, { itemId: 'plank', qty: 6 }, { itemId: 'dye', qty: 2 }],
-            ['needle', 'saw'],
-        ),
-    ),
 
     // Wardrobe looks. A held item's look is only a look: wearing the Pecha
     // Scarf look blocks no poison, so it carries `-look` in its id.
@@ -771,53 +440,6 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         ['tongs'],
         3,
     ),
-
-    // ─── Hearthside Kitchen (2026-11-24) ───
-    // The set's six crafted pieces (docs/art/furniture-sets-2026-11,
-    // art-order/hearth.json), each on the station the approved set names.
-    piece('hearth_work_table', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
-    piece('hearth_spice_shelf', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 2 }], ['saw']),
-    piece('hearth_cutting_board', 'table', [{ itemId: 'plank', qty: 3 }], ['saw']),
-    piece('hearth_pot_rack', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'copper_ore', qty: 2 }], ['tongs', 'hammer']),
-    piece('hearth_rag_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
-    piece('hearth_crock_set', 'potter', [{ itemId: 'clay', qty: 3 }], []),
-
-    // ─── Brookstone Washroom (2026-11-24) ───
-    // The set's four NEW crafted pieces (docs/art/furniture-sets-2026-11,
-    // art-order/brook.json), each on the station the approved set names.
-    piece('brook_stone_stool', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'cloth', qty: 1 }], []),
-    piece('brook_wall_shelf', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 2 }], ['saw']),
-    piece('brook_bath_mat', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
-    piece('brook_soap_dish', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'plant_fiber', qty: 1 }], []),
-
-    // ─── Chartroom Study (2026-11-24) ───
-    // The set's three crafted NEW pieces (docs/art/furniture-sets-2026-11,
-    // art-order/chart.json), each on the station the approved set names.
-    piece('chart_compass_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
-    piece('chart_spyglass', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
-    piece('chart_inkstand', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
-
-    // ─── Snug Burrow (2026-11-24) ───
-    // The set's five crafted pieces (docs/art/furniture-sets-2026-11,
-    // art-order/burrow.json), each on the station the approved set names.
-    piece(
-        'burrow_bed_bench',
-        'sewing',
-        [{ itemId: 'plank', qty: 3 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
-        ['saw', 'needle'],
-    ),
-    piece('burrow_peg_rail', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
-    piece('burrow_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
-    piece('burrow_curtains', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['scissors']),
-    piece('burrow_book_stack', 'table', [{ itemId: 'paper', qty: 1 }], []),
-
-    // ─── Emberglow Parlor (2026-11-24) ───
-    // The set's four crafted NEW pieces (docs/art/furniture-sets-2026-11,
-    // art-order/ember.json), each on the station the approved set names.
-    piece('ember_log_hoop', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'wood', qty: 2 }], ['tongs']),
-    piece('ember_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'dye', qty: 1 }], ['needle']),
-    piece('ember_drapes', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
-    piece('ember_photo_frames', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
 ];
 
 /**
@@ -1079,10 +701,9 @@ export function getCraftRecipe(id: string): CraftRecipeDef | undefined {
     return BY_ID.get(id);
 }
 
-/** Whether a recipe is taught, sold and made: not one for furniture the art packs' took the place of, and one for theirs only once it did. */
+/** Whether a recipe is taught, sold and made: one for furniture of the art packs only once it took the old furniture's place. */
 export function isCraftOffered({ output }: CraftRecipeDef): boolean {
-    if (output.kind === 'ware') return furnitureConverts();
-    return !(output.kind === 'furniture' && isConvertedFurniture(output.id));
+    return output.kind !== 'ware' || furnitureConverts();
 }
 
 /** The recipes there are for a player, in table order. */

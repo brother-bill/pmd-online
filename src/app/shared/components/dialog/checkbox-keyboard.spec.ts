@@ -247,6 +247,8 @@ describe('checkbox keyboard operability', () => {
                             resetScale: () => undefined,
                             chatLayout: signal(undefined).asReadonly(),
                             resetChatLayout: () => undefined,
+                            hudPiece: () => undefined,
+                            resetHudPiece: () => undefined,
                             panelsChosen: signal(false).asReadonly(),
                             resetPanels: () => undefined,
                             onScreenControls: signal('auto').asReadonly(),
@@ -258,6 +260,7 @@ describe('checkbox keyboard operability', () => {
                             warnFriendlyFire: signal(true).asReadonly(),
                             setWarnFriendlyFire: () => undefined,
                             mouseWalk: signal(true).asReadonly(),
+                            mouseAttack: signal(true).asReadonly(),
                             setMouseWalk: () => undefined,
                         },
                     },
@@ -337,10 +340,13 @@ describe('checkbox keyboard operability', () => {
 
             document.querySelector<HTMLButtonElement>('cdk-dialog-container [role="tab"][id$="-tab-controls"]')!.click();
             await settle();
-            const [mouseWalk, quick] = boxes();
+            const [mouseWalk, mouseAttack, quick] = boxes();
             expect(mouseWalk.id).toBe('mouse-walk-toggle');
             expect(mouseWalk.checked).toBe(true);
             expectCheckboxSemantics(mouseWalk);
+            expect(mouseAttack.id).toBe('mouse-attack-toggle');
+            expect(mouseAttack.checked).toBe(true);
+            expectCheckboxSemantics(mouseAttack);
             expect(quick.id).toBe('quick-slots-instant-toggle');
             expect(quick.checked).toBe(false);
             expectCheckboxSemantics(quick);

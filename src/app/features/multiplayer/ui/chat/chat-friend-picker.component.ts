@@ -14,7 +14,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { ChatService, type ChatFriend } from '../../services/chat.service';
 
 /**
@@ -67,8 +67,8 @@ import { ChatService, type ChatFriend } from '../../services/chat.service';
     ],
 })
 export class ChatFriendPickerComponent {
+    protected readonly t = injectText();
     protected readonly chat = inject(ChatService);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -121,9 +121,5 @@ export class ChatFriendPickerComponent {
 
     protected onSelected(event: LibGameMenuSelectEvent<ChatFriend>): void {
         if (event.option.value) this.picked.emit(event.option.value);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

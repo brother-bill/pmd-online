@@ -337,6 +337,7 @@ it('reaches double/split with the shared keyboard and gamepad bridge and confirm
                 useValue: {
                     registerAction: vi.fn(),
                     unregisterAction: vi.fn(),
+                    armConfirmGrace: vi.fn(),
                     buttonEvents: () => events,
                 },
             },

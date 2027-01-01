@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getDish } from '../../../../../shared/config/cafe/recipes.config';
 import { getBlueprint } from '../../../config/restaurant/blueprints';
@@ -126,7 +126,7 @@ const DAY_MS = 86_400_000;
                 margin: 0 0 2px;
                 font-size: max(var(--ui-text-floor, 0px), 0.875rem);
                 line-height: 1.3;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             p {
                 margin: 0;
@@ -138,7 +138,7 @@ const DAY_MS = 86_400_000;
             }
             .best,
             .special {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .stepper {
                 display: flex;
@@ -161,9 +161,9 @@ const DAY_MS = 86_400_000;
     ],
 })
 export class WeeklyShiftDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<WeeklyShiftDialogData>(DIALOG_DATA);
     protected readonly dialogRef = inject<DialogRef<KitchenAssists>>(DialogRef);
-    private readonly trans = inject(TranslationService);
 
     protected readonly assistRows = ASSIST_ROWS;
     protected readonly assists = signal(readWeeklyAssists());
@@ -186,10 +186,5 @@ export class WeeklyShiftDialogComponent {
 
     protected start(): void {
         this.dialogRef.close(this.assists());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

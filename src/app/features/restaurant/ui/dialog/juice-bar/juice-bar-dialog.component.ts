@@ -1,7 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
     Injector,
     afterNextRender,
     computed,
@@ -11,7 +10,6 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -24,10 +22,14 @@ import {
     PmdItemShelfComponent,
     type ItemShelfDetail,
 } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import { PokemonIconComponent, type PokemonIconHeld } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion, type ManyThings } from '../../../../../core/services/dialog/many-question';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { logLine, translateLine, type LogLine } from '../../../../../shared/lib/log-line/log-line';
@@ -38,7 +40,7 @@ import {
     StatItemFeedService,
     type StatItemFeedOutcome,
 } from '../../../../dungeon/services/stat-item-feed/stat-item-feed.service';
-import { GummiQtyComponent } from '../../../../dungeon/ui/gummi-qty/gummi-qty.component';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { GummiFeedService, type GummiFeedOutcome } from '../../../../dungeon/services/gummi-feed/gummi-feed.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_IQ } from '../../../../../shared/lib/pokemon-data';
@@ -109,7 +111,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
  *    to. A seed for a Pokémon already at Lv. 100 is a BLOCKED tile (dashed,
  *    dimmed, "already at Lv. 100" in its words), still reachable so the pane
  *    can say why. A press puts focus on the pane's Give button, after the
- *    Gummi feed's "how many" stepper (`GummiQtyComponent`) when a vitamin or
+ *    Gummi feed's "how many" stepper (`PmdQtyComponent`) when a vitamin or
  *    Life Seed pile holds more than one; Escape or B there comes back to the
  *    tile. "Other items" in the footer goes back to step one.
  *
@@ -160,7 +162,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
         PmdItemShelfComponent,
         ItemIconComponent,
         PokemonIconComponent,
-        GummiQtyComponent,
+        PmdQtyComponent,
     ],
     template: `
         <app-pmd-dialog-frame [label]="title()" size="full" scroll="none">
@@ -181,7 +183,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
             <!-- Step two: who drinks it. Its own grid (a new block), so the
                  roving tab stop starts on the first Pokémon, not on the cell
                  the item grid had. -->
-            <app-pmd-item-shelf class="shelf" [detail]="memberDetail()" (back)="returnToShelf()">
+            <app-pmd-item-shelf class="shelf" [detail]="memberDetail()" (back)="memberFocus.back()">
                 <ul
                     class="grid"
                     ngGrid
@@ -208,8 +210,8 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                                 [active]="slot.active"
                                 [attr.data-member-id]="row.id"
                                 [attr.aria-label]="memberAria(row)"
-                                (focus)="pointMember(slot.index)"
-                                (click)="openMemberPane(slot.index)">
+                                (focus)="memberFocus.point(slot.index)"
+                                (click)="memberFocus.open(slot.index)">
                                 <app-pokemon-icon
                                     class="art"
                                     [portraitUrl]="portrait(row.entry)"
@@ -243,7 +245,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (memberRow(); as row) {
                     @if (stepperShown()) {
-                    <app-gummi-qty class="qty" [max]="chosen.count" [(value)]="qty" />
+                    <app-pmd-qty class="qty" [max]="chosen.count" [(value)]="qty" />
                     }
                     <!-- aria-disabled, never disabled: a blocked Give stays
                          a stop, and its press says why in the live line. -->
@@ -290,8 +292,8 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                                 [active]="slot.active"
                                 [attr.data-pile]="tile.key"
                                 [attr.aria-label]="berryAria(tile)"
-                                (focus)="pointBerry(slot.index)"
-                                (click)="openBerryPane(slot.index)"></button>
+                                (focus)="mixFocus.point(slot.index)"
+                                (click)="mixFocus.open(slot.index)"></button>
                         </span>
                         }
                     </li>
@@ -311,7 +313,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 <div class="moves" pmdShelfActions>
                     @if (berryTile(); as shown) {
                     @if (berryRoom() > 0) {
-                    <app-gummi-qty
+                    <app-pmd-qty
                         class="qty"
                         groupKey="story.restaurant.juice_bar.berry.mix.qty"
                         aboveKey="story.restaurant.juice_bar.berry.mix.above"
@@ -334,7 +336,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
             } @else {
             <!-- Step one: the piles. A press goes straight to step two;
                  nothing is spent until a Pokémon is given the juice. -->
-            <app-pmd-item-shelf class="shelf" [detail]="itemDetail()" (back)="returnToItems()">
+            <app-pmd-item-shelf class="shelf" [detail]="itemDetail()" (back)="itemFocus.back()">
                 <ul
                     class="grid"
                     ngGrid
@@ -364,7 +366,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                                 [active]="slot.active"
                                 [attr.data-pile]="tile.key"
                                 [attr.aria-label]="pileAria(tile.pile)"
-                                (focus)="pointItem(slot.index)"
+                                (focus)="itemFocus.point(slot.index)"
                                 (click)="choose(tile.pile)"></button>
                         </span>
                         }
@@ -388,7 +390,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                  wherever the cursor is; the region is always there, so a
                  screen reader hears the first line too. -->
             <div class="actions" pmdDialogFooter>
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>{{ notice() }}</p>
                 @if (pile() || mixing()) {
                 <button type="button" libGameBtn variant="secondary" class="other" (click)="back()">
                     {{ t(pile()?.source === 'mixed' ? 'story.restaurant.juice_bar.berry.member.change' : 'story.restaurant.juice_bar.other') }}
@@ -426,43 +428,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
                 height: calc(24px * var(--ui-font-scale, 1));
             }
 
-            /* No flex or overflow on the list: PmdIconGridDirective
-               host-binds flex 1 1 0, min-height 0 and overflow hidden, so
-               the measured box is what the shelf had left. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of a different height
-               (doc 29 section 6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* The cell only wraps the tile, which is the fixed box the fit
-               sizes; padding 0, since the button inside takes the ring. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                padding: 0;
-            }
-
-            /* The empty cell holds no widget, so it IS the focus target and
-               keeps the ring's clearance. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -511,14 +477,14 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
     ],
 })
 export class JuiceBarDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
+    private readonly dialogs = inject(DialogService);
     private readonly feeder = inject(StatItemFeedService);
     private readonly gummis = inject(GummiFeedService);
     private readonly berryJuice = inject(BerryJuiceService);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
-    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** Portraits for the roster tiles, one lookup per species and coat. */
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
@@ -548,6 +514,9 @@ export class JuiceBarDialogComponent {
     private readonly itemGrid = viewChild<PmdIconGridDirective<PileTile>>('itemGrid');
     private readonly mixGrid = viewChild<PmdIconGridDirective<BerryTile>>('mixGrid');
     private readonly memberGrid = viewChild<PmdIconGridDirective<JuiceBarRow>>('memberGrid');
+    protected readonly itemFocus = injectShelfFocus({ grid: () => this.itemGrid(), cursor: () => this.itemCursor });
+    protected readonly mixFocus = injectShelfFocus({ grid: () => this.mixGrid(), cursor: () => this.berryCursor });
+    protected readonly memberFocus = injectShelfFocus({ grid: () => this.memberGrid(), cursor: () => this.memberCursor });
 
     /** The first read of the bag, storage and roster; a spec awaits it. */
     readonly loaded: Promise<void>;
@@ -558,10 +527,6 @@ export class JuiceBarDialogComponent {
         this.loaded = this.reload().then(() => {
             afterNextRender(() => this.itemGrid()?.restoreCursor(0), { injector: this.injector });
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected line(line: LogLine): string {
@@ -697,20 +662,10 @@ export class JuiceBarDialogComponent {
         this.mixed.update(mixed => ({ ...mixed, [key]: count }));
     }
 
-    protected pointBerry(index: number): void {
-        this.berryCursor.set(index);
-        this.mixGrid()?.pointTo(index);
-    }
-
-    protected openBerryPane(index: number): void {
-        this.pointBerry(index);
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
     protected returnToMix(): void {
         const index = this.berryTiles().length > 0 ? Math.min(this.berryCursor(), this.berryTiles().length - 1) : 0;
         this.berryCursor.set(index);
-        afterNextRender(() => this.mixGrid()?.restoreCursor(index), { injector: this.injector });
+        this.mixFocus.back();
     }
 
     /** On to the roster with the mix, or say why there is no juice yet. */
@@ -807,11 +762,6 @@ export class JuiceBarDialogComponent {
             effect: effect ? this.line(effect) : '',
         });
         return `${label}, ${description}`;
-    }
-
-    protected pointItem(index: number): void {
-        this.itemCursor.set(index);
-        this.itemGrid()?.pointTo(index);
     }
 
     // ─── step two: the roster shelf ───
@@ -912,34 +862,6 @@ export class JuiceBarDialogComponent {
             : this.t('story.restaurant.juice_bar.pane.give', { name: row.name });
     }
 
-    protected pointMember(index: number): void {
-        this.memberCursor.set(index);
-        this.memberGrid()?.pointTo(index);
-    }
-
-    /**
-     * A roster tile was pressed: put focus on the pane's first control (the
-     * stepper, or Give). In the READ phase, as the shelves do: ngGrid puts
-     * focus back on its active cell in an afterRenderEffect of the same render.
-     */
-    protected openMemberPane(index: number): void {
-        this.pointMember(index);
-        afterNextRender({ read: () => this.focusPane() }, { injector: this.injector });
-    }
-
-    private focusPane(): void {
-        const pane = this.host.nativeElement.querySelector('.panel-actions');
-        const target =
-            pane?.querySelector<HTMLElement>('[role="spinbutton"]') ?? pane?.querySelector<HTMLElement>('button.action');
-        target?.focus();
-    }
-
-    /** Escape or B in the pane: focus back on the cursor's tile. */
-    protected returnToShelf(): void {
-        const index = this.memberCursor();
-        afterNextRender(() => this.memberGrid()?.restoreCursor(index), { injector: this.injector });
-    }
-
     /** The stepper's count, held to the pile: a feed never asks for more than is left. */
     private readonly feedQty = computed(() =>
         this.handful() ? Math.max(1, Math.min(this.qty(), this.pile()?.count ?? 1)) : 1,
@@ -991,7 +913,7 @@ export class JuiceBarDialogComponent {
         this.qty.set(1);
         this.memberCursor.set(0);
         this.notice.set('');
-        afterNextRender(() => this.memberGrid()?.restoreCursor(0), { injector: this.injector });
+        this.memberFocus.back();
     }
 
     /** The footer's way back: from the berry juice's roster to its mix, otherwise to the item shelf. */
@@ -1004,12 +926,6 @@ export class JuiceBarDialogComponent {
         this.returnToMix();
     }
 
-    /** Escape or B in step one's pane (its long description scrolls): focus back on the pile's tile. */
-    protected returnToItems(): void {
-        const index = this.itemCursor();
-        afterNextRender(() => this.itemGrid()?.restoreCursor(index), { injector: this.injector });
-    }
-
     /** Back to the item shelf, on the pile just fed from when it is still there. */
     private backToItems(): void {
         const chosen = this.pile() ?? this.piles().find(pile => pile.source === 'mixed');
@@ -1020,7 +936,7 @@ export class JuiceBarDialogComponent {
             : -1;
         const cursor = index >= 0 ? index : Math.min(this.itemCursor(), Math.max(0, this.piles().length - 1));
         this.itemCursor.set(cursor);
-        afterNextRender(() => this.itemGrid()?.restoreCursor(cursor), { injector: this.injector });
+        this.itemFocus.back();
     }
 
     /** The pane's Give: feed, or say why not (Lv. 100 for a seed, no IQ from a Gummi, or none left), spending nothing. */
@@ -1029,7 +945,7 @@ export class JuiceBarDialogComponent {
         if (!pile) return;
         if (pile.source === 'mixed') {
             if (row.refused) this.notice.set(this.berryCapped(row));
-            else void this.feedTo(row.id);
+            else this.feedOnce(row.id);
             return;
         }
         const item = this.itemName(pile.itemId);
@@ -1042,7 +958,22 @@ export class JuiceBarDialogComponent {
             this.notice.set(this.t('story.restaurant.juice_bar.refused.missing', { item }));
             return;
         }
-        void this.feedTo(row.id);
+        const count = this.feedQty();
+        if (count > 1) void this.askAndFeed({ way: 'give', count, item, name: row.name }, row.id);
+        else this.feedOnce(row.id);
+    }
+
+    /** Several at once are asked about first; one is not. */
+    private async askAndFeed(asked: ManyThings, memberId: string): Promise<void> {
+        if (this.busy) return;
+        const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), asked));
+        if (sure) await this.feedTo(memberId);
+    }
+
+    /** One press is one feed: a held Enter or A does not feed on. */
+    private feedOnce(memberId: string): void {
+        this.dialogs.ignoreHeldConfirm();
+        void this.feedTo(memberId);
     }
 
     /** Feed the chosen pile to this member, say what happened, and read everything again. */

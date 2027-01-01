@@ -2,7 +2,6 @@ import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-clie
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslateService } from '@ngx-translate/core';
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
 import { getCraftRecipe } from '../../../../../shared/config/craft-recipes.config';
 import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
@@ -10,6 +9,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { itemSentence, type ItemSentence } from '../../../../../shared/lib/items/item-sentence';
 import {
@@ -312,17 +312,6 @@ export interface ExpeditionResultsData {
                 color: var(--pmd-info);
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-            }
-
             .party {
                 margin-top: 10px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
@@ -393,9 +382,9 @@ export interface ExpeditionResultsData {
     ],
 })
 export class ExpeditionResultsDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<ExpeditionResultsData>(DIALOG_DATA);
-    private readonly trans = inject(TranslateService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
 
@@ -440,10 +429,6 @@ export class ExpeditionResultsDialogComponent {
         const client = line.params['client'];
         const params = client ? { ...line.params, client: localizeMissionClient(client, (k, p) => this.t(k, p)) } : line.params;
         return this.t(line.key, params);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     protected get heading(): string {

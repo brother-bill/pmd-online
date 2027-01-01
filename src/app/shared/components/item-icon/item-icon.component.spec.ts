@@ -15,6 +15,18 @@ class HostComponent {
     readonly failures = signal(0);
 }
 
+@Component({
+    standalone: true,
+    imports: [ItemIconComponent],
+    template: `
+        <app-item-icon standIn class="first" [itemId]="itemId()"><span class="glyph">?</span></app-item-icon>
+        <app-item-icon standIn class="second" [itemId]="itemId()" />
+    `,
+})
+class StandInHostComponent {
+    readonly itemId = signal('oran_berry');
+}
+
 describe('ItemIconComponent', () => {
     async function render(itemId: string) {
         await TestBed.configureTestingModule({
@@ -61,6 +73,47 @@ describe('ItemIconComponent', () => {
         expect(img()!.getAttribute('src')).toBe('https://cdn.test/objects/Flowers_Town_1.Flip.png');
         expect(img()!.classList.contains('strip')).toBe(true);
         expect(root.querySelector('.frame > img.strip')).not.toBeNull();
+    });
+
+    describe('with a stand-in', () => {
+        async function pair(itemId: string) {
+            TestBed.configureTestingModule({
+                providers: [{ provide: AssetService, useValue: { getAssetUrl: (path: string) => path } }],
+            });
+            const fixture = TestBed.createComponent(StandInHostComponent);
+            fixture.componentInstance.itemId.set(itemId);
+            await fixture.whenStable();
+            const icon = (name: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.${name}`)!;
+            return { fixture, first: icon('first'), second: icon('second') };
+        }
+
+        it('draws the picture alone, in the box its host gave it', async () => {
+            const { first } = await pair('oran_berry');
+            expect(first.querySelector('img')).not.toBeNull();
+            expect(first.querySelector('.glyph')).toBeNull();
+            expect(first.style.display).toBe('');
+        });
+
+        it('draws the stand-in, with no box of its own, once the picture fails: on every icon of that item', async () => {
+            const { fixture, first, second } = await pair('oran_berry');
+            first.querySelector('img')!.dispatchEvent(new Event('error'));
+            await fixture.whenStable();
+            expect(first.querySelector('.glyph')!.textContent).toBe('?');
+            for (const icon of [first, second]) {
+                expect(icon.querySelector('img')).toBeNull();
+                expect(icon.style.display).toBe('contents');
+            }
+            expect(second.textContent).toBe('');
+        });
+
+        it('draws it for an id with no picture to ask for, and the picture again for the next item', async () => {
+            const { fixture, first } = await pair('no_such_item');
+            expect(first.querySelector('.glyph')).not.toBeNull();
+            fixture.componentInstance.itemId.set('oran_berry');
+            await fixture.whenStable();
+            expect(first.querySelector('.glyph')).toBeNull();
+            expect(first.querySelector('img')).not.toBeNull();
+        });
     });
 
     it('starts a new item from the top of its own chain', async () => {

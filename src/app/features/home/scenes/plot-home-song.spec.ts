@@ -16,14 +16,14 @@ function plot(hour: number) {
     let playing: string | null = null;
     const music = { current: () => playing, play: vi.fn((track: string, _opts?: object) => { playing = track; return Promise.resolve(); }) };
     const open = vi.fn(() => ({ closed: { subscribe: vi.fn() } }));
-    let opener: () => void = () => undefined;
+    let opener: (() => void) | null = null;
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
         descriptor: { ...terrainFor('forest').descriptor, lighting: {} },
         lightingClock: { now: () => newYorkTime(2026, 9, 3, hour), profile: (profile: object) => profile },
         placeSound: { placeMusic: () => null },
         visits: { readOnly: visiting },
         mapPreview: { active: () => false },
-        homeSong: { choice, track: choice, setOpener: (next: () => void) => { opener = next; return () => undefined; } },
+        homeSong: { choice, track: choice, setOpener: (next: () => void) => { opener = next; return () => { opener = null; }; } },
         musicService: music,
         injector: TestBed.inject(Injector),
         scene: { isActive: () => true },
@@ -35,7 +35,8 @@ function plot(hour: number) {
     const arrive = () => { playing = call('mapMusic') as string; call('watchHomeSong'); TestBed.tick(); };
     return {
         scene, choice, visiting, music, open, arrive, call,
-        press: () => opener(),
+        press: () => opener?.(),
+        offered: () => opener !== null,
         choose: (track: string | null) => { choice.set(track); TestBed.tick(); },
         playing: () => playing,
         play: (track: string) => { playing = track; },
@@ -67,11 +68,16 @@ describe('the song at home, on the plot', () => {
         home.choice.set(PLOT_BGM);
         home.arrive();
         expect(home.playing()).toBe(PLOT_BGM);
+        expect(home.offered()).toBe(true);
         home.visiting.set(true);
         TestBed.tick();
         expect(home.playing()).toBe(CAMP_BGM);
-        home.press();
+        expect(home.offered(), 'no button for it').toBe(false);
+        home.call('openHomeSongs');
         expect(home.open).not.toHaveBeenCalled();
+        home.visiting.set(false);
+        TestBed.tick();
+        expect(home.offered()).toBe(true);
     });
 
     it('leaves a story\'s score and a room\'s own track alone', () => {

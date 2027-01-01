@@ -6,7 +6,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH } from '../../../../shared/config/stage-set-camera.config';
 import { home3dActors } from './home-3d-actors';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,9 @@ import {
 } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource, type Home3dYardArt } from './home-3d-room';
 import { Home3dLamps, home3dLampSources } from './home-3d-lamps';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /** Scope the GPU fake to this scene, leaving other specs' three.js untouched. */
 class HeadlessHome3dScene extends Home3dScene {

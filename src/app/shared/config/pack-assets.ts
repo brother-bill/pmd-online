@@ -13,7 +13,8 @@ import { packsOn } from './pack-switch';
  * the owner puts them there, and nowhere (the packs are off) until then.
  *
  * `main.ts` switches them on before the app loads, for some tables read the
- * switch as they are built. A unit spec that wants them calls `usePacks`.
+ * switch as they are built, and so does the static pages' generator
+ * (`scripts/site-pages/core/shipped-game.ts`). A unit spec that wants them calls `usePacks`.
  */
 let yard = false;
 

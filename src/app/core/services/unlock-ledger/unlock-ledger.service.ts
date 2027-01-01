@@ -80,7 +80,8 @@ export class UnlockLedgerService {
         if (this.storyDev.active()) return;
         if (!this.auth.isSignedIn()) return;
 
-        await this.ensureBaseline();
+        // Never ahead of the baseline: the server judges every row by it.
+        if (!(await this.ensureBaseline())) return;
 
         // One batch per flush, not a loop until empty. The queue only fills at
         // the pace a player unlocks things, and a client that drained a
@@ -117,11 +118,15 @@ export class UnlockLedgerService {
      * it is written here rather than at a grant site because there is no grant
      * behind it. It states a starting position, which is a thing that is true
      * before anything happens.
+     *
+     * False while it is not stated, because something it needs could not be
+     * read: everything stays queued, and the next flush tries again.
      */
-    private async ensureBaseline(): Promise<void> {
-        if (await this.store.hasBaseline()) return;
+    private async ensureBaseline(): Promise<boolean> {
+        const stated = await this.store.hasBaseline();
+        if (stated !== false) return stated === true;
         const profile = await this.save.getProfile().catch(() => null);
-        if (!profile) return;
+        if (!profile) return false;
         // The home is stated too, explicitly: a tier, or null for none. A
         // baseline that left it out read as "owns no home" on the server, and
         // the first deed an established home-owner bought after it was
@@ -132,11 +137,14 @@ export class UnlockLedgerService {
             .then(() => this.save.getHome())
             .catch(() => null);
         const homeTier = home ? (home.tier ?? null) : undefined;
+        const progress = await this.store.progress();
+        if (!progress) return false;
         await this.store.record(
             'baseline',
             'baseline',
-            await this.store.snapshot(profile, homeTier === undefined ? {} : { homeTier }),
+            await this.store.snapshot(profile, homeTier === undefined ? {} : { homeTier }, progress),
         );
+        return (await this.store.hasBaseline()) === true;
     }
 
     private async post(events: UnlockEvent[]): Promise<string[] | null> {

@@ -1,10 +1,8 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
     effect,
-    inject,
     input,
     output,
     signal,
@@ -12,12 +10,11 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAFE_NAME_DEFAULT_KEY, CAFE_NAME_REFUSAL_KEYS, checkCafeName } from '../../lib/kitchen/cafe-sign';
-import { ChatKeyboardComponent } from '../../../multiplayer/ui/chat/chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../shared/components/chat-keyboard/chat-keyboard.component';
+import { injectFieldKeys } from '../../../../shared/components/chat-keyboard/field-keys';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 let nextId = 0;
@@ -62,11 +59,11 @@ let nextId = 0;
                         [id]="fieldId"
                         [value]="draft()"
                         [placeholder]="defaultName()"
-                        [readOnly]="keyboardOpen()"
+                        [readOnly]="keys.open() !== null"
                         [attr.aria-invalid]="!!refusal() || null"
                         [attr.aria-describedby]="hintId + ' ' + errorId"
                         (input)="onInput($event)"
-                        (click)="onFieldClick()"
+                        (click)="keys.fieldClicked('name')"
                         (keydown.enter)="onEnter($event)" />
                     <button
                         type="button"
@@ -92,13 +89,13 @@ let nextId = 0;
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="small"
-                        [attr.aria-expanded]="keyboardOpen()"
-                        (click)="toggleKeyboard()">
-                        {{ t(keyboardOpen() ? 'story.restaurant.sign.hideKeyboard' : 'story.restaurant.sign.keyboard') }}
+                        [attr.aria-expanded]="keys.open() !== null"
+                        (click)="keys.toggle('name')">
+                        {{ t(keys.open() ? 'story.restaurant.sign.hideKeyboard' : 'story.restaurant.sign.keyboard') }}
                     </button>
                 </div>
-                @if (keyboardOpen()) {
-                    <div #keys class="keys">
+                @if (keys.open()) {
+                    <div #keysBox class="keys">
                         <app-chat-keyboard
                             [text]="draft()"
                             (textChange)="setDraft($event)"
@@ -151,15 +148,15 @@ let nextId = 0;
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgba(0, 0, 0, 0.35);
+                border: 1px solid var(--pmd-control-edge);
+                background: var(--pmd-field-fill);
                 color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
             .field[aria-invalid='true'] {
-                border-color: #ff9b8f;
+                border-color: var(--pmd-error);
             }
             .value {
                 margin: 0;
@@ -175,10 +172,10 @@ let nextId = 0;
             }
             .error {
                 min-height: 1.35em;
-                color: #ff9b8f;
+                color: var(--pmd-error);
             }
             .over {
-                color: #ff9b8f;
+                color: var(--pmd-error);
             }
             .lib-game-btn.small {
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -191,21 +188,11 @@ let nextId = 0;
             .keys {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
         `,
     ],
 })
 export class RestaurantSignFieldComponent {
-    private readonly trans = inject(TranslationService);
-    private readonly dialogs = inject(DialogService);
-    private readonly inputDevice = inject(InputDeviceService);
+    protected readonly t = injectText();
 
     /** The name hanging now — null for Spinda's own. */
     readonly name = input<string | null>(null);
@@ -224,10 +211,12 @@ export class RestaurantSignFieldComponent {
     protected readonly errorId = `${this.fieldId}-error`;
 
     protected readonly draft = signal('');
-    protected readonly keyboardOpen = signal(false);
     private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
-    private releaseClaim: (() => void) | null = null;
+    private readonly keysBox = viewChild<ElementRef<HTMLElement>>('keysBox');
+    protected readonly keys = injectFieldKeys<'name'>({
+        box: this.keysBox,
+        focus: () => this.field()?.nativeElement.focus(),
+    });
 
     protected readonly count = computed(() => Array.from(this.draft().trim()).length);
     private readonly check = computed(() => checkCafeName(this.draft()));
@@ -255,22 +244,6 @@ export class RestaurantSignFieldComponent {
             }
             untracked(() => this.hungLine.set(this.t('story.restaurant.sign.hung', { name: name ?? this.defaultName() })));
         });
-
-        // B closes the on-screen keyboard, not the dialog; the pad's walk stays on its keys.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseClaim) {
-                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
-            } else if (!keys && this.releaseClaim) {
-                this.releaseKeyboardClaim();
-            }
-        });
-        inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected defaultName(): string {
@@ -285,19 +258,9 @@ export class RestaurantSignFieldComponent {
         this.draft.set((event.target as HTMLInputElement).value);
     }
 
-    /** A on the field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
-    protected onFieldClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keyboardOpen.set(true);
-    }
-
     protected onEnter(event: Event): void {
         event.preventDefault();
         this.hang();
-    }
-
-    protected toggleKeyboard(): void {
-        if (this.keyboardOpen()) this.closeKeyboard();
-        else this.keyboardOpen.set(true);
     }
 
     protected hang(): void {
@@ -305,18 +268,6 @@ export class RestaurantSignFieldComponent {
         const check = this.check();
         if (!check.ok) return;
         this.commit.emit(check.name);
-        this.closeKeyboard();
-    }
-
-    private closeKeyboard(): void {
-        if (!this.keyboardOpen()) return;
-        this.keyboardOpen.set(false);
-        this.releaseKeyboardClaim();
-        queueMicrotask(() => this.field()?.nativeElement.focus());
-    }
-
-    private releaseKeyboardClaim(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
+        this.keys.close();
     }
 }

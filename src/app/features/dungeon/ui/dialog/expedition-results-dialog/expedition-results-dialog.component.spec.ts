@@ -30,6 +30,7 @@ const USAGE: StorageUsage = {
     kangaskhan: { used: 64, cap: 64, locked: 0 },
     home: { used: 12, cap: 500, locked: 0 },
     materials: { used: 7, cap: 999, locked: 0 },
+    exclusive: { used: 0, cap: 999, locked: 0 },
 };
 
 function render(over: Partial<ExpeditionResultsData> = {}, instant: (key: string, params?: Record<string, string | number>) => string = logText) {
@@ -281,7 +282,7 @@ describe('ExpeditionResultsDialogComponent — item names and pictures', () => {
         clearItem: { itemId: 'cleanse_orb', qty: 2 },
         bossDrop: { itemId: 'blast_seed', qty: 1 },
         haul: [{ itemId: 'wood', qty: 3 }],
-        haulScroll: 'plank_table',
+        haulScroll: 'toolbox',
         lootBanked: [
             { itemId: 'oran_berry', qty: 3 },
             { itemId: 'apple_red', qty: 1 },
@@ -307,7 +308,7 @@ describe('ExpeditionResultsDialogComponent — item names and pictures', () => {
             `🎁 Premio por primera superación: ${esInstant('item_names.id.cleanse_orb')} ×2`,
             `👑 Botín del jefe: ${esInstant('item_names.id.blast_seed')} ×1`,
             `🪵 Materiales: ${esInstant('item_names.id.wood')} ×3`,
-            '📜 Aprendido: Mesa de tablones',
+            '📜 Aprendido: Caja de Herramientas',
             `🎒 Traído a casa: ${esInstant('item_names.id.oran_berry')} ×3, ${esInstant('item_names.id.apple_red')} ×1`,
             `${esInstant('story.results.lootStored')} ${esInstant('item_names.id.petrify_orb')} ×1`,
             `${esInstant('story.results.lootOwed')} MT Ice Beam ×1`,
@@ -322,7 +323,7 @@ describe('ExpeditionResultsDialogComponent — item names and pictures', () => {
             '🎁 First-clear reward: Cleanse Orb ×2',
             '👑 Boss drop: Blast Seed ×1',
             '🪵 Materials: Wood ×3',
-            '📜 Learned: Plank Table',
+            '📜 Learned: Toolbox',
             '🎒 Brought home: Oran Berry ×3, Apple ×1',
         ]);
     });

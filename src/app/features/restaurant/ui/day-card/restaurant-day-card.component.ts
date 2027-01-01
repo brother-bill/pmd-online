@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -108,9 +108,9 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 height: 1.667em;
                 flex: none;
                 overflow: hidden;
-                border: 2px solid var(--pmd-gold, #f8d030);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 6px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 font-size: 24px;
                 line-height: 1.2;
                 text-align: center;
@@ -119,12 +119,12 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 font-size: 12px;
                 line-height: 1.3;
                 letter-spacing: 1px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .title {
                 margin: 0;
                 font-size: 20px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .body {
                 display: grid;
@@ -136,7 +136,7 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 margin: 0;
             }
             .tip {
-                border-left: 3px solid var(--pmd-gold, #f8d030);
+                border-left: 3px solid var(--pmd-gold);
                 padding-left: 8px;
             }
             .hint {
@@ -151,9 +151,9 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
     ],
 })
 export class RestaurantDayCardComponent {
+    private readonly resolve = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly card = inject<DayCardDialogData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
     private readonly openedAt = Date.now();
 
@@ -196,10 +196,5 @@ export class RestaurantDayCardComponent {
             params['title'] = this.resolve(params['title']);
         }
         return this.resolve(text.key, params);
-    }
-
-    private resolve(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

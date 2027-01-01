@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
@@ -73,12 +73,12 @@ export interface QuickOutcome {
  */
 @Injectable()
 export class QuickWares {
+    private readonly text = injectText();
     readonly sale = inject(WaresSale);
     readonly counter = inject(WaresCounter);
     private readonly homes = inject(PackHomeService);
     private readonly today = inject(WaresTodayService);
     private readonly crashes = inject(CrashReportService);
-    private readonly translations = inject(TranslationService);
     private readonly loadPieces = inject(PACK_ROOM_CATALOG_LOADER);
     private readonly loadLooks = inject(HOME_LOOKS_LOADER);
 
@@ -343,10 +343,6 @@ export class QuickWares {
 
     number(value: number): string {
         return value.toLocaleString(documentLocale());
-    }
-
-    private text(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
     }
 }
 

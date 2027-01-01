@@ -1,5 +1,5 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgress } from '../../lib/pokemon-data';
 
 /**
@@ -167,7 +167,7 @@ const UNRANKED: MoveRankProgress = { rank: 1, points: 0, floor: 0, next: 1, fill
     ],
 })
 export class MoveRankMeterComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     /**
      * The move's rank and points (`moveRankProgress`). Null for a move that
      * does not rank in a list where others do: the meter's room, with nothing
@@ -193,9 +193,6 @@ export class MoveRankMeterComponent {
         return this.t(key, params);
     }
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return String(this.trans.instant(key, params));
-    }
     /** The meter spans this rank's points; at rank 5 it is the whole way, full. */
     protected readonly valueMin = computed(() => (this.isMax() ? 0 : this.shown().floor));
     protected readonly valueMax = computed(() => this.shown().next ?? MOVE_RANK_POINTS_CAP);

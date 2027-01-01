@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, linkedSignal, model, output } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGameSearchComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { searchText } from '../../../../../shared/lib/util/search-text';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { departments, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
@@ -62,6 +62,7 @@ type Aisle = WaresDepartment | 'here' | 'looks';
     ],
 })
 export class WareAislesComponent {
+    protected readonly t = injectText();
     readonly catalog = input.required<readonly CatalogPiece[]>();
     readonly chosen = input<string | null | undefined>(undefined);
     readonly note = input<((piece: CatalogPiece) => string) | null>(null);
@@ -105,11 +106,6 @@ export class WareAislesComponent {
             return words.every(word => all.includes(word));
         });
     });
-    private readonly translations = inject(TranslationService);
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
 
     protected go(aisle: Aisle | null): void {
         // The room's own pieces and the walls are not searched.

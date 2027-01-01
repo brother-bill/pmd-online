@@ -53,9 +53,11 @@ a phone held upright; on Adjust the direction picker. One source draws them,
   directions in words.
 
 **Adjust** works on one worn slot at a time (`WardrobeAdjustComponent`); with
-nothing worn it says to choose a piece first. Every limit and step comes
-from `ACCESSORY_FIT_RULES` in pmd-contracts (`accessory-fit.ts`), which the
-owner changes there; the pure steps are `shared/lib/wardrobe/accessory-nudge.ts`.
+nothing worn it says to choose a piece first. How far a piece may go is the
+Pokémon's own frame ("How far a piece may go", below). Every step, and the
+turn's limit, comes from `ACCESSORY_FIT_RULES` in pmd-contracts
+(`accessory-fit.ts`), which the owner changes there; the pure steps are
+`shared/lib/wardrobe/accessory-nudge.ts`.
 
 - **The large picture** is the direction being adjusted, and the piece moves
   on it: drag it with a mouse or a finger, a body pixel at a time
@@ -66,12 +68,23 @@ owner changes there; the pure steps are `shared/lib/wardrobe/accessory-nudge.ts`
   moving focus away; the piece stays where it was put. Escape in the middle of
   a drag puts it back. While it is held, B stops the move instead of closing
   the dialog.
+- **A long way is quick.** A direction held on the keys or the pad moves one
+  pixel at a time for half a second, then speeds up (`heldPixels`,
+  `BALANCE.wardrobeHeldNudge`), by the clock, so a pad's 4 repeats a second
+  cross a sprite about as fast as a keyboard's 30. Letting go starts it over,
+  so taps stay one pixel. Shift with an arrow key moves 8. The mouse and a
+  finger drag.
+- **The piece is always in view.** The square the pictures share starts close
+  around the Pokémon and widens as a piece is moved past its edge, in the
+  middle of a drag too, with the very picture that shows the piece there. The
+  drag counts each bit of travel at the scale of that moment. A reset draws in
+  close again.
 - **Four one-pixel arrows** under it are for a pointer, because dragging must
   never be the only way (WCAG 2.5.7). They are not tab stops.
 - **The directions** are one radio group beside it, each picture where it
   faces and **All directions**, the default, in the middle. A direction with a
   nudge of its own carries a diamond, and its name says so.
-- The words name the direction: "Front right: 1 px up". A move past a limit
+- The words name the direction: "Front right: 1 px up". A move past the frame
   stops there and says "That is as far as it goes."
 - **Layer** (Auto, Front or Behind, a `libGameChoice` radio group), **Rotate
   left**, **Rotate right**, **Reset this direction** and **Reset to default**
@@ -131,11 +144,11 @@ bare. The look is the actor's, not its species' shared sprite manager's. The
 rig mounts after the stage's feet sort, so a hat follows the body's depth in
 the same frame, and `actorFrames()` reports what each actor wears.
 `HomeResidentSnap.accessories` is the resident's look in a home snapshot, and
-`HomeResidentSnap.fit` its nudges: one pmd-contracts token per nudged slot it
+`HomeResidentSnap.fit` its nudges: the pmd-contracts tokens for the slots it
 wears, beside the ids as the look string keeps them (`homeResidentSnap` builds
 both). `sanitizeHomeSnapshot` keeps known catalog ids only, one per slot, and
 reads no more ids than there are slots. It reads the nudges through the
-contract's `parseAccessoryFitTokens`, no more tokens than there are slots, and
+contract's `parseAccessoryFitTokens`, no more than `ACCESSORY_FIT_MAX_TOKENS`, and
 keeps a nudge only for a slot the resident wears. A snapshot without the
 fields, or with malformed ones, loads bare, or with its pieces on their own
 seats when only `fit` is missing.
@@ -233,14 +246,19 @@ in this order, every frame the body shows:
    turn, re-layer or hide it on a given frame.
 4. **The player's nudge**: the look's nudge for the piece's slot
    (`AccessoryFit`, pmd-contracts `accessory-fit.ts`; one per slot, in the
-   look string as one more entry), added last. The facing being drawn picks
+   look string as more entries), added last. The facing being drawn picks
    it: that facing's own nudge, or the slot's "all directions" one.
 
 A slot's nudge may also hold a nudge of its own for any of the 8 facings
 (`AccessorySlotFit.facings`, owner 2026-12-23), used whole in place of the
 slot's "all directions" one. The look string carries it: a slot with one writes
 a single packed token (`<slot>_` and 27 base-36 characters) instead of the
-plain one, so the relay's pattern takes it unchanged. The contract's
+plain one, so the relay's pattern takes it unchanged. The slots with a nudge
+past ±6 across or ±8 up and down share the contract's wide tokens instead, so
+a look is at most three ids and five tokens
+(`ACCESSORY_FIT_MAX_TOKENS`), and a look with no such nudge is written byte for
+byte as before. A game from before the wide tokens skips them and draws those
+slots' pieces on their usual seats. The contract's
 `accessoryFitForFacing(slotFit, facing)` returns the nudge to draw and owns the
 mirroring: a facing's own `x` is stored as drawn there and never mirrored.
 `resolveAccessoryPose` draws what it returns for the displayed frame's facing,
@@ -268,6 +286,31 @@ from there. Its parts:
   `seatedOnly` hides them, or anything during Sleep, Faint or Tumble.
 - **No nudge, no change.** A slot with no nudge (or the default one) draws
   exactly the pose it drew before nudges existed.
+
+### How far a piece may go (owner, 2026-12-30)
+
+A piece's anchor may reach any place inside the Pokémon's own frame: Idle's
+untrimmed cell, in the form it wears. `accessoryReach(def, direction, cell,
+fit)` (`accessory-pose.ts`) is the one answer, a range from the piece's seat
+in that facing, so it is rarely the same to the left as to the right.
+`PokemonSpriteManager.restCell()` is the cell and its dots.
+
+- **Drawing** (`resolveAccessoryPose`) holds every nudge to it, a peer's
+  included, so nobody can float a hat far from their Pokémon. The look string
+  itself keeps what was saved, up to `ACCESSORY_FIT_REACH`: a look goes from
+  body to body (an evolution, a Mega), and each draws it inside its own frame.
+- **Adjust** stops at it, off the picture the game drew
+  (`FigurePicture.reaches`). All directions is held to the front's.
+- **Save** holds each facing's nudge to its own (`fitWithin`). Mirror still
+  counts two sides as mirrored when one was saved short at its edge.
+- **One limit for every animation**, from Idle's first frame. A limit read off
+  each frame would shake a piece near an edge as the head bobs.
+- **Never less than ±6 and ±8**, the limits from before, so no look saved
+  then moves: a hat facing away can sit a pixel from the top of its cell, and
+  it could always go 8 up.
+- **A frame that is not loaded** means ±6 and ±8 too, for drawing and for new
+  moves. It never changes a saved nudge: Adjust shows one further out where it
+  is, and Save writes it back whole.
 
 The nudge travels with the look: `PMDAnimationDriver.setAccessories(ids, fit)`
 keeps the worn slots' nudges (`getAccessoryFit()`; a caller that passes ids

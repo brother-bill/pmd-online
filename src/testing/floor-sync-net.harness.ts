@@ -33,6 +33,8 @@ export interface FakePresence {
     hp: number;
     maxHp: number;
     inCutscene?: number;
+    /** The dungeon their run is in, as the real presence names it. */
+    dungeonId?: string;
 }
 
 /**
@@ -242,6 +244,7 @@ export function roundEngine() {
             prompt = undefined;
             return true;
         },
+        beginChainedAttack: () => undefined,
         lockInput: () => {
             prompt?.({ type: 'wait', synthetic: true });
             prompt = undefined;

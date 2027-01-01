@@ -75,7 +75,7 @@ function render(arrange: Arrange = {}) {
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
-            { provide: DungeonRunService, useValue: { isActive: () => false } },
+            { provide: DungeonRunService, useValue: { isActive: () => false, isPit: () => false, isDojo: () => false } },
             // Solo: the Team page lists no online teammates.
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
@@ -132,7 +132,7 @@ describe('ground menu — Team lists the leader first', () => {
         view.key('Escape');
         view.click('Team');
 
-        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'New recruits']);
         const leaderRow = view.row('Squirtle (you)')!;
         expect(leaderRow.querySelector('.item-count')!.textContent!.trim()).toBe('Power Band');
         expect(leaderRow.getAttribute('aria-label')).toBe('Squirtle (you), Power Band');

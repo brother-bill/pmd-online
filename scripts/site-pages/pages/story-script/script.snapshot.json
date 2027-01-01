@@ -69,6 +69,8 @@
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.keyboard"},
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.gamepad"},
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.touch"},
+            {"kind":"condition","depth":0,"text":"Instead, once the player gave Rest a key or a pad button of its own"},
+            {"kind":"line","depth":1,"speaker":"partner","key":"story.act1.tutorial.tips.wait.own"},
             {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act1.tutorial.tips.journal"},
             {"kind":"option","depth":1,"key":"story.act1.tutorial.journal-choice.keep-going"},
             {"kind":"option","depth":1,"key":"story.act1.tutorial.journal-choice.read"},

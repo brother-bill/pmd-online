@@ -29,6 +29,7 @@ import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 import { storyRun } from '../../../config/story-runs.config';
 import { storyRunDisplayName } from '../../../config/run-display-name';
@@ -447,8 +448,8 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 flex-direction: column;
                 width: 100%;
                 text-align: left;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 6px 8px;
                 margin-bottom: 4px;
@@ -618,8 +619,8 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             .overheard li {
                 display: flex;
                 flex-direction: column;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 6px 8px;
                 margin-bottom: 4px;
@@ -641,6 +642,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
     ],
 })
 export class TeamLogDialogComponent {
+    private readonly words = injectText();
     private readonly trans = inject(TranslationService);
     private readonly gates = inject(FeatureGateService);
     private readonly chatter = inject(HubChatterService);
@@ -874,8 +876,7 @@ export class TeamLogDialogComponent {
      * story lines as plain text, and a tag here would be a bracket.
      */
     protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? plainStoryText(value) : key;
+        return plainStoryText(this.words(key));
     }
 
     /** An overheard line as plain text, the box's markup tags taken out. */

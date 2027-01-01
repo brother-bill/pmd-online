@@ -8,6 +8,7 @@ import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { RescueService } from '../../../services/rescue.service';
 import type { RescueJob } from '../../../services/rescue.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
@@ -17,7 +18,7 @@ import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { POKE_MONEY_ITEM_ID } from '../../../../../shared/config/item-registry';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -104,8 +105,8 @@ export type ExpeditionBoardResult =
                         <span class="held" role="list" [attr.aria-label]="t('story.expeditions.held', { name: displayName(row) })">
                             @if (poke) {
                             <span class="held-item poke" role="listitem">
-                                @if (showsIcon(pokeItemId)) {
-                                <app-item-icon class="held-art" [itemId]="pokeItemId" (failed)="iconFailed(pokeItemId)" />
+                                @if (lost.showsIcon(pokeItemId)) {
+                                <app-item-icon standIn class="held-art" [itemId]="pokeItemId" />
                                 <span class="sr-only">{{ poke }}</span>
                                 <span class="held-count" aria-hidden="true">{{ pokeAmount(row) }}</span>
                                 } @else {
@@ -115,11 +116,9 @@ export type ExpeditionBoardResult =
                             }
                             @for (item of held; track item.key) {
                             <span class="held-item" role="listitem">
-                                @if (showsIcon(item.key)) {
-                                <app-item-icon class="held-art" [itemId]="item.key" (failed)="iconFailed(item.key)" />
-                                } @else {
-                                <span class="held-art glyph" aria-hidden="true">?</span>
-                                }
+                                <app-item-icon standIn class="held-art" [itemId]="item.key">
+                                    <span class="held-art glyph" aria-hidden="true">?</span>
+                                </app-item-icon>
                                 <span class="sr-only">{{ item.label }}</span>
                                 <span class="held-count" aria-hidden="true">{{ item.countText }}</span>
                             </span>
@@ -193,8 +192,8 @@ export type ExpeditionBoardResult =
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 6px 8px;
                 margin-bottom: 4px;
@@ -266,6 +265,7 @@ export type ExpeditionBoardResult =
     ],
 })
 export class ExpeditionBoardDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef =
         inject<DialogRef<ExpeditionBoardResult>>(DialogRef);
     protected readonly data = inject<ExpeditionBoardData>(DIALOG_DATA);
@@ -292,8 +292,7 @@ export class ExpeditionBoardDialogComponent {
     protected readonly busy = signal(false);
     protected readonly notice = signal('');
     private readonly closed = signal(false);
-    /** Items whose every icon link failed: drawn as the "?" glyph instead. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+    protected readonly lost = inject(LostPictures);
     /**
      * A row's SOS as this visit changed it (a release puts it back on the
      * board), keyed by the run's id. The rows themselves are the opener's
@@ -351,12 +350,6 @@ export class ExpeditionBoardDialogComponent {
         }
     }
 
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string | null | undefined>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
-
     /** `B3F · belly 80 · awaiting rescue`, in one translated line. */
     protected detailText(row: ExpeditionRow): string {
         const parts = [this.t('story.expeditions.floor', { floor: String(row.state.floorNumber) })];
@@ -404,14 +397,6 @@ export class ExpeditionBoardDialogComponent {
 
     private itemName(itemKey: string): string {
         return itemNameText(itemKey, (key, params) => String(this.trans.instant(key, params)));
-    }
-
-    protected showsIcon(itemKey: string): boolean {
-        return hasItemIcon(itemKey) && !this.brokenIcons().has(itemKey);
-    }
-
-    protected iconFailed(itemKey: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemKey));
     }
 
     /** What this SOS offers, or what it gave: '' when it offers nothing. */

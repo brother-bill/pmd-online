@@ -55,7 +55,9 @@ export class ProgressService {
     /** Every region arrived at (doc 21 §2.2). */
     readonly arrivedRegionIds = this._arrivedRegionIds.asReadonly();
 
-    private readonly loaded = this.load();
+    private loadFailed = false;
+    /** The first read of the save's progress, or the one after it while that fails. */
+    private loaded = this.load();
 
     constructor() {
         this.db
@@ -70,7 +72,12 @@ export class ProgressService {
     }
 
     private async load(): Promise<void> {
-        this.publish(await this.db.getProgress());
+        try {
+            this.publish(await this.db.getProgress());
+        } catch (error) {
+            this.loadFailed = true;
+            throw error;
+        }
     }
 
     /**
@@ -88,8 +95,12 @@ export class ProgressService {
         );
     }
 
-    /** Await before trusting the signals on a fresh session. */
+    /** Await before trusting the signals on a fresh session. A load that failed is made again here. */
     whenLoaded(): Promise<void> {
+        if (this.loadFailed) {
+            this.loadFailed = false;
+            this.loaded = this.load();
+        }
         return this.loaded;
     }
 
@@ -128,7 +139,7 @@ export class ProgressService {
         dungeonIds: Iterable<string>,
         regionIds: Iterable<string>,
     ): Promise<boolean> {
-        await this.loaded;
+        await this.whenLoaded();
         const unlocked = new Set(this._unlockedIds());
         const regions = new Set(this._arrivedRegionIds());
         const before = unlocked.size + regions.size;

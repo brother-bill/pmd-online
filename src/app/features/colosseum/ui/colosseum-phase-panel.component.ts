@@ -388,7 +388,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-weight: normal;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.8;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .lede,
             .note,
@@ -421,7 +421,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 gap: 12px;
             }
             .price {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             /* Out of the purse's reach: the card's content goes gray, but the
                line that says how much is missing keeps its full contrast, so

@@ -23,7 +23,6 @@ import {
     LibSoundFxService,
     type LibGamepadRumble,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { formatBoundPrompt, type InputDevice, InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -36,6 +35,7 @@ import { ModelPrefetchService } from '../../../core/services/graphics/model-pref
 import { environment } from '../../../../environments/environment';
 import { GraphicsSettingsService, type GraphicsStepDown } from '../../../core/services/graphics/graphics-settings.service';
 import { graphicsStepDownNotice } from '../../../core/services/graphics/graphics-step-down-notice';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import {
     type CatchDestination,
@@ -623,7 +623,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                draws its own, on :focus so the pad sees it too. The one
                interaction rule left here (lib-allowlist.mjs). */
             canvas.lake-canvas:focus {
-                outline: 2px solid var(--pmd-gold, #ffd54a);
+                outline: 2px solid var(--pmd-gold);
                 outline-offset: -2px;
             }
             .stage-corner {
@@ -749,15 +749,6 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-            }
             /* Bottom left, over the chat's place, and no wider than 40%:
                the leader and the catch stand at the middle of the scene
                (right of it on a portrait phone), so the card never covers
@@ -788,7 +779,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             }
             .result-head {
                 align-self: center;
-                color: var(--pmd-gold, #ffd54a);
+                color: var(--pmd-gold);
             }
             .result-choice {
                 display: flex;
@@ -842,7 +833,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             }
             .reel-title {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #ffd54a);
+                color: var(--pmd-gold);
             }
             .reel-state,
             .reel-prompt {
@@ -948,6 +939,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
     ],
 })
 export class LakesideViewComponent {
+    protected readonly t = injectText();
     /** A side panel of the pond's stands over the lake's left edge, where the chat is: the chat stands down. */
     readonly covered = input(false);
     /** The renderer failed; the only fallback is to leave the pond. */
@@ -964,7 +956,6 @@ export class LakesideViewComponent {
     private readonly scenes = inject(SceneService);
     private readonly save = inject(SaveService);
     private readonly assets = inject(AssetService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly soundFx = inject(LibSoundFxService);
@@ -1714,11 +1705,6 @@ export class LakesideViewComponent {
         } catch {
             /* sound not loaded — ignore */
         }
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /**

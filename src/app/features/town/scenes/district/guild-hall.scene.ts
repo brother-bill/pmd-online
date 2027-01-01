@@ -274,7 +274,7 @@ export class GuildHallScene extends DistrictScene {
      */
     private afterHallStory({ back }: GuildHallStoryHandOff): void {
         if (back) {
-            void this.transitionTo(back.scene, standAtData(back)).catch(this.crashReports.reportRejection('guild-hall/story-back'));
+            void this.leaveFor(back.scene, () => this.transitionTo(back.scene, standAtData(back)), { fadeMs: 0 });
             return;
         }
         this.cameras.main.fadeIn(600, 0, 0, 0);

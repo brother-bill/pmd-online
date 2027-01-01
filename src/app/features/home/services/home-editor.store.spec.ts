@@ -7,7 +7,6 @@ import { View2dOnlyService } from './view-2d-only.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
-import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { home3dPieces } from '../view-3d/home/home-3d-layout';
@@ -17,7 +16,10 @@ import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatc
 import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -185,9 +187,6 @@ function setup(configure: (save: FakeSave) => void = () => undefined, fit?: Swat
             // under test is not what it repairs, and letting it reach Dexie
             // from jsdom would open a database no spec asked for.
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
-            // The real HomeService is built for its publish throttle; the
-            // hero's tent it reads at tier 0 is not what the editor tests.
-            { provide: StoryStateService, useValue: { cast: async () => null } },
         ],
     });
     return { save, markDirty, store: TestBed.inject(HomeEditorStore) };
@@ -377,17 +376,26 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
     const ROOM = { place: 'room', access: 'open' } as const;
     const YARD = { place: 'yard', access: 'open' } as const;
 
-    it('is hidden with no door, open in the room, a walk-in in the yard, and hidden while the editor is up', async () => {
+    it('is hidden with no door and in the plain room, and a walk-in on the camp', () => {
         const { store } = setup();
         expect(store.entry()).toEqual({ kind: 'hidden' });
         store.setHouseDoor(YARD, {}, vi.fn());
         expect(store.entry()).toEqual({ kind: 'walk-in' });
         expect(store.insideHouse()).toBe(false);
         store.setHouseDoor(ROOM, {});
-        expect(store.entry()).toEqual({ kind: 'open' });
-        expect(store.insideHouse()).toBe(true);
-        expect(await store.openEditor()).toBe(true);
         expect(store.entry()).toEqual({ kind: 'hidden' });
+        expect(store.insideHouse()).toBe(true);
+    });
+
+    it('a press goes in by the camp\'s own way in, which goes with its door', () => {
+        const { store } = setup();
+        const walkIn = vi.fn();
+        store.setHouseDoor(YARD, {}, walkIn);
+        expect(store.pressDecorate()).toBe(true);
+        expect(walkIn).toHaveBeenCalledOnce();
+        store.setHouseDoor(null);
+        expect(store.pressDecorate()).toBe(false);
+        expect(walkIn).toHaveBeenCalledOnce();
     });
 
     it('is hidden in 2D-only mode, and no press or other way opens the editor (owner 2026-12-21)', async () => {
@@ -399,49 +407,26 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.entry()).toEqual({ kind: 'hidden' });
         expect(store.pressDecorate()).toBe(false);
         expect(walkIn).not.toHaveBeenCalled();
-        store.setHouseDoor(ROOM, {});
-        expect(store.entry(), 'the camp\'s failure locks the room too').toEqual({ kind: 'hidden' });
         expect(await store.openEditor()).toBe(false);
         expect(store.open()).toBe(false);
-        modes.campHeld.set(false);
-        modes.roomHeld.set(true);
-        expect(store.entry()).toEqual({ kind: 'hidden' });
-        expect(await store.openEditor()).toBe(false);
         // Out of the mode (3D tried again and drawn): Decorate is back.
-        modes.roomHeld.set(false);
-        expect(store.entry()).toEqual({ kind: 'open' });
-        expect(await store.openEditor()).toBe(true);
-    });
-
-    it('a press opens the editor in the room and walks in from the yard, through the scene\'s own way in', async () => {
-        const { store } = setup();
-        const walkIn = vi.fn();
-        store.setHouseDoor(YARD, {}, walkIn);
-        expect(store.pressDecorate()).toBe(true);
-        expect(walkIn).toHaveBeenCalledOnce();
-        expect(store.open()).toBe(false);
-        store.setHouseDoor(ROOM, {});
-        expect(store.pressDecorate()).toBe(true);
-        await vi.waitFor(() => expect(store.open()).toBe(true));
-        // A room's door carries no walk-in: the yard's is dropped with its door.
-        expect(walkIn).toHaveBeenCalledOnce();
-        store.setHouseDoor(null);
-        expect(store.pressDecorate()).toBe(false);
+        modes.campHeld.set(false);
+        expect(store.entry()).toEqual({ kind: 'walk-in' });
     });
 
     it('a blocked press says why, beside the button, until the door changes, and never opens', () => {
         const { store } = setup();
-        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
         expect(store.entry()).toEqual({ kind: 'blocked', block: 'tent' });
         expect(store.doorNotice()).toBeNull();
         expect(store.pressDecorate()).toBe(true);
         expect(store.doorNotice()).toMatchObject({ key: 'story.home.editor.no-room' });
         expect(store.open()).toBe(false);
         // The same door published again (a rooms re-read) keeps the line…
-        store.setHouseDoor({ place: 'room', access: 'tent' }, {});
+        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
         expect(store.doorNotice()).not.toBeNull();
         // …a different one drops it.
-        store.setHouseDoor({ place: 'yard', access: 'tent' }, {});
+        store.setHouseDoor(YARD, {});
         expect(store.doorNotice()).toBeNull();
     });
 
@@ -470,85 +455,19 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         const { store } = setup();
         expect(await store.openEditor()).toBe(true);
     });
-
-    it('openOnYard opens the editor on the Yard and says so', async () => {
-        const { store } = setup();
-        store.setHouseDoor(ROOM, {});
-        expect(await store.openOnYard()).toBe(true);
-        expect(store.open()).toBe(true);
-        expect(store.room()?.id).toBe(EXTERIOR_ID);
-        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.room-shown', itemKey: `story.home.room.${EXTERIOR_ID}` });
-    });
-
-    it('the player\'s close runs what the yard\'s Decorate armed, once, after the editor is put away (owner 2026-11-21)', async () => {
-        const { store } = setup();
-        const room = {};
-        store.setHouseDoor(ROOM, room);
-        expect(await store.openOnYard()).toBe(true);
-        const back = vi.fn(() => expect(store.open()).toBe(false));
-        store.whenClosed(back, room);
-        // Switching tabs, Yard to the house and back, is not a close.
-        store.selectRoom(0);
-        store.nextRoom();
-        expect(back).not.toHaveBeenCalled();
-        store.close();
-        expect(back).toHaveBeenCalledOnce();
-        // Opened again from inside the house: its close stays inside.
-        expect(await store.openEditor()).toBe(true);
-        store.close();
-        expect(back).toHaveBeenCalledOnce();
-    });
-
-    it('a door shut under the editor, a forget by its own scene, or a reset drops the walk back; another scene\'s forget does not', async () => {
-        const { store } = setup();
-        const room = {};
-        store.setHouseDoor(ROOM, room);
-        await store.openEditor();
-        const shut = vi.fn();
-        store.whenClosed(shut, room);
-        store.setHouseDoor(null, room);
-        expect(store.open()).toBe(false);
-        expect(shut).not.toHaveBeenCalled();
-
-        store.setHouseDoor(ROOM, room);
-        await store.openEditor();
-        const kept = vi.fn();
-        store.whenClosed(kept, room);
-        store.forgetWhenClosed({});
-        store.close();
-        expect(kept).toHaveBeenCalledOnce();
-
-        await store.openEditor();
-        const forgotten = vi.fn();
-        store.whenClosed(forgotten, room);
-        store.forgetWhenClosed(room);
-        store.close();
-        await store.openEditor();
-        store.whenClosed(forgotten, room);
-        // The test API's reset: no owner, everything goes.
-        store.forgetWhenClosed();
-        store.close();
-        expect(forgotten).not.toHaveBeenCalled();
-    });
-
-    it('openOnYard opens nothing at tier 0: a tent has no yard either', async () => {
-        const { store } = setup(save => { save.home = { id: 'main', tier: 0 }; });
-        expect(await store.openOnYard()).toBe(false);
-        expect(store.open()).toBe(false);
-    });
 });
 
 describe('HomeEditorStore — opening', () => {
     it('opens a purchased floor with the same migrated coordinates as the visitor snapshot', async () => {
         const { store } = setup(save => {
             save.home = { id: 'main', tier: 3, rooms: [{ id: 'main', w: 8, h: 6,
-                placed: [{ instanceId: 'chest-1', furnitureId: 'chest', x: 2, y: 2, rot: 0 }],
+                placed: [{ instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 2, rot: 0 }],
             }] };
         });
         expect(await store.loadForView()).toBe(true);
         expect(store.rooms().map(room => [room.id, room.w, room.h]))
             .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
-        expect(store.rooms()[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
+        expect(store.rooms()[0].placed[0]).toMatchObject({ instanceId: 'crate-1', x: 4, y: 2 });
         store.selectRoom(1);
         expect(store.room()?.id).toBe('ext');
     });
@@ -987,26 +906,6 @@ describe('HomeEditorStore — undo', () => {
     });
 });
 
-describe('HomeEditorStore — the Furniture tab groups by set (#4820 part 5)', () => {
-    it('orders rows by set in table order, then by label, with pieces in no set last', async () => {
-        const { store } = setup(s => {
-            // Stocked out of order on purpose: the storeroom's order is not
-            // the palette's.
-            for (const id of ['lamp', 'winter_snowman', 'cottage_fern', 'table', 'winter_cocoa', 'cottage_birdhouse']) {
-                stock(s, id, 1);
-            }
-        });
-        await store.openEditor();
-        const label = (id: string) => FURNITURE_REGISTRY[id].label;
-        const byLabel = (ids: string[]) => [...ids].sort((a, b) => label(a).localeCompare(label(b)));
-        expect(store.catalogue().map(row => row.furnitureId)).toEqual([
-            ...byLabel(['cottage_fern', 'cottage_birdhouse']),
-            ...byLabel(['winter_snowman', 'winter_cocoa']),
-            ...byLabel(['lamp', 'table']),
-        ]);
-    });
-});
-
 describe('HomeEditorStore — swatches', () => {
     it('refuses a swatch the player has not bought', async () => {
         const floor = offeredSwatch('floor');
@@ -1139,6 +1038,23 @@ describe('HomeEditorStore — autosave', () => {
 
         await store.putAway();
         expect(markDirty).toHaveBeenCalledTimes(2);
+    });
+
+    it('writes a saved piece nothing stands any more back untouched, in a build that converts nothing', async () => {
+        const kotatsu = { instanceId: 'kotatsu-1', furnitureId: 'kotatsu', x: 1, y: 2, rot: 0, layer: 'object', from: 'an older build' };
+        const { save, store } = setup(s => {
+            stock(s, 'lamp', 1);
+            s.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 9, h: 7, placed: [kotatsu] }] };
+        });
+        await store.openEditor();
+        expect(store.room()!.placed).toEqual([]);
+        store.select('lamp');
+        store.setCursor({ x: 5, y: 3 });
+        await store.place();
+
+        const placed = (save.home['rooms'] as { id: string; placed: { furnitureId: string }[] }[]).find(r => r.id === 'main')!.placed;
+        expect(placed.map(item => item.furnitureId).sort()).toEqual(['kotatsu', 'lamp']);
+        expect(placed.find(item => item.furnitureId === 'kotatsu')).toEqual(kotatsu);
     });
 
     it('reloads what it saved', async () => {
@@ -1530,14 +1446,14 @@ describe('HomeEditorStore — the pointer places, and says why when it cannot', 
     it('gives the rules own reason when the cell itself is refused', async () => {
         // A chest, not a lamp: a lamp is a perch row and would go on the table's top (#4859).
         const { store } = setup(s => {
-            stock(s, 'chest', 1);
+            stock(s, 'crate', 1);
             stock(s, 'table', 1);
         });
         await store.openEditor();
         store.select('table');
         await store.placeAt({ x: 3, y: 3 });
 
-        store.select('chest');
+        store.select('crate');
         expect(await store.placeAt({ x: 3, y: 3 })).toBe(false);
         expect(store.announcement()).toMatchObject({
             key: 'story.home.editor.blocked.occupied',
@@ -1618,164 +1534,6 @@ describe('HomeEditorStore — the pointer places, and says why when it cannot', 
             { x: 2, y: 2 },
             { x: 4, y: 2 },
         ]);
-    });
-});
-
-describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
-    /** Four Woodland Cottage pieces, which is the set's `minPieces`. */
-    const COTTAGE = ['cottage_acorn_lamp', 'cottage_birdhouse', 'cottage_fern', 'cottage_honey_pot'];
-    const CELLS = [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 }, { x: 5, y: 3 }];
-
-    async function placeEach(store: HomeEditorStore, ids: string[], cells = CELLS) {
-        for (const [i, id] of ids.entries()) {
-            store.select(id);
-            expect(await store.placeAt(cells[i]), id).toBe(true);
-        }
-    }
-
-    const setCompletions = (keys: string[]) => keys.filter(key => key === 'story.home.editor.set-complete');
-
-    it('announces the completing placement, by key, with the set and its effect as keys', async () => {
-        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
-        await store.openEditor();
-        await placeEach(store, COTTAGE.slice(0, 3));
-        expect(store.announcement()?.key).toBe('story.home.editor.placed');
-
-        store.select(COTTAGE[3]);
-        expect(await store.placeAt(CELLS[3])).toBe(true);
-        expect(store.announcement()).toMatchObject({
-            key: 'story.home.editor.set-complete',
-            tone: 'info',
-            paramKeys: { set: 'story.home.sets.cottage', effect: 'story.home.set-effects.cottage' },
-        });
-        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(true);
-    });
-
-    it('stays quiet through undo, a hand re-place, a pick-up and its undo', async () => {
-        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
-        await store.openEditor();
-        await placeEach(store, COTTAGE);
-        expect(store.announcement()?.key).toBe('story.home.editor.set-complete');
-
-        const heard: string[] = [];
-        const step = async (op: () => Promise<boolean>) => {
-            expect(await op()).toBe(true);
-            heard.push(store.announcement()!.key);
-        };
-        // Undo the completing piece (the set breaks) …
-        await step(() => store.undo());
-        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(false);
-        // … and put it straight back by hand: the "redo" there is no button for.
-        store.select(COTTAGE[3]);
-        await step(() => store.placeAt(CELLS[3]));
-        // Pick a member up and undo that: the set goes and comes back again.
-        store.setCursor(CELLS[0]);
-        await step(() => store.putAway());
-        await step(() => store.undo());
-        // And once more by hand, for good measure.
-        await step(() => store.putAway());
-        store.select(COTTAGE[0]);
-        await step(() => store.placeAt(CELLS[0]));
-
-        expect(store.sets().find(p => p.set.id === 'cottage')?.complete).toBe(true);
-        expect(setCompletions(heard)).toEqual([]);
-        expect(heard).toEqual([
-            'story.home.editor.undone',
-            'story.home.editor.placed',
-            'story.home.editor.picked-up',
-            'story.home.editor.undone',
-            'story.home.editor.picked-up',
-            'story.home.editor.placed',
-        ]);
-    });
-
-    it('never announces a set the room already had when the editor opened', async () => {
-        const { store } = setup(s => {
-            COTTAGE.forEach(id => stock(s, id));
-            stock(s, 'cottage_log_stool');
-        });
-        await store.openEditor();
-        await placeEach(store, COTTAGE);
-        store.close();
-
-        // A new session over the finished room: a fifth member, and the
-        // set broken and mended, are both just placements.
-        expect(await store.openEditor()).toBe(true);
-        store.select('cottage_log_stool');
-        expect(await store.placeAt({ x: 5, y: 4 })).toBe(true);
-        expect(store.announcement()?.key).toBe('story.home.editor.placed');
-        store.setCursor(CELLS[1]);
-        expect(await store.putAway()).toBe(true);
-        store.setCursor(CELLS[2]);
-        expect(await store.putAway()).toBe(true);
-        store.select(COTTAGE[1]);
-        expect(await store.placeAt(CELLS[1])).toBe(true);
-        expect(store.announcement()?.key).toBe('story.home.editor.placed');
-    });
-
-    it('lists every set for the active room, with what is placed and what is missing', async () => {
-        const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
-        await store.openEditor();
-        expect(store.sets().map(p => p.set.id)).toEqual([
-            'cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter', 'hearth', 'brook', 'chart', 'burrow', 'ember',
-        ]);
-        await placeEach(store, COTTAGE.slice(0, 2));
-        const cottage = store.sets()[0];
-        expect(cottage.placed).toEqual(COTTAGE.slice(0, 2));
-        expect(cottage.missing).toEqual(['cottage_fern', 'cottage_honey_pot', 'cottage_log_stool', 'cottage_mushroom_stool']);
-        expect(cottage.complete).toBe(false);
-
-        // The yard is its own room with its own progress.
-        store.selectRoom(store.rooms().findIndex(r => r.id === EXTERIOR_ID));
-        expect(store.sets()[0].placed).toEqual([]);
-    });
-
-    it('takes the first missing piece the player owns from a set row', async () => {
-        const { store } = setup(s => {
-            stock(s, 'cottage_acorn_lamp');
-            stock(s, 'cottage_honey_pot');
-        });
-        await store.openEditor();
-        // cottage_birdhouse and cottage_fern come first and are not owned.
-        expect(store.takeFromSet('cottage')).toBe(true);
-        expect(store.heldFurnitureId()).toBe('cottage_acorn_lamp');
-        expect(await store.placeAt(CELLS[0])).toBe(true);
-        expect(store.takeFromSet('cottage')).toBe(true);
-        expect(store.heldFurnitureId()).toBe('cottage_honey_pot');
-    });
-
-    it('says why a set row has nothing to take', async () => {
-        const { store } = setup();
-        await store.openEditor();
-        expect(store.takeFromSet('winter')).toBe(false);
-        expect(store.heldFurnitureId()).toBeNull();
-        expect(store.announcement()).toMatchObject({
-            key: 'story.home.editor.sets.none-owned',
-            tone: 'refusal',
-            paramKeys: { set: 'story.home.sets.winter' },
-        });
-    });
-
-    it('says when every member is already in the room', async () => {
-        const members = ['music_drum', 'music_gramophone', 'music_guitar', 'music_harp', 'music_stand', 'music_violin'];
-        const { store } = setup(s => {
-            s.home = {
-                id: 'main',
-                tier: 1,
-                rooms: [{
-                    id: 'main', w: 8, h: 6,
-                    placed: members.map((id, i) => ({ instanceId: `${id}-${i + 1}`, furnitureId: id, x: 1 + i, y: 2, rot: 0 })),
-                }],
-            };
-        });
-        await store.openEditor();
-        expect(store.sets().find(p => p.set.id === 'music')).toMatchObject({ complete: true, missing: [] });
-        expect(store.takeFromSet('music')).toBe(false);
-        expect(store.announcement()).toMatchObject({
-            key: 'story.home.editor.sets.all-placed',
-            tone: 'refusal',
-            paramKeys: { set: 'story.home.sets.music' },
-        });
     });
 });
 
@@ -2842,9 +2600,9 @@ describe('HomeEditorStore — a layout from newer placement rules (#4859)', () =
 describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
     const table = () => ({ instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' });
     /** A doll on the table's top, in the shape the editor writes it. */
-    const perched = () => ({ instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 4, y: 4, rot: 0, layer: 'surface', rules: PERCH_RULES });
+    const perched = () => ({ instanceId: 'lamp-2', furnitureId: 'lamp', x: 4, y: 4, rot: 0, layer: 'surface', rules: PERCH_RULES });
     /** The same doll on the floor, as every build before perching wrote it. */
-    const floor = () => ({ instanceId: 'doll_eevee-3', furnitureId: 'doll_eevee', x: 1, y: 4, rot: 0, layer: 'object' });
+    const floor = () => ({ instanceId: 'lamp-3', furnitureId: 'lamp', x: 1, y: 4, rot: 0, layer: 'object' });
     const rows = (save: FakeSave) => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
         .find(room => room.id === 'main')!.placed;
     const seed = (placed: Record<string, unknown>[]) => (save: FakeSave) => {
@@ -2854,27 +2612,27 @@ describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
     it('puts a doll on a table as a surface piece, stamped with the perch rules, and on the floor as itself', async () => {
         const { save, store } = setup(s => {
             stock(s, 'table', 1);
-            stock(s, 'doll_eevee', 2);
+            stock(s, 'lamp', 2);
         });
         await store.openEditor();
         store.select('table');
         expect(await store.placeAt({ x: 3, y: 3 })).toBe(true);
 
-        store.select('doll_eevee');
+        store.select('lamp');
         store.setCursor({ x: 4, y: 4 });
         expect(store.heldOnTop()).toBe(true);
         expect(store.validityKey()).toBe('story.home.editor.fits-on-top');
         expect(await store.placeAt({ x: 4, y: 4 })).toBe(true);
-        const onTop = store.room()!.placed.find(item => item.furnitureId === 'doll_eevee')!;
+        const onTop = store.room()!.placed.find(item => item.furnitureId === 'lamp')!;
         expect(onTop).toMatchObject({ x: 4, y: 4, layer: 'surface', rules: PERCH_RULES });
         expect(rows(save).find(row => row['instanceId'] === onTop.instanceId)).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
 
-        store.select('doll_eevee');
+        store.select('lamp');
         store.setCursor({ x: 1, y: 4 });
         expect(store.heldOnTop()).toBe(false);
         expect(store.validityKey()).toBe('story.home.editor.fits');
         expect(await store.placeAt({ x: 1, y: 4 })).toBe(true);
-        const onFloor = store.room()!.placed.find(item => item.furnitureId === 'doll_eevee' && item !== onTop)!;
+        const onFloor = store.room()!.placed.find(item => item.furnitureId === 'lamp' && item !== onTop)!;
         expect(onFloor.layer).toBe('object');
         expect(onFloor).not.toHaveProperty('rules');
         expect(rows(save).find(row => row['instanceId'] === onFloor.instanceId)).not.toHaveProperty('rules');
@@ -2882,11 +2640,11 @@ describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
 
     it('says the top is full, not that the table is in the way', async () => {
         const { store } = setup(s => {
-            seed([table(), perched(), { ...perched(), instanceId: 'doll_eevee-4', x: 3, y: 3 }])(s);
-            stock(s, 'doll_eevee', 1);
+            seed([table(), perched(), { ...perched(), instanceId: 'lamp-4', x: 3, y: 3 }])(s);
+            stock(s, 'lamp', 1);
         });
         await store.openEditor();
-        store.select('doll_eevee');
+        store.select('lamp');
         store.setCursor({ x: 3, y: 4 });
         expect(store.heldOnTop()).toBe(false);
         expect(store.validityKey()).toBe('story.home.editor.blocked.surface-full');
@@ -2918,7 +2676,7 @@ describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
         expect(take).not.toHaveBeenCalled();
         expect(markDirty).not.toHaveBeenCalled();
         expect(store.reconciliationNotice()).toBeNull();
-        const doll = home3dPieces(store.rooms()[0]).find(piece => piece.instanceId === 'doll_eevee-2')!;
+        const doll = home3dPieces(store.rooms()[0]).find(piece => piece.instanceId === 'lamp-2')!;
         expect(doll).toMatchObject({ kind: 'card', surface: true });
     });
 
@@ -2933,7 +2691,7 @@ describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
         expect(store.lift()).toBe(true);
         expect(store.heldOnTop()).toBe(true);
         expect(await store.placeAt({ x: 1, y: 4 })).toBe(true);
-        const moved = rows(save).find(row => row['instanceId'] === 'doll_eevee-2')!;
+        const moved = rows(save).find(row => row['instanceId'] === 'lamp-2')!;
         expect(moved).toMatchObject({ x: 1, y: 4, layer: 'object' });
         expect(moved).not.toHaveProperty('rules');
     });

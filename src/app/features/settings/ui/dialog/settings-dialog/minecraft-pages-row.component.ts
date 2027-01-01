@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { webPageToShow } from '../../../../../shared/config/community-links.config';
 import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 
@@ -83,6 +84,7 @@ interface MinecraftPage {
     ],
 })
 export class MinecraftPagesRowComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly community = inject(CommunityLinksService);
 
@@ -105,9 +107,5 @@ export class MinecraftPagesRowComponent {
     /** "(opens tahatime.com in a new tab)". A method, like the dialog's lines: the language is not a signal. */
     protected newTabText(site: string): string {
         return this.trans.instant('minecraftLink.pages.newTab', { site }) as string;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

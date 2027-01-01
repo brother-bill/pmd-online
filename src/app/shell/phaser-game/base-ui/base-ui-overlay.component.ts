@@ -15,7 +15,7 @@ import { RestaurantHudComponent } from '../../../features/restaurant/ui/hud/rest
 import { RestaurantPlanningDockComponent } from '../../../features/restaurant/ui/planning/restaurant-planning-dock.component';
 import { ColosseumHudComponent } from '../../../features/colosseum/ui/colosseum-hud.component';
 import { ColosseumPlacementComponent } from '../../../features/colosseum/ui/placement/colosseum-placement.component';
-import { HomeEditorComponent } from '../../../features/home/ui/home-editor/home-editor.component';
+import { HomeEntryComponent } from '../../../features/home/ui/home-entry/home-entry.component';
 import { HubClockComponent } from '../../../features/town/ui/hub-clock/hub-clock.component';
 import { HubOnlineBadgeComponent } from '../../../features/town/ui/hub-online-badge/hub-online-badge.component';
 import { StoryMapOverlayComponent } from '../../../features/town/ui/world-map/story-map-overlay.component';
@@ -40,7 +40,7 @@ import { SceneLoadingCurtainComponent } from '../../../shared/components/overlay
         RestaurantPlanningDockComponent,
         ColosseumHudComponent,
         ColosseumPlacementComponent,
-        HomeEditorComponent,
+        HomeEntryComponent,
         TutorialSkipComponent,
         HubClockComponent,
         HubOnlineBadgeComponent,

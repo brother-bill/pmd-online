@@ -511,10 +511,27 @@ export class ChatService {
      * `grace: false` drops the gate at once: for a release no key is in
      * flight on (a pointer press away from the chat), where the grace below
      * would only cost the player's first step.
+     *
+     * `holds`: is focus still in what took it? Asked on every read of the
+     * gate, because the end of a focus is not always announced: an element
+     * removed with focus in it loses it in silence by the HTML standard
+     * (Chromium alone sends a `focusout`). A floor's log read on a phone and
+     * taken away as the run ended left the gate up with nothing on screen to
+     * lower it, and the walker stood still in town (in-game report
+     * 2027-01-01).
      */
-    setInputFocused(focused: boolean, { grace = true }: { grace?: boolean } = {}): void {
-        if (!focused && this._inputFocused() && grace) this.inputReleasedAt = Date.now();
+    setInputFocused(
+        focused: boolean,
+        { grace = true, holds }: { grace?: boolean; holds?: () => boolean } = {},
+    ): void {
+        if (!focused && this.focusHeld() && grace) this.inputReleasedAt = Date.now();
+        this.focusHolds = focused ? holds : undefined;
         this._inputFocused.set(focused);
+    }
+    private focusHolds?: () => boolean;
+
+    private focusHeld(): boolean {
+        return this._inputFocused() && this.focusHolds?.() !== false;
     }
 
     /**
@@ -538,7 +555,7 @@ export class ChatService {
     inputCaptured(): boolean {
         return (
             this.panelOpen() ||
-            this._inputFocused() ||
+            this.focusHeld() ||
             this.wheelOpen() ||
             this.emoteWheelOpen() ||
             Date.now() - this.inputReleasedAt < 200

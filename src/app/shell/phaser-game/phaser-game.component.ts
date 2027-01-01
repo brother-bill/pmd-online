@@ -88,16 +88,13 @@ import { SceneReplayBannerComponent } from '../../features/town/ui/scene-replay/
 import { GatheringLineComponent } from '../../features/town/ui/gathering-line/gathering-line.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
-import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
-import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
+import { PlainRoomNoticeService } from '../../features/home/services/plain-room-notice.service';
+import { View3dFallbackNoticeComponent } from '../../features/home/ui/view-3d-hint/view-3d-fallback-notice.component';
 import { Camp3dWalkHostComponent } from '../../features/home/ui/camp-3d/camp-3d-walk-host.component';
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
 import { Colosseum3dHostComponent } from '../../features/colosseum/ui/colosseum-3d-host.component';
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
-import { Home3dOverlayComponent } from '../../features/home/ui/home-3d/home-3d-overlay.component';
-import { View3dHandoverComponent } from '../../features/home/ui/view-3d-hint/view-3d-handover.component';
 import { ScreenNoticeComponent } from '../../shared/components/overlays/screen-notice/screen-notice.component';
-import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
 import { releaseGameLostTouches } from '../../shared/lib/input/release-lost-touches';
 import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
@@ -119,7 +116,6 @@ import { InputBindingsService } from '../../core/services/input/input-bindings.s
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
-import { HomeEditorStore } from '../../features/home/services/home-editor.store';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
 import { BootWatchService } from '../../core/services/boot-watch/boot-watch.service';
@@ -180,10 +176,8 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         SceneReplayBannerComponent,
         GatheringLineComponent,
         PondOverlayComponent,
-        Home3dOverlayComponent,
-        View3dHandoverComponent,
         ScreenNoticeComponent,
-        Home3dWalkHostComponent,
+        View3dFallbackNoticeComponent,
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
@@ -205,12 +199,11 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly pond = inject(PondOverlayService);
-    protected readonly home3dWalk = inject(Home3dWalkService);
+    protected readonly plainRoomNotice = inject(PlainRoomNoticeService);
     /** The camp's in-place 3D view and its dock toggle (#3303). */
     protected readonly camp3dWalk = inject(Camp3dWalkService);
     /** colo3d lane: the Colosseum's in-place 3D view, under the HUD. */
     protected readonly colosseum3d = inject(Colosseum3dViewService);
-    protected readonly home3d = inject(Home3dOverlayService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
     private readonly translationService = inject(TranslationService);
@@ -224,7 +217,6 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly inputBindings = inject(InputBindingsService);
     private readonly chat = inject(ChatService);
     private readonly hubMenu = inject(HubMenuService);
-    private readonly homeEditor = inject(HomeEditorStore);
     private readonly rhythm = inject(RhythmService);
     protected readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
@@ -247,7 +239,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     /**
      * Whether a surface that is live right now owns the report's pad button.
-     * The home editor (undo is SELECT), the rhythm game (SELECT leaves it,
+     * The rhythm game (SELECT leaves it,
      * and every other button is a lane) and the menus each take the whole
      * pad while open. Chat takes only SELECT, and only while its toggle
      * would act, which it declares itself (`selectToggleLive`), so a report
@@ -256,7 +248,6 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     protected readonly reportPadClaimed = computed(
         () =>
-            this.homeEditor.open() ||
             this.rhythm.active() ||
             this.hubMenu.open() ||
             this.dungeon.groundMenuOpen() ||

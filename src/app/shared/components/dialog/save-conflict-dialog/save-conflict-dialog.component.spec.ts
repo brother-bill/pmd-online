@@ -156,6 +156,12 @@ describe('SaveConflictDialogComponent', () => {
         });
     });
 
+    it.each([false, true])('titles itself in the frame’s header, so a phone’s header band does not hide it (new game here: %s)', async freshOverProgress => {
+        const { el } = await render({ server: blob({ teamName: 'Team Desktop' }), local: blob({ teamName: 'Team Phone' }), freshOverProgress });
+        expect([...el.querySelectorAll('h2')].map(h => h.textContent?.trim())).toEqual(['Which save do you want?']);
+        expect(el.querySelector('.frame-head h2.title')).not.toBeNull();
+    });
+
     it('shows what is in each save, not just that they differ', async () => {
         const { el } = await render({
             server: blob({

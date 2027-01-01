@@ -5,7 +5,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  * attack button (Shift+Space on a keyboard, Ⓑ+Ⓐ on a pad, as in the
  * original Mystery Dungeon games) and the leader passes one turn without
  * acting. Keep both held and the leader waits turn after turn, until one of
- * the reasons below ends the rest.
+ * the reasons below ends the rest. The player can put it on a key or
+ * a button of their own (`rest-routes.ts`); "the chord" below is whichever.
  *
  * The leader's side of it is `DungeonPlayer` (the chord, the commit); this
  * file is the bookkeeping, kept apart so its stop rules can be pinned without
@@ -91,7 +92,7 @@ export class RestHold {
     }
 
     /**
-     * Once a frame. `chordHeld` is both bindings held right now, `canAct` that
+     * Once a frame. `chordHeld` is the rest's controls held right now, `canAct` that
      * a wait committed now would be the leader's action for an open prompt.
      * `watch` is unset when nothing wired one: every press is then one wait
      * and a hold adds none, since nothing could ever say when to stop.

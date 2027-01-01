@@ -118,7 +118,8 @@ interface ScoutTeam {
                                                     class="move"
                                                     lang="en"
                                                     [attr.data-move]="move"
-                                                    [appMovePreview]="move">
+                                                    [appMovePreview]="move"
+                                                    [movePreviewUser]="row">
                                                     {{ move }}
                                                 </button>
                                             </li>

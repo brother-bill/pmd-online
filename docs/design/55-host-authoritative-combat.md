@@ -454,7 +454,9 @@ As built (ticket 7):
   the attacker records `stats.charging` itself, so its own engine fires the
   release next turn (the sheet names it in `charging`). Its aim is the
   event's direction, and its body faces that way until the release (doc 83
-  §3.8), so every screen shows one facing and the strike carries it.
+  §3.8), so every screen shows one facing and the strike carries it. A
+  charge the attacker's statuses take from it is gone on its own game first;
+  its `wait` carries `chargeLost`, and the host's mirror drops it.
 - Struggle goes to the host as the regular attack.
 - The timeout releases the spend (`abandonStrike`) but leaves the strike in
   the outbox. An answer after it is drawn as any screen draws it, and lands

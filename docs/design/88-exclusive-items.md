@@ -401,7 +401,8 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
   EoS's bag either). Bags are 28 to 56 slots by rank (`rank.config.ts`), so
   a full type family is 4 slots. A swap spends its inputs, so a Globe is 1
   slot where its three inputs were 3. That is EoS's trade, kept.
-- **Storage.** Kangaskhan, one space per copy (doc 57 §1). Her ladder was
+- **Storage.** A shelf of their own since 2026-12-30, 2,000 spaces, one per
+  copy (doc 57 §10). Until then Kangaskhan, one space per copy (doc 57 §1). Her ladder was
   sized against about 220 kinds, so on 2026-12-27 the owner raised it to 200
   at Normal and 1,000 at Guildmaster (doc 57 §2). That holds every exclusive
   item, but not one of everything she takes.
@@ -513,8 +514,8 @@ is still 910: an item is built only when its kind is wired as well.
   sites decide it: the legacy `ItemCategory` enum, trade (`never`, §9 Q5),
   the bag sort (last, after the Egg), the shop's kind label
   (`story.shop.kind.exclusive`) and the wiki's trade phrase. Storage needed
-  no change: the category falls into Kangaskhan's pool, one space a copy
-  (§6), and `storage-pools.spec.ts` pins it.
+  no change then: the category fell into Kangaskhan's pool, one space a copy,
+  until it got its own shelf (§6), and `storage-pools.spec.ts` pins it.
 - **The rows.** `EXCLUSIVE_ITEM_DEFS` has one row per source item whose
   kind is one of EX-1's ten: 629, EoS's 627 and the Fairy family's Pixie
   Silk and Fairy Dust. Each is built from its source row (`exclusiveItemDef`)

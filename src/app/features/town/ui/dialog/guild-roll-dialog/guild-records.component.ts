@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { GuildCard } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { GuildSectionComponent } from './guild-section.component';
 
@@ -48,7 +48,7 @@ const BADGE_TINTS = ['var(--pmd-emblem-sky)', 'var(--pmd-emblem-meadow)', 'var(-
                 padding: 6px 10px 6px 8px;
                 border-left: 3px solid var(--tint);
                 border-radius: 4px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
 
             .fact dt {
@@ -83,9 +83,8 @@ const BADGE_TINTS = ['var(--pmd-emblem-sky)', 'var(--pmd-emblem-meadow)', 'var(-
     ],
 })
 export class GuildRecordsComponent {
+    protected readonly t = injectText();
     readonly guild = input.required<GuildCard>();
-
-    private readonly trans = inject(TranslationService);
 
     protected readonly tiles = computed<readonly RecordTile[]>(() => {
         const { stats } = this.guild();
@@ -101,9 +100,4 @@ export class GuildRecordsComponent {
             ...badges.map((badge, i) => ({ ...badge, tint: BADGE_TINTS[i % BADGE_TINTS.length]! })),
         ];
     });
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
-    }
 }

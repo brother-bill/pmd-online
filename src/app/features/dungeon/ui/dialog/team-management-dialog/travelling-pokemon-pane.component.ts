@@ -9,7 +9,6 @@ import {
     viewChild,
 } from '@angular/core';
 import type { OnInit } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
 import { TRANSFER_CONFIG, TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -31,6 +30,7 @@ import type {
     MinecraftSendBlock,
 } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
@@ -55,6 +55,9 @@ import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PokemonIconComponent } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
+import { fusedWithWhom, fusionLinks } from '../../../../../shared/lib/pokemon-data/fusions';
+import { translateLine } from '../../../../../shared/lib/log-line/log-line';
+import { FusionService } from '../../../services/fusion/fusion.service';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 
@@ -474,8 +477,8 @@ interface Candidate {
                 gap: var(--ui-space-1) var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(36px * var(--ui-font-scale, 1));
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 padding: var(--ui-space-1) var(--ui-space-4);
                 margin-bottom: var(--ui-space-1);
@@ -483,8 +486,8 @@ interface Candidate {
             }
 
             .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+                background: var(--pmd-cursor-row-fill);
+                border-color: var(--pmd-cursor-row-edge);
             }
 
             .row.empty {
@@ -584,8 +587,8 @@ interface Candidate {
             }
 
             .chip.here {
-                border-color: var(--pmd-gold, #d4af37);
-                color: var(--pmd-gold-bright, #ffe082);
+                border-color: var(--pmd-gold);
+                color: var(--pmd-gold-bright);
             }
 
             .action {
@@ -636,14 +639,15 @@ interface Candidate {
     ],
 })
 export class TravellingPokemonPaneComponent implements OnInit {
+    protected readonly t = injectText();
     private readonly brobotTransfers = inject(BrobotTransferService);
     /** False in the community build: nothing travels, and the pane says why. */
     protected readonly online = inject(ONLINE_FEATURES);
     private readonly minecraftTransfers = inject(MinecraftTransferService);
     private readonly save = inject(SaveService);
+    private readonly fusion = inject(FusionService);
     private readonly dialogs = inject(DialogService);
     private readonly portraits = inject(PortraitLoaderService);
-    private readonly trans = inject(TranslateService);
     private readonly language = inject(PAGE_LANGUAGE);
 
     /**
@@ -773,10 +777,6 @@ export class TravellingPokemonPaneComponent implements OnInit {
     ngOnInit(): void {
         // The dialog's answer's portraits; a refresh loads its own.
         this.loadMinecraftPortraits(this.minecraftState());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     async refreshBrobot(): Promise<void> {
@@ -1074,6 +1074,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
             this.notice.set(blocked);
             return;
         }
+        if (mon.state === 'here' && mon.registerId && !(await this.mayLeave(mon.registerId, refusalKey('fused'), { species: mon.species }))) return;
         const bringing = mon.state !== 'here';
         const artStatus = bringing ? this.art.status(this.rowPortrait(row)) : null;
         const confirmed = await this.dialogs.confirm({
@@ -1189,12 +1190,13 @@ export class TravellingPokemonPaneComponent implements OnInit {
     }
 
     /** The registered roster, sendable first; the unsealed ones are counted, not listed. */
-    protected async openPicker(): Promise<void> {
+    protected async openPicker(keepNotice = false): Promise<void> {
         if (this.busy()) return;
-        this.notice.set('');
+        if (!keepNotice) this.notice.set('');
         const [roster, profile] = await Promise.all([this.save.getRoster(), this.save.getProfile()]);
         const registered = roster.filter(entry => entry.registered === true);
-        const rows = registered.map(entry => ({ entry, block: minecraftSendBlock(entry, profile) }));
+        const fusions = fusionLinks(roster);
+        const rows = registered.map(entry => ({ entry, block: minecraftSendBlock(entry, profile, fusions) }));
         this.candidates.set([
             ...rows.filter(row => row.block === null),
             ...rows.filter(row => row.block !== null),
@@ -1213,6 +1215,11 @@ export class TravellingPokemonPaneComponent implements OnInit {
     protected async send(row: Candidate): Promise<void> {
         if (this.busy()) return;
         const name = pokemonName(row.entry);
+        if (row.block === 'fused') {
+            // Separated, the list is read again: it can go now, or the next reason is there to read.
+            if (await this.mayLeave(row.entry.id, minecraftRefusalKey('fused'), { name })) await this.openPicker(true);
+            return;
+        }
         if (row.block) {
             this.notice.set(this.blockText(row));
             return;
@@ -1238,6 +1245,29 @@ export class TravellingPokemonPaneComponent implements OnInit {
             // It went, but the answer did not describe it: ask where it is.
             await this.refreshMinecraftKeepingNotice();
         }
+    }
+
+    /**
+     * A Pokémon in a fusion cannot leave (doc 113 §3): offer to separate the
+     * two. True when it is in none, or is separated now; else the notice line
+     * says why not (`refusal`).
+     */
+    private async mayLeave(rosterId: string, refusal: string, params: Record<string, string>): Promise<boolean> {
+        if (!fusedWithWhom(fusionLinks(await this.save.getRoster()), rosterId)) return true;
+        const outcome = await this.fusion.separate(rosterId, { leaving: true });
+        if (outcome.kind === 'separated') {
+            this.notice.set(this.t('story.fusion.done.separated', { name: outcome.name, partner: outcome.partner }));
+            return true;
+        }
+        this.notice.set(
+            outcome.kind === 'fusion-refused'
+                ? this.t('story.bag.target.refused', {
+                      name: outcome.name,
+                      reason: translateLine(outcome.why, (key, values) => this.t(key, values)),
+                  })
+                : this.t(refusal, params),
+        );
+        return false;
     }
 
     /** One Minecraft move, with the busy flag held and a refusal said in the notice line. */

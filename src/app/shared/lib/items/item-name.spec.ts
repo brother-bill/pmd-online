@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KITCHEN_INGREDIENTS, RECIPES, dishIngredients, ingredientName } from '../../config/cafe/recipes.config';
-import { getFurnitureDef } from '../../config/furniture-registry';
+import { getFurniturePiece } from '../../config/furniture-registry';
 import { ITEM_REGISTRY, isLookalike, lookalikeCounterpart, type ItemDef } from '../../config/item-registry';
 import { GAME_LANGUAGES } from '../../config/language.config';
 import type { Translate } from '../log-line/log-line';
@@ -60,7 +60,7 @@ describe('item names', () => {
     });
 
     it('reads the registry name in English for the item_names.id rows, the TMs and the swatches', () => {
-        const items = ALL.filter(({ id }) => !getFurnitureDef(id));
+        const items = ALL.filter(({ id }) => !getFurniturePiece(id));
         expect(items.map(({ id }) => itemNameText(id, en))).toEqual(names(items));
     });
 
@@ -80,7 +80,7 @@ describe('item names', () => {
         const english = new Map<string, Set<string>>();
         const add = (map: Map<string, Set<string>>, key: string, value: string) =>
             map.set(key, (map.get(key) ?? new Set()).add(value));
-        for (const item of ALL.filter(({ id }) => !getFurnitureDef(id))) {
+        for (const item of ALL.filter(({ id }) => !getFurniturePiece(id))) {
             add(spanish, item.name, itemNameText(item.id, es));
             add(english, itemNameText(item.id, es), item.name);
         }

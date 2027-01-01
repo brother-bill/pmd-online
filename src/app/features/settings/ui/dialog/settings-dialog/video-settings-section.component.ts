@@ -6,16 +6,16 @@ import {
     LibGameRadioDirective,
     LibGameRangeDirective,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { PerformanceOverlayService } from '../../../../../core/services/performance-overlay/performance-overlay.service';
 import { GRAPHICS } from '../../../../../shared/config/graphics.config';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../../shared/lib/controls-labels/controls-labels';
-import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { View3dSwitchService } from '../../../../home/services/view-3d-switch.service';
 import { View2dOnlyService } from '../../../../home/services/view-2d-only.service';
 import {
     GRAPHICS_PRESET_ORDER,
@@ -241,7 +241,7 @@ const RANGES: readonly RangeControl[] = [
             .title {
                 margin: var(--ui-space-4) 0 calc(14px * var(--ui-chrome, 1));
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
@@ -337,29 +337,17 @@ const RANGES: readonly RangeControl[] = [
                 text-align: right;
                 font-variant-numeric: tabular-nums;
             }
-
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
         `,
     ],
 })
 export class VideoSettingsSectionComponent {
+    protected readonly t = injectText();
     protected readonly graphics = inject(GraphicsSettingsService);
     protected readonly performance = inject(PerformanceOverlayService);
     protected readonly view2d = inject(View2dOnlyService);
-    private readonly home3d = inject(Home3dOverlayService);
+    private readonly view3d = inject(View3dSwitchService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
-    private readonly trans = inject(TranslationService);
 
     protected readonly settings = this.graphics.settings;
     protected readonly advancedOpen = signal(false);
@@ -392,15 +380,10 @@ export class VideoSettingsSectionComponent {
      * The simple camp is a choice only where there is another: a device that
      * cannot draw 3D has it anyway.
      */
-    protected readonly simpleOffered = this.home3d.enabled() && !this.view2d.cannotDraw();
+    protected readonly simpleOffered = this.view3d.enabled() && !this.view2d.cannotDraw();
 
     /** What the quality is now, or which camp, in words, for the live region: empty until the player changes something. */
     protected readonly qualityAnnouncement = signal('');
-
-    protected t(key: string, params?: object): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
 
     protected shadowKey(size: number): string {
         return SHADOW_KEYS[size] ?? SHADOW_KEYS[0];

@@ -1,7 +1,7 @@
 import { statusNameKey } from '../../../../../shared/lib/status/status-name-key';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PartySessionService } from '../../../services/party-session.service';
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
@@ -425,6 +425,7 @@ let nextDialogId = 0;
     ],
 })
 export class PartyStatusDialogComponent {
+    protected readonly t = injectText();
     /**
      * Online only (co-op parties pair over public signaling relays): in the
      * community build `DialogService.open` shows the "not available in this
@@ -432,7 +433,6 @@ export class PartyStatusDialogComponent {
      */
     static readonly onlineOnly = { titleKey: 'story.party.status.title' } as const;
 
-    private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
     private readonly eventLog = inject(MpEventLogService);
@@ -514,10 +514,6 @@ export class PartyStatusDialogComponent {
             const subjects = [...this.rows(), ...this.meshGaps()].map(row => row.portrait);
             untracked(() => void this.art.load(subjects));
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 
     protected rankBadge(row: PartyStatusRow) {

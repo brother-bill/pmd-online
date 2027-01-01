@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
 import {
@@ -10,14 +10,13 @@ import {
     ROOM_EFFECT_FIELDS,
 } from '../../../shared/config/room-effects.config';
 import type { RoomEffects } from '../../../shared/config/room-effects.config';
-import { getFurnitureSet } from '../config/furniture-sets.config';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { ambienceEmitterCells, resolveRoomEffects, roomEffectSources, sameRoomEffects } from './room-effects';
 
 /**
  * What a room DOES, resolved (design doc 31 §2.2, ticket D3).
  *
- * The precedence is the whole ticket: four independent fields, three classes
+ * The precedence is the whole ticket: four independent fields, two classes
  * of source, and two devices — the owner's and a visitor's — that have to
  * compute the same answer from the same room or the guest hears different
  * music in the same house. Everything here is pure, so this is the spec that
@@ -43,9 +42,8 @@ function room(overrides: Partial<RoomLayout> = {}): RoomLayout {
 
 const def = (id: string): SwatchDef => getSwatchDef(id)!;
 
-/** The three rows this spec leans on, by what they declare. */
+/** The rows this spec leans on, by what they declare. */
 const TIDEPOOL_FLOOR = def('swatch_floor_tidepool'); // mood restful, moonlit, bgm
-const SIGNAL_FLOOR = def('swatch_floor_signal'); // ambience sparkles, mood lively
 const UPDRAFT_WALL = def('swatch_wall_updraft'); // mood lively, dawn
 const GLOW_WALL = def('swatch_wall_crystalglow'); // ambience sparkles, moonlit
 
@@ -83,37 +81,8 @@ describe('resolveRoomEffects — precedence (doc 31 §2.2)', () => {
         });
     });
 
-    it('lets a carpet beat both — the latest, most deliberate choice', () => {
-        const resolved = resolveRoomEffects(
-            room({
-                wallpaper: swatchRef(UPDRAFT_WALL),
-                floor: swatchRef(SIGNAL_FLOOR),
-                placed: [at('carpet_tidepool', 1, 1)],
-            }),
-        );
-        expect(resolved.mood).toBe('restful'); // the mat's
-        expect(resolved.light).toBe('moonlit'); // the mat's
-        expect(resolved.ambience).toBe('sparkles'); // nobody above it says otherwise
-    });
-
-    it('orders two carpets by their cell, never by the order they were sent', () => {
-        // A peer can send `placed[]` in any order it likes. Two rugs with
-        // different moods must not make the same room sound different on two
-        // devices, so the tie-break is the CELL (top-left first).
-        const top = at('carpet_gust', 3, 1); // lively
-        const bottom = at('carpet_tidepool', 0, 3); // restful
-        expect(resolveRoomEffects(room({ placed: [top, bottom] })).mood).toBe('lively');
-        expect(resolveRoomEffects(room({ placed: [bottom, top] })).mood).toBe('lively');
-        // …and the bottom one still wins the fields the top one leaves open.
-        expect(resolveRoomEffects(room({ placed: [bottom, top] })).light).toBe('dawn');
-    });
-
-    it('ignores furniture that is not a rug, however it was sent', () => {
-        // `layer` is re-derived from the registry by every sanitiser, so this
-        // is belt-and-braces — but the resolver is the last place a peer
-        // could otherwise make a bookshelf change the music.
-        const sofa = { ...at('chest', 2, 2), layer: 'rug' as const };
-        expect(resolveRoomEffects(room({ placed: [sofa] }))).toEqual({});
+    it('ignores the furniture, a rug included', () => {
+        expect(resolveRoomEffects(room({ placed: [at('crate', 2, 2), at('rug_long', 2, 3)] }))).toEqual({});
     });
 
     it('drops a surface this build does not know, rather than guessing', () => {
@@ -140,83 +109,12 @@ describe('resolveRoomEffects — precedence (doc 31 §2.2)', () => {
             room({
                 wallpaper: swatchRef(UPDRAFT_WALL),
                 floor: swatchRef(TIDEPOOL_FLOOR),
-                placed: [at('carpet_gust', 0, 1)],
             }),
         );
         expect(sources).toEqual([
-            getFurnitureDef('carpet_gust')!.effects,
             TIDEPOOL_FLOOR.effects,
             UPDRAFT_WALL.effects,
         ]);
-    });
-});
-
-describe('resolveRoomEffects — completed furniture sets (doc 58 §4.2.1)', () => {
-    /** Enough distinct members of a set to complete it, laid along row 0. */
-    function completing(setId: string, count?: number): PlacedItem[] {
-        const set = getFurnitureSet(setId)!;
-        return set.members.slice(0, count ?? set.minPieces).map((id, i) => at(id, i, 0));
-    }
-
-    it('gives a bare room the completed set’s effect', () => {
-        expect(resolveRoomEffects(room({ placed: completing('cottage') }))).toEqual(
-            getFurnitureSet('cottage')!.effects,
-        );
-    });
-
-    it('gives nothing for a set one piece short', () => {
-        const set = getFurnitureSet('cottage')!;
-        expect(resolveRoomEffects(room({ placed: completing('cottage', set.minPieces - 1) }))).toEqual({});
-    });
-
-    it('fills only the fields the swatches leave empty — a chosen swatch always wins', () => {
-        // Tidepool floor: mood restful, moonlit, a track. Cottage set:
-        // fireflies, cosy. The floor keeps its mood; the set adds the
-        // fireflies nobody else named.
-        const resolved = resolveRoomEffects(
-            room({ floor: swatchRef(TIDEPOOL_FLOOR), placed: completing('cottage') }),
-        );
-        expect(resolved).toEqual({
-            ambience: 'fireflies',
-            mood: 'restful',
-            light: 'moonlit',
-            bgm: TIDEPOOL_FLOOR.effects!.bgm,
-        });
-        // The wallpaper wins over a set too, not just the floor.
-        expect(
-            resolveRoomEffects(room({ wallpaper: swatchRef(GLOW_WALL), placed: completing('winter') })),
-        ).toEqual({ ambience: 'sparkles', light: 'moonlit' });
-    });
-
-    it('lets a carpet beat a set', () => {
-        const placed = [...completing('cottage'), at('carpet_gust', 0, 3)];
-        expect(resolveRoomEffects(room({ placed })).mood).toBe(getFurnitureDef('carpet_gust')!.effects!.mood);
-    });
-
-    it('orders two completed sets by the table, never by the order they were placed', () => {
-        // Crystal (sparkles, moonlit) is before Winter (snow, candle) in
-        // FURNITURE_SETS, so it takes both shared fields on every device.
-        const crystal = completing('crystal');
-        const winter = completing('winter').map(item => ({ ...item, y: 1 }));
-        for (const placed of [[...crystal, ...winter], [...winter, ...crystal]]) {
-            expect(resolveRoomEffects(room({ placed }))).toEqual({ ambience: 'sparkles', light: 'moonlit' });
-        }
-        // …and each still fills what the other leaves open. Café (dawn,
-        // lively) is ahead of Winter in the table, so its light wins even
-        // though Winter's pieces came first; Winter keeps the snow.
-        const cafe = completing('cafe').map(item => ({ ...item, y: 2 }));
-        expect(resolveRoomEffects(room({ placed: [...winter, ...cafe] }))).toEqual({
-            ambience: 'snow',
-            light: 'dawn',
-            mood: 'lively',
-        });
-    });
-
-    it('lists completed sets after every surface in its sources', () => {
-        const sources = roomEffectSources(
-            room({ floor: swatchRef(TIDEPOOL_FLOOR), placed: completing('cottage') }),
-        );
-        expect(sources).toEqual([TIDEPOOL_FLOOR.effects, getFurnitureSet('cottage')!.effects]);
     });
 });
 
@@ -226,7 +124,6 @@ describe('the effects vocabulary is closed (doc 31 §2.2)', () => {
             room({
                 wallpaper: swatchRef(GLOW_WALL),
                 floor: swatchRef(TIDEPOOL_FLOOR),
-                placed: [at('carpet_gust', 0, 1)],
             }),
         );
         for (const key of Object.keys(resolved)) {
@@ -237,10 +134,7 @@ describe('the effects vocabulary is closed (doc 31 §2.2)', () => {
     it('gives every declared mood a behaviour the scene can read', () => {
         // A mood with no row in `MOOD_BEHAVIOUR` is a tag the residents
         // cannot act on — a declaration that looks live and does nothing.
-        const rows = [
-            ...SWATCH_LIST.map(s => ({ id: s.id, effects: s.effects })),
-            ...Object.values(FURNITURE_REGISTRY).map(f => ({ id: f.id, effects: f.effects })),
-        ].filter((row): row is { id: string; effects: RoomEffects } => !!row.effects);
+        const rows = SWATCH_LIST.map(s => ({ id: s.id, effects: s.effects })).filter((row): row is { id: string; effects: RoomEffects } => !!row.effects);
         expect(rows.length).toBeGreaterThan(0);
         for (const row of rows) {
             if (row.effects.mood) expect(MOOD_BEHAVIOUR[row.effects.mood], row.id).toBeDefined();

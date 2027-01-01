@@ -37,6 +37,7 @@ import {
     iqNatureGifter,
     ITEM_MASTER_HEAL_HP_FRACTION,
 } from './iq-skills';
+import { moveInForme } from '../../../../shared/lib/pokemon-data';
 import { chance, pick } from '../../../../shared/lib/util/rng';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
@@ -2156,17 +2157,19 @@ export class ItemUseHandler {
     }
 
     private async teachMove(
-        move: string,
+        disc: string,
         def: ItemDef,
         target: DungeonEntity,
         context: TurnEngineContext,
     ): Promise<boolean> {
         // The SAME rule the town's item use asks (`teachMoveFromTm`): known,
         // then the learnset the bag's target picker greys a row with, then
-        // the keep-4 prompt (doc 03 §5).
+        // the keep-4 prompt (doc 03 §5). On a fused body the disc's move is
+        // its form's (`moveInForme`), here and in the log.
+        const move = moveInForme(disc, target.formeSpecies);
         const outcome = await teachMoveFromTm(
-            { speciesName: target.speciesName, moves: target.moves },
-            move,
+            { speciesName: target.speciesName, moves: target.moves, formeSpecies: target.formeSpecies },
+            disc,
             async () => context.promptMoveReplace?.(target, move),
         );
         switch (outcome.kind) {
@@ -2187,8 +2190,9 @@ export class ItemUseHandler {
                 return false; // TM not consumed
         }
         // A run copy's roster member takes the move too (the Pit), or the
-        // player keeps that member's own set and nothing is spent.
-        if (context.stageRosterTeach && !(await context.stageRosterTeach(target, move))) {
+        // player keeps that member's own set and nothing is spent. That one is
+        // in the save, so it is asked about the move on the disc.
+        if (context.stageRosterTeach && !(await context.stageRosterTeach(target, disc))) {
             context.addMessage('dungeon.log.move.kept', { name: who(target) });
             return false;
         }

@@ -153,13 +153,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRoster": {
-        "version": 17,
-        "fingerprint": "28154de7",
+        "version": 18,
+        "fingerprint": "0a6d01ba",
         "previous": {
-            "version": 16,
-            "commit": "d7c03491",
+            "version": 17,
+            "commit": "d7a83754",
             "schema": {
-                "version": 16,
+                "version": 17,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -307,6 +307,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 9
+                    },
+                    "spotSeed": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4294967295
                     }
                 },
                 "required": [
@@ -324,13 +329,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdTownRecords": {
-        "version": 12,
-        "fingerprint": "6ef000da",
+        "version": 13,
+        "fingerprint": "6541be7c",
         "previous": {
-            "version": 11,
-            "commit": "dbc5d2be",
+            "version": 12,
+            "commit": "313e09ae",
             "schema": {
-                "version": 11,
+                "version": 12,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -405,6 +410,12 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         }
                     },
                     "pendingAcquisitions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object"
+                        }
+                    },
+                    "pendingReceipts": {
                         "type": "array",
                         "items": {
                             "type": "object"

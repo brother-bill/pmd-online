@@ -67,7 +67,7 @@ function game(over: Partial<PmdRunState> = {}) {
     const rescueCodes = TestBed.inject(RescueCodeService);
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         hubVisitId: 1, auth: { accountVersion: 1 }, scene: { isActive: () => true },
-        db, save, rescue, rescueCodes,
+        db, save, rescue, rescueCodes, gatheringLine: { during: (work: Promise<unknown>) => work },
         dialogService: { confirm: async () => true },
         trans: { instant: (key: string) => key },
     }) as unknown as HubWorldScene;

@@ -6,6 +6,7 @@ import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { Direction8 } from '../../types/grid';
 import { withoutStrayTexture } from '../rendering/stray-texture';
 import { PMDAnimationDriver } from './pmd-animation-driver';
+import type { AccessoryReaches } from './pokemon-accessory-rig';
 import type { PokemonLoaderService } from './pokemon-loader.service';
 
 /**
@@ -58,6 +59,8 @@ export interface FigurePicture extends FigureBox {
     readonly url: string;
     /** The pixels it draws, without the clear margin of the body's cell. */
     readonly ink: FigureBox;
+    /** How far each worn piece may be nudged in this facing, for a surface that moves one. */
+    readonly reaches?: AccessoryReaches;
 }
 
 /** Clear pixels around the figure, so a hat's edge is never cut by the export. */
@@ -185,6 +188,7 @@ export async function snapshotFigurePicture(
         if (!texture) return null;
         texture.draw(parts, -left, -top).render();
         const target = texture;
+        const reaches = driver.accessoryReaches();
         const place = { x: left - sprite.x, y: top - sprite.y, width, height };
         // The pixels are read and encoded inside `snapshot` itself; only the
         // Image that carries them back loads later. So everything above can
@@ -196,7 +200,7 @@ export async function snapshotFigurePicture(
                     return;
                 }
                 const ink = drawnBox(image) ?? { x: 0, y: 0, width, height };
-                resolve({ url: image.src, ...place, ink: { ...ink, x: place.x + ink.x, y: place.y + ink.y } });
+                resolve({ url: image.src, ...place, ink: { ...ink, x: place.x + ink.x, y: place.y + ink.y }, reaches });
             });
         });
     } catch {

@@ -41,6 +41,7 @@ function key(element: Element | null, value: string): void {
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.recipes .recipe')];
 const rowNames = () => rows().map(row => row.querySelector('.recipe-name')!.textContent!.trim());
 const craftButton = () => document.querySelector<HTMLButtonElement>('button.craft')!;
+const answer = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find(button => button.textContent!.trim() === label)!;
 const why = () => document.querySelector('.why')!.textContent!.trim();
 const detailName = () => document.querySelector('.output-name')?.textContent?.trim();
 const live = () => document.querySelector('.announce[role="status"]')!;
@@ -92,7 +93,12 @@ describe('CraftingDialogComponent', () => {
                 return this.parentElement;
             },
         });
-        restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        // The question puts its focus on the safe answer only where that is on screen; jsdom lays nothing out.
+        const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+        restoreVisibility = () => {
+            rects.mockRestore();
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
+        };
         level = signal<CraftTableLevel>(3);
         known = signal<ReadonlySet<string>>(new Set(starterCraftRecipeIds()));
         TestBed.configureTestingModule({
@@ -104,7 +110,7 @@ describe('CraftingDialogComponent', () => {
                         getBag: async () => bag,
                         getStorage: async () => storage,
                         getBagCap: async () => bagCap,
-                        getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap }),
+                        getStorageCaps: async () => ({ kangaskhan: storageCap, home: storageCap, materials: storageCap, exclusive: storageCap }),
                     },
                 },
                 { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
@@ -230,6 +236,9 @@ describe('CraftingDialogComponent', () => {
             await settle();
             expect(amount()).toContain('2');
             craftButton().click();
+            await settle();
+            answer('Craft').click();
+            await settle();
             await settle();
             expect(live().textContent?.trim()).toBe('Crafted 2 Low stool. It is at your home now.');
         });
@@ -562,14 +571,14 @@ describe('CraftingDialogComponent', () => {
     describe('v2: filter, silhouettes, sources and amount (doc 53 §15)', () => {
         it('filters the list by what a recipe makes, with one radio per category the station has', async () => {
             await open();
-            expect(filterLabels()).toEqual(['All', 'Furniture', 'Statues', 'Wardrobe', 'Power-ups', 'Tools', 'Materials']);
+            expect(filterLabels()).toEqual(['All', 'Furniture', 'Wardrobe', 'Power-ups', 'Tools', 'Materials']);
             expect(document.querySelector('.filters')!.getAttribute('role')).toBe('radiogroup');
             expect(filters()[0].checked).toBe(true);
             // All the radios share one name, so the walk treats them as one row.
             expect(new Set(filters().map(input => input.name)).size).toBe(1);
-            filters()[5].click();
+            filters()[4].click();
             await settle();
-            expect(filters()[5].checked).toBe(true);
+            expect(filters()[4].checked).toBe(true);
             expect(rowNames().slice(0, 2)).toEqual(['Hammer', 'Saw']);
             expect(detailName()).toBe('Hammer');
             // A station switch shows everything again.
@@ -601,34 +610,24 @@ describe('CraftingDialogComponent', () => {
             await settle();
         }
 
-        it('says which rank teaches a rank recipe, on the row, in the detail and when Craft refuses', async () => {
-            await openWithOnlyLocked('trophy_gold');
-            expect(rows().at(-1)!.textContent).toContain('Locked: from a rank-up');
-            expect(detailName()).toBe('Undiscovered statue');
-            expect(document.querySelector('.source')!.textContent).toBe(
-                'You have not learned this recipe yet. You learn it on reaching Gold rank.',
-            );
-            expect(why()).toBe('Reach Gold rank to learn this recipe first.');
-        });
-
         it('says the story teaches a story recipe, and names neither the piece nor the beat', async () => {
-            await openWithOnlyLocked('statue_lugia');
+            await openWithOnlyLocked('guild_badge');
             expect(rows().at(-1)!.textContent).toContain('Locked: from the story');
             expect(document.querySelector('.source')!.textContent).toBe(
                 'You have not learned this recipe yet. You learn it as the story goes on.',
             );
             expect(why()).toBe('You learn this recipe as the story goes on.');
-            expect(document.querySelector('cdk-dialog-container')!.textContent).not.toContain('Lugia');
+            expect(document.querySelector('cdk-dialog-container')!.textContent).not.toContain('Guild badge');
         });
 
-        it('learns what the story and the ranks have taught when it opens', async () => {
+        it('learns what the story has taught when it opens', async () => {
             learnTaught.mockImplementation(async () => {
-                known.update(ids => new Set([...ids, 'trophy_bronze']));
-                return ['trophy_bronze'];
+                known.update(ids => new Set([...ids, 'guild_badge']));
+                return ['guild_badge'];
             });
             await open({ station: 'anvil' });
             expect(learnTaught).toHaveBeenCalledTimes(1);
-            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Bronze Trophy']);
+            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Guild badge']);
         });
 
         it('still opens the bench when that fails, and reports it', async () => {
@@ -655,7 +654,7 @@ describe('CraftingDialogComponent', () => {
             rowOf('Copper Watering Can').click();
             await settle();
             expect(from('Watering Can')).toBe('Get it: Sudowoodo Wares');
-            rowOf('Blue Berry Basket').click();
+            rowOf('Berry Snack').click();
             await settle();
             expect(from('Oran Berry')).toContain("Kecleon's counter");
         });
@@ -686,6 +685,16 @@ describe('CraftingDialogComponent', () => {
             expect(document.querySelector('.needs')!.textContent).toContain('8 of 8');
             expect(craftButton().textContent!.trim()).toBe('Craft 4');
             craftButton().click();
+            await settle();
+            expect(document.querySelector('app-confirm-dialog .body')!.textContent!.trim()).toBe('Craft Plank ×4? It uses up 8 materials.');
+            expect(document.activeElement).toBe(answer('Not now'));
+            answer('Not now').click();
+            await settle();
+            expect(craftRecipe).not.toHaveBeenCalled();
+            craftButton().click();
+            await settle();
+            answer('Craft').click();
+            await settle();
             await settle();
             expect(craftRecipe.mock.calls[0][1]).toEqual({ interactive: true, count: 4 });
             expect(live().textContent?.trim()).toBe('Crafted 4 Plank.');

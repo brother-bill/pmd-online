@@ -176,7 +176,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
             sayStory: async (lines: string[]) => { said.push(lines); },
             storyText: (key: string) => key,
             runDisplayName: (id: string) => id,
-            rescue: { listMine: async () => [] },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [] },
             storyState: { hasBeat: async (beat: string) => spentBeats.includes(beat) },
             dialogService: {
                 open: (_component: unknown, config: { data: { rows: { state: PmdRunState }[] } }) => {

@@ -2,8 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { COMPACT_BAR } from '../../scenes/room/cafe-camera';
 import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
@@ -292,14 +292,6 @@ const NOTICE_FOOT = 56;
             }
             img {
                 image-rendering: pixelated;
-            }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
             }
             p {
                 margin: 0;
@@ -690,8 +682,8 @@ const NOTICE_FOOT = 56;
     ],
 })
 export class RestaurantCompactHudComponent {
+    private readonly words = injectText();
     private readonly store = inject(RestaurantHudStore);
-    private readonly trans = inject(TranslationService);
     private readonly assets = inject(AssetService);
 
     protected readonly patience = PATIENCE_SIGNALS;
@@ -835,7 +827,6 @@ export class RestaurantCompactHudComponent {
 
     protected t(text: HudText): string {
         const params = text.params && resolveIngredientParams(text.params, key => this.t({ key }));
-        const value = this.trans.instant(text.key, params);
-        return typeof value === 'string' ? value : text.key;
+        return this.words(text.key, params);
     }
 }

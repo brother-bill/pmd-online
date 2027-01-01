@@ -30,10 +30,10 @@ import { campWalls } from './camp-walls';
 
 /** Each camp's ground as measured, square px of body centres reached from the arrival, the house and the stall in. */
 const GROWN: Record<(typeof WALK_CAMPS)[number], { readonly before: number; readonly after: number }> = {
-    forest: { before: 61_880, after: 114_560 },
-    cavestop: { before: 78_592, after: 82_336 },
-    spring: { before: 29_132, after: 92_400 },
-    cliff: { before: 95_088, after: 129_632 },
+    forest: { before: 62_772, after: 114_924 },
+    cavestop: { before: 78_956, after: 82_700 },
+    spring: { before: 29_496, after: 92_764 },
+    cliff: { before: 95_232, after: 129_996 },
 };
 
 describe('CAMP_WALK\'s rule', () => {

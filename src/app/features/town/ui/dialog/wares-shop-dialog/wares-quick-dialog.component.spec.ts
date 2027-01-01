@@ -238,18 +238,40 @@ describe('the quick shop', () => {
     });
 
     it('buys from the player, never a copy that is stuck, and sells back what was sold', async () => {
-        const { tab, tick, more, pay, counter, text } = await mount({ money: 0 });
+        const { tab, tick, more, pay, counter, text, dialogs } = await mount({ money: 0 });
         await tab('Sell');
         await tick('bed');
         await more('bed');
         await more('bed');
         expect(text('total')).toBe('You get: 200 Poké');
         await pay();
+        expect(dialogs.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ body: 'Sell Bed ×2 for 200 Poké?', defaultTo: 'cancel' }));
         expect(counter.sellOne).toHaveBeenCalledTimes(2);
         expect(text('notice')).toBe('Sold: 2, for 200 Poké.');
         await tab('Buy back');
         await tick('stool');
         expect(text('total')).toBe('Total: 80 Poké');
+    });
+
+    it('asks before it buys several things, and on No buys nothing and keeps them ticked', async () => {
+        const { tab, tick, pay, counter, text, dialogs, save } = await mount();
+        dialogs.confirm.mockResolvedValue(false);
+        await tab('Seeds');
+        await tick('can');
+        await tick('poppy');
+        await pay();
+        expect(dialogs.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Buy', body: 'Buy 2 items for 450 Poké?', confirmLabel: 'Buy', cancelLabel: 'Not now', defaultTo: 'cancel' }));
+        expect([counter.buyOne.mock.calls.length, save.state.money]).toEqual([0, 100_000]);
+        expect(text('count')).toBe('Selected: 2');
+    });
+
+    it('asks nothing for one thing', async () => {
+        const { tab, tick, pay, counter, dialogs } = await mount();
+        await tab('Sell');
+        await tick('bed');
+        await pay();
+        expect(counter.sellOne).toHaveBeenCalledOnce();
+        expect(dialogs.confirm).not.toHaveBeenCalled();
     });
 
     it('opens the ground\'s own window, and says how it went', async () => {

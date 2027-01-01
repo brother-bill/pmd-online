@@ -15,6 +15,9 @@ import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dTextureSource } from '../home/home-3d-room';
 import { Camp3dProps, type Camp3dModelSource } from './camp-3d-props';
 import { campFlameAnchor, pieceFlameRow } from './camp-3d-piece-flames';
+import { useFurnitureShapes } from '../../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Every placed fire burns in the 3D camp (2026-11-25), beside

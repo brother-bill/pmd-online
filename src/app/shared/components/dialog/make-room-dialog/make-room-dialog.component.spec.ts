@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,6 +13,8 @@ import { rankForRp } from '../../../../features/dungeon/lib/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { ITEM_REGISTRY, describeItem, isEggItem, tmItemId } from '../../../config/item-registry';
 import { storagePoolFor } from '../../../lib/items/storage-pools';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { holdKey, holdPad, rendered } from '../../../../../testing/hold-confirm';
 import { enText } from '../../../../../testing/en-pack';
 import { switchablePack } from '../../../../../testing/switchable-pack';
 
@@ -179,7 +182,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             expect(row.querySelector('.item-art')!.getAttribute('aria-hidden')).toBe('true');
         }
         // The arrival, the Oran Berry and the band have art; the bag's filler ids are no items.
-        expect(rows.filter(row => row.querySelector('app-item-icon'))).toHaveLength(3);
+        expect(rows.filter(row => row.querySelector('app-item-icon img'))).toHaveLength(3);
     });
 
     it('plans a whole haul cumulatively, not one item at a time', async () => {
@@ -296,10 +299,9 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(body).not.toContain(enText('story.grant.from.generic'));
     });
 
-    describe('a storage of a thousand kinds (doc 57 §2)', () => {
+    describe('a storage of hundreds of kinds (doc 57 §2)', () => {
         const KINDS = Object.values(ITEM_REGISTRY)
             .filter(def => !def.stackable && storagePoolFor(def.id) === 'kangaskhan' && !isEggItem(def.id))
-            .slice(0, 1000)
             .map(def => ({ itemId: def.id, qty: 1 }));
         const list = (fixture: { nativeElement: HTMLElement }) => {
             const lists = fixture.nativeElement.querySelectorAll<HTMLElement>('ul.rows');
@@ -316,9 +318,10 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         it('draws one page of it, and the pager reaches the rest', async () => {
             const { fixture } = render(ONE, { storage: KINDS });
             await flush(fixture);
+            expect(KINDS.length).toBeGreaterThan(300);
             expect(rows(fixture)).toHaveLength(BALANCE.makeRoomStorageRows);
             expect(names(fixture)[0]).toBe(nameOf(0));
-            expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe('1000');
+            expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe(String(KINDS.length));
             await nextPage(fixture);
             expect(names(fixture)[0]).toBe(nameOf(BALANCE.makeRoomStorageRows));
             expect(rows(fixture)[0].getAttribute('aria-posinset')).toBe(String(BALANCE.makeRoomStorageRows + 1));
@@ -467,4 +470,42 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             );
         });
     });
+});
+
+describe('MakeRoomDialogComponent: a held confirm', () => {
+    // The button pressed goes with each step (Throw away, then Yes, then the
+    // row), so focus is on nothing, and a held A used to walk to the first
+    // control of the panel and press that: leaving the arrival behind.
+    for (const [name, hold] of [
+        ['Enter', () => holdKey('Enter')],
+        ['the pad’s A', () => holdPad(LibGamepadButton.A)],
+    ] as const) {
+        it(`${name}: asks once, throws one stack away, and touches nothing else`, async () => {
+            vi.useFakeTimers();
+            vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+            onTestFinished(() => {
+                vi.restoreAllMocks();
+                vi.useRealTimers();
+            });
+            const { save } = render();
+            const dialogs = TestBed.inject(DialogService);
+            onTestFinished(() => dialogs.closeAll());
+            dialogs.open(MakeRoomDialogComponent, { data: ONE as never });
+            await rendered();
+            await rendered();
+            const pane = document.querySelector<HTMLElement>('cdk-dialog-container')!;
+            const before = await save.getBag();
+            const buttonSaying = (words: string) => buttons({ nativeElement: pane }).find(b => b.textContent!.trim() === words)!;
+
+            buttonSaying(enText('story.grant.throwAway').replace('{{n}}', '4')).focus();
+            await hold();
+            expect(await save.getBag()).toEqual(before);
+            expect(pane.querySelector('.fitness')).not.toBeNull();
+
+            buttonSaying(enText('story.grant.confirmYes')).focus();
+            await hold();
+            expect((await save.getBag()).map(row => row.itemId)).toEqual(before.map(row => row.itemId).filter(id => id !== 'oran_berry'));
+            expect(pane.querySelector('.fitness')).not.toBeNull();
+        });
+    }
 });

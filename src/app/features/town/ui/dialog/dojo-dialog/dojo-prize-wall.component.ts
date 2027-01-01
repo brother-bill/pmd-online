@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, model, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { wardrobeKey } from '../../../../../shared/config/accessories.config';
 import { DOJO_PRIZES } from '../../../../../shared/config/dojo/dojo.config';
 import type { DojoPrize } from '../../../../../shared/config/dojo/dojo.config';
@@ -192,7 +192,7 @@ const DELIVERED: Readonly<Record<DojoDelivery, string>> = {
     ],
 })
 export class DojoPrizeWallComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly wall = inject(DojoPrizeService);
     private readonly crashReports = inject(CrashReportService);
 
@@ -208,11 +208,6 @@ export class DojoPrizeWallComponent {
         // Anything paid for but never handed over (a tab that closed between
         // the two) is delivered on the way in.
         this.wall.reconcile().catch(this.crashReports.reportRejection('DojoPrizeWall.reconcile'));
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected tickets(): number {

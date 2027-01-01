@@ -95,10 +95,14 @@ The game adds one before it starts counting.
 | Outrage, Thrash, Petal Dance | Each strike has the move's whole power. **R** doc 83 §3.1 | 0.32 of it (`BALANCE.rampageStrikePowerFactor`) | "2 to 5 weaker hits" | Owner, 2026-12-21 |
 | Two-turn moves | The hit is doubled. **D** `SOLARBEAM_DAMAGE_MULTIPLIER` and the like | Not doubled | The main games' power already counts the wait | Doc 83 §3.8 |
 | Confused while charging a two-turn move | The leader loses the charge. **D** `HasStatusThatPreventsLeaderActing`, `status_checks.c` | The move goes off, the way it was aimed | A two-turn move keeps its aim to the release | Doc 83 §3.8 |
+| Paralyzed, infatuated, held by Wrap or running away while charging a two-turn move | Loses the charge. **D** `ExecuteMonsterAction`, `overlay_29_022FE4BC.s`; `MonsterCannotAttack`, `dungeon_capabilities_3.c` | Paralyzed or infatuated, loses it only on a turn the state takes. Held or running away, it goes off. Asleep, frozen, petrified, flinching or paused, it is lost as in the original | These states do not stop every attack here | Owner, 2026-12-30, for the lost turn; doc 83 §3.8 |
+| Bide, on a turn its user cannot act | Goes on counting, and pays nothing back only if the user cannot attack when it ends. **D** `overlay_29_02311010.c` | The wait ends and what it stored is gone | One rule for every charge | Owner, 2026-12-30 |
+| Encored into another move while charging a two-turn move | Refused, and loses the charge. **D** `ov29_02324BE8`, `overlay_29_02324BE8.s` | It goes off | None written down | No decision found |
 | Synthesis, Moonlight, Morning Sun | A fixed amount by weather: 50 clear, 80 in sun. **D** `SYNTHESIS_HP_RESTORATION_TABLE` | Half, three quarters or a quarter of max HP (`BALANCE.weatherHealShare`) | 10 HP in the rain is nothing at a high level | Owner, 2026-12-10 |
 | Growth | Sp. Atk alone. **R** doc 83 §3.18 | Attack and Sp. Atk, twice as much in sun | As in the newer games | Owner, 2026-12-10 |
 | Protect again and again | Another move resets it. **R** doc 83 §3.14 | So do 2 turns without a guard (`BALANCE.protectStreakResetTurns`) | Walking away gives it back | Doc 83 |
 | Surf and some 20 others | Mostly the tile in front. **R** doc 83 §3.17 | The reach of a later Mystery Dungeon game | Copied from the later lists | No decision found |
+| Hyper Voice, Snore, Eruption | The tile in front. **D** `waza_p.bin` | All 8 tiles around | As in Super Mystery Dungeon, and for Hyper Voice Gates to Infinity | Owner, 2026-12-30 and 2026-12-31 |
 | Move ranks | None: a move grows only with Ginseng. **D** `struct move` | Grow with use, five ranks (`BALANCE.moveRanks.powerPercent`) | Asked for on Discord; Rescue Team DX has it | Owner, 2026-12-12 |
 | Moves since then | None | Held to its shapes: chances to 30% (`BALANCE.nonEosStatusChanceCap`), 5 strikes (`BALANCE.moveRules.hitCap`), stages (`BALANCE.nonEosStages.singleStatCap`) | So a new move is not stronger than an old one | Doc 83 §4, 2026-12-05 |
 | Moves left out | All of its own | Some, each with its reason (`WITHHELD_MOVE_REASONS`): Skill Swap, Stealth Rock, Snatch | The game cannot play them right | Doc 06 §3.10 |
@@ -196,7 +200,7 @@ The game adds one before it starts counting.
 |---|---|---|---|---|
 | Rank points | 100, 300, 1,600, 3,200, 5,000, 7,500, 10,500, 13,500 and on to 100,000. **D** `RANK_UP_TABLE` | 100, 300, 800, 2,000, 4,000, 7,500, 12,000, 20,000, 35,000 (`RANK_TIER_RP`) | Ten ranks, made for this game | Owner, doc 04 |
 | Rescue codes | Wonder Mail. **R** doc 16 | Codes of our own, and jobs on a board | Its codes cannot name a newer Pokémon | Doc 16, 2026-09-21 |
-| Shortcuts on a long rescue | Not compared | 10 to 20 floors skipped, from Diamond rank (`BALANCE.rescueShortcuts.enabled`) | A rescue can be 98 floors deep | Owner, doc 105, 2026-12-25 |
+| Shortcuts on a long rescue | Not compared | 10 to 20 floors skipped, from Diamond rank or after 10 clears of the dungeon (`BALANCE.rescueShortcuts.enabled`) | A rescue can be 98 floors deep | Owner, doc 105, 2026-12-25 |
 
 ## 10. Things the originals do not have
 

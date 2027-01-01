@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { discordInviteToShow } from '../../../../../shared/config/community-links.config';
 import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 
@@ -50,7 +51,7 @@ import { CommunityLinksService } from '../../../services/community-links/communi
             .controls-title {
                 margin-top: var(--ui-space-4);
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .account-row {
@@ -77,6 +78,7 @@ import { CommunityLinksService } from '../../../services/community-links/communi
     ],
 })
 export class DiscordLinkRowComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly community = inject(CommunityLinksService);
 
@@ -89,9 +91,5 @@ export class DiscordLinkRowComponent {
     /** "Join Bill's server on Discord." A method, like the dialog's lines: the language is not a signal. */
     protected linkText(): string {
         return this.trans.instant('discordLink.join', { name: this.community.links().discordServerName.trim() }) as string;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

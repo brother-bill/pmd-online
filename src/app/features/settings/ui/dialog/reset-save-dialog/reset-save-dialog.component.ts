@@ -1,24 +1,20 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
-    effect,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 import { TEAM_NAME_MAX_LENGTH } from '../../../../../shared/lib/team/team-name';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { PmdNameFieldComponent } from '../../../../../shared/components/name-field/name-field.component';
 
 export interface ResetSaveDialogData {
     /** The slot in use: the one the reset erases. */
@@ -92,7 +88,7 @@ export function sameTeamName(typed: string, name: string): boolean {
     selector: 'app-reset-save-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFootRowDirective, PmdDialogFrameComponent, PmdNameFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
@@ -105,47 +101,16 @@ export function sameTeamName(typed: string, name: string): boolean {
                         <p>{{ t('saveSlots.reset.confirm.backup') }}</p>
                     }
                 </div>
-                <label class="label" for="pmd-reset-save-name">{{ t('saveSlots.reset.confirm.label', { team: data.teamName }) }}</label>
-                <input
-                    #field
-                    id="pmd-reset-save-name"
-                    class="field"
-                    type="text"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    [attr.maxlength]="max"
-                    [value]="draft()"
-                    [readOnly]="keyboardOpen()"
-                    [attr.aria-invalid]="!!refusal() || null"
-                    aria-describedby="pmd-reset-save-error"
-                    (input)="onInput($event)"
-                    (click)="onFieldClick()" />
-                <p class="error" id="pmd-reset-save-error" aria-live="polite">
-                    @if (refusal(); as why) {
-                        <span aria-hidden="true">✖</span> {{ why }}
-                    }
-                </p>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="small keyboard-toggle"
-                    [attr.aria-expanded]="keyboardOpen()"
-                    (click)="toggleKeyboard()">
-                    {{ t(keyboardOpen() ? 'story.team_name.hideKeyboard' : 'story.team_name.keyboard') }}
-                </button>
-                @if (keyboardOpen()) {
-                    <div #keys class="keys">
-                        <app-chat-keyboard
-                            [text]="draft()"
-                            (textChange)="setDraft($event)"
-                            [maxChars]="max"
-                            [padNav]="false"
-                            [sendLabel]="eraseLabel"
-                            (send)="onSubmit()" />
-                    </div>
-                }
+                <app-pmd-name-field
+                    anyCase
+                    fieldId="pmd-reset-save-name"
+                    [label]="t('saveSlots.reset.confirm.label', { team: data.teamName })"
+                    [max]="max"
+                    [error]="refusal()"
+                    [sendLabel]="eraseLabel"
+                    [text]="draft()"
+                    (textChange)="setDraft($event)"
+                    (send)="onSubmit()" />
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Erase has to be this form's submit button. -->
@@ -185,52 +150,6 @@ export function sameTeamName(typed: string, name: string): boolean {
                 color: #ffb3a8;
             }
 
-            .label {
-                font-size: 13px;
-                line-height: 1.3;
-            }
-
-            .field {
-                min-height: 32px;
-                /* Room for the dialogs' one inset focus ring (styles.scss),
-                   which is painted 5px in from the border edge. */
-                padding: 6px 8px;
-                /* A color, not --pmd-menu-border (a border-IMAGE value): white
-                   at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
-                   the team-name field's measurement. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgba(0, 0, 0, 0.35);
-                color: inherit;
-                font: inherit;
-                font-size: 14px;
-                line-height: 1.3;
-            }
-
-            .field[aria-invalid='true'] {
-                border-color: #ff9b8f;
-            }
-
-            .error {
-                margin: 0;
-                min-height: 1.35em;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                line-height: 1.35;
-                color: #ff9b8f;
-            }
-
-            .keyboard-toggle {
-                align-self: flex-start;
-            }
-
-            .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                padding: 6px 10px;
-            }
-
-            .keys {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-            }
-
             .actions {
                 display: flex;
                 flex-wrap: wrap;
@@ -241,9 +160,7 @@ export function sameTeamName(typed: string, name: string): boolean {
     ],
 })
 export class ResetSaveDialogComponent {
-    private readonly trans = inject(TranslationService);
-    private readonly dialogs = inject(DialogService);
-    private readonly inputDevice = inject(InputDeviceService);
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<ResetSaveDialogResult, ResetSaveDialogComponent>>(DialogRef);
     protected readonly data = inject<ResetSaveDialogData>(DIALOG_DATA);
 
@@ -259,13 +176,10 @@ export class ResetSaveDialogComponent {
     protected readonly keptParams = { slot: this.data.slot, other: this.data.otherSlot };
 
     protected readonly draft = signal('');
-    protected readonly keyboardOpen = signal(false);
     /** Erase was pressed with the wrong name: from here until the next keystroke, say why. */
     private readonly tried = signal(false);
 
-    private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
-    private releaseClaim: (() => void) | null = null;
+    private readonly field = viewChild.required(PmdNameFieldComponent);
 
     protected readonly refusal = computed(() =>
         this.tried() && !sameTeamName(this.draft(), this.data.teamName)
@@ -273,41 +187,9 @@ export class ResetSaveDialogComponent {
             : '',
     );
 
-    constructor() {
-        // B closes the on-screen keyboard, not the dialog; the pad's walk stays on its keys.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseClaim) {
-                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
-            } else if (!keys && this.releaseClaim) {
-                this.releaseKeyboardClaim();
-            }
-        });
-        inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
-
     protected setDraft(value: string): void {
         this.draft.set(value);
         this.tried.set(false);
-    }
-
-    protected onInput(event: Event): void {
-        this.setDraft((event.target as HTMLInputElement).value);
-    }
-
-    /** A on the field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
-    protected onFieldClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keyboardOpen.set(true);
-    }
-
-    protected toggleKeyboard(): void {
-        if (this.keyboardOpen()) this.closeKeyboard();
-        else this.keyboardOpen.set(true);
     }
 
     /** Enter in the field, Erase, or the on-screen keyboard's Erase key. */
@@ -323,20 +205,8 @@ export class ResetSaveDialogComponent {
             return;
         }
         this.tried.set(true);
-        this.closeKeyboard();
-        queueMicrotask(() => this.field()?.nativeElement.focus());
-    }
-
-    private closeKeyboard(): void {
-        if (!this.keyboardOpen()) return;
-        this.keyboardOpen.set(false);
-        this.releaseKeyboardClaim();
-        queueMicrotask(() => this.field()?.nativeElement.focus());
-    }
-
-    private releaseKeyboardClaim(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
+        this.field().closeKeys();
+        queueMicrotask(() => this.field().focus());
     }
 }
 

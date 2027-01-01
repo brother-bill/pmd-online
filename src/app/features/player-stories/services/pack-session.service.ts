@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { canonicalJson, scenePackHash, type ScenePack } from '@singularity/pmd-contracts';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -133,13 +133,13 @@ const HELD_STORIES = 4;
 
 @Injectable({ providedIn: 'root' })
 export class PackSessionService {
+    private readonly t = injectText();
     private readonly session = inject(PartySessionService);
     private readonly votes = inject(PartyVoteService);
     private readonly player = inject(ScenePackPlayerService);
     private readonly dialogs = inject(DialogService);
     private readonly storySay = inject(StorySayService);
     private readonly translate = inject(TranslateService);
-    private readonly trans = inject(TranslationService);
     private readonly store = inject(PlayerStoryStore);
     private readonly wait = inject(PartySceneWaitService);
     private readonly reports = inject(PlayerReportService);
@@ -658,10 +658,5 @@ export class PackSessionService {
 
     private titleText(title: StoryShareTitle): string {
         return 'key' in title ? this.t(title.key) : title.text;
-    }
-
-    private t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

@@ -127,7 +127,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 26,
+            "count": 29,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
@@ -287,8 +287,8 @@
             "reason": "internal 1: IQ skill id handed to the damage calc"
         },
         "src/app/features/dungeon/lib/turn-system/turn-engine.ts": {
-            "count": 5,
-            "reason": "data-known 5: item name"
+            "count": 6,
+            "reason": "data-known 6: item name, an ability's name"
         },
         "src/app/features/dungeon/lib/turn-system/wall-dig.ts": {
             "count": 1,
@@ -322,16 +322,12 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
-        "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
-            "count": 1,
-            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
             "reason": "internal 1: canvas font spec"
         },
         "src/app/features/home/config/furniture-3d-fit.config.ts": {
-            "count": 11,
+            "count": 4,
             "reason": "internal 11: doc text of fit rules (read by docs/implementation/3d-look/furniture-fit.md), never rendered"
         },
         "src/app/features/home/config/model-homes.ts": {
@@ -339,7 +335,7 @@
             "reason": "data-known 1: boarded model home leaderSpecies 'Unknown' shows in the directory card detail line (\"Unknown · <tier>\") lik…"
         },
         "src/app/features/home/config/model-scale.config.ts": {
-            "count": 22,
+            "count": 19,
             "reason": "internal 23: doc what/reason fields of scale classes, never rendered"
         },
         "src/app/features/home/lib/flower-pose-fit.ts": {
@@ -353,14 +349,6 @@
         "src/app/features/home/lib/garden-debug.ts": {
             "count": 5,
             "reason": "dev-only 5: F3 Garden panel readout (debug-garden-panel)"
-        },
-        "src/app/features/home/lib/projection-audit.ts": {
-            "count": 36,
-            "reason": "dev-only: home projection audit"
-        },
-        "src/app/features/home/lib/redraw-candidate.ts": {
-            "count": 9,
-            "reason": "internal 9: art-candidate audit failure reasons (tooling), never rendered"
         },
         "src/app/features/home/scenes/room-input.ts": {
             "count": 2,
@@ -523,7 +511,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 714,
+            "count": 715,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -622,6 +610,10 @@
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/iq-groups.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/move-facts.ts": {
             "count": 19,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -683,8 +675,12 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1661,
+            "count": 1643,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/shared/components/qty/pmd-qty.component.ts": {
+            "count": 1,
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/shared/config/balance.config.ts": {
             "count": 13,
@@ -746,28 +742,28 @@
             "count": 76,
             "reason": "internal 55: EXCLUSIVE_ITEMS_VERIFIED's keys, source item names matched against the exclusive item table by the fidelity spec and the audit (doc 88 §7), never rendered"
         },
-        "src/app/shared/config/flat-furniture-3d.config.ts": {
-            "count": 1,
-            "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
+        "src/app/shared/config/furniture-old-rows.config.ts": {
+            "count": 271,
+            "reason": "data-known 271: keyed already: every surface renders story.home.furniture.<id> (nameKey); label is only the ItemDef/bag fallback, as in furniture-registry.ts"
         },
         "src/app/shared/config/furniture-old.config.ts": {
             "count": 2,
             "reason": "internal 2: the ids of the old furniture, one string each"
         },
-        "src/app/shared/config/furniture-palette.config.ts": {
-            "count": 11,
-            "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"
-        },
         "src/app/shared/config/furniture-registry.ts": {
-            "count": 346,
+            "count": 75,
             "reason": "data-known 346: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
+        "src/app/shared/config/furniture-swaps.config.ts": {
+            "count": 1,
+            "reason": "internal 1: the ids of the old recipe scrolls, one string"
+        },
         "src/app/shared/config/item-registry.ts": {
-            "count": 413,
+            "count": 421,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) and the exclusive item effect's exhaustive-switch line (doc 88, EX-1a) included: the names are the English source of item_names.* (#7288), the description text is #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
-            "count": 72,
+            "count": 69,
             "reason": "dev-only: map preview registry"
         },
         "src/app/shared/config/music-catalog-rows.ts": {
@@ -787,7 +783,7 @@
             "reason": "data-known 1: species name"
         },
         "src/app/shared/config/shops/shop.config.ts": {
-            "count": 3,
+            "count": 2,
             "reason": "internal 3: groundShelf() entry name is never shown: kecleon rowName() renders story.home.terrain.ware.name"
         },
         "src/app/shared/config/swatch-registry.ts": {
@@ -839,16 +835,20 @@
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
         },
         "src/app/shared/lib/pokemon-data/battle-formes.ts": {
-            "count": 29,
-            "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
+            "count": 32,
+            "reason": "data-known 32: Relic Song (moves stay English, owner 2026-12-03), the ten forme abilities' names, and their formes' names (Zygarde's three are keyed for the log), English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
             "count": 2340,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
+        "src/app/shared/lib/pokemon-data/fusions.ts": {
+            "count": 14,
+            "reason": "data-known: the four fused forms' names and the moves they swap, English like a Mega's displayName and every move name (abilities, species and formes are #5348); nothing shows them yet"
+        },
         "src/app/shared/lib/pokemon-data/held-formes.ts": {
-            "count": 11,
-            "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
+            "count": 12,
+            "reason": "data-known 32: Relic Song (moves stay English, owner 2026-12-03), the ten forme abilities' names, and their formes' names (Zygarde's three are keyed for the log), English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {
             "count": 1,
@@ -871,16 +871,16 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 657,
+            "count": 660,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 235,
+            "count": 234,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {
-            "count": 40,
-            "reason": "internal 40: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
+            "count": 59,
+            "reason": "internal 59: why each move range was chosen (ChosenMoveRange.reason); read by developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
             "count": 18,
@@ -913,6 +913,10 @@
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
             "count": 12,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-species-adapter.ts": {
+            "count": 1,
+            "reason": "data-known 1: an ability's name, as the dex spells it"
         },
         "src/app/shared/lib/pokemon-data/portrait-forms.generated.ts": {
             "count": 2,

@@ -28,7 +28,6 @@ import { ITEM_TILE_HEIGHT } from './item-tile-fit';
                     [tone]="tone()"
                     [active]="active()"
                     aria-label="Oran Berry, ×3"
-                    (iconFailed)="failed.set($event)"
                     (click)="clicks.set(clicks() + 1)">
                     <svg class="projected" aria-hidden="true"></svg>
                 </button>
@@ -47,7 +46,6 @@ class HostComponent {
     readonly mark = signal('');
     readonly tone = signal<ItemTileTone>('plain');
     readonly active = signal(false);
-    readonly failed = signal<string | null>(null);
     readonly clicks = signal(0);
 }
 
@@ -146,19 +144,22 @@ describe('PmdItemTileComponent', () => {
         expect(tile.querySelector('.art-box svg.projected')).not.toBeNull();
     });
 
-    it('reports an icon whose every link failed, by id', async () => {
+    it('draws the glyph in place of an icon whose every link failed', async () => {
         const { host, tile, update } = await render();
         // A bookshelf's chain is its furniture art, then its item sprite
         // (item-icon.component.spec.ts): fail every link until none is left.
         host.iconId.set('bookshelf');
+        host.glyph.set('?');
         await update();
         expect(tile.querySelector('img')).not.toBeNull();
+        expect(tile.querySelector('.glyph')).toBeNull();
         for (let i = 0; i < 10 && tile.querySelector('img'); i++) {
             tile.querySelector('img')!.dispatchEvent(new Event('error'));
             await update();
         }
         expect(tile.querySelector('img')).toBeNull();
-        expect(host.failed()).toBe('bookshelf');
+        expect(tile.querySelector('.art-box .art.glyph')!.textContent).toBe('?');
+        expect(tile.querySelector('svg.projected')).toBeNull();
     });
 
     it('carries the cursor, blocked and locked states as classes, and the marker', async () => {

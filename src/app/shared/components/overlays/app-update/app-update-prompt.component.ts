@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AppUpdateService } from '../../../../core/services/app-update/app-update.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 
 /**
  * "A new version of PMD Online is ready" (2026-10-28): the service worker
@@ -58,7 +58,7 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
                 width: min(28em, 92vw);
                 padding: 0.85em 1em;
                 /* The rejoin banner's panel (WCAG 1.4.11 for the edge). */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
@@ -94,10 +94,6 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
     ],
 })
 export class AppUpdatePromptComponent {
+    protected readonly t = injectText();
     protected readonly updates = inject(AppUpdateService);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
-    }
 }

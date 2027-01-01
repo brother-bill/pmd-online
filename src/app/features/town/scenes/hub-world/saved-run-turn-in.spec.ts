@@ -98,7 +98,7 @@ async function arrive(row: PmdRunState, opts: { answer?: 'resume'; party?: boole
         rejoin: { whenFollowSettled: nothing },
         homeDeeds: { healGrantedPlot: nothing, recoverInterruptedPurchase: nothing },
         rescueOffers: { reconcile: nothing },
-        rescue: { listMine: async () => opts.mine ?? [] },
+        gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => opts.mine ?? [] },
         rescueCodes: { outbox: () => [], finishAllClear: async () => 'none' },
         rescueTurnIn: TestBed.inject(RescueTurnInService),
         arrivalTurnIn: TestBed.inject(ArrivalTurnInService),

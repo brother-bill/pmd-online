@@ -9,6 +9,7 @@ import {
     type StorySuggestionLocale,
 } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { GAME_LANGUAGE_NAMES } from '../../../../../shared/config/language.config';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -446,7 +447,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                 min-height: var(--ui-target-min, 24px);
                 color: inherit;
                 background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 line-height: 1.4;
             }
@@ -467,6 +468,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
     ],
 })
 export class SceneLinesDialogComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
     private readonly ledger = inject(SceneLedgerService);
     private readonly suggestions = inject(StorySuggestionService);
@@ -623,12 +625,6 @@ export class SceneLinesDialogComponent {
 
     protected languageName(code: StorySuggestionLocale): string {
         return GAME_LANGUAGE_NAMES[code];
-    }
-
-    /** Key → prose; a missing key renders AS the key (authors see gaps). */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private rowOf(line: SuggestLine, reader: SceneLineReader): LineRow {

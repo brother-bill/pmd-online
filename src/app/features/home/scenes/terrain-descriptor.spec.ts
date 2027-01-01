@@ -201,8 +201,7 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             expect(house.art.w).toBeGreaterThan(0);
             expect(house.art.h).toBeGreaterThan(0);
         }
-        // No row is a promise any more: the sixteen starter tents' art landed
-        // on 2026-10-06 (#1583), the dome's and the hut's on 2026-11-18.
+        // No row is a promise any more: the dome's and the hut's art landed on 2026-11-18.
         expect(HOUSES.filter(house => house.awaitingArt).map(house => house.id)).toEqual([]);
     });
 });

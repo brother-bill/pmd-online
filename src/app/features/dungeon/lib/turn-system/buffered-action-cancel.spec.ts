@@ -243,6 +243,18 @@ describe('BufferedActionCancel', () => {
             params: { action: bufferedActionLabel(TACKLE) },
         });
     });
+
+    it('a left click while the right button is held cancels it too: a mousedown with no pointerdown', () => {
+        const t = setup();
+        t.parkAndArm(TACKLE);
+        const down = (buttons: number) =>
+            t.field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons }));
+        down(1);
+        expect(t.actions.buffered()).toBe(TACKLE);
+        down(3);
+        expect(t.actions.buffered()).toBeNull();
+        expect(t.onPressCancel).toHaveBeenCalledOnce();
+    });
 });
 
 describe('keyCancelsBuffered / isTextEntry', () => {

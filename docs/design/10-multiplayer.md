@@ -449,6 +449,21 @@ This ticket provisions neither.
 >    39's generic intent sequence: that later work
 >    must absorb the guarantee rather than layering a second stairs retry on
 >    top. Host re-election on the next floor is as described.
+>    A Pitfall opens (or joins) the same vote. A player who has left the
+>    board, by either way, still plays the floor's rounds until the floor is
+>    torn down, the fade after the vote included (`DungeonScene.doneWithFloor`,
+>    2026-12-31): the last player the vote waits for ends it inside their own
+>    step, and an engine that stopped there refused the round that step
+>    closed, which was reported as a desync. `pitfall-party.spec.ts` holds it.
+>    **The waiting screen** (owner 2026-12-31): whoever leaves the board
+>    before the team sees a dark screen in place of the floor, saying what
+>    happened, who is still up there and the vote's countdown (in the Pit,
+>    then whose choice the party waits for). It only looks (`FloorWaitWatch`):
+>    the vote, the rounds and the next floor know nothing of it. It goes with
+>    the floor, or when nobody else is left on it, and never comes up for the
+>    last one down or for a player who fainted, who can still be revived and
+>    keeps the floor in view. The HUD, the menu and the chat stay over it
+>    (`FloorWaitScreenComponent`, `fitFloorWait`).
 >    **In the Pit** the vote's end does not move the party by itself: it
 >    leaves on the floor host's word, which waits for a player whose move
 >    decision is open, until they have been away for two minutes (doc 97
@@ -629,6 +644,22 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     reporting the hub, because a floor transition can report hub
     transiently (`floor-sync.service.ts` `sweepDepartedPeers`,
     constants in `protocol.ts`).
+  - **A floor is a dungeon and a number** (player report 2026-12-31: "can't
+    move while another player is in combat", "waiting for…" and no
+    countdown). A member may set out alone while the party is underground
+    (doc 50 §7a.5), and presence finds a floor by its number, so that member
+    was seated on every floor the others built, and elected its host when
+    their id sorted first: an action then waited out
+    `BALANCE.floorArrivalGraceMs` and the sweep, about 36s, with no clock.
+    `startFloor` is told the run's `dungeonId`, and a teammate whose presence
+    names another one (`FloorSyncService.inAnotherDungeon`) takes no seat, is
+    not elected, sends no intents here and is swept as `other-floor`. A build
+    that names no dungeon is taken at its floor. `party-two-dungeons.spec.ts`.
+  - The same event puts one line in every remaining player's log when the
+    peer is gone from the session (`dungeon.log.party.left-game`, owner
+    2026-12-31): "{{name}} left the game." A peer in town or on another floor
+    is still in the party, so they get none, and neither does a spar
+    (`party-left-game.spec.ts`).
   - A peer who is merely slow or AFK is **never** dropped; the 60s round
     timer auto-waits them instead (§3).
   - Their **body is gone at once**, not after 10 turns: every client removes

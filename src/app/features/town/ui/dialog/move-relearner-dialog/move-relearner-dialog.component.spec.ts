@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -14,7 +14,10 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { holdKey, rendered } from '../../../../../../testing/hold-confirm';
 import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { switchablePack } from '../../../../../../testing/switchable-pack';
 
 /**
@@ -915,5 +918,58 @@ describe("the TM page names who else could learn the move (Discord 12-11, 2026-1
         ui.component.goBack();
         await ui.pick('relearn');
         expect(await othersLine(ui)).toBeNull();
+    });
+});
+
+describe('a held Enter', () => {
+    it('turns one page: the menu draws every page on the same rows, and the last of them pays', async () => {
+        const save = makeSave();
+        await open(save);
+        vi.useFakeTimers();
+        vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+        const dialogs = TestBed.inject(DialogService);
+        onTestFinished(() => {
+            dialogs.closeAll();
+            vi.restoreAllMocks();
+            vi.useRealTimers();
+        });
+        const ref = dialogs.open(MoveRelearnerDialogComponent);
+        await rendered();
+        await rendered();
+        const ui = ref.componentInstance as unknown as Internals;
+        document.querySelector<HTMLElement>('cdk-dialog-container lib-game-menu button')!.focus();
+
+        await holdKey('Enter');
+        expect(ui.step()).toBe('page');
+        await holdKey('Enter');
+        await ui.stockLoad;
+        await rendered();
+        expect(ui.step()).toBe('move');
+        expect(save.state.money).toBe(10_000);
+        expect(save.patches).toEqual([]);
+    });
+});
+
+describe.each(FORME_MOVES)('$move at the counter for $forme (doc 109 §11)', ({ species, itemId, move, type, plain }) => {
+    async function forgetPage(heldItem: string | null) {
+        const ui = await open(makeSave({ roster: [member({ species, heldItem, level: 1, moves: [move, 'Growl', 'Ember', 'Tackle'] })] }));
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const shown = () => [
+            root.querySelector(`app-move-row[data-move="${move}"] app-type-icon`)!.getAttribute('data-type'),
+            [...root.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label')!).find(label => label.startsWith(`${move}, `))!.split(', ')[1],
+            root.querySelector('.details app-move-details app-type-chip')!.textContent!.trim(),
+        ];
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        const offered = ui.component.options().find(option => !option.disabled)!.value!;
+        await ui.buy(offered);
+        expect(ui.component.step()).toBe('forget');
+        return shown();
+    }
+
+    it('is $type in the row, its name and the details, and $plain with empty hands', async () => {
+        expect(await forgetPage(itemId)).toEqual([type, type, type]);
+        TestBed.resetTestingModule();
+        expect(await forgetPage(null)).toEqual([plain, plain, plain]);
     });
 });

@@ -1,4 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { enTranslation } from '../../../../testing/fakes/translation';
 import type { SpawnIndex } from '../lib/spawn-index';
 import { DUNGEON_SPAWN_TABLES } from '../../dungeon/config/dungeon-spawn-tables.generated';
 import { TRAVEL_ONLY_SHORT } from '../lib/spawn-index';
@@ -22,7 +24,10 @@ function loaderStub(result: () => Promise<SpawnIndex> = async () => index) {
 async function render(loader = loaderStub()) {
     TestBed.configureTestingModule({
         imports: [WikiSpawnFinderComponent],
-        providers: [{ provide: WikiSpawnIndexService, useValue: loader }],
+        providers: [
+            { provide: WikiSpawnIndexService, useValue: loader },
+            { provide: TranslationService, useValue: enTranslation() },
+        ],
     });
     const fixture = TestBed.createComponent(WikiSpawnFinderComponent);
     fixture.detectChanges();
@@ -106,6 +111,18 @@ describe('WikiSpawnFinderComponent', () => {
         const relatives = [...card.querySelectorAll('.relatives li')].map(text);
         expect(relatives.some(line => line.startsWith('Gible:'))).toBe(true);
         expect(relatives.some(line => line.startsWith('Garchomp:'))).toBe(true);
+    });
+
+    it('names each Pokémon’s IQ group on its card, linked to the IQ skills table', async () => {
+        const { fixture, root } = await render();
+        await loaded(fixture);
+        // Explorers of Sky's own group, a hand-picked legendary's, an Egg Group's and a regional form's.
+        for (const [name, group] of [['Bulbasaur', 'F'], ['Zacian', 'D'], ['Sprigatito', 'D'], ['Meowth-Galar', 'G']]) {
+            await type(fixture, name);
+            const line = root.querySelector('article .iq')!;
+            expect(text(line), name).toBe(`IQ group: ${group}. IQ skills by group`);
+            expect(line.querySelector('a')!.getAttribute('href')).toBe('/wiki#iq-skills');
+        }
     });
 
     it('finds by Japanese name, and says so when a Pokémon lives in no dungeon', async () => {

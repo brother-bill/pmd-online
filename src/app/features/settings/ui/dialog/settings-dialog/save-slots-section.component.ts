@@ -10,11 +10,11 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { SAVE_SLOT_IDS } from '@singularity/pmd-contracts';
 import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DEFAULT_TEAM_NAME } from '../../../../../shared/lib/team/team-name';
 import { COMMUNITY_LINKS } from '../../../../../shared/config/community-links.config';
@@ -224,7 +224,7 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
             .controls-title {
                 margin-top: 8px;
                 padding-top: 12px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .slot-list {
@@ -277,8 +277,8 @@ const RESET_FAILED_KEYS: Record<Exclude<SaveResetOutcome, 'reset'>, string> = {
     ],
 })
 export class SaveSlotsSectionComponent {
+    protected readonly t = injectText();
     protected readonly slots = inject(SaveSlotsService);
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
@@ -305,10 +305,6 @@ export class SaveSlotsSectionComponent {
     constructor() {
         this.slots.refresh();
         this.setAside.set(this.files.setAside());
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.trans.instant(key, params) as string;
     }
 
     protected slotName(slot: SaveSlotId): string {

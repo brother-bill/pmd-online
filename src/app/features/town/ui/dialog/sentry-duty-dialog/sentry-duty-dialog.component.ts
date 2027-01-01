@@ -13,12 +13,12 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../../../../core/services/asset.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { MINIGAME_VISITS } from '../../../../../core/services/play-numbers/minigame-visits';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
@@ -218,7 +218,7 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                         </button>
                     }
                     @case ('watch') {
-                        <ul class="choices" [attr.aria-label]="t('story.sentry_duty.ui.choose')">
+                        <ul class="choices" [attr.data-pmd-hold-subject]="state()?.current" [attr.aria-label]="t('story.sentry_duty.ui.choose')">
                             @for (choice of choices(); track $index) {
                                 <li>
                                     <button
@@ -451,8 +451,8 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
     ],
 })
 export class SentryDutyDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<SentryDutyOutcome | undefined>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly clock = inject(ServerClock);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
@@ -656,11 +656,6 @@ export class SentryDutyDialogComponent {
     /** Close, handing back the last finished watch (undefined: none). */
     protected leave(): void {
         this.dialogRef.close(this.outcome);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private async load(): Promise<void> {

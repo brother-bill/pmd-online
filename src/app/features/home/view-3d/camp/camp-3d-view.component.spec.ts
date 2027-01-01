@@ -425,11 +425,11 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             press(PANEL_DECORATE);
             expect(rig.editor.pressDecorate).toHaveBeenCalledOnce();
             const open = vi.fn();
-            TestBed.inject(HomeSongService).setOpener(open);
+            const visiting = TestBed.inject(HomeSongService).setOpener(open);
             press(PANEL_SONG);
             expect(open).toHaveBeenCalledOnce();
             // Not at somebody else's camp.
-            rig.editor.door.set(null);
+            visiting();
             rig.fixture.detectChanges();
             expect(rig.el.querySelector(`[data-command="${PANEL_SONG}"]`)).toBeNull();
         });

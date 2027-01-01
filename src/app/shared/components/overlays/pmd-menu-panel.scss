@@ -373,16 +373,6 @@
     white-space: nowrap;
 }
 
-/* The counter's spoken form; the "3/16" glyphs are aria-hidden */
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
 .menu-item {
     display: flex;
     justify-content: space-between;
@@ -501,4 +491,3 @@
     --lib-game-menu-cursor-offset-left: var(--pmd-menu-cursor-left);
     --lib-game-menu-item-padding: 6px 16px 6px var(--pmd-menu-inset);
 }
-

@@ -16,7 +16,6 @@ import { TownRecordsService } from '../../../../../core/services/town-ledger/tow
 import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
-import { furnitureSetOf } from '../../../../home/lib/furniture-sets';
 import { WaresStockService } from '../../../services/wares-stock.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { WORKSHOP_STATIONS, scrollWareRecipe } from '../../../../../shared/config/shops/shop.config';
@@ -45,6 +44,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         storage: { itemId: string; qty: number; lockedQty: number }[] = [];
         town = { id: 'main' } as PmdTownRecords;
         profileChanges = () => NEVER;
+        getFavoriteItems = async () => new Set<string>();
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getTownLook = async () => ({});
         getRoster = async () => [];
@@ -69,12 +69,14 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
     }
 
     let save: CounterSave;
+    let stock: ReturnType<typeof waresStockFixture>;
     let pack: ReturnType<typeof switchablePack>;
     let pageLang: string;
     let fixture: ReturnType<typeof TestBed.createComponent<KecleonShopDialogComponent>>;
 
     beforeEach(() => {
         save = new CounterSave();
+        stock = waresStockFixture(DAY);
         pack = switchablePack('es');
         pageLang = document.documentElement.lang;
         document.documentElement.lang = 'es';
@@ -107,7 +109,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
                 { provide: DailyCycleService, useValue: { resolve: async () => ({ dayKey: DAY }) } },
                 {
                     provide: WaresStockService,
-                    useValue: { load: async () => ({ state: 'open', stock: waresStockFixture(DAY) }), check: async () => 'ok' },
+                    useValue: { load: async () => ({ state: 'open', stock }), check: async () => 'ok' },
                 },
                 { provide: EmoteService, useValue: { owned: signal(new Set<string>()), ownedBy: () => new Set<string>() } },
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
@@ -156,7 +158,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         await use('en');
         expect(names(el)[at]).toBe(english);
         await use('es');
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(notice(el)).toContain(spanish);
     });
@@ -170,7 +172,7 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         await use('es');
         cells(el)[0].click();
         await settle();
-        el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+        el.querySelector<HTMLButtonElement>('.panel-actions button.action')!.click();
         await settle();
         expect(notice(el)).toContain('Baya Aranja');
     });
@@ -197,26 +199,16 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         expect(names(el)).toContain(`Receta de ${nameIn('es')(recipe.output.id)}`);
     });
 
-    it("sorts the Wares' furniture by the name on screen, within its set", async () => {
+    it("sorts the day's Wares by the name on screen", async () => {
+        const ids = ['flowers_town_1', 'flowers_lavender_1', 'flowers_tropical_2', 'flowers_town_3'];
+        stock = { ...stock, rows: ids.map(itemKey => ({ itemKey, shelf: 'plants', buyPrice: 100, qty: 1, seasonal: false })) };
         await open('wares');
-        const ids = waresStockFixture(DAY).rows.map(row => row.itemKey);
-        const groups = () => {
-            const bySet = new Map<string, string[]>();
-            for (const { itemKey } of buyable()) {
-                if (!ids.includes(itemKey) || scrollWareRecipe(itemKey)) continue;
-                const set = furnitureSetOf(itemKey)?.id ?? 'none';
-                bySet.set(set, [...(bySet.get(set) ?? []), itemKey]);
-            }
-            return [...bySet.values()].filter(group => group.length > 1);
-        };
-        const sorted = (lang: PackLanguage, group: string[]) =>
-            [...group].sort((a, b) => nameIn(lang)(a).localeCompare(nameIn(lang)(b), lang));
-        const spanish = groups();
-        expect(spanish.length).toBeGreaterThan(0);
-        for (const group of spanish) expect(group).toEqual(sorted('es', group));
+        // The day's own rows lead; the garden's shelf, which may stock one of them too, is after.
+        const day = () => buyable().slice(0, ids.length).map(entry => entry.itemKey);
+        const sorted = (lang: PackLanguage) =>
+            [...ids].sort((a, b) => nameIn(lang)(a).localeCompare(nameIn(lang)(b), lang));
+        expect(day()).toEqual(sorted('es'));
         await use('en');
-        for (const group of groups()) expect(group).toEqual(sorted('en', group));
-        // The two orders differ, or this proved nothing.
-        expect(groups()).not.toEqual(spanish);
+        expect(day()).toEqual(sorted('en'));
     });
 });

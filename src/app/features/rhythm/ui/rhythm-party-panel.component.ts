@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { RhythmRowStatus } from '../services/rhythm-session.service';
 
 /** One dance-party row, ready to draw: every string already translated. */
@@ -78,14 +78,6 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
             :host {
                 display: contents;
             }
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip-path: inset(50%);
-                white-space: nowrap;
-            }
 
             /* Narrow by default: in the stage, an item of the overlay's
                .stage-top strip across the top of the stage (as wide as the
@@ -144,10 +136,10 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
                 padding: 3px 8px;
                 border-left: 3px solid transparent;
                 border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
             .party-row.self {
-                border-left-color: var(--pmd-gold, #ffd76a);
+                border-left-color: var(--pmd-gold);
                 background: rgba(255, 215, 106, 0.1);
             }
             .party-line {
@@ -166,7 +158,7 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
                 text-overflow: ellipsis;
             }
             .party-row.self .party-name {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
             .party-state {
                 flex: 0 0 auto;
@@ -230,15 +222,11 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
     ],
 })
 export class RhythmPartyPanelComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     /** The board's rows, in board order (`orderPartyRows`), already translated. */
     readonly rows = input.required<readonly PartyRowView[]>();
     /** An i18n key for the line under the title — why this run is not shared — or null. */
     readonly note = input<string | null>(null);
     readonly placement = input.required<RhythmPartyPlacement>();
-
-    protected t(key: string): string {
-        return this.trans.instant(key);
-    }
 }

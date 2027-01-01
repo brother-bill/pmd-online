@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { piecePicture } from '../../../view-3d/rooms/pack-yard';
@@ -76,6 +76,7 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
     ],
 })
 export class PieceCardComponent {
+    protected readonly t = injectText();
     /** As the packs' list has it; without one there is no picture, and only what the shop has can be tracked. */
     readonly piece = input<CatalogPiece | null>(null);
     readonly name = input.required<string>();
@@ -91,9 +92,4 @@ export class PieceCardComponent {
     });
     protected readonly tracked = inject(WaresTrackedService);
     protected readonly pictureOf = piecePicture;
-    private readonly translations = inject(TranslationService);
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return this.translations.instant(key, params) as string;
-    }
 }

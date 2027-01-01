@@ -17,10 +17,10 @@ import type { ComponentRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { OVERLAY_DEFAULT_CONFIG, Overlay } from '@angular/cdk/overlay';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
-import { TranslateService } from '@ngx-translate/core';
 import { LibGamepadService, createLibOverlay } from '@singularity/ngx-ui';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { BALANCE } from '../../config/balance.config';
@@ -203,6 +203,7 @@ const UNMEASURED_POSITION: ConnectedPosition = {
     },
 })
 export class PmdHoverDetailDirective {
+    private readonly t = injectText();
     /**
      * What the CURSOR's cell says about itself — the same facts the footer
      * pane renders, so the two cannot disagree. Null suppresses the popout
@@ -242,7 +243,6 @@ export class PmdHoverDetailDirective {
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslateService);
     private readonly crashReports = inject(CrashReportService);
 
     /**
@@ -723,18 +723,19 @@ export class PmdHoverDetailDirective {
         this.releaseClaim = null;
     }
 
+    /**
+     * No repeats: one press is one move. `padHeld` alone could not promise
+     * that, because the grid a move rebuilds starts with none held.
+     */
     private registerPad(): void {
         this.gamepad.registerAction(PAD.PRIMARY, {
             gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_PRIMARY)] },
+            repeat: false,
         });
         this.gamepad.registerAction(PAD.ACTIONS, {
             gamepad: { buttons: [...this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS)] },
+            repeat: false,
         });
-    }
-
-    private t(key: string, params?: Record<string, string | number>): string {
-        const value: unknown = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     // ─── Open / close ───

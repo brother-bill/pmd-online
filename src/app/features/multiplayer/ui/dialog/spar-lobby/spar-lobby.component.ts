@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
 import type { SparBlockReason } from '../../../services/dojo-session.service';
 import type { DojoHazards, DojoItems, DojoMode } from '../../../lib/dojo-ruleset';
 import { teamLetter, teamShape } from '../../../lib/dojo-ruleset';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { ACCOUNT_RESTRICTION } from '../../../../../core/services/online/account-restriction';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -270,8 +270,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 display: flex;
                 align-items: center;
                 gap: 6px;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 padding: 4px 8px;
             }
@@ -349,12 +349,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class SparLobbyComponent {
+    protected readonly t = injectText();
     protected readonly session = inject(PartySessionService);
     protected readonly dojo = inject(DojoSessionService);
     protected readonly restriction = inject(ACCOUNT_RESTRICTION);
     /** The line that says why the seat is closed; one lobby is on screen at a time. */
     protected readonly closedId = 'spar-lobby-closed';
-    private readonly trans = inject(TranslationService);
 
     /** Bumped by every lobby action so the derived views recompute. */
     private readonly revision = signal(0);
@@ -393,10 +393,6 @@ export class SparLobbyComponent {
         this.revision();
         return this.dojo.isReady(this.session.selfId);
     });
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     // Dynamic key families (registered in scripts/validate-story-keys.ts
     // VARIANTS): built as template literals so the validator's convention

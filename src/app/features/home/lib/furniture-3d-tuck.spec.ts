@@ -12,6 +12,9 @@ import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { home3dPiece } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpot } from '../view-3d/home/home-3d-models';
 import { FURNITURE_3D_FIT, furniture3dStoodBox, furniture3dTuck, furniture3dTucks, furniture3dSpotPlan, type Furniture3dTuckView } from './furniture-3d-fit';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 /**
  * Chairs tuck under tables (part of #4859): a small seat flush against a
@@ -134,14 +137,8 @@ describe('furniture3dTuck: Snap mode, whole tiles', () => {
         }
     });
 
-    it('does not tuck under a tall bar table: no top holds it, so nothing stays under one', () => {
-        const bar = place('spinda_juice_bar', 4, 4);
-        expect(tuckOf(place('rustic_stool', 4, 3), bar)).toBeNull();
-    });
-
     it('does not tuck under a piece that is not a table', () => {
         expect(tuckOf(place('rustic_stool', 4, 3), place('bench', 4, 4))).toBeNull();
-        expect(tuckOf(place('rustic_stool', 4, 3), place('extra_side_table_lamp', 4, 4))).toBeNull();
     });
 
     it('tucks a stool exactly as tall as the table\'s top all the way, which is what a stool is held to', () => {
@@ -216,9 +213,8 @@ describe('furniture3dTuck: a chair taller than the table\'s top', () => {
         expect(furniture3dTuck(layout, seat, def('chair_wood'), full)).toBeNull();
     });
 
-    it('still does not tuck facing away, or under a tall bar table', () => {
+    it('still does not tuck facing away', () => {
         expect(tuckOf(place('chair_wood', 4, 6), TABLE)).toBeNull();
-        expect(tuckOf(place('chair_wood', 4, 3), place('spinda_juice_bar', 4, 4))).toBeNull();
     });
 });
 

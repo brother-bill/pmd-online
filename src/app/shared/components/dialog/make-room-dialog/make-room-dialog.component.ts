@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -13,6 +12,7 @@ import {
     storageUsed,
     type GrantSpace,
 } from '../../../../core/services/grant/grant-space';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import {
     STORAGE_COUNTER_KEYS,
     STORAGE_POOLS,
@@ -25,7 +25,6 @@ import { BALANCE } from '../../../config/balance.config';
 import { describeItem } from '../../../config/item-registry';
 import { bagTmFacts } from '../../bag-row/bag-row-label';
 import { MoveBoxComponent } from '../../move-box/move-box.component';
-import { hasItemIcon } from '../../../lib/items/item-icon';
 import { itemNameText } from '../../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
@@ -179,9 +178,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     <li class="row inline">
                         <span class="mark" aria-hidden="true">{{ row.fits ? '✔' : '✖' }}</span>
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -209,9 +206,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     @for (row of bag(); track row.itemId) {
                     <li class="row inline">
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -271,9 +266,7 @@ const SOURCE_KEYS: Record<string, string> = {
                     @let row = slot.item;
                     <li class="row inline" [appPmdCursorRow]="slot" (focusin)="storageList.pointTo(slot.index)">
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
@@ -386,17 +379,6 @@ const SOURCE_KEYS: Record<string, string> = {
                 column-gap: 16px;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-            }
-
             .rows {
                 list-style: none;
                 margin: 0;
@@ -505,11 +487,11 @@ const SOURCE_KEYS: Record<string, string> = {
     ],
 })
 export class MakeRoomDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject<DialogRef<MakeRoomResult>>(DialogRef);
     protected readonly data = inject<MakeRoomData>(DIALOG_DATA);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly trans = inject(TranslationService);
     /** Read by `t`, so every name and line follows a language switch. */
     private readonly language = inject(PAGE_LANGUAGE);
 
@@ -529,8 +511,6 @@ export class MakeRoomDialogComponent {
     private readonly storagePiles = signal<OwnedPile[]>([]);
     protected readonly bag = computed<OwnedRow[]>(() => this.named(this.bagPiles()));
     protected readonly storage = computed<OwnedRow[]>(() => this.named(this.storagePiles()));
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly notice = signal('');
     protected readonly hovered = signal<string | null>(null);
     /** `'bag:<itemId>'` / `'vault:<itemId>'` while that row asks "Sure?". */
@@ -669,14 +649,6 @@ export class MakeRoomDialogComponent {
         return piles.map(pile => ({ ...pile, name: this.itemLabel(pile.itemId) }));
     }
 
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
-    }
-
     private async refresh(): Promise<void> {
         const space = await readGrantSpace(this.save);
         this.space.set(space);
@@ -702,11 +674,5 @@ export class MakeRoomDialogComponent {
                     ),
                 })),
         );
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

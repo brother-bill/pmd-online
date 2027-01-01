@@ -751,7 +751,6 @@
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "{{category}} sin descubrir",
                 "level": "Requiere nivel {{level}}",
-                "locked-rank": "Bloqueada: de un ascenso de rango",
                 "locked-story": "Bloqueada: de la historia"
             },
             "makes": "Fabrica {{qty}}",
@@ -776,7 +775,6 @@
                 "short": "No tienes suficiente: {{items}}.",
                 "short-item": "{{item}} ({{have}} de {{need}})",
                 "level": "Primero mejora la Mesa de trabajo al nivel {{level}}.",
-                "locked-rank": "Primero alcanza el rango {{rank}} para aprender esta receta.",
                 "locked-story": "Aprenderás esta receta a medida que avance la historia."
             },
             "announce": {
@@ -831,7 +829,6 @@
                 "decor": "Muebles",
                 "material": "Materiales",
                 "powerup": "Potenciadores",
-                "statue": "Estatuas",
                 "tool": "Herramientas"
             },
             "craft-many": "Fabricar {{count}}",
@@ -854,12 +851,10 @@
                 "decor": "mueble",
                 "material": "material",
                 "powerup": "potenciador",
-                "statue": "estatua",
                 "tool": "herramienta"
             },
             "learn": {
                 "scroll-haul": "Aún no has aprendido esta receta. El estante del taller del Bazar de Sudowoodo vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
-                "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
                 "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             },
             "level": "Mesa de trabajo: nivel {{level}} de {{max}}",
@@ -1277,6 +1272,7 @@
                 }
             },
             "sos": {
+                "checking": "Comprobando el rescate de tu equipo…",
                 "down": {
                     "1": "¡Tu equipo sigue caído en {{dungeon}}, esperando un rescate!"
                 },
@@ -1424,7 +1420,8 @@
                     "wait": {
                         "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
                         "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
-                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
+                        "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
+                        "own": "Pulsa {{rest}} para esperar un turno sin moverte ni atacar. Si mantienes pulsado, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
                     }
                 },
                 "room": {
@@ -3572,7 +3569,8 @@
                 "starters_left": "Los iniciales y los compañeros nunca se marcan.",
                 "thanks_bag": "Como agradecimiento, {{item}} ×{{count}} ha ido a tu bolsa.",
                 "thanks_storage": "Como agradecimiento, {{item}} ×{{count}} ha ido al almacén.",
-                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo."
+                "thanks_waiting": "Como agradecimiento recibes {{item}} ×{{count}}, pero tu bolsa y el almacén están llenos. Te espera en el pueblo.",
+                "refused_fused": "Un Pokémon fusionado no se puede liberar. Separa antes a los dos."
             },
             "prize": {
                 "held": "Un {{species}} variocolor espera en el registro a que haya una plaza libre en la lista.",
@@ -3620,7 +3618,9 @@
                 "homeless": "necesita un hogar en {{camp}}",
                 "favorite": "favorito",
                 "town_look": "aspecto en el pueblo",
-                "copies": "{{count}} ejemplares"
+                "copies": "{{count}} ejemplares",
+                "fused": "fusionado con {{name}}",
+                "unmarkable": "no se puede liberar mientras esté fusionado"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -4212,13 +4212,6 @@
             "tier4": {
                 "name": "Patio"
             },
-            "layer": {
-                "floor": "Terreno",
-                "rug": "Alfombra",
-                "object": "Suelo",
-                "wall": "Pared",
-                "surface": "Sobremesa"
-            },
             "room": {
                 "main": "Sala principal",
                 "ext": "Cuarto del fondo",
@@ -4635,59 +4628,17 @@
                 "diary_green": "Diario verde",
                 "diary_purple": "Diario morado"
             },
-            "sets": {
-                "cottage": "Cabaña del bosque",
-                "cafe": "Café de la esquina",
-                "crystal": "Gruta de cristal",
-                "music": "Sala de música",
-                "spooky": "Salón encantado",
-                "winter": "Refugio invernal",
-                "hearth": "Cocina del hogar",
-                "brook": "Baño de piedra del arroyo",
-                "chart": "Estudio de mapas",
-                "burrow": "Madriguera acogedora",
-                "ember": "Salón de las brasas"
-            },
-            "set-effects": {
-                "cottage": "ahora revolotean luciérnagas",
-                "cafe": "ahora la luz del alba llena la sala",
-                "crystal": "ahora la sala brilla a la luz de la luna",
-                "music": "ahora suena música aquí",
-                "spooky": "ahora un silencio cae sobre la sala",
-                "winter": "ahora nieva a la luz de las velas",
-                "hearth": "ahora la sala brilla como al alba y todos se quedan",
-                "brook": "ahora flotan pompas de jabón y todos descansan",
-                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
-                "burrow": "ahora la luz de la luna llena la sala y todos dormitan",
-                "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
-            },
             "editor": {
-                "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
                 "closed": "Editor de la casa cerrado. Todo está guardado.",
                 "no-room": "Todavía no hay ninguna habitación que decorar: una tienda es una tienda. Pregúntale a Persian por la escritura de una cabaña; la cabaña es la primera habitación donde caben muebles.",
                 "fits": "Cabe aquí.",
                 "fits-on-top": "Cabe aquí, encima.",
-                "slots": "{{used}} de {{total}} espacios ocupados",
-                "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
-                "rooms": "Habitaciones",
-                "heading": "Orientación: {{degrees}}°",
                 "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
                 "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
                 "selected": "{{item}} en la mano.",
                 "placed": "Colocaste: {{item}}.",
-                "set-complete": "Conjunto completo: {{set}} ({{effect}})",
-                "sets": {
-                    "progress": "{{placed}} / {{needed}}",
-                    "missing": "Faltan: {{items}}",
-                    "separator": ", ",
-                    "complete": "Completo: {{effect}}",
-                    "action": "Colocar {{item}}",
-                    "row-label": "{{set}}, {{progress}}, {{detail}}",
-                    "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
-                    "none-owned": "No tienes en el almacén ni en la bolsa ninguna pieza que le falte a {{set}}."
-                },
                 "lifted": "Levantaste: {{item}}. Elige otra casilla y pulsa Colocar, o vuelve atrás para dejar todo como estaba.",
                 "lift-cancelled": "{{item}}: de vuelta en su sitio.",
                 "lift-loaded": "Hay algo encima de {{item}}. Muévelo primero.",
@@ -4713,41 +4664,9 @@
                 "floor-set": "Suelo renovado con {{item}}.",
                 "swatch-locked": "Todavía no tienes la muestra {{item}}.",
                 "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
-                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en su puesto de tu campamento, junto al camino del oeste.",
-                "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
-                "art-pending": "sin ilustración",
                 "2d-only": "Algunas piezas aún no tienen modelo 3D, así que se quedan en la Bolsa.",
-                "row-label": "{{item}}, {{layer}}, tienes {{count}}",
-                "row-set": "Conjunto {{set}}",
-                "swatch-label": "{{item}}, {{section}}",
-                "tab": {
-                    "palette": "Muebles",
-                    "swatches": "Pared y suelo",
-                    "sets": "Conjuntos"
-                },
-                "section": {
-                    "wall": "Papel pintado",
-                    "floor": "Suelo"
-                },
                 "action": {
-                    "rotate": "Girar",
-                    "free": "Colocación libre",
-                    "place": "Colocar",
-                    "lift": "Levantar",
-                    "put-away": "Guardar",
-                    "undo": "Deshacer",
-                    "done": "Listo",
-                    "decorate": "Decorar",
-                    "view-3d": "Vista 3D",
-                    "controls": "Controles",
-                    "place-another": "Colocar otro",
-                    "put-back": "Devolver",
-                    "close": "Cerrar",
-                    "bag": "Bolsa"
-                },
-                "toolbar": {
-                    "selected": "Acciones para {{item}}",
-                    "carrying": "Colocando {{item}}"
+                    "decorate": "Decorar"
                 },
                 "blocked": {
                     "unknown-piece": "Eso no es algo que puedas colocar.",
@@ -4766,30 +4685,7 @@
                     "not-your-ground": "Ese terreno no es tuyo. El campamento está debajo."
                 },
                 "how": "Elige una pieza en Muebles, lleva el cursor a una casilla y pulsa Colocar. Levantar mueve una pieza ya colocada, Guardar la devuelve al almacén, y todo se guarda sobre la marcha.",
-                "under-cursor": "Bajo el cursor: {{item}}",
-                "under-cursor-empty": "Bajo el cursor: suelo vacío",
-                "in-hand": "en la mano",
-                "room-shown": "Ahora decoras: {{item}}.",
-                "legend": {
-                    "label": "Controles",
-                    "move": "Mover",
-                    "choose": "Elegir",
-                    "take": "Tomar",
-                    "apply": "Aplicar",
-                    "room": "Otra sala",
-                    "put-back": "Devolver",
-                    "close": "Cerrar",
-                    "zoom": "Zoom",
-                    "recentre": "Centrar",
-                    "turn": "Girar",
-                    "bag": "Abrir la bolsa"
-                },
-                "view-3d-off": {
-                    "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
-                },
-                "controls-hint": "Pulsa {{key}} para ver los controles.",
-                "controls-hint-touch": "Toca Controles para ver todos los controles.",
-                "controls-hint-dismiss": "Cerrar este consejo"
+                "room-shown": "Ahora decoras: {{item}}."
             },
             "deed": {
                 "benefit1": "Cabaña: {{w}} por {{h}} casillas, incluida la pared del fondo.",
@@ -4834,23 +4730,11 @@
                     "is-partner": "{{item}} no quiere ni oír hablar de ello. Algunos Pokémon van contigo o no van.",
                     "house-full": "No hay sitio para {{item}}. Una escritura mayor lo haría.",
                     "already-resident": "{{item}} ya vive aquí.",
-                    "not-found": "Chansey: «No encuentro ese registro. Formulario 9-C, tercera copia, por favor»."
+                    "not-found": "Chansey: «No encuentro ese registro. Formulario 9-C, tercera copia, por favor».",
+                    "fused": "{{item}} está fusionado con otro Pokémon. Separa antes a los dos."
                 }
             },
             "resident": {
-                "set": {
-                    "cottage": "Todas estas piezas de la cabaña combinan. Parece un pequeño hogar en el bosque.",
-                    "cafe": "La cafetería ya está completa. Podría sentarme a charlar durante horas.",
-                    "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
-                    "music": "Están todas las piezas musicales. ¿Formamos una banda?",
-                    "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
-                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
-                    "hearth": "La cocina ya está completa. Ya huele a algo rico.",
-                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
-                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
-                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo.",
-                    "ember": "El salón ya está completo. Sentémonos junto al fuego a entrar en calor."
-                },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",
                     "lively": "Hay tanta vida en esta habitación. Me dan ganas de bailar.",
@@ -5403,113 +5287,11 @@
                 },
                 "hut": {
                     "name": "Cabaña del árbol"
-                },
-                "tent_bulbasaur": {
-                    "name": "Tienda de Bulbasaur"
-                },
-                "tent_charmander": {
-                    "name": "Tienda de Charmander"
-                },
-                "tent_squirtle": {
-                    "name": "Tienda de Squirtle"
-                },
-                "tent_pikachu": {
-                    "name": "Tienda de Pikachu"
-                },
-                "tent_chikorita": {
-                    "name": "Tienda de Chikorita"
-                },
-                "tent_cyndaquil": {
-                    "name": "Tienda de Cyndaquil"
-                },
-                "tent_totodile": {
-                    "name": "Tienda de Totodile"
-                },
-                "tent_treecko": {
-                    "name": "Tienda de Treecko"
-                },
-                "tent_torchic": {
-                    "name": "Tienda de Torchic"
-                },
-                "tent_mudkip": {
-                    "name": "Tienda de Mudkip"
-                },
-                "tent_turtwig": {
-                    "name": "Tienda de Turtwig"
-                },
-                "tent_chimchar": {
-                    "name": "Tienda de Chimchar"
-                },
-                "tent_piplup": {
-                    "name": "Tienda de Piplup"
-                },
-                "tent_shinx": {
-                    "name": "Tienda de Shinx"
-                },
-                "tent_riolu": {
-                    "name": "Tienda de Riolu"
-                },
-                "tent_phanpy": {
-                    "name": "Tienda de Phanpy"
-                },
-                "hero_bulbasaur": {
-                    "name": "Casa de Bulbasaur"
-                },
-                "hero_charmander": {
-                    "name": "Casa de Charmander"
-                },
-                "hero_squirtle": {
-                    "name": "Casa de Squirtle"
-                },
-                "hero_pikachu": {
-                    "name": "Casa de Pikachu"
-                },
-                "hero_chikorita": {
-                    "name": "Casa de Chikorita"
-                },
-                "hero_cyndaquil": {
-                    "name": "Casa de Cyndaquil"
-                },
-                "hero_totodile": {
-                    "name": "Casa de Totodile"
-                },
-                "hero_treecko": {
-                    "name": "Casa de Treecko"
-                },
-                "hero_torchic": {
-                    "name": "Casa de Torchic"
-                },
-                "hero_mudkip": {
-                    "name": "Casa de Mudkip"
-                },
-                "hero_turtwig": {
-                    "name": "Casa de Turtwig"
-                },
-                "hero_chimchar": {
-                    "name": "Casa de Chimchar"
-                },
-                "hero_piplup": {
-                    "name": "Casa de Piplup"
-                },
-                "hero_shinx": {
-                    "name": "Casa de Shinx"
-                },
-                "hero_riolu": {
-                    "name": "Casa de Riolu"
-                },
-                "hero_phanpy": {
-                    "name": "Casa de Phanpy"
                 }
             },
             "view3d": {
-                "title": "Tu casa en 3D",
-                "intro": "Decora tu habitación en 3D.",
-                "loading": "Construyendo la habitación.",
                 "recentre": "Centrar la cámara",
-                "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
-                "several": "{{item}} ({{count}})",
                 "none": "ninguno",
-                "no-room": "No hay ninguna habitación que mostrar en 3D.",
                 "camera": {
                     "label": "Cámara",
                     "zoom-in": "Acercar",
@@ -5519,18 +5301,14 @@
                     "toggle": "Botones de cámara"
                 },
                 "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
-                "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar.",
-                "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles.",
                 "camp": {
                     "description": "{{camp}} en tres dimensiones, una vista previa.",
                     "loading": "Construyendo el campamento.",
                     "hud-focus": "Botones en pantalla",
                     "turn-left": "Girar la cámara a la izquierda",
                     "turn-right": "Girar la cámara a la derecha",
-                    "controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar, y {{turnLeft}} y {{turnRight}} para girar la cámara.",
-                    "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
+                    "controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar, y {{turnLeft}} y {{turnRight}} para girar la cámara."
                 },
-                "fallback": "La vista 3D dejó de funcionar, así que por ahora ves la vista 2D.",
                 "fallback-dismiss": "Vale",
                 "only-2d": {
                     "camp": "Tu dispositivo no puede mostrar tu campamento en 3D, así que ves un campamento sencillo que no puedes decorar. Informa de un error para que veamos si podemos dar soporte a tu dispositivo.",
@@ -6471,7 +6249,8 @@
                     },
                     "wait": {
                         "label": "Esperar / Descansar",
-                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno"
+                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno",
+                        "bound": "{{route}} · mantén para descansar turno tras turno"
                     },
                     "mute": {
                         "label": "Silenciar",
@@ -6529,6 +6308,10 @@
                 "mouseWalk": {
                     "label": "Caminar al hacer clic en el suelo",
                     "hint": "Sí: en una mazmorra o en el pueblo, haz clic en el suelo con el ratón para caminar hasta allí. No: un clic en el suelo, en un camino o en las escaleras no hace nada. Hacer clic en un Pokémon, un objeto, el minimapa o un menú sigue funcionando, y tocar con el dedo también."
+                },
+                "mouseAttack": {
+                    "label": "Clic derecho para apuntar, clic izquierdo para atacar",
+                    "hint": "Sí: en una mazmorra, mantén pulsado el botón derecho del ratón para girarte hacia el puntero y haz clic con el izquierdo para atacar en esa dirección. No: el clic izquierdo no hace nada mientras mantienes pulsado el derecho."
                 }
             },
             "version": {
@@ -7202,6 +6985,7 @@
                 "all": "Todo",
                 "dungeon": "Objetos de mazmorra",
                 "held": "Objetos equipables",
+                "exclusive": "Objetos exclusivos",
                 "base": "Base y jardín",
                 "home_all": "Todo del hogar",
                 "crafting": "Materiales y herramientas de artesanía",
@@ -7232,6 +7016,7 @@
                 "took": "Retiraste {{count}} {{item}}.",
                 "claimed": "Reclamaste {{count}} {{item}} de las entregas bloqueadas.",
                 "vaultFull": "Kangaskhan: “Lleno. Sube de rango y te buscaré otro estante.”",
+                "shelfFull": "Ese estante está lleno.",
                 "bagFull": "Kangaskhan: “Mm. Tu bolsa no tiene ningún hueco libre para eso.”"
             },
             "pack": {
@@ -7440,16 +7225,6 @@
                 "accept": "Venderlo",
                 "decline": "Quedárselo"
             },
-            "swatches": {
-                "wallpaper": {
-                    "none-cleared": "Sudowoodo: «¿Papel pintado? Supera una mazmorra y tráeme su recuerdo: así se hace un papel pintado.»",
-                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un papel pintado. ¡Supera uno nuevo y tráeme su recuerdo!»"
-                },
-                "floor": {
-                    "none-cleared": "Sudowoodo: «Aún no tengo nada para el suelo. Supera una mazmorra y tráeme su recuerdo: así se hace un suelo.»",
-                    "none-here": "Sudowoodo: «Ninguno de los lugares que has superado da para un suelo. ¡Supera uno nuevo y tráeme su recuerdo!»"
-                }
-            },
             "loading": "{{keeper}} está colocando el género…",
             "refresh": {
                 "button": "Renovar ({{cost}})",
@@ -7480,24 +7255,6 @@
                 }
             },
             "wares": {
-                "weekday": {
-                    "monday": "Género del lunes",
-                    "tuesday": "Género del martes",
-                    "wednesday": "Género del miércoles",
-                    "thursday": "Género del jueves",
-                    "friday": "Género del viernes",
-                    "saturday": "Género del sábado",
-                    "sunday": "Género del domingo"
-                },
-                "season": {
-                    "new-year": "Ya llegó el género de Año Nuevo, hasta el {{until}}",
-                    "valentines": "Ya llegó el género de San Valentín, hasta el {{until}}",
-                    "spring": "Ya llegó el género de primavera, hasta el {{until}}",
-                    "summer": "Ya llegó el género de verano, hasta el {{until}}",
-                    "halloween": "Ya llegó el género de Halloween, hasta el {{until}}",
-                    "harvest": "Ya llegó el género de la cosecha, hasta el {{until}}",
-                    "winter-holidays": "Ya llegó el género de las fiestas de invierno, hasta el {{until}}"
-                },
                 "season_name": {
                     "new-year": "Año Nuevo",
                     "valentines": "San Valentín",
@@ -7509,7 +7266,6 @@
                 },
                 "next_stock": "Género nuevo: {{time}}",
                 "seasonal_row": "De temporada: {{season}}",
-                "set_progress": "Conjunto {{set}}: tienes {{owned}} de {{total}}",
                 "changed": "Sudowoodo: «¡El género de hoy acaba de cambiar! Échale otro vistazo antes de comprar.»",
                 "closed": "El puesto de Sudowoodo está cerrado: no se puede consultar la lista del género. Inténtalo más tarde.",
                 "closed_state": {
@@ -7579,16 +7335,7 @@
                 "buy": "Comprar",
                 "sell": "Vender",
                 "stock": "Existencias",
-                "seating": "Asientos",
-                "tables": "Mesas",
-                "storage": "Almacenaje",
-                "wall-art": "Cuadros",
-                "statues": "Estatuas",
                 "plants": "Plantas",
-                "outdoor": "Exterior",
-                "rugs": "Alfombras",
-                "wallpaper": "Papel pintado",
-                "floor": "Suelo",
                 "workshop": "Taller",
                 "ground": "Terreno",
                 "wardrobe": "Vestuario",
@@ -7609,6 +7356,8 @@
             "action": {
                 "buy_aria": "Comprar {{item}} por {{price}} Pokés",
                 "sell_aria": "Vender {{item}} por {{price}} Pokés",
+                "sell_all": "Vender todo ×{{count}}",
+                "sell_all_aria": "Vender todo: {{count}} × {{item}} por {{price}} Pokés",
                 "buyback": "Recomprar",
                 "buyback_aria": "Recomprar {{item}} por {{price}} Pokés"
             },
@@ -7642,6 +7391,16 @@
             "tm-tutor": {
                 "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
+        },
+        "many": {
+            "sell": "¿Vender {{count}} objetos por {{price}} Pokés?",
+            "sell_item": "¿Vender {{item}} ×{{count}} por {{price}} Pokés?",
+            "buy": "¿Comprar {{count}} objetos por {{price}} Pokés?",
+            "buy_item": "¿Comprar {{item}} ×{{count}} por {{price}} Pokés?",
+            "give_title": "Dar",
+            "give": "¿Dar {{item}} ×{{count}} a {{name}}? No se puede recuperar.",
+            "craft": "¿Fabricar {{item}} ×{{count}}? Se gastan {{used}} materiales.",
+            "swap": "¿Cambiar {{count}} objetos por {{item}}? No podrás recuperarlos."
         },
         "dungeon": {
             "status": {
@@ -8856,8 +8615,7 @@
                 "town_shop": "La tienda de Kecleon en la Plaza Pokémon: los objetos del día en dos columnas, cada uno con su precio en Poké, y los detalles del objeto elegido a la derecha.",
                 "play_together": "La ventana Jugar juntos sobre la Plaza Pokémon, con un botón para crear un grupo y un campo para escribir el código del grupo de un amigo junto a un botón para unirse.",
                 "square_players": "La Plaza Pokémon de día: un Eevee, un Squirtle y un Bulbasaur alrededor de Pikachu, cada uno con el nombre de su jugador encima, y Pikachu dice ¡Hola! en un bocadillo.",
-                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D.",
-                "home_room": "El interior de la casa en 2D con el editor abierto: un reloj de pared, una silla de madera y una mesa en la habitación, Pikachu junto a la puerta y un botón de vista 3D arriba del editor."
+                "base_camp": "Una base en 2D: una casa redonda en lo alto de un campamento de hierba rodeado de árboles, un puesto cerca de la parte de abajo y, en la esquina, botones para decorar y para cambiar a la vista 3D."
             },
             "calculator": {
                 "loading": "Cargando la calculadora de daño…",
@@ -9018,6 +8776,11 @@
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más haya alcanzado tu equipo, más profundos serán los encargos de su tablón. Los más profundos llegan al {{deepest}}.",
                 "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
+            },
+            "iqGroup": {
+                "label": "Grupo de CI",
+                "skills": "Habilidades de CI por grupo",
+                "list": "Abre la lista al final de este apartado para ver todos los Pokémon de cada grupo. Para consultar un solo Pokémon, búscalo en «Where Pokémon live». La tabla de habilidades de CI, más abajo, dice qué grupos aprenden cada habilidad."
             },
             "ownRules": {
                 "pit": {
@@ -10471,6 +10234,7 @@
             "sharedNoteBelow": "También usa {{actions}}, configurado abajo.",
             "keyboard": "Teclado: {{keys}}",
             "controller": "Mando: {{buttons}}",
+            "touchRest": "Táctil: mantén {{sprint}} y toca {{attack}} (no se puede cambiar)",
             "none": "ninguno",
             "change": "Cambiar",
             "cancel": "Cancelar",
@@ -10584,6 +10348,7 @@
                 "dungeonMove4": "Usar movimiento 4",
                 "dungeonMapWalk": "Caminar a un punto del mapa",
                 "dungeonBag": "Abrir la bolsa",
+                "dungeonRest": "Esperar un turno / Descansar (mantener)",
                 "bagSort": "Ordenar la bolsa",
                 "audioMute": "Silenciar o activar todo el sonido",
                 "performanceOverlay": "Mostrar u ocultar el rendimiento",
@@ -10660,8 +10425,8 @@
                 "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar (con la colocación libre activada, mantén pulsada la pieza, arrástrala y quedará donde la sueltes), arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
                 "home3dCampTurn": "Cuando el patio se dibuja sobre el campamento en 3D, la cámara gira allí igual que en el campamento: con los giros de la cámara del campamento, configurados abajo, o con los botones de cámara de arriba a la izquierda.",
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
-                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
-                "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. Con él pulsado, haz clic con el izquierdo para atacar en esa dirección (puedes desactivarlo en Ajustes → Controles). La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón. Para que los clics del ratón en el suelo no te hagan caminar, desactiva Caminar al hacer clic en el suelo en Ajustes → Controles.",
+                "dungeonWait": "Esperar un turno sin actuar: pulsa lo que tengas en Esperar un turno / Descansar, más abajo. Si no lo has cambiado, es Correr mantenido y luego Espacio (Ⓐ en un mando). Mantén pulsado para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonWaitTouch": "Esperar un turno sin actuar: mantén {{sprint}} en la pantalla y toca {{attack}}. Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
                 "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
@@ -10706,8 +10471,6 @@
             "label": "Mote",
             "count": "{{n}} / {{max}}",
             "hint": "Hasta {{max}} caracteres. Déjalo vacío para volver a llamarlo {{species}}.",
-            "keyboard": "Teclado en pantalla",
-            "hideKeyboard": "Ocultar el teclado",
             "save": "Guardar mote",
             "clear": "Quitar mote",
             "cancel": "Cancelar",
@@ -12607,9 +12370,8 @@
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
                 "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
-                "recipe": "📜 Nueva receta: {{name}}",
                 "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}",
-                "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}.",
+                "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}, en cualquier mazmorra que hayáis completado.",
                 "shortcuts-more": "Encontraréis atajos más a menudo en los rescates largos."
             },
             "rescue-job": {
@@ -18254,6 +18016,7 @@
             },
             "mega": {
                 "fits": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, abre el menú y elige Megaevolucionar.",
+                "fits_waiting": "Llevarla no hace nada por sí solo: en una mazmorra, con {{name}} como líder, espera a que pase a su Forma Completa, con la mitad de sus PS o menos; luego abre el menú y elige Megaevolucionar.",
                 "other": "Solo {{species}} puede megaevolucionar con {{stone}}, desde el menú de la mazmorra."
             },
             "primal": {
@@ -18263,6 +18026,9 @@
             "origin": {
                 "fits": "{{name}} está en su Forma Origen mientras lleve {{stone}}.",
                 "other": "Solo {{species}} cambia con {{stone}}."
+            },
+            "mask": {
+                "fits": "{{name}} lleva puesta la {{stone}} mientras la tenga equipada."
             },
             "gender": {
                 "hint": "¿Quién lo usa? Un Pokémon cuya especie puede ser macho o hembra pasa a ser del otro género. No cambia nada más.",
@@ -18296,6 +18062,50 @@
                     "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
                 }
             }
+        },
+        "fusion": {
+            "label": "Fusión",
+            "hint": "¿Quién se fusiona? Si eliges un Pokémon fusionado, los dos se separan.",
+            "partner_title": "Fusionar a {{name}} con…",
+            "partner_hint": "Tiene que estar descansando en la caja, no en tu grupo.",
+            "keeps": "No se gasta nunca.",
+            "fact": {
+                "ready": "puede fusionarse con: {{partners}}",
+                "fused": "fusionado con {{name}}, elígelo para separarlos",
+                "makes": "juntos son {{form}}"
+            },
+            "refused": {
+                "not-base": "solo {{species}} puede usarlo",
+                "is-form": "siempre está en esta forma, así que no puede fusionarse ni separarse",
+                "other-item": "está fusionado con {{name}}, y solo los separan Separar en el mostrador de Chansey o el objeto de esa fusión",
+                "no-partner": "necesita a uno de estos en tu equipo: {{partners}}",
+                "in-party": "está en tu grupo, así que mándalo antes a descansar en el mostrador de Chansey",
+                "taken": "ya está fusionado con {{name}}",
+                "away": "está en una expedición guardada, así que termínala primero",
+                "waiting": "su registro en el gremio aún está pendiente",
+                "changed": "algo cambió mientras elegías, así que inténtalo de nuevo"
+            },
+            "ask": {
+                "title": "¿Fusionar a {{name}} con {{partner}}?",
+                "body": "Se convertirán en {{form}}. {{partner}} conserva todo lo que tiene y se queda en la caja, pero no podrá unirse al grupo ni dejar tu equipo hasta que los separes. Puedes hacerlo en el pueblo cuando quieras.",
+                "yes": "Fusionar",
+                "no": "Ahora no"
+            },
+            "separate": {
+                "title": "¿Separar a {{name}} y {{partner}}?",
+                "body": "Vuelven a ser dos Pokémon, cada uno con todo lo que tiene.",
+                "leaving": "Mientras estén fusionados, ninguno puede dejar tu equipo.",
+                "yes": "Separar"
+            },
+            "done": {
+                "fused": "¡{{name}} y {{partner}} se fusionaron en {{form}}!",
+                "separated": "{{name}} y {{partner}} vuelven a ser dos Pokémon."
+            },
+            "with": "Fusionado con {{name}}",
+            "as": "{{form}}, fusionado con {{name}}",
+            "blocked": "{{name}} está fusionado con {{other}}. Sepáralos primero.",
+            "menu": "Separar de {{name}}",
+            "menu_hint": "Vuelven a ser dos Pokémon. No hace falta ningún objeto"
         },
         "boss-reward": {
             "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
@@ -20780,6 +20590,7 @@
             "combat": {
                 "multihit": "¡Golpeó {{count}} veces!",
                 "charging": "¡{{name}} empezó a acumular energía!",
+                "charge-held": "¡{{name}} no puede girarse mientras carga {{move}}!",
                 "used-move": "¡{{name}} Nv.{{level}} usó {{move}}!",
                 "used-move-on": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}}!",
                 "used-move-on-ranged": "¡{{name}} Nv.{{level}} usó {{move}} contra {{target}} Nv.{{targetLevel}} desde {{distance}} casillas!",
@@ -20834,6 +20645,11 @@
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
                 "primal-reverted": "¡Regresión Primigenia de {{name}}! ¡Se convirtió en {{forme}}!",
                 "forme-changed": "¡{{name}} cambió a su {{forme}}!",
+                "forme-zygarde-complete": "Forma Completa",
+                "forme-zygarde-50": "Forma al 50 %",
+                "forme-zygarde-10": "Forma al 10 %",
+                "mask-on": "¡{{name}} se puso la {{item}}!",
+                "mask-off": "{{name}} se quitó la máscara y vuelve a ser de tipo Planta.",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",
@@ -21405,6 +21221,7 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "mega-waiting": "{{name}} podrá megaevolucionar cuando pase a su Forma Completa, con la mitad de sus PS o menos. Entonces abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "primal-ready": "¡{{name}} puede usar la Regresión Primigenia! Abre el menú (Esc, START o Ⓧ) y elige Regresión Primigenia.",
                 "primal-wrong-orb": "{{name}} lleva {{stone}}, pero solo le sirve a {{species}}.",
                 "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
@@ -21486,6 +21303,7 @@
                 "revive-refunded": "No hacía falta la {{item}}: {{name}} no está esperando ninguna. Vuelve a tu bolsa.",
                 "revive-refund-full": "No hacía falta la {{item}}, ¡pero tu mochila está demasiado llena para recuperarla!",
                 "left-run": "{{name}} salió de la mazmorra con el encargo hecho.",
+                "left-game": "{{name}} salió del juego.",
                 "claim-out-of-reach": "Estaba demasiado lejos para recogerlo. Sigue en el suelo.",
                 "move-wait": "Esperando a que {{name}} elija un movimiento.",
                 "move-wait-names": "{{a}}, {{b}}",
@@ -21941,12 +21759,18 @@
                     "power_aria": "potencia {{power}}",
                     "linked_next": "enlazado con el siguiente movimiento",
                     "linked_previous": "enlazado con el movimiento anterior"
-                }
+                },
+                "more": "Más",
+                "more_aria": "Más movimientos: abrir la rueda de movimientos",
+                "charging": "Cargando",
+                "queued": "En cola"
             },
             "party": {
                 "online": "En línea",
                 "status": "Estado",
                 "status_hint": "Características, movimientos y estados de este miembro.",
+                "recruits": "Nuevos reclutas",
+                "recruits_hint": "No: los Pokémon vencidos no piden unirse. Los variocolor y los jefes sí.",
                 "connection_hint": "HP, estados y ping de tus compañeros en línea, diagnóstico de la conexión y enviar un informe.",
                 "open_menu": "Abrir el menú de {{name}}"
             },
@@ -22041,6 +21865,15 @@
                 "copied": "Copiado. Pégalo donde lo quieras compartir.",
                 "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
                 "close": "Cerrar"
+            },
+            "bar": {
+                "resize": "Cambiar el ancho de la barra de movimientos",
+                "hint": "Cambiar el ancho de la barra de movimientos: arrástralo, o púlsalo y usa las flechas o la cruceta",
+                "shown": "Movimientos a la vista: {{count}}",
+                "reset": {
+                    "label": "Restablecer ancho de la barra de movimientos",
+                    "done": "La barra de movimientos vuelve a su ancho habitual."
+                }
             }
         },
         "swap": {
@@ -22435,6 +22268,12 @@
             "hint": "Todos los objetos de este piso han venido a ti. Quédate con uno. El resto desaparece.",
             "none": "No quedarse con ninguno",
             "none_hint": "No te llevas nada y todos los objetos de aquí desaparecen."
+        },
+        "floor-wait": {
+            "title-pitfall": "¡Caíste por un agujero!",
+            "title-stairs": "¡Bajaste por las escaleras!",
+            "body": "Tu equipo sigue en el piso de arriba. El siguiente piso empieza cuando hayan bajado todos.",
+            "up": "Aún arriba: {{names}}"
         }
     },
     "title": {
@@ -22601,7 +22440,8 @@
             "inMinecraft": "Este Pokémon está en Minecraft. Tráelo de vuelta a PMD primero.",
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{species}} a brobot. No se ha movido nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{species}} a brobot hasta que se resuelva. No se ha movido nada.",
-            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana."
+            "dailyLimit": "Puedes devolver a brobot {{count}} Pokémon al día como máximo. {{species}} se queda contigo y podrás enviarlo mañana.",
+            "fused": "{{species}} está fusionado con otro Pokémon, así que no puede irse. Separa antes a los dos."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -22809,18 +22649,21 @@
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
             "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana.",
-            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana."
+            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana.",
+            "fused": "{{name}} está fusionado con otro Pokémon, así que no puede irse. Separa antes a los dos."
         }
     },
     "capacity": {
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",
+        "exclusive": "Objetos exclusivos {{used}}/{{max}}",
         "home": "Almacén de casa {{used}}/{{max}}",
         "materials": "Estante de materiales {{used}}/{{max}}",
         "locked": "🔒 {{n}} esperando por encima del límite",
         "aria": {
             "bag": "{{used}} de {{max}} huecos de la bolsa ocupados",
             "kangaskhan": "{{used}} de {{max}} espacios del almacén de Kangaskhan ocupados",
+            "exclusive": "{{used}} de {{max}} espacios de objetos exclusivos ocupados",
             "home": "{{used}} de {{max}} pilas del almacén de casa ocupadas",
             "materials": "{{used}} de {{max}} pilas del estante de materiales ocupadas"
         }
@@ -25163,6 +25006,12 @@
             "adamant_crystal": "Gran Diamansfera",
             "lustrous_globe": "Gran Lustresfera",
             "griseous_core": "Gran Griseosfera",
+            "wellspring_mask": "Máscara Fuente",
+            "hearthflame_mask": "Máscara Horno",
+            "cornerstone_mask": "Máscara Cimiento",
+            "dna_splicers": "Punta ADN",
+            "n_solarizer": "Necrosol",
+            "n_lunarizer": "Necroluna",
             "plain_seed": "Semilla Común",
             "gravelerock": "Gravelerroca",
             "iron_thorn": "Espina Acero",
@@ -26128,7 +25977,8 @@
             "pixie_silk": "Seda Duende",
             "fairy_dust": "Ceniza Hada",
             "fairy_gem": "Joya Hada",
-            "pixie_globe": "Globo Duende"
+            "pixie_globe": "Globo Duende",
+            "zygardite": "Zygardita"
         },
         "tm": "MT {{move}}",
         "wallpaper": "Papel pintado: {{theme}}",

@@ -1,9 +1,10 @@
 import { DOCUMENT, DestroyRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
-import { packsOn } from '../../../../../shared/config/pack-assets';
-import { TranslateService } from '@ngx-translate/core';
-import { firstValueFrom } from 'rxjs';
+import { defer, firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { retryFailedRead } from '../../../../../core/services/database/failed-save-read';
+import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import {
@@ -20,7 +21,6 @@ import {
     WORKSHOP_STATIONS,
     WORKSHOP_TOOLS,
     scrollWareRecipe,
-    swatchShelf,
     wardrobeWareAccessory,
     wareKindKey,
     waresStockShelves,
@@ -49,24 +49,24 @@ import { getEmoteDef } from '../../../../../shared/config/emotes/emote-registry'
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import type { ShopStockEntry } from '../../../../../shared/config/shops/shop.config';
 import type { ShopKind } from '../../../../../shared/types/records/shop-sales';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SHOP_DIALOG } from '../../../../../core/dialogs/shop.dialog';
 import type { ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
-import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
+import { rowSlotsUsed, type SlotRow } from '../../../../../shared/lib/items/item-stacking';
+import { bagRoomFor, pickerMax } from '../../../../../shared/lib/items/storage-quantity';
 import { GARDEN_CAN_IDS, WATERING_CAN_ID, getItemDef } from '../../../../../shared/config/item-registry';
 import { registryItemId } from '../../../../../shared/config/treasure-box.config';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
-import { compareBySet } from '../../../../home/lib/furniture-sets';
-import { FURNITURE_SETS } from '../../../../home/config/furniture-sets.config';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { ShopRefreshService } from '../../../services/shop-refresh.service';
@@ -86,7 +86,6 @@ import { pictureModelId } from '../../../../../shared/components/item-icon/model
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
-import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 export interface BagRow {
@@ -97,14 +96,35 @@ export interface BagRow {
     stickyQty: number;
 }
 
-/** Whether a ware is the old furniture, or the recipe for a piece of it; a garden bed's recipe stays. */
-function furnishesTheOldHome(itemKey: string): boolean {
+/** A throwing item is sold by the handful, as many as a pile of it on a dungeon floor. */
+const HANDFUL = { least: 3, most: 5 } as const;
+
+function isThrown(itemKey: string): boolean {
+    return getItemDef(itemKey)?.category === 'throwable';
+}
+
+/** What the first `count` of them cost together. */
+export function costOf(prices: readonly number[], count: number): number {
+    return prices.slice(0, count).reduce((sum, price) => sum + price, 0);
+}
+
+/** How many of them, in this order, `money` pays for. */
+function affordable(prices: readonly number[], money: number): number {
+    let left = money;
+    const short = prices.findIndex(price => (left -= price) < 0);
+    return short < 0 ? prices.length : short;
+}
+
+/**
+ * Whether a ware furnishes a home, or is the recipe for a piece that does.
+ * Furniture is the art packs', sold in the shop the player walks round; this
+ * counter keeps the garden's: flowers, a crop's bed and its recipe.
+ */
+function furnishesAHome(itemKey: string): boolean {
     const made = scrollWareRecipe(itemKey)?.output;
     if (made) return made.kind === 'furniture' && !cropOf(made.id) && !isFlowerRow(made.id);
-    return OLD_FURNISHING.has(wareKindKey(itemKey));
+    return wareKindKey(itemKey) === 'story.shop.kind.furniture';
 }
-/** The kinds of ware the packs' shop takes the place of. */
-const OLD_FURNISHING: ReadonlySet<string> = new Set(['story.shop.kind.furniture', 'story.shop.kind.wallpaper', 'story.shop.kind.flooring']);
 
 /**
  * A shop counter with no look of its own: what it has for sale today, what
@@ -114,13 +134,14 @@ const OLD_FURNISHING: ReadonlySet<string> = new Set(['story.shop.kind.furniture'
  * is bought in one way wherever it is bought.
  */
 export abstract class ShopCounter {
+    /** Live, so every name and line follows a language switch. */
+    protected readonly t = injectText({ live: true });
     protected readonly save = inject(SaveService);
     protected readonly grants = inject(ItemGrantService);
     protected readonly sync = inject(SyncService);
 
     protected readonly data = this.openedWith();
     protected readonly progress = inject(ProgressService);
-    protected readonly swatchFit = inject(SWATCH_FIT_TABLE);
     protected readonly records = inject(TownRecordsService);
     protected readonly emotes = inject(EmoteService);
     protected readonly wardrobe = inject(WardrobeOwnershipService);
@@ -131,9 +152,6 @@ export abstract class ShopCounter {
     protected readonly view2d = inject(View2dOnlyService);
     protected readonly dialogs = inject(DialogService);
     protected readonly destroyRef = inject(DestroyRef);
-    protected readonly trans = inject(TranslateService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    protected readonly language = inject(PAGE_LANGUAGE);
     protected readonly injector = inject(Injector);
     protected readonly document = inject(DOCUMENT);
     protected readonly shopRefresh = inject(ShopRefreshService);
@@ -167,12 +185,6 @@ export abstract class ShopCounter {
     protected readonly keeperKey =
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
 
-    /**
-     * The furniture is the art packs', sold in the shop the player walks
-     * round: this counter keeps what is no furniture, and the old pieces are
-     * sold nowhere (owner 2026-12-22).
-     */
-    protected readonly besidePacks = this.kind === 'wares' && packsOn();
     protected readonly money = signal(0);
     protected readonly stock = signal<ShopStockEntry[]>([]);
     protected readonly bag = signal<BagRow[]>([]);
@@ -182,6 +194,8 @@ export abstract class ShopCounter {
      * bag in `refresh`.
      */
     protected readonly buyback = signal<ShopBuybackRow[]>([]);
+    /** False until that is read: a Buy back tab with nothing on it is not yet one with nothing sold. */
+    protected readonly buybackRead = signal(false);
     /**
      * The game day the Buy back tab is for: `DailyCycleService`'s key at
      * every counter, the Wares included (their stock's day is api-time's,
@@ -195,6 +209,10 @@ export abstract class ShopCounter {
      * trade and the make-room offer move it.
      */
     protected readonly bagCapacity = signal<{ used: number; max: number } | null>(null);
+    /** The whole bag as it stacks, for how many more of a ware it takes. */
+    private readonly carriedRows = signal<readonly SlotRow[]>([]);
+    /** The items starred in storage: sold by hand, never several at once (`favorite-items.ts`). */
+    protected readonly favorites = signal<ReadonlySet<string>>(new Set());
     protected readonly refreshCount = signal(0);
     protected readonly nextRefreshCost = signal(0);
     /**
@@ -266,11 +284,6 @@ export abstract class ShopCounter {
      */
     protected plantingGuideDue = false;
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return this.trans.instant(key, params) as string;
-    }
-
     /** A line said across the counter: `t`, with the keeper's name as `keeper`. */
     protected say(key: string, params?: Record<string, string | number>): string {
         return this.t(key, { ...params, keeper: this.keeper() });
@@ -280,16 +293,6 @@ export abstract class ShopCounter {
     protected keeper(): string {
         return this.t(this.keeperKey);
     }
-
-    /**
-     * The Wares counter's swatch shelf (doc 22 §5.3): never a daily roll,
-     * always the whole catalogue this save has EARNED by clearing dungeons,
-     * less what the fit table does not offer (#4727). An owned swatch the
-     * table hides still sells back here: the Sell list reads the bag.
-     */
-    protected readonly swatches = computed(() =>
-        this.kind === 'wares' ? swatchShelf(this.progress.clearedIds(), this.swatchFit) : [],
-    );
 
     /**
      * The emote shelf (doc 23 §11.4): the whole catalogue minus what you
@@ -322,7 +325,7 @@ export abstract class ShopCounter {
      * Haggler IQ (doc 16): `HAGGLER_DISCOUNT` (0.2) while the team leader
      * has it unlocked. It reaches the day's STOCK (a Kecleon counter's roll,
      * the Mega counter, the Wares furniture from api-time) and the Sell tab,
-     * here at the square only: the rows built from the save (swatches, the
+     * here at the square only: the rows built from the save (the
      * garden, the workshop, the Wardrobe, emotes, the ground) keep their
      * list price, and a dungeon Kecleon stall has no Haggler term at all
      * (`kecleon-shop.config.ts`). `economy-claims.spec.ts` pins both.
@@ -330,17 +333,52 @@ export abstract class ShopCounter {
     protected readonly hagglerDiscount = signal(0);
     /** Stock with the Haggler buy discount applied (what buy() charges): rounded, at least 1 Poké. */
     protected readonly pricedStock = computed(() =>
-        this.shelf().map(e => ({
-            ...e,
-            buyPrice: Math.max(1, Math.round(e.buyPrice * (1 - this.hagglerDiscount()))),
-        })),
+        this.shelf().map(e => ({ ...e, buyPrice: this.haggled(e.buyPrice) })),
     );
+
+    private haggled(price: number): number {
+        return Math.max(1, Math.round(price * (1 - this.hagglerDiscount())));
+    }
+
     /**
-     * The day's cells as the Wares shelves them: grouped by furniture set,
-     * in the sets table's order, then by name, with the pieces in no set
-     * after (#4820 part 5). A tab filters this list, so every furniture
-     * shelf comes out in that order. Only the day's roll is sorted: the
-     * rows built from the save (swatches, the garden, the workshop) keep
+     * What each copy of a ware on the shelf costs, in the order they are
+     * sold: the day's first, then the delivery's, which may be dearer.
+     */
+    protected copyPrices(entry: ShopStockEntry): readonly number[] {
+        const fresh = this.freshStock().find(row => row.itemKey === entry.itemKey);
+        const ofTheDay = entry.qty - Math.max(0, fresh?.qty ?? 0);
+        return Array.from({ length: entry.qty }, (_, copy) => (copy < ofTheDay || !fresh ? entry.buyPrice : this.haggled(fresh.buyPrice)));
+    }
+
+    /**
+     * The most one press can buy: what the shelf has, the purse pays for and
+     * the bag takes. One wherever there is any at all, so the press is
+     * answered in words (`buy`) by whatever stands in its way.
+     */
+    protected mostToBuy(entry: ShopStockEntry): number {
+        const size = entry.bundle ?? (isThrown(entry.itemKey) ? HANDFUL.most : 1);
+        return this.mostOf(entry.itemKey, this.copyPrices(entry), size);
+    }
+
+    /** The same for what was sold here today. */
+    protected mostToBuyBack(row: ShopBuybackRow): number {
+        return this.mostOf(row.itemId, row.prices, 1);
+    }
+
+    private mostOf(itemId: string, prices: readonly number[], size: number): number {
+        const cap = this.bagCapacity()?.max ?? 0;
+        const room = Math.floor(bagRoomFor(this.carriedRows(), itemId, cap) / size);
+        return pickerMax(prices.length, Math.min(affordable(prices, this.money()), room));
+    }
+
+    /** The most one press can sell: every loose copy, and one of a starred item. */
+    protected mostToSell(row: BagRow): number {
+        const loose = Math.max(0, row.qty - row.stickyQty);
+        return this.favorites().has(row.itemId) ? Math.min(1, loose) : loose;
+    }
+    /**
+     * The day's cells as the Wares shelves them: by name. Only the day's roll
+     * is sorted: the rows built from the save (the garden, the workshop) keep
      * their own order after it. The other counters keep the stock's.
      */
     protected readonly shelvedStock = computed(() => {
@@ -348,18 +386,9 @@ export abstract class ShopCounter {
         if (this.kind !== 'wares') return stock;
         const lang = documentLocale(this.document);
         return [...stock].sort(
-            (a, b) =>
-                compareBySet(a.itemKey, b.itemKey) ||
-                this.rowName(a.itemKey).localeCompare(this.rowName(b.itemKey), lang),
+            (a, b) => this.rowName(a.itemKey).localeCompare(this.rowName(b.itemKey), lang),
         );
     });
-
-    /**
-     * The set members this player owns, one copy or more: in the bag, in
-     * the storeroom or placed at home (a placed piece is still theirs).
-     * Read with the bag in `refresh`, so a purchase moves the count.
-     */
-    protected readonly ownedSetPieces = signal<ReadonlySet<string>>(new Set());
 
     /** Bag rows with the Haggler sell bonus applied (what sell() pays): the registry's sell price × 1.2, rounded. */
     protected readonly pricedBag = computed(() =>
@@ -414,20 +443,19 @@ export abstract class ShopCounter {
     /**
      * Everything this counter will sell today, before the tab filter: the
      * day's stock plus — at the Wares counter — the shelves built from the
-     * save, the swatch shelf among them, which are not a roll at all. One
-     * list, so a tab is a FILTER rather than a third source, and `act()` has
-     * one place to look a cell's id up.
+     * save, which are not a roll at all. One list, so a tab is a FILTER
+     * rather than a third source, and `act()` has one place to look a cell's
+     * id up.
      */
     protected readonly buyable = computed<ShopStockEntry[]>(() => [
         ...this.shelvedStock(),
-        ...this.swatches(),
         ...this.garden(),
         ...flowerSeedShelf(this.serverStock()?.dayKey ?? ''),
         ...this.workshop(),
         ...this.wardrobeRows(),
         ...this.emoteRows(),
         ...this.ground(),
-    ].filter(({ itemKey }) => !this.besidePacks || !furnishesTheOldHome(itemKey)));
+    ].filter(({ itemKey }) => this.kind !== 'wares' || !furnishesAHome(itemKey)));
 
     /**
      * A Kecleon counter's day roll, less what this counter has already sold
@@ -443,15 +471,10 @@ export abstract class ShopCounter {
         const kind = this.kind;
         if (kind === 'wares') return this.reloadWares();
         const { dayKey } = await this.daily.resolve();
-        let refreshRec = undefined;
-        let salesRec = undefined;
-        try {
-            const townRec = await this.save.getTownRecords();
-            refreshRec = townRec?.shopRefreshes;
-            salesRec = shopSalesRecordOf(townRec?.shopSales);
-        } catch {
-            // getTownRecords might not be available in test context; use defaults
-        }
+        const townRec = await this.bookedToday();
+        if (!townRec) return;
+        const refreshRec = townRec.shopRefreshes;
+        const salesRec = shopSalesRecordOf(townRec.shopSales);
         const count = this.shopRefresh.getRefreshCountToday(refreshRec, kind, dayKey);
         this.day = dayKey;
         this.refreshCount.set(count);
@@ -460,6 +483,37 @@ export abstract class ShopCounter {
         this.stock.set(withSalesApplied(dayStock, soldThrough(salesRec, dayKey, kind, count)));
         if (kind === 'items') this.loadFoodDelivery(refreshRec, dayKey);
         this.stockLoaded.set(true);
+    }
+
+    /**
+     * The town records, which say what this counter sold and refreshed today.
+     * A read that failed is no "nothing sold": the shelf stays empty, with the
+     * keeper still stocking it, while it is read again. Null once the window
+     * has closed.
+     */
+    private async bookedToday(): Promise<PmdTownRecords | null> {
+        return this.untilRead('KecleonShop.booked', () => this.save.getTownRecords(), () => {
+            this.stockLoaded.set(false);
+            this.stock.set([]);
+            this.freshStock.set([]);
+        });
+    }
+
+    /**
+     * What `read` answers, asked again for as long as the window is open and
+     * it fails. The first failure is reported and runs `failed`. Null once
+     * the window has closed.
+     */
+    private async untilRead<T>(where: string, read: () => Promise<T>, failed?: () => void): Promise<T | null> {
+        try {
+            const answer = await read();
+            return this.destroyRef.destroyed ? null : answer;
+        } catch (error) {
+            this.crashReports.reportRejection(where)(error);
+        }
+        if (this.destroyRef.destroyed) return null;
+        failed?.();
+        return firstValueFrom(defer(read).pipe(retryFailedRead(), takeUntilDestroyed(this.destroyRef)), { defaultValue: null });
     }
 
     /**
@@ -522,13 +576,9 @@ export abstract class ShopCounter {
             return;
         }
         const { stock } = answer;
-        let salesRec = undefined;
-        try {
-            salesRec = shopSalesRecordOf((await this.save.getTownRecords())?.shopSales);
-        } catch {
-            // getTownRecords might not be available in test context; use defaults
-        }
-        if (this.destroyRef.destroyed) return;
+        const townRec = await this.bookedToday();
+        if (!townRec) return;
+        const salesRec = shopSalesRecordOf(townRec.shopSales);
         const { furniture } = waresStockShelves(stock.rows, {
             ownedAccessories: new Set(),
             knownRecipes: new Set(),
@@ -594,14 +644,10 @@ export abstract class ShopCounter {
      * link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this shows: a row
      * said the NAME and an icon says nothing.
      */
-    protected readonly brokenIcons = signal(new Set<string>());
+    protected readonly lost = inject(LostPictures);
 
     protected hasIcon(key: string): boolean {
-        return hasItemIcon(key) && !this.brokenIcons().has(key);
-    }
-
-    protected iconFailed(key: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(key));
+        return this.lost.showsIcon(key);
     }
 
     /**
@@ -652,7 +698,7 @@ export abstract class ShopCounter {
 
     /** Sudowoodo's furniture is shown as it stands in the 3D home, never its 2D sprite (owner, 2026-12-21). */
     protected isPictured(key: string): boolean {
-        return this.kind === 'wares' && !this.brokenIcons().has(key) && pictureModelId(key) !== null;
+        return this.kind === 'wares' && !this.lost.has(key) && pictureModelId(key) !== null;
     }
 
     /** The flower a bed of seeds grows into, in the color it blooms (owner, 2026-12-24); null for any other ware. */
@@ -712,9 +758,17 @@ export abstract class ShopCounter {
         );
     }
 
-    /** Buy one press's worth of a ware; false where nothing was bought, and `notice` says why. A row that opens a window (the ground, the Friend Areas) answers false too: what is bought there is that window's to say. */
-    protected async buy(entry: ShopStockEntry): Promise<boolean> {
-        if (entry.qty <= 0) return false;
+    /** Several at once ask first (`manyQuestion`), with No in focus; one never does. `title`: the question's heading, where its button had no words. */
+    private async sure(way: 'sell' | 'buy', count: number, price: number, item: string, title?: string): Promise<boolean> {
+        if (count < 2) return true;
+        const question = manyQuestion((key, params) => this.t(key, params), { way, count, price, item });
+        const yes = await this.dialogs.confirm(title ? { ...question, title } : question);
+        return yes && !this.destroyRef.destroyed;
+    }
+
+    /** Buy `count` of a ware in one trade, all of it or none; false where nothing was bought, and `notice` says why. A row that opens a window (the ground, the Friend Areas) answers false too: what is bought there is that window's to say. */
+    protected async buy(entry: ShopStockEntry, count = 1): Promise<boolean> {
+        if (entry.qty < count) return false;
         // An emote is NOT a bag item (doc 23 §11.4): it takes no slot, so
         // none of the bag-cap dance below applies to it, and what it grants
         // is a row in profile.settings rather than an inventory stack.
@@ -750,13 +804,17 @@ export abstract class ShopCounter {
         if (entry.itemKey === CRAFTING_TABLE_ID && isConvertedFurniture(entry.itemKey)) {
             return this.buyTable(entry);
         }
+        const price = costOf(this.copyPrices(entry), count);
+        const item = this.rowName(entry.itemKey);
+        if (!(await this.sure('buy', count, price, item))) return false;
         // Throwable ammo sells by the handful (3–5), matching floor drops —
         // one rock per purchase made ammo pointless to buy. A workshop bundle
         // is a fixed count, so it is the one the bag has to fit.
-        const bundle =
-            entry.bundle ??
-            (getItemDef(entry.itemKey)?.category === 'throwable' ? 3 + Math.floor(Math.random() * 3) : 1);
-        const fits = entry.bundle ?? 1;
+        const handful = () => HANDFUL.least + Math.floor(Math.random() * (HANDFUL.most - HANDFUL.least + 1));
+        const copies = isThrown(entry.itemKey) && !entry.bundle
+            ? Array.from({ length: count }, handful).reduce((sum, each) => sum + each, 0)
+            : (entry.bundle ?? 1) * count;
+        const fits = count > 1 ? copies : (entry.bundle ?? 1);
         // Rank bag cap applies to hub buys too (doc 04 DoD) — but a full
         // bag OFFERS the make-room panel rather than just saying no (owner,
         // 2026-09-12). Checked before any money moves, and re-checked after,
@@ -773,12 +831,12 @@ export abstract class ShopCounter {
         }
         // A furniture row is the server's stock: asked before the till.
         if (!(await this.serverAllows(entry))) return false;
-        const paid = await this.save.spendMoney(entry.buyPrice);
+        const paid = await this.save.spendMoney(price);
         if (!paid) {
             this.notice.set(this.say('story.shop.refresh.short'));
             return false;
         }
-        const sent = await this.handOver(entry.itemKey, bundle);
+        const sent = await this.handOver(entry.itemKey, copies);
         if (isWateringCan(entry.itemKey)) this.plantingGuideDue = true;
         // Only the day's STOCK is ledgered (a Kecleon roll, or the Wares'
         // furniture from api-time). The garden, workshop, swatch, emote and
@@ -786,24 +844,19 @@ export abstract class ShopCounter {
         // what the player owns — so a sale there has nothing to book.
         // The delivery has a ledger of its own (`food-restock.ts`): it
         // follows clears, not the day. A ware on both shelves is one cell
-        // that sells the day's copies first (`shelfWithDelivery`), so the
-        // cell says which ledger this copy belongs to.
-        if (this.sellingDelivery().has(entry.itemKey)) {
-            await this.bookFoodSale(entry.itemKey);
-            this.freshStock.update(rows =>
-                rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
-            );
-        } else {
-            if (this.stock().some(r => r.itemKey === entry.itemKey)) {
-                await this.bookSale(entry.itemKey);
-            }
-            this.stock.update(rows =>
-                rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
-            );
-        }
-        const item = this.rowName(entry.itemKey);
-        const bought = bundle > 1
-            ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
+        // that sells the day's copies first (`shelfWithDelivery`), so what
+        // the day had of it says which ledger each copy belongs to.
+        const day = this.stock().find(row => row.itemKey === entry.itemKey);
+        const delivered = this.freshStock().some(row => row.itemKey === entry.itemKey);
+        const ofTheDay = day ? Math.min(count, day.qty) : 0;
+        const ofTheDelivery = delivered ? count - ofTheDay : 0;
+        if (ofTheDay || ofTheDelivery) await this.bookSale(entry.itemKey, ofTheDay, ofTheDelivery);
+        const less = (sold: number) => (rows: ShopStockEntry[]) =>
+            rows.map(row => (row.itemKey === entry.itemKey ? { ...row, qty: row.qty - sold } : row));
+        this.stock.update(less(ofTheDay));
+        this.freshStock.update(less(ofTheDelivery));
+        const bought = copies > 1
+            ? this.t('story.shop.notice.bought_bundle', { item, count: copies })
             : this.t('story.shop.notice.bought', { item });
         this.notice.set(sent ? `${bought} ${sent}` : bought);
         await this.refresh();
@@ -828,34 +881,24 @@ export abstract class ShopCounter {
     }
 
     /**
-     * One copy off the shelf, in the persisted ledger: the day and refresh
-     * index are the ones the shelf on screen was rolled for.
+     * What one trade took off the shelf, in the persisted ledgers and in one
+     * write: the day's copies under the day and refresh index the shelf on
+     * screen was rolled for, the food delivery's in its own.
      */
-    protected async bookSale(itemKey: string): Promise<void> {
+    protected async bookSale(itemKey: string, ofTheDay: number, ofTheDelivery: number): Promise<void> {
         const day = this.day;
         const refreshIndex = this.refreshCount();
-        await this.save.mutateTownRecords(current => ({
-            patch: {
-                shopSales: recordShopSale(
-                    shopSalesRecordOf(current.shopSales),
-                    day,
-                    this.kind,
-                    refreshIndex,
-                    itemKey,
-                ),
-            },
-            result: undefined,
-        }));
-    }
-
-    /** One copy out of the food delivery on screen, in its own ledger. */
-    protected async bookFoodSale(itemKey: string): Promise<void> {
         const restock = this.freshRestock;
         await this.save.mutateTownRecords(current => {
+            const shopSales = ofTheDay
+                ? { shopSales: recordShopSale(shopSalesRecordOf(current.shopSales), day, this.kind, refreshIndex, itemKey, ofTheDay) }
+                : {};
             const before = foodRestockOf(current.shopRefreshes);
-            const food = withFoodSale(before, restock, itemKey);
-            if (!current.shopRefreshes || !food || food === before) return { patch: {}, result: undefined };
-            return { patch: { shopRefreshes: { ...current.shopRefreshes, food } }, result: undefined };
+            const food = ofTheDelivery ? withFoodSale(before, restock, itemKey, ofTheDelivery) : before;
+            const shopRefreshes = current.shopRefreshes && food && food !== before
+                ? { shopRefreshes: { ...current.shopRefreshes, food } }
+                : {};
+            return { patch: { ...shopSales, ...shopRefreshes }, result: undefined };
         });
     }
 
@@ -1066,7 +1109,11 @@ export abstract class ShopCounter {
         );
     }
 
-    protected async sell(row: BagRow): Promise<boolean> {
+    /**
+     * Sell `count` copies of one item. They leave the bag in one write, so
+     * it is all of them or none; stuck ones stay.
+     */
+    protected async sell(row: BagRow, count = 1, title?: string): Promise<boolean> {
         // A stuck pile can't be sold either (doc 30 §1.4). `removeFromBag`
         // already refuses it — this is so the refusal is SAID, instead of
         // the Sell button appearing broken.
@@ -1074,26 +1121,46 @@ export abstract class ShopCounter {
             this.notice.set(this.t('story.bag.sticky.cantDeposit'));
             return false;
         }
-        const removed = await this.save.removeFromBag(row.itemId, 1);
-        if (!removed) return false;
-        await this.save.earnMoney(row.sellPrice);
-        await this.recordSaleToShop(row.itemId, row.sellPrice);
-        this.notice.set(this.t('story.shop.notice.sold', { item: this.rowName(row.itemId), price: row.sellPrice }));
+        const item = this.rowName(row.itemId);
+        const price = row.sellPrice * count;
+        if (!(await this.sure('sell', count, price, item, title))) return false;
+        const removed = await this.save.removeFromBag(row.itemId, count);
+        if (removed) {
+            await this.save.earnMoney(price);
+            await this.recordSaleToShop(row.itemId, row.sellPrice, count);
+            this.notice.set(this.t('story.shop.notice.sold', { item: this.counted(item, count), price: this.total(price, count) }));
+        }
         await this.refresh();
-        return true;
+        return removed;
+    }
+
+    /** "Oran Berry ×3"; the bare name for one. */
+    protected counted(item: string, count: number): string {
+        return count > 1 ? `${item} ×${this.number(count)}` : item;
+    }
+
+    /** What a trade comes to: one copy's price as its tile has it, several as the question before them has it. */
+    protected total(price: number, count: number): string | number {
+        return count > 1 ? this.number(price) : price;
+    }
+
+    /** A number as the player's language writes it. */
+    protected number(value: number): string {
+        return value.toLocaleString(documentLocale());
     }
 
     /**
-     * The copy just sold goes on today's Buy back tab with what was paid for
-     * it (the Haggler's bonus included), and buying it back costs twice that
-     * (`buybackPrice`). Only the counter's last five sales are kept.
+     * The copies just sold go on today's Buy back tab with what was paid for
+     * each (the Haggler's bonus included), and buying one back costs twice
+     * that (`buybackPrice`). Only the counter's last five sales are kept.
      */
-    protected async recordSaleToShop(itemId: string, paid: number): Promise<void> {
+    protected async recordSaleToShop(itemId: string, paid: number, copies = 1): Promise<void> {
         const { dayKey } = await this.daily.resolve();
         const kind = this.kind;
         await this.save.mutateTownRecords(current => {
             const before = shopBuybackOf(current.shopRefreshes);
-            const buyback = withSaleToShop(before, dayKey, kind, itemId, paid);
+            let buyback = before;
+            for (let copy = 0; copy < Math.min(copies, BALANCE.shopBuyback.keep); copy++) buyback = withSaleToShop(buyback, dayKey, kind, itemId, paid);
             if (!buyback || buyback === before) return { patch: {}, result: undefined };
             const refreshes = current.shopRefreshes ?? { dateUtc: '', counts: {} };
             return { patch: { shopRefreshes: { ...refreshes, buyback } }, result: undefined };
@@ -1101,37 +1168,40 @@ export abstract class ShopCounter {
     }
 
     /**
-     * Buy back the newest kept copy of something sold here today, at twice
-     * what was paid for it (ticket #5802). The same till as a purchase: a
+     * Buy back the newest `count` kept of something sold here today, each at
+     * twice what was paid for it (ticket #5802). The same till as a purchase: a
      * full bag offers the make-room panel first, short of Poké is the
-     * keeper's refusal, and nothing is granted before the money moves. The
-     * copy then leaves the Buy back tab.
+     * keeper's refusal, and nothing is granted before the money moves. What
+     * was bought then leaves the Buy back tab.
      */
-    protected async buyBack(row: ShopBuybackRow): Promise<boolean> {
+    protected async buyBack(row: ShopBuybackRow, count = 1): Promise<boolean> {
+        if (row.qty < count) return false;
         const name = this.rowName(row.itemId);
-        if (!(await this.save.canAddToBag(row.itemId, 1))) {
-            const madeRoom = await this.grants.offerRoomFor(row.itemId, 1, 'shop');
+        const price = costOf(row.prices, count);
+        if (!(await this.sure('buy', count, price, name))) return false;
+        if (!(await this.save.canAddToBag(row.itemId, count))) {
+            const madeRoom = await this.grants.offerRoomFor(row.itemId, count, 'shop');
             await this.refresh();
-            if (!madeRoom || !(await this.save.canAddToBag(row.itemId, 1))) {
+            if (!madeRoom || !(await this.save.canAddToBag(row.itemId, count))) {
                 this.notice.set(this.say('story.shop.bagFull'));
                 return false;
             }
         }
-        const paid = await this.save.spendMoney(row.price);
+        const paid = await this.save.spendMoney(price);
         if (!paid) {
             this.notice.set(this.say('story.shop.refresh.short'));
             return false;
         }
-        await this.handOver(row.itemId, 1);
+        await this.handOver(row.itemId, count);
         const day = this.buybackDay;
         const kind = this.kind;
         await this.save.mutateTownRecords(current => {
             const before = shopBuybackOf(current.shopRefreshes);
-            const buyback = withBuyback(before, day, kind, row.itemId);
+            const buyback = withBuyback(before, day, kind, row.itemId, count);
             if (!current.shopRefreshes || !buyback || buyback === before) return { patch: {}, result: undefined };
             return { patch: { shopRefreshes: { ...current.shopRefreshes, buyback } }, result: undefined };
         });
-        this.notice.set(this.say('story.shop.notice.bought_back', { item: name, price: row.price }));
+        this.notice.set(this.say('story.shop.notice.bought_back', { item: this.counted(name, count), price: this.total(price, count) }));
         await this.refresh();
         return true;
     }
@@ -1145,6 +1215,7 @@ export abstract class ShopCounter {
                 this.sellableHere(row.itemId),
             ),
         );
+        this.buybackRead.set(true);
     }
 
     protected async refresh(): Promise<void> {
@@ -1156,6 +1227,8 @@ export abstract class ShopCounter {
         const profile = await this.save.getProfile();
         this.money.set(profile.money);
         const bag = await this.save.getBag();
+        this.favorites.set(await this.save.getFavoriteItems());
+        this.carriedRows.set(bag);
         this.bagCapacity.set({
             used: rowSlotsUsed(bag),
             max: rankForRp(profile.rankPoints).bagSlots,
@@ -1207,13 +1280,6 @@ export abstract class ShopCounter {
             stations: new Set(WORKSHOP_STATIONS.filter(id => (isConvertedFurniture(id) ? hasTable : owned(id) || isFurniturePlaced(home.rooms, id)))),
             tools: new Set(WORKSHOP_TOOLS.filter(owned)),
         });
-        this.ownedSetPieces.set(
-            new Set(
-                FURNITURE_SETS.flatMap(set => set.members).filter(
-                    id => owned(id) || isFurniturePlaced(home.rooms, id),
-                ),
-            ),
-        );
     }
 
     /** What it was opened for; a counter that is no window of its own says so itself. */
@@ -1264,6 +1330,8 @@ export abstract class ShopCounter {
                 }
             }
         }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
-        void this.refresh();
+        // A read that failed is asked again: nothing else would fill the Buy
+        // back tab, or the shelves built from the save, before the next trade.
+        this.untilRead('KecleonShop.refresh', () => this.refresh()).catch(this.crashReports.reportRejection('KecleonShop.refresh'));
     }
 }

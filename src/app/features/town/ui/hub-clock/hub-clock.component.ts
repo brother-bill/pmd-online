@@ -1,8 +1,8 @@
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { GAME_DAY_RULE } from '@singularity/pmd-contracts';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -197,11 +197,11 @@ export function formatTownTime(instant: Date, lang: string): string {
     ],
 })
 export class HubClockComponent {
+    protected readonly t = injectText();
     /** The touch buttons are up over the game's corners, so the HUD dock is in this one. */
     protected readonly besideDock = inject(TouchDeckService).corners;
     private readonly scenes = inject(SceneService);
     private readonly lighting = inject(TownLightingService);
-    private readonly trans = inject(TranslationService);
 
     /** Bumped each tick and whenever the lighting's clock moves (a sync, a pinned hour). */
     private readonly tick = signal(0);
@@ -284,10 +284,5 @@ export class HubClockComponent {
         const across = { left: box.left + box.right - own.right, right: box.left + box.right - own.left, top: own.top, bottom: own.bottom };
         const [right, left] = this.farCorner() ? [across, own] : [own, across];
         return sights.some(sight => boxesOverlap(right, sight)) && !sights.some(sight => boxesOverlap(left, sight));
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

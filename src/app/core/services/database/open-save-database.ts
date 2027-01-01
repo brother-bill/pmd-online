@@ -1,6 +1,7 @@
 import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
 import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { forgetFailedReads } from './failed-save-read';
 import { foldRetiredCollections, type FoldOrphan, type FoldStep, type SaveFold } from './save-fold';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
@@ -42,8 +43,10 @@ import {
  *    reset, add, migrate, fold — runs inside the `lock` (a Web Lock in the app).
  *    A second tab of the same build waits and then finds nothing to migrate,
  *    instead of racing the first through RxDB's per-collection leader
- *    election. A tab still running an OLDER build takes no lock and cannot be
- *    made to; see `DatabaseService` for what that means.
+ *    election. A tab still running an OLDER build holds no lock once its save
+ *    is open. It is asked to let go before the first migration
+ *    (`beforeMigrations`, `save-handover.ts`), and told by the delete of the
+ *    version it held after it (`retire-migrated-database.ts`).
  */
 
 // `migrationNeeded`/`migratePromise` below are this plugin's. RxDB ignores a
@@ -89,12 +92,19 @@ export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
  * How long one collection's migration may take before the open gives up.
  *
  * Not for slow migrations — a thousand-Pokémon roster migrates in seconds.
- * For the one that never STARTS: RxDB runs a migration only in the tab that
- * wins that collection's leader election, and a tab that failed its own
- * migration keeps its leadership until it is closed (the error path never
- * closes the election's channel). A tab still open on #444's build is such a
- * tab. Without a bound, this tab would wait for it forever, holding the open
- * lock, with no dialog — the dead Play button again.
+ * For the one that never ends, holding the open lock with no dialog: the dead
+ * Play button again. What can hold one:
+ *
+ * - The leader election. RxDB runs a migration only in the tab that leads
+ *   that collection AT ITS NEW VERSION, so a tab on an older build is never
+ *   in it. On rxdb 16 a tab that failed the same migration kept its
+ *   leadership until it was closed; rxdb 17 lets go.
+ * - The delete of the old version's database, waiting for a suspended tab
+ *   (rxdb 17; reproduced in Chromium and WebKit, 2026-12-31). It has its
+ *   own, much shorter bound now (`retireMigratedStorage`).
+ * - A suspended tab holding a write transaction open on a database the
+ *   migration reads. Nothing gets past that safely, and this bound is what
+ *   ends the wait.
  */
 export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
 
@@ -262,6 +272,13 @@ export interface OpenSaveDatabaseOptions {
     /** Told about every stale ERROR cleared, before the retry runs. */
     onMigrationReset?: (reset: ResetMigration) => void;
     /**
+     * Awaited once before the first migration, with the version each
+     * collection about to migrate is going to; not called when none is. Where
+     * the other tabs are asked to let go of the save (`save-handover.ts`).
+     * Must not reject.
+     */
+    beforeMigrations?: (versions: Record<string, number>) => Promise<unknown>;
+    /**
      * Bounds each collection's migration, and the folds as a whole.
      * Defaults to `SAVE_MIGRATION_TIMEOUT_MS`.
      */
@@ -274,6 +291,12 @@ export interface OpenSaveDatabaseOptions {
     folds?: readonly SaveFold[];
     /** Told once about each retired row the fold filed as an orphan (doc 74 §5.4). */
     onFoldOrphan?: (orphan: FoldOrphan) => void;
+    /**
+     * Awaited last, still inside the lock, before the database is handed
+     * over: whether it can be read (`DatabaseService.checkReadable`). A throw
+     * fails the open, which closes the database.
+     */
+    checkReadable?: () => Promise<void>;
     /** TEST-ONLY seam: awaited at each step of each fold; a throw is a crash there. */
     onFoldStep?: (step: FoldStep, from: string) => void | Promise<void>;
     /** TEST-ONLY: rows per read and write in a fold (`FOLD_BATCH_SIZE`). */
@@ -328,12 +351,22 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                 ]),
             );
             await database.addCollections(manual);
+            for (const collection of Object.values(database.collections)) forgetFailedReads(collection);
+            const migrating: string[] = [];
             for (const name of Object.keys(options.collections)) {
                 current = name;
-                const collection = database.collections[name];
-                if (!(await collection.migrationNeeded())) continue;
+                if (await database.collections[name].migrationNeeded()) migrating.push(name);
+            }
+            current = null;
+            if (migrating.length > 0) {
+                await options.beforeMigrations?.(
+                    Object.fromEntries(migrating.map(name => [name, options.collections[name].schema.version])),
+                );
+            }
+            for (const name of migrating) {
+                current = name;
                 await bounded(
-                    collection.migratePromise(10),
+                    database.collections[name].migratePromise(10),
                     options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
                     () =>
                         new SaveDatabaseOpenError(
@@ -345,6 +378,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             }
             current = null;
             if (options.folds?.length) await runFolds(database, options.folds, options);
+            await options.checkReadable?.();
             return database;
         } catch (error) {
             const storageFailed = database ? await closeOrRelease(database, options.closeTimeoutMs) : false;

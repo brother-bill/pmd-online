@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut|phanpy-tent>] [--time=<day|golden|night>] [--at=x,y] [--preset=<high|low|auto>] [--size=WxH]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y] [--preset=<high|low|auto>] [--size=WxH]
  *
  * `--near` shoots the nearest zoom instead of the start distance (wheel
  * steps in until the distance stops shrinking), and `--turn=<n>` turns the
@@ -67,8 +67,8 @@
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
  * garden); a run can be split by terrain to keep each call short.
  * `--structure=<name>` stands a home other than a new player's tent before
- * the camp opens (`STRUCTURES`: the save's tier, its house pick and the
- * hero whose line themes it), so the door's facing can be checked for each
+ * the camp opens (`STRUCTURES`: the save's tier and its house
+ * pick), so the door's facing can be checked for each
  * structure the 3D camp stands (owner 2026-11-24: the door faced right, off
  * screen). Its name goes into the file name. `--time=<day|golden|night>`
  * shoots that one time only. `--night` shoots the night only, `--no-night`
@@ -94,22 +94,13 @@ const FLAGS = ['--gpu', '--far', '--near', '--pictures', '--lit', '--night', '--
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
- * it (`houseForTier`). A save the test API stamps has no story cast (a hero
- * and no Partner), so `heroStarterTheme` is undefined and the plot stands
- * the PLAIN tent and the plain house whatever the starter
- * (`homeStructureFor`). Eevee, on no starter line, keeps the plain house the
- * plain house if the boot ever records a cast. A row with a `partner`
- * recruits one after the boot (`recruitPartner`), so the cast resolves and
- * the starter's line themes the home: `phanpy-tent` is Phanpy's starter
- * tent, the one camp house whose model has a chimney (`CAMP_HOUSE_CHIMNEYS`,
- * the chimney smoke ticket).
+ * it (`houseForTier`).
  */
 const STRUCTURES = {
     tent: { tier: 0, house: 'house', starter: null },
     house: { tier: 4, house: 'house', starter: { nature: 'Docile', species: 'Eevee' } },
     dome: { tier: 4, house: 'dome', starter: null },
     hut: { tier: 4, house: 'hut', starter: null },
-    'phanpy-tent': { tier: 0, house: 'house', starter: { nature: 'Docile', species: 'Phanpy' }, partner: 'Pikachu' },
 };
 
 const argv = process.argv.slice(2);
@@ -348,11 +339,6 @@ async function openPlot(page) {
  * `--lit`'s yard, in the 2D editor: the tier, the pieces in the bag, each
  * placed on the free cell nearest the leader's start. Returns the cells.
  */
-/** The structure's Partner, so the story cast resolves and the hero's line themes the home (`STRUCTURES`). */
-async function recruitPartner(page) {
-    if (STRUCTURE?.partner) await page.evaluate(species => window.__pmdTestApi.recruitPartner(species), STRUCTURE.partner);
-}
-
 async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
     await page.evaluate(async ({ terrain: t, tier, pieces, house }) => {
         const api = window.__pmdTestApi;
@@ -362,19 +348,13 @@ async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD, pieces, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
     await openPlot(page);
-    // Decorate from the yard walks in and opens the editor on the Yard. The
-    // plot can take its first keys before it listens under SwiftShader, so
-    // press again until the editor is up.
-    const editorUp = () => {
-        const s = window.__pmdTestApi.homeEditor.state();
-        return s.open && s.roomId === 'yard';
-    };
-    for (let tries = 0; ; tries++) {
-        await page.keyboard.press('f');
-        const up = await page.waitForFunction(editorUp, undefined, { timeout: 15_000 }).then(() => true, () => false);
-        if (up) break;
-        if (tries >= 3) throw new Error(`${terrain}: F did not open the yard editor`);
-    }
+    const ready = await page.evaluate(async () => {
+        const editor = window.__pmdTestApi.homeEditor;
+        if (!(await editor.open())) return false;
+        for (let index = 0; index < 4 && editor.state().roomId !== 'yard'; index++) editor.room(index);
+        return editor.state().roomId === 'yard';
+    });
+    if (!ready) throw new Error(`${terrain}: the yard could not be furnished`);
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();
@@ -434,7 +414,6 @@ async function camp(browser, terrain, results, piece = null) {
             // staging visit opens the 3D camp and F never opens the yard editor.
             await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
             await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
-            await recruitPartner(page);
             const placed = await stageLitYard(page, terrain, staging);
             pieces = placed.filter(p => p.at).length;
             const subject = piece ? placed[placed.length - 1] : null;
@@ -447,7 +426,6 @@ async function camp(browser, terrain, results, piece = null) {
             await auto.playFromMenu(page, { starter: null });
         } else {
             await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
-            await recruitPartner(page);
             await page.evaluate(async ({ t, structure }) => {
                 const api = window.__pmdTestApi;
                 api.pickTerrain(t);

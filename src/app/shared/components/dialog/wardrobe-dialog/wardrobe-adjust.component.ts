@@ -1,7 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     ElementRef,
     afterRenderEffect,
     computed,
@@ -19,30 +18,36 @@ import {
     LibGameButtonDirective,
     LibGameDragHandleDirective,
     LibGamepadButton,
+    LibGamepadService,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
     type LibGameDragDelta,
 } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     ACCESSORY_FIT_RULES,
     DEFAULT_ACCESSORY_SLOT_FIT,
     type AccessoryFit,
     type AccessoryFitFacing,
     type AccessoryFitLayer,
+    type AccessoryFitReach,
     type AccessoryFitSlot,
-    type AccessoryNudge,
     type AccessorySlotFit,
 } from '@singularity/pmd-contracts';
 import { wardrobeKey } from '../../../config/accessories.config';
+import { BALANCE } from '../../../config/balance.config';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { keyName, padButtonName } from '../../../lib/controls-labels/controls-labels';
 import {
     describeSlotFit,
+    facingOf,
     hasOwnNudge,
+    heldPixels,
     moveStep,
     nudgeAt,
     nudgeStep,
+    nudgeWithin,
+    reachAround,
     rotateStep,
     sidesMirrored,
     slotFitOf,
@@ -116,12 +121,16 @@ let adjustSeq = 0;
  *    on the way past: Enter, Space, A or a click on it, then the arrow keys
  *    (W/A/S/D) or the d-pad move the piece. Escape, B, Enter, Space or A
  *    again stops, and so does moving focus away; the piece stays where it
- *    was put. Escape in the middle of a drag puts it back.
+ *    was put. Escape in the middle of a drag puts it back. A direction held
+ *    down speeds up (`heldPixels`), and Shift with an arrow key moves
+ *    `BALANCE.wardrobeHeldNudge.shiftPx`.
  *  - The four one-pixel arrows under it are for a pointer (§2.6, WCAG 2.5.7),
  *    not tab stops: the picture is the same steps' key and pad route.
  *  - The turns and resets are one toolbar (`libRovingToolbar`).
  *
- * A move past a limit (`ACCESSORY_FIT_RULES`) stops there and says so. The
+ * A piece may go anywhere inside the Pokémon's own frame, facing by facing
+ * (`accessoryReach`, off the pictures). A move past it, or past the turn's
+ * limit (`ACCESSORY_FIT_RULES`), stops there and says so. The
  * nudge is always said in words ("Front right: 1 px up"), never shown by
  * position alone.
  */
@@ -137,12 +146,12 @@ let adjustSeq = 0;
         <div class="stage">
             <button #handle="libGameDragHandle" type="button" libGameBtn variant="secondary" libGameDragHandle class="picture"
                 [disabled]="disabled()"
-                [step]="pixel()"
+                [step]="1" [largeStep]="shiftPx"
                 [aria-label]="t('story.wardrobe.adjust.move_piece', { slot: t(slotKey(slot)), facing: targetName() })"
                 [attr.aria-describedby]="id + '-where ' + id + '-hint'"
                 [attr.data-pmd-arrow-owner]="handle.grabbed() ? '' : null"
                 (pointerdown)="press()" (pointerup)="pressed = false" (click)="pressed = false"
-                (dragStart)="beginMove()" (dragMove)="move($event)" (dragEnd)="endMove($event.committed)">
+                (keyup)="release()" (dragStart)="beginMove()" (dragMove)="move($event)" (dragEnd)="endMove($event.committed)">
                 @if (pictures.fallback()) {
                 @if (pictures.portraitUrl(); as url) {
                 <img class="portrait" [src]="url" alt="" draggable="false" />
@@ -289,7 +298,7 @@ let adjustSeq = 0;
     `],
 })
 export class WardrobeAdjustComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly inputDevice = inject(InputDeviceService);
     protected readonly pictures = inject(WardrobePictures);
 
@@ -310,6 +319,7 @@ export class WardrobeAdjustComponent {
     protected readonly targetKeys = TARGET_KEYS;
     protected readonly facings = WARDROBE_FACINGS;
     protected readonly slotKey = wardrobeKey;
+    protected readonly shiftPx = BALANCE.wardrobeHeldNudge.shiftPx;
 
     /** The slot being adjusted: kept while it is still worn, else the first worn one. */
     readonly active = linkedSignal<readonly AccessoryFitSlot[], AccessoryFitSlot | null>({
@@ -320,10 +330,7 @@ export class WardrobeAdjustComponent {
     /** What an edit acts on. */
     readonly target = signal<FitTarget>('all');
     /** The way the large picture faces: All directions is shown from the front, as its x is stored. */
-    protected readonly facing = computed<AccessoryFitFacing>(() => {
-        const target = this.target();
-        return target === 'all' ? 'down' : target;
-    });
+    protected readonly facing = computed<AccessoryFitFacing>(() => facingOf(this.target()));
     /** A move that went no further, or a reset with nothing to do, said once. */
     protected readonly notice = signal('');
     /**
@@ -338,16 +345,22 @@ export class WardrobeAdjustComponent {
         const slot = this.active();
         return slot ? slotFitOf(this.draft(), slot) : DEFAULT_ACCESSORY_SLOT_FIT;
     });
-    /** The nudge the target draws now. */
-    protected readonly current = computed(() => nudgeAt(this.slotFit(), this.target()));
+    /** How far the piece may go in the direction in view; undefined until the game has drawn it. */
+    private readonly known = computed(() => this.reachOf(this.facing()));
+    /** The nudge the target draws now: inside the frame, wherever a saved one points. */
+    protected readonly current = computed(() => nudgeWithin(nudgeAt(this.slotFit(), this.target()), this.known()));
+    private readonly reach = computed(() => reachAround(this.known(), this.current()));
     protected readonly anyOwn = computed(() => !!this.slotFit().facings);
 
     /** The player's own choice of Mirror; null until they make one. */
     protected readonly mirrorChoice = signal<boolean | null>(null);
-    /** Read when a slot comes up, not on every edit: an edit never flips the box under the player. */
-    private readonly mirrorStart = linkedSignal<AccessoryFitSlot | null, boolean>({
-        source: this.active,
-        computation: () => untracked(() => sidesMirrored(this.slotFit())),
+    /**
+     * Read when a slot comes up and when its frame is first known, not on
+     * every edit: an edit never flips the box under the player.
+     */
+    private readonly mirrorStart = linkedSignal<string, boolean>({
+        source: () => `${this.active()}:${!!this.known()}`,
+        computation: () => untracked(() => sidesMirrored(this.slotFit(), facing => this.reachOf(facing))),
     });
     protected readonly mirror = computed(() => this.mirrorChoice() ?? this.mirrorStart());
 
@@ -392,13 +405,26 @@ export class WardrobeAdjustComponent {
 
     /** A pointer is down on the picture: its travel is absolute, a key's is a step. */
     protected pressed = false;
-    /** The slot, the nudge in view and the handle's offset when the pointer went down. */
-    private from: { slot: AccessorySlotFit; nudge: AccessoryNudge; dx: number; dy: number } | null = null;
+    /**
+     * The slot's nudge when the pointer went down, and where the pointer has
+     * taken the piece since: in body pixels, fractions and all, past a limit too.
+     */
+    private from: { slot: AccessorySlotFit; x: number; y: number } | null = null;
     /** The handle's offset at its last move. */
     private last: LibGameDragDelta = { dx: 0, dy: 0 };
+    /** The direction being held, since when, and its last move: until a key, a button or the stick is let go. */
+    private run: { direction: string; since: number; at: number } | null = null;
 
     constructor() {
         effect(() => this.pictures.lead.set(this.facing()));
+        const pad = inject(LibGamepadService);
+        let padHeld = false;
+        effect(() => {
+            const { buttons, sticks } = pad.heldInputs();
+            const held = buttons.size + sticks.size > 0;
+            if (padHeld && !held) this.release();
+            padHeld = held;
+        });
         afterRenderEffect({
             read: onCleanup => {
                 const box = this.pictures.box();
@@ -415,11 +441,11 @@ export class WardrobeAdjustComponent {
                 onCleanup(() => observer.disconnect());
             },
         });
-        inject(DestroyRef).onDestroy(() => this.pictures.hold(false));
     }
 
-    protected t(key: string, params?: object): string {
-        return this.trans.instant(key, params) as string;
+    private reachOf(facing: AccessoryFitFacing): AccessoryFitReach | undefined {
+        const slot = this.active();
+        return slot ? this.pictures.reach(slot, facing) : undefined;
     }
 
     protected owns(facing: AccessoryFitFacing): boolean {
@@ -438,39 +464,62 @@ export class WardrobeAdjustComponent {
 
     protected press(): void {
         this.pressed = true;
-        this.from = { slot: this.slotFit(), nudge: this.current(), ...(this.handle()?.dragging() ? this.last : { dx: 0, dy: 0 }) };
+        const { x, y } = this.current();
+        this.from = { slot: this.slotFit(), x, y };
     }
 
     protected beginMove(): void {
         this.last = { dx: 0, dy: 0 };
-        this.pictures.hold(true);
     }
 
     /**
-     * A dragged piece stays under the finger, so its travel counts from where
-     * the pointer went down. A key's or the d-pad's is one step from where the
-     * piece is, so a press back from a limit moves it at once.
+     * A dragged piece goes with the finger, past a limit and back, each bit
+     * of travel at the scale the picture has then: it widens as the piece
+     * nears its edge. A key's or the d-pad's move counts from where the piece
+     * is, so a press back from a limit moves it at once.
      */
     protected move(to: LibGameDragDelta): void {
-        const pixels = (delta: number) => Math.round(delta / this.pixel());
-        const { x, y } = this.current();
-        const [toX, toY] = this.pressed && this.from
-            ? [this.from.nudge.x + pixels(to.dx - this.from.dx), this.from.nudge.y + pixels(to.dy - this.from.dy)]
-            : [x + pixels(to.dx - this.last.dx), y + pixels(to.dy - this.last.dy)];
+        const dx = to.dx - this.last.dx;
+        const dy = to.dy - this.last.dy;
         this.last = to;
-        const step = moveStep(this.current(), toX, toY);
-        this.apply(step, step.fit.x !== toX || step.fit.y !== toY);
+        let { x, y } = this.current();
+        if (this.pressed && this.from) {
+            this.from.x += dx / this.pixel();
+            this.from.y += dy / this.pixel();
+            x = Math.round(this.from.x);
+            y = Math.round(this.from.y);
+        } else {
+            // The handle's steps are body pixels here: 1, or `shiftPx` with Shift.
+            const pixels = Math.max(Math.round(Math.abs(dx + dy)), this.heldFor(`${Math.sign(dx)},${Math.sign(dy)}`));
+            x += Math.sign(dx) * pixels;
+            y += Math.sign(dy) * pixels;
+        }
+        const step = moveStep(this.current(), x, y, this.reach());
+        this.apply(step, step.fit.x !== x || step.fit.y !== y);
+    }
+
+    /** How many pixels this step of `direction` moves: more the longer it has been held. */
+    private heldFor(direction: string): number {
+        const now = performance.now();
+        const run = this.run?.direction === direction ? this.run : null;
+        this.run = { direction, since: run?.since ?? now, at: now };
+        return run ? heldPixels(now - run.since, now - run.at) : 1;
+    }
+
+    /** Whatever was held is let go: the next press is one pixel again. */
+    protected release(): void {
+        this.run = null;
     }
 
     /** Let go. An interrupted drag (Escape, a lost pointer) goes back; stopping the keys or the pad keeps the piece where it is. */
     protected endMove(committed: boolean): void {
         if (!committed && this.pressed && this.from) this.write(this.from.slot);
         this.pressed = false;
-        this.pictures.hold(false);
+        this.release();
     }
 
     protected nudge(direction: NudgeDirection): void {
-        const step = nudgeStep(this.current(), direction);
+        const step = nudgeStep(this.current(), direction, this.reach());
         this.apply(step, !step.changed);
     }
 

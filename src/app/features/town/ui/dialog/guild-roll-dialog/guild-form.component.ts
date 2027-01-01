@@ -1,7 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
     effect,
     inject,
@@ -22,9 +21,9 @@ import {
     type GuildEmblemShape,
     type GuildEmblemSymbol,
 } from '@singularity/pmd-contracts';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
+import { ChatKeyboardComponent } from '../../../../../shared/components/chat-keyboard/chat-keyboard.component';
+import { injectFieldKeys } from '../../../../../shared/components/chat-keyboard/field-keys';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { GuildBandComponent } from './guild-band.component';
 import {
@@ -115,11 +114,11 @@ interface PartPicker {
                 [id]="ids.name"
                 [attr.maxlength]="limits.nameMaxChars"
                 [value]="name()"
-                [readOnly]="keyboard() !== null || busy()"
+                [readOnly]="keys.open() !== null || busy()"
                 [attr.aria-invalid]="!!nameRefusal() || null"
                 [attr.aria-describedby]="ids.nameHint + ' ' + ids.nameError"
                 (input)="onInput('name', $event)"
-                (click)="onFieldClick('name')" />
+                (click)="keys.fieldClicked('name')" />
             <p class="note" [id]="ids.nameHint">{{ t('story.guild_roll.found.name-hint', { min: limits.nameMinChars, max: limits.nameMaxChars }) }}</p>
             <p class="error" [id]="ids.nameError" aria-live="polite">
                 @if (nameRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
@@ -137,11 +136,11 @@ interface PartPicker {
                 [id]="ids.tag"
                 [attr.maxlength]="limits.tagMaxChars"
                 [value]="tag()"
-                [readOnly]="keyboard() !== null || busy()"
+                [readOnly]="keys.open() !== null || busy()"
                 [attr.aria-invalid]="!!tagRefusal() || null"
                 [attr.aria-describedby]="ids.tagHint + ' ' + ids.tagError"
                 (input)="onInput('tag', $event)"
-                (click)="onFieldClick('tag')" />
+                (click)="keys.fieldClicked('tag')" />
             <p class="note" [id]="ids.tagHint">{{ t('story.guild_roll.found.tag-hint', { min: limits.tagMinChars, max: limits.tagMaxChars }) }}</p>
             <p class="error" [id]="ids.tagError" aria-live="polite">
                 @if (tagRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
@@ -151,26 +150,26 @@ interface PartPicker {
             <div class="keyboard-toggles">
                 @if (shows().name) {
                 <button type="button" libGameBtn variant="secondary" class="small"
-                    [attr.aria-expanded]="keyboard() === 'name'" (click)="toggleKeyboard('name')">
-                    {{ t(keyboard() === 'name' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-name') }}
+                    [attr.aria-expanded]="keys.open() === 'name'" (click)="keys.toggle('name')">
+                    {{ t(keys.open() === 'name' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-name') }}
                 </button>
                 }
                 @if (shows().rest) {
                 <button type="button" libGameBtn variant="secondary" class="small"
-                    [attr.aria-expanded]="keyboard() === 'tag'" (click)="toggleKeyboard('tag')">
-                    {{ t(keyboard() === 'tag' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-tag') }}
+                    [attr.aria-expanded]="keys.open() === 'tag'" (click)="keys.toggle('tag')">
+                    {{ t(keys.open() === 'tag' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-tag') }}
                 </button>
                 }
             </div>
-            @if (keyboard(); as field) {
-            <div #keys class="keys">
+            @if (keys.open(); as field) {
+            <div #keysBox class="keys">
                 <app-chat-keyboard
                     [text]="field === 'name' ? name() : tag()"
                     (textChange)="setField(field, $event)"
                     [maxChars]="field === 'name' ? limits.nameMaxChars : limits.tagMaxChars"
                     [padNav]="false"
                     [sendLabel]="t('story.guild_roll.found.keyboard-done')"
-                    (send)="closeKeyboard()" />
+                    (send)="keys.close()" />
             </div>
             }
 
@@ -259,8 +258,8 @@ interface PartPicker {
                 padding: 6px 8px;
                 /* A color, not --pmd-menu-border (a border-IMAGE value): white
                    at 0.5 holds 4.6:1 on the frame's navy (WCAG 1.4.11). */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgba(0, 0, 0, 0.35);
+                border: 1px solid var(--pmd-control-edge);
+                background: var(--pmd-field-fill);
                 color: inherit;
                 font: inherit;
                 font-size: calc(14px * var(--ui-font-scale, 1));
@@ -273,7 +272,7 @@ interface PartPicker {
             }
 
             .field[aria-invalid='true'] {
-                border-color: #ff9b8f;
+                border-color: var(--pmd-error);
             }
 
             .low-pair:empty {
@@ -289,7 +288,7 @@ interface PartPicker {
 
             .error {
                 min-height: 1.35em;
-                color: #ff9b8f;
+                color: var(--pmd-error);
             }
 
             .form-refusal:empty {
@@ -377,9 +376,8 @@ interface PartPicker {
     ],
 })
 export class GuildFormComponent {
+    protected readonly t = injectText();
     private readonly trans = inject(TranslationService);
-    private readonly dialogs = inject(DialogService);
-    private readonly inputDevice = inject(InputDeviceService);
 
     readonly mode = input<GuildFormMode>('found');
     /** The guild being renamed or edited, whose values the fields start from; null when founding. */
@@ -420,14 +418,16 @@ export class GuildFormComponent {
     protected readonly joinFreely = linkedSignal(() => this.guild()?.joinWithoutAsking ?? false);
     /** Not asked when founding (doc 87 §6.5), nor when api-time does not send the setting. */
     protected readonly offersJoinFreely = computed(() => this.mode() === 'edit' && this.guild()?.joinWithoutAsking !== undefined);
-    protected readonly keyboard = signal<KeyboardField | null>(null);
     /** A field the player has typed in or tried to send: from then on its refusal shows. */
     private readonly touched = signal<ReadonlySet<KeyboardField>>(new Set());
 
     private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
     private readonly tagField = viewChild<ElementRef<HTMLInputElement>>('tagField');
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
-    private releaseClaim: (() => void) | null = null;
+    private readonly keysBox = viewChild<ElementRef<HTMLElement>>('keysBox');
+    protected readonly keys = injectFieldKeys<KeyboardField>({
+        box: this.keysBox,
+        focus: field => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus(),
+    });
     /** The refusal the player has since answered by changing its field. */
     private readonly answered = signal<GuildFormRefusal | null>(null);
     private readonly serverRefusal = computed(() => {
@@ -499,28 +499,13 @@ export class GuildFormComponent {
     });
 
     constructor() {
-        // B closes the on-screen keyboard, not the form; the pad's walk stays on its keys.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseClaim) {
-                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
-            } else if (!keys && this.releaseClaim) {
-                this.releaseKeyboardClaim();
-            }
-        });
-        inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
         // A refused name or tag puts focus in its field, as the form's own check does.
         effect(() => {
             const field = this.refusal()?.field ?? null;
             if (field === null) return;
-            untracked(() => this.closeKeyboard(false));
+            untracked(() => this.keys.close(false));
             queueMicrotask(() => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus());
         });
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected isPicked(part: PartPicker['part'], id: string): boolean {
@@ -562,16 +547,6 @@ export class GuildFormComponent {
         this.setField(field, (event.target as HTMLInputElement).value);
     }
 
-    /** A on a field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
-    protected onFieldClick(field: KeyboardField): void {
-        if (this.inputDevice.device() === 'gamepad') this.keyboard.set(field);
-    }
-
-    protected toggleKeyboard(field: KeyboardField): void {
-        if (this.keyboard() === field) this.closeKeyboard();
-        else this.keyboard.set(field);
-    }
-
     protected onSubmit(event?: Event): void {
         event?.preventDefault();
         this.submit();
@@ -588,7 +563,7 @@ export class GuildFormComponent {
         const name = this.nameCheck();
         const tag = this.tagCheck();
         if (!name.ok || !tag.ok) {
-            this.closeKeyboard(false);
+            this.keys.close(false);
             (name.ok ? this.tagField() : this.nameField())?.nativeElement.focus();
             return;
         }
@@ -599,18 +574,5 @@ export class GuildFormComponent {
             openToNewPlayers: this.openToNew(),
             ...(this.offersJoinFreely() ? { joinWithoutAsking: this.joinFreely() } : {}),
         });
-    }
-
-    closeKeyboard(refocus = true): void {
-        const field = this.keyboard();
-        if (field === null) return;
-        this.keyboard.set(null);
-        this.releaseKeyboardClaim();
-        if (refocus) queueMicrotask(() => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus());
-    }
-
-    private releaseKeyboardClaim(): void {
-        this.releaseClaim?.();
-        this.releaseClaim = null;
     }
 }

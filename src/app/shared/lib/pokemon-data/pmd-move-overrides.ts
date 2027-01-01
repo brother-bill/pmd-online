@@ -13,8 +13,8 @@ import type {
 /**
  * PMD-specific move override data — THIS GAME'S tuning knob, applied on top
  * of the canonical wiki ranges (pmd-canon-ranges.ts) and the classifier
- * (pmd-move-adapter.ts classifyMove). Resolution: override → canon → the
- * owner's chosen ranges (pmd-chosen-ranges.ts) → classifier.
+ * (pmd-move-adapter.ts classifyMove). Resolution: override → the owner's
+ * chosen ranges (pmd-chosen-ranges.ts) → canon → classifier.
  *
  * Keep entries minimal: particleKey and balance numbers mostly. Only set
  * range/target/cutsCorners here when we DELIBERATELY deviate from mainline
@@ -566,7 +566,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     decorate: { pmdDescription: "Raises the target's Attack and Special Attack by one stage." },
     geomancy: {
         pmdDescription:
-            'The user charges for a turn, then raises the Special Attack, Special Defense and speed of its teammates in the room by one stage.',
+            'The user charges for a turn, then raises the Special Attack, Special Defense and speed of the user and every teammate in the room by one stage.',
     },
     shiftgear: { pmdDescription: "Raises the user's speed and Attack by one stage." },
     // The dungeon keeps no weight that a move can lighten.

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { bellyWarningLevel } from '../../lib/turn-system/belly-warning';
 import { DungeonHudMeterComponent, type HudMeterAlert } from './leader-panel/hud-meter.component';
@@ -126,12 +126,8 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
     ],
 })
 export class DungeonVitalsComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
-    private readonly trans = inject(TranslationService);
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     protected readonly hp = computed(() => this.store.playerEntity()?.stats?.hp ?? 0);
     protected readonly maxHp = computed(() => this.store.playerEntity()?.stats?.maxHp ?? 0);

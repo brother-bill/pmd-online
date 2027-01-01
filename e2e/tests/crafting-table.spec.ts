@@ -65,11 +65,7 @@ test('two old Crafting Tables go in the yard and indoors from one list, and each
             return api.inputBindings()['home.interact'].keys[0] as string;
         }, PACKS_AS_SHIPPED_KEY);
         await openApp(page);
-        await page.evaluate(() => {
-            const api = (window as any).__pmdTestApi;
-            api.campRendererPreference.clear();
-            api.homeRendererPreference.clear();
-        });
+        await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
         await playFromMenu(page);
         await waitForHub(page);
         await page.evaluate(() => (window as any).__pmdTestApi.openPlot());

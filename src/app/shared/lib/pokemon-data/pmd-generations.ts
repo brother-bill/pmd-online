@@ -2,6 +2,9 @@ import { Generations } from '@pkmn/data';
 import type { Data, Generation } from '@pkmn/data';
 import type { Dex } from '@pkmn/dex';
 
+/** The one 'Future' species the game has (doc 114 §7), let in by name: the dex marks 49 that way. */
+const MEGA_ZYGARDE = 'Zygarde-Mega';
+
 /**
  * PMD includes every real species/move regardless of the current generation's
  * game dex. The @pkmn/data default existence filter drops anything not legal
@@ -12,6 +15,7 @@ import type { Dex } from '@pkmn/dex';
  */
 function pmdExists(d: Data): boolean {
     if (!d.exists) return false;
+    if (d.kind === 'Species' && d.name === MEGA_ZYGARDE) return true;
     if ('isNonstandard' in d && d.isNonstandard !== null && d.isNonstandard !== 'Past') {
         return false;
     }

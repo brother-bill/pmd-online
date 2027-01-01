@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { Direction8 } from '../../../types/grid';
 import { WardrobePictures } from './wardrobe-pictures';
 
@@ -27,7 +27,7 @@ import { WardrobePictures } from './wardrobe-pictures';
     `],
 })
 export class WardrobeShotComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly pictures = inject(WardrobePictures);
 
     readonly facing = input.required<Direction8>();
@@ -47,8 +47,4 @@ export class WardrobeShotComponent {
             width: (picture.width / box.width) * 100,
         };
     });
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
-    }
 }

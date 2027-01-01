@@ -6,7 +6,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MOVE_REPLACE_DIALOG } from '../../../../core/dialogs/move-replace.dialog';
 import { getItemDef, type ItemDef } from '../../../../shared/config/item-registry';
-import { getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TmLearnability } from '../../../../shared/lib/items/item-target';
 import { canLearnMove, normalizeMoveLinks, ppAfterTm, teachMoveFromTm } from '../../../dungeon/lib/progression';
 import { townUseKind, type TownItemSource } from './town-item-use';
@@ -15,6 +15,8 @@ import { GummiFeedService, type GummiFeedOutcome } from '../../../dungeon/servic
 import { StatItemFeedService, type StatItemFeedOutcome } from '../../../dungeon/services/stat-item-feed/stat-item-feed.service';
 import { GenderItemService, type GenderUseOutcome } from './gender-item.service';
 import type { GenderBlocks } from './gender-use';
+import { FusionService, type FusionOutcome } from '../../../dungeon/services/fusion/fusion.service';
+import type { FusionTeam } from '../../../dungeon/services/fusion/fusion-use';
 import { HeldItemService, type HeldItemOutcome } from '../../../dungeon/services/held-item/held-item.service';
 
 /** Why a use did nothing. Nothing is spent for any of these. */
@@ -40,7 +42,9 @@ export type TownUseRefusal =
     /** A give: no bag slot for the item it was holding. */
     | 'no-room'
     /** A give: it already holds one of these. */
-    | 'same';
+    | 'same'
+    /** A give: it is the partner inside a fusion (doc 113 §3). */
+    | 'fused';
 
 export type TownUseOutcome =
     | Extract<GummiFeedOutcome, { kind: 'fed' }>
@@ -48,12 +52,15 @@ export type TownUseOutcome =
     | { kind: 'learned'; name: string; move: string; forgot: string | null }
     | Extract<HeldItemOutcome, { kind: 'given' }>
     | Exclude<GenderUseOutcome, { kind: 'refused' }>
+    | Exclude<FusionOutcome, { kind: 'refused' }>
     | {
           kind: 'refused';
           reason: TownUseRefusal;
           /** A give's or a vitamin's refusal: who, and what it holds (the stuck and no-room lines). */
           name?: string;
           held?: string | null;
+          /** The `fused` line's: the Pokémon it is fused into. */
+          into?: string;
       };
 
 /** Asks which move to forget for `move`; null keeps the moveset. */
@@ -61,8 +68,9 @@ export type ChooseForget = (member: PmdRosterEntry, move: string) => Promise<str
 
 /**
  * Uses a Gummi, a TM, a vitamin or the Mirror Ribbon on one roster member
- * from town, or gives it a held item: the bag, storage or storage's locked bin
- * (`town-item-use.ts` says why only those five, and whose rules they follow).
+ * from town, a fusion tool on two, or gives one a held item: the bag, storage
+ * or storage's locked bin (`town-item-use.ts` says why only those six, and
+ * whose rules they follow).
  *
  * ## The order of the writes
  *
@@ -88,6 +96,7 @@ export class TownItemUseService {
     private readonly stats = inject(StatItemFeedService);
     private readonly held = inject(HeldItemService);
     private readonly gender = inject(GenderItemService);
+    private readonly fusion = inject(FusionService);
 
     /** A Mirror Ribbon's use is waiting for the Guild Register. */
     readonly asking = this.gender.asking;
@@ -135,12 +144,24 @@ export class TownItemUseService {
         return def.genderItem ? this.gender.blocks(roster) : {};
     }
 
+    /** What a fusion tool's rows are read from; null for any other item. */
+    async fusionTeam(def: ItemDef, roster: readonly PmdRosterEntry[]): Promise<FusionTeam | null> {
+        return def.formeFusion ? this.fusion.team(roster) : null;
+    }
+
+    /** Fuse `baseId` with `partnerId` by the `itemId` in `source`, asked first (`FusionService`). */
+    async fuse(itemId: string, source: TownItemSource, baseId: string, partnerId: string): Promise<TownUseOutcome> {
+        return asTownOutcome(await this.fusion.fuse(itemId, source, baseId, partnerId));
+    }
+
     /**
      * Use `itemId` from `source` on `memberId`: `qty` Gummis or vitamins
      * (one summary for the lot, `GummiFeedService` / `StatItemFeedService`),
      * or one TM, one Mirror Ribbon (`GenderItemService`, which asks the player
-     * first), or one held item given to hold. `chooseForget` is the keep-4 prompt (doc 03 §5); the default
-     * opens the dungeon's own.
+     * first), or one held item given to hold. A fusion tool here separates the
+     * fused `memberId`; fusing names a second Pokémon (`fuse`).
+     * `chooseForget` is the keep-4 prompt (doc 03 §5); the default opens the
+     * dungeon's own.
      */
     async use(
         itemId: string,
@@ -157,6 +178,7 @@ export class TownItemUseService {
         if (kind === 'gummi') return this.eatGummis(itemId, source, member, qty);
         if (kind === 'vitamin') return this.drinkVitamins(itemId, source, member, qty);
         if (kind === 'gender') return this.gender.use(itemId, source, memberId);
+        if (kind === 'fuse') return asTownOutcome(await this.fusion.separate(memberId));
         if (kind === 'give') return this.give(itemId, source, member);
         if (def.effect.kind !== 'teach-move') return refused('unusable');
         return this.teach(itemId, source, member, def.effect.move, chooseForget);
@@ -202,7 +224,7 @@ export class TownItemUseService {
         if (outcome.kind !== 'refused') return refused('unusable');
         const reason: TownUseRefusal =
             outcome.reason === 'not-held' || outcome.reason === 'nothing' ? 'unusable' : outcome.reason;
-        return { kind: 'refused', reason, name: outcome.name, held: outcome.held };
+        return { kind: 'refused', reason, name: outcome.name, held: outcome.held, ...(outcome.into ? { into: outcome.into } : {}) };
     }
 
     private async teach(
@@ -252,7 +274,7 @@ export class TownItemUseService {
     private async askForget(member: PmdRosterEntry, move: string): Promise<string | null> {
         const ref = this.dialogs.openDialog(
             MOVE_REPLACE_DIALOG,
-            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves] } },
+            { data: { speciesName: pokemonName(member), newMove: move, currentMoves: [...member.moves], user: entryMoveUser(member) } },
             // The A that picked the Pokémon may still be down when it opens.
             { prompt: true },
         );
@@ -266,6 +288,10 @@ export class TownItemUseService {
 
 function refused(reason: TownUseRefusal): TownUseOutcome {
     return { kind: 'refused', reason };
+}
+
+function asTownOutcome(outcome: FusionOutcome): TownUseOutcome {
+    return outcome.kind === 'refused' ? refused(outcome.reason) : outcome;
 }
 
 function sameMoves(a: readonly string[], b: readonly string[]): boolean {

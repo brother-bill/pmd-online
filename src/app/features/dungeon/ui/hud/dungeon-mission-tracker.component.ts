@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -257,24 +257,12 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
             .objective.done .label {
                 text-decoration: line-through;
             }
-
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
-                border: 0;
-            }
         `,
     ],
 })
 export class DungeonMissionTrackerComponent {
+    protected readonly t = injectText();
     protected readonly store = inject(DungeonTurnStore);
-    private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
     protected readonly layout = inject(PhoneLayoutService);
     private readonly bindings = inject(InputBindingsService);
@@ -284,10 +272,6 @@ export class DungeonMissionTrackerComponent {
     protected readonly collapsed = computed(
         () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
     );
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
-    }
 
     /** The bound fold key, as the Controls dialog names it ("J"). */
     protected foldKey(): string {

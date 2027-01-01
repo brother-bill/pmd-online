@@ -3,6 +3,7 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild,
     type OnInit,
 } from '@angular/core';
+import { injectText } from '../../core/services/i18n/inject-text';
 import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -44,11 +45,12 @@ export const WIKI_SEARCH_LIMIT = 20;
     host: { lang: 'en', '(click)': 'followWikiLink($event)', '[class.journal-embedded]': 'embedded()' },
 })
 export class WikiComponent implements OnInit {
+    private readonly lookup = injectText();
     readonly embedded = input(false);
     readonly section = input('');
     private readonly translation = inject(TranslationService);
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
-    protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
+    protected t(key: string): string { return this.lookup(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
     /** The page's sections and the list of them, both in the order of the table of groups (`wiki-groups.ts`). */
     protected readonly sections = inWikiOrder(WIKI_SECTIONS);
     protected readonly sectionGroups = wikiSectionGroups(WIKI_SECTIONS);

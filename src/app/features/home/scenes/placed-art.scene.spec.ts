@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { placedSheets } from './placed-art';
 import { PlotScene } from './plot.scene';
+import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
+
+useFurnitureShapes();
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 

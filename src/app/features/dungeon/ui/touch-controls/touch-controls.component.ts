@@ -481,7 +481,7 @@ import {
                 height: 42%;
                 border-radius: 50%;
                 background: rgba(180, 180, 200, 0.8);
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 pointer-events: none;
             }
 
@@ -1058,6 +1058,12 @@ export class TouchControlsComponent {
     /** The menu d-pad's pending first repeat, then the repeat itself (see syncMenuDpad). */
     private menuRepeat: ReturnType<typeof setTimeout> | null = null;
     private readonly heldButtons = new Set<number>();
+    /** The pointer that pressed each held button last. */
+    private readonly buttonPointers = new Map<number, number>();
+    /** Pointers that came down and whose touchstart has not been heard yet. */
+    private readonly landed = new Map<number, LandedFinger>();
+    /** The fingers on the glass: each touch pointer's Touch identifier (see settleTouches). */
+    private readonly glass = new Map<number, number>();
     /**
      * The buttons held down, for the pressed look. It follows what the
      * virtual pad holds rather than `:active` alone, which a touch whose
@@ -1080,6 +1086,7 @@ export class TouchControlsComponent {
         for (const [type, listener] of pointer) window.addEventListener(type, listener as EventListener, options);
         const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
         for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
+        this.documentRef.addEventListener('visibilitychange', this.onVisibility);
         this.watchLayout();
         // Swapped under a thumb (Settings picked with another finger), or held
         // aside under one: let go, so neither control leaves its direction held.
@@ -1094,8 +1101,8 @@ export class TouchControlsComponent {
         this.destroyRef.onDestroy(() => {
             for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
             for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
-            for (const button of [...this.heldButtons]) this.setButton(button, false);
-            this.letGoDpad();
+            this.documentRef.removeEventListener('visibilitychange', this.onVisibility);
+            this.letGoAll();
             this.updateStick(0, 0); // also ends a running menu repeat
             setVirtualPadEnabled(false);
         });
@@ -1208,10 +1215,18 @@ export class TouchControlsComponent {
         // touch would otherwise generate (no double-firing on DOM menus)
         event.preventDefault();
         capturePointer(event);
+        const before = this.buttonPointers.get(button);
+        const landed = this.landed.get(event.pointerId);
+        if (landed && before !== undefined) landed.heldBefore = { button, by: before };
+        this.buttonPointers.set(button, event.pointerId);
         this.setButton(button, true);
     }
 
     protected release(event: PointerEvent, button: number): void {
+        // A late end of an earlier finger is not the one pressing it now.
+        const by = this.buttonPointers.get(button);
+        if (by !== undefined && by !== event.pointerId) return;
+        this.buttonPointers.delete(button);
         this.setButton(button, false);
     }
 
@@ -1224,6 +1239,8 @@ export class TouchControlsComponent {
      */
     private readonly onPointerDown = (event: PointerEvent): void => {
         if (event.button > 0) return;
+        const landed: LandedFinger = { x: event.clientX, y: event.clientY, pen: event.pointerType === 'pen' };
+        if (landed.pen || event.pointerType === 'touch') this.landed.set(event.pointerId, landed);
         const under = this.underQuestion(event);
         const face = under ? this.faceAt(under) : null;
         if (face !== null) {
@@ -1233,25 +1250,34 @@ export class TouchControlsComponent {
             this.tapUiButton(face);
             return;
         }
-        if (this.stickPointer !== null || !this.claims(under ?? event.target, event.clientX, event.clientY)) return;
+        if (!this.claims(under ?? event.target, event.clientX, event.clientY)) return;
+        if (this.stickPointer !== null) {
+            landed.wantsStick = true;
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (under) this.questionDown = { x: event.clientX, y: event.clientY };
         if (this.dpad()) {
+            landed.armBefore = this.heldArm;
             this.holdForAFrame();
             this.trackDpad(event);
             return;
         }
+        this.plantStick(event.pointerId, event.clientX, event.clientY);
+    };
+
+    private plantStick(pointerId: number, x: number, y: number): void {
         const zone = this.stickZone().nativeElement.getBoundingClientRect();
         const size = this.stickBase().nativeElement.offsetWidth;
         const radius = Math.max(1, size / 2);
-        this.stickPointer = event.pointerId;
-        this.stickCenter = { x: event.clientX, y: event.clientY, radius };
-        this.planted.set({ left: event.clientX - zone.left - radius, top: event.clientY - zone.top - radius });
+        this.stickPointer = pointerId;
+        this.stickCenter = { x, y, radius };
+        this.planted.set({ left: x - zone.left - radius, top: y - zone.top - radius });
         this.stickEngaged.set(true);
         this.knob.set({ x: 0, y: 0 });
         this.updateStick(0, 0);
-    };
+    }
 
     private readonly onPointerMove = (event: PointerEvent): void => {
         const onDpad = this.dpadFingers.has(event.pointerId);
@@ -1263,6 +1289,8 @@ export class TouchControlsComponent {
     };
 
     private readonly onPointerEnd = (event: PointerEvent): void => {
+        this.landed.delete(event.pointerId);
+        this.glass.delete(event.pointerId);
         if (this.dpadFingers.delete(event.pointerId)) {
             event.stopPropagation();
             this.updateDpad('lift');
@@ -1271,6 +1299,111 @@ export class TouchControlsComponent {
         if (event.pointerId !== this.stickPointer) return;
         event.stopPropagation();
         this.letGoStick();
+    };
+
+    /** Every finger off the deck at once: the stick, the D-pad and the buttons. */
+    private letGoAll(): void {
+        for (const button of [...this.heldButtons]) this.setButton(button, false);
+        this.letGoDpad();
+        if (this.stickPointer !== null) this.letGoStick();
+        this.buttonPointers.clear();
+        this.stickTouches.clear();
+        this.landed.clear();
+        this.glass.clear();
+    }
+
+    /**
+     * Let go of what a finger no longer on the glass still holds: one whose
+     * end the page never heard (an app switch or a rotation under it). Kept,
+     * it would own the stick for good, or leave Y down, which turns the
+     * walker and takes no step.
+     *
+     * `event.touches` says which fingers are down, and it alone is asked:
+     * `isPrimary` is the browser's own opinion, and one that called a second
+     * finger primary would drop the stick at every tap of A. A pointer and a
+     * touch share no id, so each pointerdown is matched by place to the
+     * touchstart that follows it. In a touchstart `changedTouches` are all
+     * new, so an older finger is down only if it is listed beside them (an
+     * identifier may be used again). A mouse has no touch and a pen is only
+     * matched out of the way: neither is ever let go here.
+     */
+    private settleTouches(event: TouchEvent): void {
+        if (!event.touches) return;
+        const down = new Set(Array.from(event.touches, touch => touch.identifier));
+        const starting = event.type === 'touchstart';
+        const fresh: [number, LandedFinger][] = [];
+        if (starting) {
+            for (const touch of Array.from(event.changedTouches)) {
+                down.delete(touch.identifier);
+                const finger = this.takeLanded(touch);
+                if (finger) fresh.push(finger);
+            }
+            for (const id of this.stickTouches) if (!down.has(id)) this.stickTouches.delete(id);
+        }
+        const gone = [...this.glass].filter(([, id]) => !down.has(id)).map(([pointerId]) => pointerId);
+        // No older finger down: one that landed and never had a touchstart is gone too.
+        if (starting && down.size === 0) {
+            gone.push(...[...this.landed].filter(([, finger]) => !finger.pen).map(([pointerId]) => pointerId));
+            this.landed.clear();
+        }
+        for (const [pointerId, finger] of fresh) {
+            if (!finger.pen) this.glass.set(pointerId, finger.touch!);
+        }
+        for (const pointerId of gone) this.letGoPointer(pointerId, fresh);
+        // The stick was a lost finger's when this one landed on it: it is this one's now.
+        const next = this.stickPointer === null ? fresh.find(([, finger]) => finger.wantsStick) : undefined;
+        if (!next) return;
+        event.preventDefault();
+        this.plantStick(next[0], next[1].x, next[1].y);
+    }
+
+    /** The landed pointer `touch` is the touchstart of: the nearest, which is the same spot. */
+    private takeLanded(touch: Touch): [number, LandedFinger] | null {
+        const away = ({ x, y }: LandedFinger) => Math.hypot(touch.clientX - x, touch.clientY - y);
+        const nearest = [...this.landed].sort(([, a], [, b]) => away(a) - away(b))[0];
+        if (!nearest) return null;
+        this.landed.delete(nearest[0]);
+        nearest[1].touch = touch.identifier;
+        return nearest;
+    }
+
+    /**
+     * Everything one pointer holds. `fresh` are the fingers that have just
+     * come down: one pressing the very button or arm this pointer held gets
+     * a press of its own, not the tail of the old one.
+     */
+    private letGoPointer(pointerId: number, fresh: readonly [number, LandedFinger][]): void {
+        this.glass.delete(pointerId);
+        if (pointerId === this.stickPointer) this.letGoStick();
+        for (const [button, by] of [...this.buttonPointers]) {
+            if (by !== pointerId) continue;
+            this.buttonPointers.delete(button);
+            this.setButton(button, false);
+        }
+        for (const [presser, { heldBefore }] of fresh) {
+            if (heldBefore?.by === pointerId) this.pressAgain(heldBefore.button, presser);
+        }
+        if (!this.dpadFingers.delete(pointerId)) return;
+        const pressing = fresh.find(([finger]) => this.dpadFingers.has(finger));
+        this.updateDpad(pressing ? 'press' : 'lift');
+        const arm = this.heldArm;
+        if (pressing && arm !== null && pressing[1].armBefore === arm) {
+            this.gamepad.setVirtualButton(ARM_BUTTONS[arm], false);
+            this.gamepad.setVirtualButton(ARM_BUTTONS[arm], true);
+        }
+    }
+
+    /** Up for a whole frame and down again, so gameplay, which polls once a frame, sees a new press. */
+    private pressAgain(button: number, pointerId: number): void {
+        this.setButton(button, false);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (this.buttonPointers.get(button) === pointerId) this.setButton(button, true);
+        }));
+    }
+
+    /** A hidden page hears no finger lift. */
+    private readonly onVisibility = (): void => {
+        if (this.documentRef.hidden) this.letGoAll();
     };
 
     private letGoStick(): void {
@@ -1303,6 +1436,7 @@ export class TouchControlsComponent {
      */
     private readonly onTouch = (event: TouchEvent): void => {
         const touches = Array.from(event.changedTouches ?? []);
+        this.settleTouches(event);
         if (event.type === 'touchstart') {
             const down = this.questionDown;
             this.questionDown = null;
@@ -1577,6 +1711,20 @@ export class TouchControlsComponent {
         clearInterval(this.menuRepeat);
         this.menuRepeat = null;
     }
+}
+
+/** A pointer that has come down, until its touchstart says which touch it is. */
+interface LandedFinger {
+    readonly x: number;
+    readonly y: number;
+    readonly pen: boolean;
+    touch?: number;
+    /** It landed on the stick while another finger had it. */
+    wantsStick?: boolean;
+    /** It pressed a button another pointer was already holding. */
+    heldBefore?: { readonly button: number; readonly by: number };
+    /** The D-pad arm held before it pressed the D-pad. */
+    armBefore?: number | null;
 }
 
 /** Fraction of the radius a finger can wander from where it landed and still read as no input. */

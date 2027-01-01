@@ -38,7 +38,7 @@ function welcomeFixture(historic = false) {
     const auth = { accountVersion: 1, signedIn: true, isSignedIn: () => auth.signedIn };
     const beats = new Set(['act1.tutorial', 'square.plot', ...(historic ? [HOME_ARRIVAL_BEAT] : [])]);
     const profile = { storyFlags: { 'tutorial-skip-home-pending': true, unrelated: true } };
-    const visit = { operation: 1, foreign: false }, mode = { overlay: false, walk: false, camp: false };
+    const visit = { operation: 1, foreign: false }, mode = { camp: false };
     const script = new StoryScript({ instant: key => key }, { hero: { species: 'Charmander', dexNo: 4, name: 'Hero' }, partner: { species: 'Pikachu', dexNo: 25, name: 'Partner' } });
     const say = vi.fn(async (_lines: unknown[]) => ({}));
     const walkTo = vi.fn(async () => undefined);
@@ -51,7 +51,6 @@ function welcomeFixture(historic = false) {
         mapPreview: { active: () => false },
         interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
         stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
-        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, to3d: vi.fn() },
         // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
         terrain: terrainFor('forest'),
         // A save already on a camp: no free re-pick is owed after the welcome.
@@ -82,10 +81,9 @@ describe('the real unpaid 2D home welcome consumes only its owned pending presen
         expect(f.markBeat).toHaveBeenCalledTimes(historic ? 0 : 1);
         await f.play(); expect(f.say).toHaveBeenCalledTimes(2);
     });
-    it.each(['foreign', 'room', 'overlay', 'walk'])('cannot consume from a %s presentation', async reason => {
+    it.each(['foreign', 'room'])('cannot consume from a %s presentation', async reason => {
         const f = welcomeFixture();
         if (reason === 'foreign') f.visit.foreign = true; if (reason === 'room') f.scene.roomScene = true;
-        if (reason === 'overlay') f.mode.overlay = true; if (reason === 'walk') f.mode.walk = true;
         await f.play(); expect(f.say).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
     });
     it("plays with the camp's 3D view open, which draws its cast and its camera (B3D-12)", async () => {
@@ -95,16 +93,6 @@ describe('the real unpaid 2D home welcome consumes only its owned pending presen
         expect(f.say).toHaveBeenCalledTimes(2);
         expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
         expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
-    });
-    it.each(['overlay', 'walk'])("stops when a room's 3D view (%s) opens mid-welcome, even over the camp's", async reason => {
-        const f = welcomeFixture(); let release!: () => void;
-        f.mode.camp = true;
-        const held = new Promise<void>(resolve => { release = resolve; });
-        f.say.mockImplementationOnce(async () => { await held; return {}; });
-        const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
-        if (reason === 'overlay') f.mode.overlay = true; else f.mode.walk = true;
-        release(); await expect(work).rejects.toThrow('Scene load visit cancelled');
-        expect(f.markBeat).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
     });
     it.each(['visit', 'account', 'session', 'save', 'shutdown'])('leaves pending after %s interrupts actual welcome playback', async reason => {
         const f = welcomeFixture(); let release!: () => void;
@@ -266,17 +254,16 @@ describe('the outdoor plot and the camp 3D view', () => {
             willShow: () => false,
             whenDrawn: async () => undefined,
         };
-        const home3dWalk = { to3d: vi.fn(), leaveRoom: vi.fn(async () => {}), isOpen: () => false };
         const scene = Object.create(PlotScene.prototype) as PlotScene;
         Object.assign(scene, { view2d: { camp: () => false, room: () => false } });
         Object.assign(scene, {
             roomScene: opts.roomScene ?? false,
             terrain: terrainFor(opts.terrain ?? 'forest'),
-            camp3dWalk, home3dWalk,
+            camp3dWalk,
             isUiCaptured: () => false,
         });
         const attach = () => Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
-        return { scene, camp3dWalk, home3dWalk, detach, attach };
+        return { scene, camp3dWalk, detach, attach };
     }
 
     it('attaches its source outdoors on a pilot camp only', () => {
@@ -349,7 +336,6 @@ describe('the outdoor plot and the camp 3D view', () => {
 
     describe('taps in 3D walk mode (doc 77 §6, W2; click to walk, owner 2026-11-21)', () => {
         interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null; table?: string } | null): void; pointsAt?(at: { point: { x: number; y: number }; piece: string | null; table?: string } | null): boolean; face?(at: { x: number; y: number }): void }
-        interface RoomSource { tap?(at: { cell: { x: number; y: number }; point: { x: number; y: number }; piece: string | null } | null): void; face?(point: { x: number; y: number }): void }
         const CELL = 16;
         /** A room with a chair at (3, 2); the door is the bottom edge's middle, (3, 5). */
         const room = { id: 'main', w: 8, h: 6, placed: [{ instanceId: 'chair-1', furnitureId: 'chair_wood', x: 3, y: 2, rot: 0 as const }] };
@@ -413,13 +399,6 @@ describe('the outdoor plot and the camp 3D view', () => {
         function campSource(f: ReturnType<typeof tapFixture>): CampSource {
             f.attach();
             return (f.camp3dWalk.attachSource.mock.calls[0] as unknown as [CampSource])[0];
-        }
-        /** The room's source as `mountRoom` attaches it, read straight off the prototype's handlers. */
-        function roomSource(f: ReturnType<typeof tapFixture>): RoomSource {
-            return {
-                tap: at => Reflect.get(PlotScene.prototype, 'roomWalkTap').call(f.scene, at),
-                face: point => Reflect.get(PlotScene.prototype, 'walk3dFace').call(f.scene, { x: point.x * CELL, y: point.y * CELL }),
-            };
         }
 
         it("a tap stands a seated leader up, and that press does nothing else; the next one walks", () => {
@@ -554,85 +533,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             expect(f.dispatch).not.toHaveBeenCalled();
         });
 
-        it("in a room, a tap on the floor walks to the point under it, an owner's or a visitor's, and aims no cursor", () => {
-            for (const visitor of [false, true]) {
-                const f = tapFixture({ houseOpen: true, roomScene: true, visitor });
-                roomSource(f).tap?.({ cell: { x: 5, y: 4 }, point: { x: 5.25, y: 4.5 }, piece: null });
-                expect(f.walk().destination).toEqual({ x: 5.25 * CELL, y: 4.5 * CELL });
-                expect(f.walk().targetKey).toBeNull();
-                expect(f.visitCursor()).toEqual({ x: 1, y: 1 });
-            }
-        });
-
-        it('in a room, a tap on the door walks to it and leaves by it, as [E] there does', () => {
-            const f = tapFixture({ houseOpen: true, roomScene: true });
-            Object.assign(f.scene, { atDoor: () => true });
-            roomSource(f).tap?.({ cell: { x: 3, y: 5 }, point: { x: 3.4, y: 5.6 }, piece: null });
-            expect(f.walk().destination).toEqual({ x: 3.5 * CELL, y: 5.5 * CELL });
-            f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
-            expect(f.interact).toHaveBeenCalledOnce();
-        });
-
-        it('in the main room of a house with a back room, a tap on the back-wall door walks to its step and goes through it (owner playtest 2026-11-21)', () => {
-            const main = { id: 'main', w: 12, h: 8, placed: [] };
-            const back = { id: 'ext', w: 8, h: 6, placed: [] };
-            for (const cell of [{ x: 9, y: 0 }, { x: 9, y: 1 }]) {
-                const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: main });
-                const through = vi.fn(async () => undefined);
-                Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 9, y: 1 }) });
-                roomSource(f).tap?.({ cell, point: { x: cell.x + 0.5, y: cell.y + 0.5 }, piece: null });
-                // To the step's middle, never into the wall.
-                expect(f.walk().destination).toEqual({ x: 9.5 * CELL, y: 1.5 * CELL });
-                expect(f.walk().targetKey).toBe('room-inner-door');
-                f.arriveAt({ x: 9.5 * CELL, y: 1.5 * CELL });
-                expect(through).toHaveBeenCalledOnce();
-                expect(f.interact).not.toHaveBeenCalled();
-            }
-        });
-
-        it('a walk through the inner door that fails from a tap is reported, never left unhandled (#6016)', async () => {
-            const main = { id: 'main', w: 12, h: 8, placed: [] };
-            const back = { id: 'ext', w: 8, h: 6, placed: [] };
-            const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: main });
-            const failure = new Error('curtain gone');
-            const reported = vi.fn();
-            const reportRejection = vi.fn((_where: string) => reported);
-            Object.assign(f.scene, {
-                walkThroughInnerDoor: vi.fn(async () => { throw failure; }),
-                cursorCell: () => ({ x: 9, y: 1 }),
-                crashReports: { reportRejection },
-            });
-            roomSource(f).tap?.({ cell: { x: 9, y: 1 }, point: { x: 9.5, y: 1.5 }, piece: null });
-            f.arriveAt({ x: 9.5 * CELL, y: 1.5 * CELL });
-            await vi.waitFor(() => expect(reported).toHaveBeenCalledWith(failure));
-            expect(reportRejection).toHaveBeenCalledWith('PlotScene.walkThroughInnerDoor');
-        });
-
-        it('in the back room, a tap on its own door walks there and goes back through to the main room, never outside', () => {
-            const main = { id: 'main', w: 12, h: 8, placed: [] };
-            const back = { id: 'ext', w: 8, h: 6, placed: [] };
-            const f = tapFixture({ houseOpen: true, roomScene: true, rooms: [main, back], shown: back });
-            const through = vi.fn(async () => undefined);
-            Object.assign(f.scene, { walkThroughInnerDoor: through, cursorCell: () => ({ x: 3, y: 5 }) });
-            roomSource(f).tap?.({ cell: { x: 3, y: 5 }, point: { x: 3.5, y: 5.5 }, piece: null });
-            expect(f.walk().targetKey).toBe('room-inner-door');
-            f.arriveAt({ x: 3.5 * CELL, y: 5.5 * CELL });
-            expect(through).toHaveBeenCalledOnce();
-            expect(f.interact).not.toHaveBeenCalled();
-        });
-
-        it("in a room, a tap on a piece walks up to it and uses it, an owner's or a visitor's (a visitor may sit)", () => {
-            for (const visitor of [false, true]) {
-                const f = tapFixture({ houseOpen: true, roomScene: true, visitor });
-                roomSource(f).tap?.({ cell: { x: 3, y: 2 }, point: { x: 3.5, y: 2.9 }, piece: 'chair-1' });
-                f.arriveAt({ x: 4.5 * CELL, y: 2.5 * CELL });
-                expect(f.player.face).toHaveBeenCalledWith('left');
-                const [interaction, origin] = f.dispatch.mock.calls[0] as unknown as [{ kind: string; target: { verb: { verb: string } } }, unknown];
-                expect(interaction).toMatchObject({ kind: 'verb', target: { verb: { verb: 'sit' } } });
-                expect(origin).toEqual({ x: 0, y: 0 });
-            }
-        });
-
         it('the held right button turns the leader to the point without a step, and stops a walk under way', () => {
             const f = tapFixture();
             const source = campSource(f);
@@ -644,10 +544,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             // On the leader itself there is no direction to take: the facing stays.
             source.face?.({ x: 103, y: 98 });
             expect(f.player.face).toHaveBeenCalledOnce();
-            // The room's face reads room tiles.
-            const inRoom = tapFixture({ houseOpen: true, roomScene: true });
-            roomSource(inRoom).face?.({ x: 1, y: 11.25 });
-            expect(inRoom.player.face).toHaveBeenCalledWith('down-left');
         });
 
         it('a seated leader is not turned by the right button', () => {
@@ -675,19 +571,8 @@ describe('the outdoor plot and the camp 3D view', () => {
             Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
         } catch { /* see above */ }
         expect(f.camp3dWalk.leavePlot).toHaveBeenCalledOnce();
-        expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
         expect(f.detach).toHaveBeenCalledOnce();
         expect(Reflect.get(f.scene, 'detachCamp3d')).toBeUndefined();
-    });
-
-    it("the room scene's shutdown leaves the room, never the camp", () => {
-        const f = campFixture({ roomScene: true });
-        Object.assign(f.scene, { stagingGeneration: 0, structureLoad: 0 });
-        try {
-            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
-        } catch { /* as above */ }
-        expect(f.home3dWalk.leaveRoom).toHaveBeenCalledOnce();
-        expect(f.camp3dWalk.leavePlot).not.toHaveBeenCalled();
     });
 
     it("facts are the camp in plot-world px: painting, yard origin and room, the house on the map's door, the sign", () => {
@@ -736,19 +621,6 @@ describe('the outdoor plot and the camp 3D view', () => {
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
-        // A themed house whose sheets are not up is drawn as the plain house, and the
-        // camp is told which house it stands for, so it can ask that house's model (#2474).
-        Object.assign(f.scene, {
-            viewStructure: () => ({ id: 'house', sheet: 'House.None', art: { w: 112, h: 112 } }),
-            standingStructure: () => ({ id: 'h1s10', sheet: 'House_Hero_Mudkip_V1.None', art: { w: 112, h: 112 } }),
-            sheetLoader: { exists: (_kind: string, key: string) => key === 'House.None' },
-        });
-        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene).house)
-            .toEqual({
-                structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 },
-                modelSetbacks: { house_h1s10: houseModelSetbackWorld('house_h1s10'), house_house: houseModelSetbackWorld('house_house') },
-            });
-        Object.assign(f.scene, { standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }) });
         // No sheet yet, no sign on this map, no yard: nulls, never a guess.
         Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
@@ -756,153 +628,6 @@ describe('the outdoor plot and the camp 3D view', () => {
         const fire = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 5, rot: 0, layer: 'object' };
         Object.assign(f.scene, { dressingStanding: [fire] });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ yard: { id: 'yard', w: 5, h: 5, placed: [] }, dressing: [fire] });
-    });
-
-    describe("the docked editor's camp under the yard (doc 77 §2.2, A4)", () => {
-        /** A room scene with its interior up; `open` is the editor, `room` its room, `facts` what `yardCampFacts` reads. */
-        function yardCampFixture(opts: { pilot?: readonly TerrainId[]; facts?: unknown } = {}) {
-            const f = campFixture({ roomScene: true, pilot: opts.pilot });
-            const detachYard = vi.fn();
-            const home3d = { attachYardCamp: vi.fn((_source: unknown) => detachYard), isOpen: () => false };
-            const yard = { id: 'yard', w: 5, h: 5, placed: [] };
-            const state = { open: true, room: yard as { id: string; w: number; h: number; placed: unknown[] } | undefined };
-            const facts = 'facts' in opts ? opts.facts : { terrainId: 'forest', yard };
-            Object.assign(f.scene, {
-                home3d,
-                editor: { open: () => state.open, room: () => state.room, tier: () => 1, forgetWhenClosed: vi.fn() },
-                visits: { readOnly: () => false },
-                viewTerrain: () => terrainFor('forest'),
-                yardCampFacts: vi.fn(() => facts),
-                gardenDay: '2026-11-20',
-                departing: false,
-                interiorOpen: true,
-            });
-            const sync = () => Reflect.get(PlotScene.prototype, 'syncYardCamp').call(f.scene, state.open);
-            const attached = () => home3d.attachYardCamp.mock.calls.at(-1)?.[0] as {
-                facts: () => unknown; frame: () => unknown; garden: () => unknown;
-            };
-            return { ...f, home3d, detachYard, yard, state, sync, attached };
-        }
-
-        it('hands the overlay the yard camp while the editor is open: its facts, no walker, the editor\'s yard as the garden', () => {
-            const f = yardCampFixture();
-            f.sync();
-            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
-            const source = f.attached();
-            expect(source.facts()).toEqual({ terrainId: 'forest', yard: f.yard });
-            expect(source.frame()).toBeNull();
-            expect(source.garden()).toEqual({ yard: f.yard, day: '2026-11-20' });
-            // A commit replaces the editor's room: the garden follows it by identity.
-            const next = { id: 'yard', w: 5, h: 5, placed: [{}] };
-            f.state.room = next;
-            expect((source.garden() as { yard: unknown }).yard).toBe(next);
-            // Once attached, a re-run (a room switch) attaches nothing more.
-            f.sync();
-            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
-            expect(f.detachYard).not.toHaveBeenCalled();
-        });
-
-        it('takes it away when the editor closes, and hands it again when it reopens', () => {
-            const f = yardCampFixture();
-            f.sync();
-            f.state.open = false;
-            f.sync();
-            expect(f.detachYard).toHaveBeenCalledOnce();
-            expect(Reflect.get(f.scene, 'detachYardCamp')).toBeUndefined();
-            f.state.open = true;
-            f.sync();
-            expect(f.home3d.attachYardCamp).toHaveBeenCalledTimes(2);
-        });
-
-        it('hands nothing on a camp the 3D view does not draw, and nothing while the map is not cached', () => {
-            const offPilot = yardCampFixture({ pilot: [] });
-            offPilot.sync();
-            expect(offPilot.camp3dWalk.pilots).toHaveBeenCalledWith('forest');
-            expect(offPilot.home3d.attachYardCamp).not.toHaveBeenCalled();
-
-            const uncached = yardCampFixture({ facts: undefined });
-            uncached.sync();
-            expect(uncached.home3d.attachYardCamp).not.toHaveBeenCalled();
-            // The map lands with the yard pane's art; the switch to the Yard tries again.
-            Object.assign(uncached.scene, { yardCampFacts: () => ({ terrainId: 'forest' }) });
-            uncached.sync();
-            expect(uncached.home3d.attachYardCamp).toHaveBeenCalledOnce();
-        });
-
-        it("asks again when the yard pane's camp map lands after the switch (doc 77 A5: no camp, no 3D Yard)", async () => {
-            const f = yardCampFixture({ facts: undefined });
-            f.sync();
-            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
-            // The yard pane's load, which is what caches the map: once it is in, the camp is handed over.
-            Object.assign(f.scene, {
-                stagingGeneration: 3,
-                scene: { isActive: () => true },
-                viewStructure: () => 'house',
-                textures: { exists: () => true },
-                yardHouseLevel: () => 1,
-                loadYardHouse: async () => undefined,
-                ensureDistrictAssets: vi.fn(async () => {
-                    Object.assign(f.scene, { yardCampFacts: () => ({ terrainId: 'forest' }) });
-                }),
-            });
-            await Reflect.get(PlotScene.prototype, 'loadYardArt').call(f.scene);
-            expect(f.home3d.attachYardCamp).toHaveBeenCalledOnce();
-        });
-
-        it('hands nothing while the room is being left', () => {
-            const f = yardCampFixture();
-            Object.assign(f.scene, { departing: true });
-            f.sync();
-            expect(f.home3d.attachYardCamp).not.toHaveBeenCalled();
-        });
-
-        it('goes with the interior (teardownInterior: shutdown, a failed mount)', () => {
-            const f = yardCampFixture();
-            f.sync();
-            const watcher = { destroy: vi.fn() };
-            Object.assign(f.scene, {
-                yardCampWatcher: watcher,
-                adoptOutdoorLighting: vi.fn(),
-                clearRoomEffects: vi.fn(),
-                residentSprites: new Map(),
-            });
-            Reflect.get(PlotScene.prototype, 'teardownInterior').call(f.scene);
-            expect(watcher.destroy).toHaveBeenCalledOnce();
-            expect(Reflect.get(f.scene, 'yardCampWatcher')).toBeUndefined();
-            expect(f.detachYard).toHaveBeenCalledOnce();
-        });
-
-        it('goes before the room is left (leaveInterior), and after a failed handoff', async () => {
-            const f = yardCampFixture();
-            f.sync();
-            const failure = new Error('handoff failed');
-            Object.assign(f.scene, {
-                player: { inputLocked: false },
-                scene: { isActive: () => true },
-                cameras: { main: { fadeIn: vi.fn() } },
-                houseSet: {},
-                walkRoom: () => undefined,
-                // The Decorate door's rules are decorate-entry.spec's.
-                roomDoor: () => ({ place: 'room', access: 'open' }),
-                coverBefore3dLeaves: vi.fn(async () => {}),
-                fadeOut: vi.fn(async () => { throw failure; }),
-                suspendOutdoorLighting: vi.fn(),
-            });
-            Object.assign(f.scene, {
-                editor: { ...Reflect.get(f.scene, 'editor'), setHouseDoor: vi.fn() },
-            });
-            await expect(Reflect.get(PlotScene.prototype, 'leaveInterior').call(f.scene)).rejects.toBe(failure);
-            expect(f.detachYard).toHaveBeenCalledOnce();
-            expect(Reflect.get(f.scene, 'detachYardCamp')).toBeUndefined();
-            // The room stayed up: the editor opening again hands the camp over again.
-            f.sync();
-            expect(f.home3d.attachYardCamp).toHaveBeenCalledTimes(2);
-            // A handoff failing with the camp attached takes it away too.
-            Object.assign(f.scene, { departing: false });
-            await expect(Reflect.get(PlotScene.prototype, 'handoffInterior').call(f.scene,
-                async () => { throw failure; }, () => undefined, async () => undefined)).rejects.toBe(failure);
-            expect(f.detachYard).toHaveBeenCalledTimes(2);
-        });
     });
 
     it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {
@@ -969,16 +694,10 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene)).toBeNull();
     });
 
-    it("J outdoors asks for the camp in 3D; in the room, the room; never while UI owns input", () => {
+    it("J asks for the camp in 3D; never while UI owns input", () => {
         const outdoors = campFixture();
         Reflect.get(PlotScene.prototype, 'try3dView').call(outdoors.scene);
         expect(outdoors.camp3dWalk.to3d).toHaveBeenCalledOnce();
-        expect(outdoors.home3dWalk.to3d).not.toHaveBeenCalled();
-
-        const room = campFixture({ roomScene: true });
-        Reflect.get(PlotScene.prototype, 'try3dView').call(room.scene);
-        expect(room.home3dWalk.to3d).toHaveBeenCalledOnce();
-        expect(room.camp3dWalk.to3d).not.toHaveBeenCalled();
 
         const captured = campFixture();
         Object.assign(captured.scene, { isUiCaptured: () => true });
@@ -1025,7 +744,6 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
         handler({ repeat: true, target: null } as unknown as KeyboardEvent);
         expect(camp3dWalk.to3d).toHaveBeenCalledOnce();
-        expect((Reflect.get(f.scene, 'home3dWalk') as { to3d: ReturnType<typeof vi.fn> }).to3d).not.toHaveBeenCalled();
 
         // In-game report 2026.12.19 (item 3): "every time I decorate my base,
         // I can't leave the building". Decorate clicked with the mouse keeps
@@ -1642,24 +1360,20 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
     }
 
     /**
-     * A room in 3D walk mode with the walker on its front door: every step of
+     * The plain room with the walker on its front door: every step of
      * the way out is the real one down to the services, whose stand-ins the
      * cases make fail.
      */
     function doorFixture() {
         const sceneLoading = { begin: vi.fn(), whenCoverPainted: vi.fn(async () => undefined), abandon: vi.fn() };
-        const home3dWalk = {
-            isOpen: () => true, leaveRoom: vi.fn(async (_endVisit?: boolean) => undefined), enterRoom: vi.fn(),
-            willShow: () => false, whenDrawn: async () => undefined,
-        };
+        const plainRoomNotice = { enter: vi.fn(), leave: vi.fn() };
         const camp3dWalk = { isOpen: () => false, leavePlot: vi.fn(async () => undefined) };
-        const editor = { open: () => false, setHouseDoor: vi.fn() };
+        const editor = { open: () => false, setInsideHouse: vi.fn() };
         const reported: unknown[] = [];
         const crashReports = {
             reportRejection: vi.fn((_where: string) => (error: unknown) => { reported.push(error); }),
             addBreadcrumb: vi.fn(),
         };
-        const door = { place: 'room', access: 'open' };
         const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
             view2d: { camp: () => false, room: () => false },
             roomScene: true, interiorOpen: true, interiorEnteredAt: 0, houseSet: {},
@@ -1667,14 +1381,11 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
             stagingGeneration: 1,
             player: { inputLocked: false },
             scene: { isActive: () => true, key: Scenes.HomeRoom },
-            sceneLoading, home3dWalk, camp3dWalk, editor, crashReports,
-            home3d: { isOpen: () => false },
+            sceneLoading, plainRoomNotice, camp3dWalk, editor, crashReports,
             isUiCaptured: () => false,
             atInnerDoor: () => null,
             atDoor: () => true,
-            walkRoom: () => ({ id: 'main', w: 6, h: 6, placed: [] }),
-            roomDoor: () => door,
-            leaveYardCamp: vi.fn(),
+            inOwnRoom: () => true,
             fadeOut: vi.fn(async () => undefined),
             suspendOutdoorLighting: vi.fn(),
             resumeOutdoorLighting: vi.fn(),
@@ -1684,7 +1395,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         }) as DoorScene;
         const press = () => Reflect.get(PlotScene.prototype, 'interact').call(scene);
         const transitionTo = Reflect.get(scene, 'transitionTo') as ReturnType<typeof vi.fn>;
-        return { scene, sceneLoading, home3dWalk, camp3dWalk, editor, crashReports, reported, door, press, transitionTo };
+        return { scene, sceneLoading, plainRoomNotice, camp3dWalk, editor, crashReports, reported, press, transitionTo };
     }
 
     type Door = ReturnType<typeof doorFixture>;
@@ -1696,8 +1407,8 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         expect(f.scene.departing).toBe(false);
         expect(f.scene.player.inputLocked).toBe(false);
         expect(f.sceneLoading.abandon).toHaveBeenCalledWith(Scenes.Plot);
-        expect(f.home3dWalk.enterRoom).toHaveBeenCalledOnce();
-        expect(f.editor.setHouseDoor).toHaveBeenLastCalledWith(f.door, f.scene);
+        expect(f.plainRoomNotice.enter).toHaveBeenCalledOnce();
+        expect(f.editor.setInsideHouse).toHaveBeenLastCalledWith(true, f.scene);
         expect(f.transitionTo).not.toHaveBeenCalled();
         // A second press goes out.
         f.press();
@@ -1705,24 +1416,12 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         expect(f.reported).toHaveLength(1);
     }
 
-    it("the room's 3D view failing to go", async () => {
+    it('the fade out failing', async () => {
         const f = doorFixture();
-        const failure = new Error('dispose threw');
-        f.home3dWalk.leaveRoom.mockRejectedValueOnce(failure);
+        const failure = new Error('camera gone');
+        (Reflect.get(f.scene, 'fadeOut') as ReturnType<typeof vi.fn>).mockRejectedValueOnce(failure);
         f.press();
         await vi.waitFor(() => expect(f.reported).toHaveLength(1));
-        expect(f.home3dWalk.leaveRoom).toHaveBeenCalledWith(true);
-        await expectGivenBackThenLeaves(f, failure);
-    });
-
-    it('the curtain failing to cover the room', async () => {
-        const f = doorFixture();
-        const failure = new Error('curtain gone');
-        f.sceneLoading.whenCoverPainted.mockRejectedValueOnce(failure);
-        f.press();
-        await vi.waitFor(() => expect(f.reported).toHaveLength(1));
-        expect(f.sceneLoading.begin).toHaveBeenCalledWith(Scenes.Plot, { cover: true });
-        expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
         await expectGivenBackThenLeaves(f, failure);
     });
 
@@ -1732,12 +1431,12 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
         f.press();
         await vi.waitFor(() => expect(f.reported).toHaveLength(1));
         expect(f.reported[0]).toBeInstanceOf(DoorHandoffRefused);
-        // `handoffInterior` gave back the walker, the light and the walk mode; the curtain is lifted here.
+        // `handoffInterior` gave back the walker, the light and the notice; the curtain is lifted here.
         expect(f.scene.departing).toBe(false);
         expect(f.scene.restaging).toBe(false);
         expect(f.scene.player.inputLocked).toBe(false);
         expect(f.sceneLoading.abandon).toHaveBeenCalledWith(Scenes.Plot);
-        expect(f.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+        expect(f.plainRoomNotice.enter).toHaveBeenCalledOnce();
         f.press();
         await vi.waitFor(() => expect(f.transitionTo).toHaveBeenCalledTimes(2));
         expect(f.reported).toHaveLength(1);
@@ -1745,16 +1444,14 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
 
     it('a failure in a scene that has moved on gives nothing back: the scene is not this walk\'s any more', async () => {
         const f = doorFixture();
-        const failure = new Error('dispose threw');
-        f.home3dWalk.leaveRoom.mockImplementationOnce(async () => {
+        const failure = new Error('handoff threw');
+        f.transitionTo.mockImplementationOnce(async () => {
             f.scene.stagingGeneration++;
             throw failure;
         });
         f.press();
         await vi.waitFor(() => expect(f.reported).toEqual([failure]));
-        expect(f.scene.departing).toBe(true);
         expect(f.sceneLoading.abandon).not.toHaveBeenCalled();
-        expect(f.home3dWalk.enterRoom).not.toHaveBeenCalled();
     });
 
     it('the walk in from the camp gives the walker back when the camp\'s view never goes', async () => {
@@ -1774,7 +1471,6 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
             houseVisuals: visuals,
             terrain: terrainFor('forest'),
             camp3dWalk,
-            home3dWalk: { carryThroughDoor: vi.fn() },
             sceneLoading,
             cameras: { main: {} },
             transitionToLazy: vi.fn(async () => undefined),
@@ -1798,7 +1494,7 @@ describe('leaving the house never strands a locked walker (Discord 2026-12-07, #
                 [{ departing: true }, 'departing'],
                 [{ dialogBusy: true }, 'dialogBusy'],
                 [{ visitBusy: true }, 'visitBusy'],
-                [{ editor: { open: () => true, setHouseDoor: vi.fn() } }, 'editorOpen'],
+                [{ editor: { open: () => true, setInsideHouse: vi.fn() } }, 'editorOpen'],
                 [{ isUiCaptured: () => true }, 'uiCaptured'],
             ] as const) {
                 const f = doorFixture();

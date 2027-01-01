@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogFootRowDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-foot-row.directive';
 
@@ -96,6 +97,7 @@ export interface OnlineBanDialogData {
     ],
 })
 export class OnlineBanDialogComponent {
+    private readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<OnlineBanDialogData>(DIALOG_DATA);
     private readonly translate = inject(TranslationService);
@@ -112,9 +114,5 @@ export class OnlineBanDialogComponent {
 
     protected close(): void {
         this.dialogRef.close();
-    }
-
-    private t(key: string, params?: Record<string, unknown>): string {
-        return String(this.translate.instant(key, params));
     }
 }

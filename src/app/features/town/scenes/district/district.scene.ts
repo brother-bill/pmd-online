@@ -5,6 +5,7 @@ import { TutorialSkipService } from '../../../story/services/tutorial-skip.servi
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import type { InputHold } from '../../../../core/scenes/base/input-holds';
 import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
 import { loadGroundSurfaceTimber } from '../../../../core/scenes/district-kit/district-ground-surfaces-renderer';
 import { readGroundSurfaces } from '../../../../core/scenes/district-kit/district-map';
@@ -38,6 +39,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../../story/services/story-say.service';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { ROSTER_ROWS_SYNC } from '../../../../core/services/sync/roster-rows/roster-rows-sync';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
@@ -58,6 +60,7 @@ import type { InputAction } from '../../../../shared/config/input-bindings.confi
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
+import { warmPortraitsBounded } from '../../../../shared/lib/portraits/warm-portraits';
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
@@ -189,7 +192,7 @@ import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-sna
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
-import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
+import { worldBoxToClient } from './world-box-to-client';
 import { GhostNameplate } from './ghost-nameplate';
 import { GuildMarkService } from '../../services/guild-roll/guild-mark.service';
 import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
@@ -339,6 +342,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** Nib's stash labels (`stash-labels.ts`): handed to the square's story context, taken down when a scene ends. */
     protected readonly stashLabels = inject(StashLabelsService);
     protected readonly save = inject(SaveService);
+    private readonly rosterRows = inject(ROSTER_ROWS_SYNC);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
     private readonly skipRecovery = inject(TutorialSkipService);
@@ -893,6 +897,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             await this.finishBagReturnsAtEntry();
             await this.settleParkedHandsAtEntry();
+            await this.endFalseFusionsAtEntry();
             if (!currentVisit()) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
@@ -1265,6 +1270,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             await this.save.settleParkedHands();
         } catch (error) {
             this.crashReports.reportRejection('district/settle-parked-hands')(error);
+        }
+    }
+
+    /**
+     * A fused Pokémon whose partner left the box is plain again before this
+     * map draws it or lets anyone use it (doc 113 §4). Not over a roster that
+     * is only part of another device's: the sync asks once the rest is in.
+     */
+    private async endFalseFusionsAtEntry(): Promise<void> {
+        try {
+            if (this.rosterRows.whole()) await this.save.endFalseFusions();
+        } catch (error) {
+            this.crashReports.reportRejection('district/end-false-fusions')(error);
         }
     }
 
@@ -1723,6 +1741,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // (owner 2026-12-06). A scene double built from the prototype
             // has no injected card.
             this.playerCard?.capturesInput() === true;
+    }
+
+    /**
+     * What holds the walker still right now, for the bug report; none when it
+     * may walk. A dialog is not named: the report's own form is one, and no
+     * way into the form opens over another.
+     */
+    inputHolds(): readonly InputHold[] {
+        const holds: InputHold[] = [];
+        if (this.chatCapture.inputCaptured()) holds.push('chat');
+        if (this.hubMenu.open()) holds.push('menu');
+        if (this.worldMap.isOpen()) holds.push('map');
+        if (this.playerCard?.capturesInput() === true) holds.push('card');
+        if (this.cutsceneActive) holds.push('story');
+        if (this.departing || this.handingOff) holds.push('leave');
+        else if (!this.acceptsInput) holds.push('load');
+        if (this.player?.inputLocked && !this.cutsceneActive && !this.departing) holds.push('lock');
+        if (this.player?.facingInPlace) holds.push('turn');
+        if (holds.length === 0 && this.isUiCaptured() && !this.dialogService.hasOpenDialogs()) holds.push('other');
+        return holds;
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -3000,36 +3038,69 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * gives the map back instead of leaving it black (`giveBackDeparture`).
      */
     private depart(exit: DistrictExit): void {
+        void this.leaveFor(exit.to, () => this.departTo(exit), {
+            onStart: () => {
+                // Stopped ON the trigger, so walking on is the retry when the road is
+                // given back. A slow frame's leftover steps carried the walker over
+                // the forest camp's 8px strip onto the open bank its 3D view has
+                // behind it, where no step outward crosses the strip again.
+                this.player.halt();
+                this.onDepartureStart();
+                // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
+                // the leader, under the fade out.
+                if (exit.portal) {
+                    emitColumn(exit.portal);
+                    fadeSpriteForColumn(this, this.player.sprite, exit.portal);
+                }
+            },
+            onGivenBack: () => {
+                this.onDepartureGivenBack();
+                this.sayRoadStalled();
+            },
+        });
+    }
+
+    /**
+     * The one way this map holds its walker to hand over to another scene: a
+     * road out, a party follow, a story told elsewhere. Lock, fade, `handOff`,
+     * all of it watched (`runDeparture`), so whoever takes the walker cannot
+     * forget to give it back: a handoff refused, thrown or never made ends in
+     * `giveBackDeparture`, and any other end is the map shutting down.
+     * Resolves once it is settled. `fadeMs: 0` leaves the fade to a door's
+     * own curtain (`transitionToLazy`).
+     */
+    protected leaveFor(
+        to: string,
+        handOff: () => Promise<void> | void,
+        { fadeMs = 300, live = () => true, onStart, onGivenBack }: {
+            fadeMs?: number;
+            /** Is this still the visit that asked? */
+            live?: () => boolean;
+            /** With the walker held, before the fade. */
+            onStart?: () => void;
+            onGivenBack?: () => void;
+        } = {},
+    ): Promise<void> {
         this.departing = true;
-        this.player.inputLocked = true;
-        // Stopped ON the trigger, so walking on is the retry when the road is
-        // given back. A slow frame's leftover steps carried the walker over
-        // the forest camp's 8px strip onto the open bank its 3D view has
-        // behind it, where no step outward crosses the strip again.
-        this.player.halt();
-        this.onDepartureStart();
-        // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
-        // the leader, under the fade out.
-        if (exit.portal) {
-            emitColumn(exit.portal);
-            fadeSpriteForColumn(this, this.player.sprite, exit.portal);
-        }
+        if (this.player) this.player.inputLocked = true;
+        onStart?.();
         this.departure?.cancel();
         const departure = runDeparture({
             // The late arrival fade-in can replace this fade-out. Use the same
             // takeover-safe helper as interiors or the exit stays locked forever.
-            fade: () => this.fadeOut(300),
-            handOff: () => this.departTo(exit),
-            live: () => this.scene.isActive(),
+            fade: () => (fadeMs > 0 ? this.fadeOut(fadeMs) : Promise.resolve()),
+            handOff,
+            live: () => live() && this.scene.isActive(),
             leaving: () => this.handingOff,
             hidden: () => typeof document !== 'undefined' && document.hidden,
             giveBack: (reason, error) => {
                 if (this.departure === departure) this.departure = undefined;
-                this.giveBackDeparture(exit, reason, error);
+                this.giveBackDeparture(to, reason, error);
+                if (this.scene.isActive()) onGivenBack?.();
             },
         }, BALANCE.sceneLoading.roadOutLimitMs);
         this.departure = departure;
-        void departure.done.then(() => {
+        return departure.done.then(() => {
             if (this.departure === departure) this.departure = undefined;
         });
     }
@@ -3058,14 +3129,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected onDepartureGivenBack(): void {}
 
     /**
-     * The road did not open (`runDeparture`): refused, thrown, or not handed
-     * off in time. Fade the map back in, give the walker back, put the HUD
-     * back, and say so in one line. Walking into the road again is the retry.
+     * The way out did not open (`runDeparture`): refused, thrown, or not
+     * handed off in time. Fade the map back in and give the walker back. A
+     * road also puts the HUD back and says so in one line (`depart`): walking
+     * into it again is the retry.
      */
-    private giveBackDeparture(exit: DistrictExit, reason: DepartureFailure, error?: unknown): void {
+    private giveBackDeparture(to: string, reason: DepartureFailure, error?: unknown): void {
         this.departing = false;
         this.crashReports.captureDegradation('district/road-out', `Road out gave the map back (${reason})`, {
-            'road.from': this.scene?.key ?? '', 'road.to': exit.to, 'road.reason': reason,
+            'road.from': this.scene?.key ?? '', 'road.to': to, 'road.reason': reason,
         });
         if (error !== undefined) this.crashReports.captureException(error, { tags: { where: 'district/road-out' } });
         if (!this.scene.isActive()) return;
@@ -3076,8 +3148,6 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         }
         if (this.player) this.player.inputLocked = false;
         this.cameras.main.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
-        this.onDepartureGivenBack();
-        this.sayRoadStalled();
     }
 
     /** The latest road given back's line: an earlier one still waiting is not said. */
@@ -3123,15 +3193,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             isActive: () => this.scene.isActive() && !this.departing,
             runActive: () => this.run.isActive(),
             dungeonName: dungeonId => this.runDisplayName(dungeonId),
-            leaveToFollow: arrival => {
-                this.departing = true;
-                if (this.player) this.player.inputLocked = true;
-                // `transitionTo`, not the key: the square may not be built yet
-                // (a camp reached straight from a tutorial skip).
-                void this.fadeOut(300)
-                    .then(() => this.scene.isActive() ? this.transitionTo(Scenes.HubWorld, arrival) : undefined)
-                    .catch(this.crashReports.reportRejection('district/follow-run'));
-            },
+            // `transitionTo`, not the key: the square may not be built yet
+            // (a camp reached straight from a tutorial skip).
+            leaveToFollow: arrival =>
+                void this.leaveFor(Scenes.HubWorld, () => this.transitionTo(Scenes.HubWorld, arrival)),
         });
         void this.runFollow.offer(payload);
     }
@@ -3774,7 +3839,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const camera = this.cameras?.main;
         const canvas = this.game?.canvas?.getBoundingClientRect();
         const anchor = box && camera && canvas
-            ? roomBoxToClient(
+            ? worldBoxToClient(
                 box,
                 camera.worldView,
                 { x: camera.x, y: camera.y, width: camera.width, height: camera.height },
@@ -4140,8 +4205,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // tick the line changes (`applyPortraitSync`). Awaited on
             // purpose, and before the first `say()`: a warm that is still in
             // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
-            // "every emotion" half of that.
-            await this.portraits.preloadPortraitsFor(portraitDexNos);
+            // "every emotion" half of that. But the walker is held for it, so
+            // on a slow link the story starts after
+            // `BALANCE.cutsceneAssets.portraitWaitMs` with the faces it has.
+            await warmPortraitsBounded(this.portraits, portraitDexNos);
             if (!ownsVisit()) return lost();
 
             // "You look different today" is about the ORIGINAL pair: said
@@ -4159,7 +4226,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                             ? cast.current
                             : { hero: cast.current.hero, partner: cast.original.partner };
                     // Not necessarily in the scene's declaration — warm it too.
-                    await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
+                    await warmPortraitsBounded(this.portraits, [witness.partner.dexNo]);
                     if (!ownsVisit()) return lost();
                     await this.sayStory([
                         new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),
@@ -4581,10 +4648,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const back = to.returns && sprite
             ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
             : null;
-        if (this.player) this.player.inputLocked = true;
-        await this.fadeOut(500);
-        if (!alive()) return true;
-        void this.transitionToLazy(to.scene, to.data(back));
+        await this.leaveFor(to.scene, () => this.transitionToLazy(to.scene, to.data(back)), { fadeMs: 500, live: alive });
         return true;
     }
 

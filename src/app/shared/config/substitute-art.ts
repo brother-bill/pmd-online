@@ -14,10 +14,13 @@ import { SUBSTITUTE_SPRITE_ID } from '../lib/sprites/substitute-doll';
  * Forms with no sprite of their own on a species that has one, by the dex's
  * name, with the sprite and SpriteCollab form each would be drawn from. Each
  * is the doll, never its base species: a Galarian Stunfisk drawn as a usual
- * Stunfisk is a Ground and Steel type that looks Ground and Electric.
+ * Stunfisk is a Ground and Steel type that looks Ground and Electric. The two
+ * Necrozma forms (doc 113 §10) have a portrait of their own and no sprite.
  */
 export const SPRITELESS_FORMS: Readonly<Record<string, { readonly sprite: string; readonly form: string }>> = {
     'Stunfisk-Galar': { sprite: '0618', form: '0001' },
+    'Necrozma-Dusk-Mane': { sprite: '0800', form: '0001' },
+    'Necrozma-Dawn-Wings': { sprite: '0800', form: '0002' },
 };
 
 /** Is this a form drawn as the Substitute doll because it has no sprite of its own? */
@@ -27,9 +30,9 @@ export function isSpritelessForm(species: string): boolean {
 
 /**
  * The `sprites/<id>` directory a body of sprite `spriteId` in `form` loads:
- * the doll's for a form with no sprite, else its own. For the two loaders that
- * know a Pokémon by its dex number (a party member, the walker in town),
- * which a form shares with its base species.
+ * the doll's for a form with no sprite, else its own. For every loader that
+ * knows a Pokémon by its dex number (a party member, the walker in town, the
+ * 3D views' sheets, a still), which a form shares with its base species.
  */
 export function spriteDirectoryOf(spriteId: string, form: string | undefined): string {
     const drawsNothing = Object.values(SPRITELESS_FORMS).some(gap => gap.sprite === spriteId && gap.form === form);

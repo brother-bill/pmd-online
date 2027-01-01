@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import {
     LibGameButtonDirective,
     LibGameMenuComponent,
@@ -15,6 +14,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import {
     eggMoveBaseSpecies,
@@ -35,12 +35,10 @@ import {
     type MoveRowPp,
 } from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
-import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { entryMoveUser, getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import {
     TM_TUTOR_MATERIALS,
     canPayTutor,
@@ -207,7 +205,7 @@ let nextDetailsId = 0;
                 <!-- The list owns Up/Down (the dialog's walk stands down and
                      forwards the d-pad to it as arrow keys); Left/Right hand
                      focus back to the walk, so the pad reaches Back. -->
-                <div class="list" data-pmd-arrow-owner [appMoveColumns]="moveColumns()">
+                <div class="list" data-pmd-arrow-owner [attr.data-pmd-hold-subject]="step()" [appMoveColumns]="moveColumns()">
                     <lib-game-menu
                         [options]="options()"
                         [ariaLabel]="hint()"
@@ -236,7 +234,7 @@ let nextDetailsId = 0;
                             @if (onTmStock()) {
                             <span class="price materials">
                                 @for (part of move.materials; track part.itemId) {
-                                <span class="material">@if (hasIcon(part.itemId)) {<app-item-icon class="item-art" [itemId]="part.itemId" (failed)="iconFailed(part.itemId)" />}{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
+                                <span class="material"><app-item-icon standIn class="item-art" [itemId]="part.itemId" />{{ part.text }}{{ $last ? '' : materialsSeparator() }}</span>
                                 }
                             </span>
                             }
@@ -244,7 +242,7 @@ let nextDetailsId = 0;
                             } @else {
                             <span>
                                 @for (itemId of rowArt(row.value); track itemId) {
-                                <app-item-icon class="item-art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                                <app-item-icon standIn class="item-art" [itemId]="itemId" />
                                 }
                                 {{ row.label }}
                             </span>
@@ -255,7 +253,7 @@ let nextDetailsId = 0;
 
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
-                    <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    <app-move-details [id]="detailsId" [move]="shownMove()" [user]="moveUser()" />
                     @if (otherLearners(); as line) {
                     <p class="others">{{ line }}</p>
                     }
@@ -422,11 +420,9 @@ let nextDetailsId = 0;
     ],
 })
 export class MoveRelearnerDialogComponent {
+    protected readonly t = injectText({ live: true });
     protected readonly dialogRef = inject(DialogRef);
     private readonly save = inject(SaveService);
-    private readonly trans = inject(TranslationService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialogs = inject(DialogService);
     private readonly sync = inject(SyncService);
 
@@ -463,6 +459,12 @@ export class MoveRelearnerDialogComponent {
     protected readonly member = computed(
         () => this.party().find(entry => entry.id === this.memberId()) ?? null,
     );
+
+    /** The chosen member as its moves' user, for the type its form gives one. */
+    protected readonly moveUser = computed(() => {
+        const member = this.member();
+        return member ? entryMoveUser(member) : null;
+    });
 
     /** The player hatched the chosen Pokémon, so its egg moves cost less. */
     private readonly hatched = computed(() => {
@@ -505,11 +507,6 @@ export class MoveRelearnerDialogComponent {
             if (this.roster() !== roster) return;
             this.learners.update(map => new Map(map).set(move, found));
         });
-    }
-
-    protected t(key: string, params?: object): string {
-        this.language();
-        return String(this.trans.instant(key, params));
     }
 
     /** Profile, roster and materials, re-read after every purchase so each purse is live. */
@@ -716,7 +713,7 @@ export class MoveRelearnerDialogComponent {
 
     private moveRow(name: string, state: string, price: string, materials: readonly MaterialPart[] = []): RelearnerMoveRow {
         const full = getPMDMove(name).pp;
-        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price, materials };
+        return { name, ...moveRowFacts(name, this.moveUser()), pp: { now: full, max: full }, state, price, materials };
     }
 
     /**
@@ -762,24 +759,11 @@ export class MoveRelearnerDialogComponent {
     /** The pictures before a plain row's label: the materials that teaching the chosen TM move spends. */
     protected rowArt(value: string | undefined): readonly string[] {
         if (value !== TEACH || this.step() !== 'confirm' || this.page() !== 'tm') return [];
-        return tmTutorCost(this.pending())
-            .map(input => input.itemId)
-            .filter(itemId => this.hasIcon(itemId));
+        return tmTutorCost(this.pending()).map(input => input.itemId);
     }
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** The TM page's purse: how many of each tutor material the bag and storage hold. */

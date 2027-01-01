@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
-import { roomFrame } from '../../scenes/room-frame';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { flowerPoseFor } from '../../config/flower-pose.config';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
@@ -264,10 +264,10 @@ describe('Home3dScene — the garden day', () => {
         const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
         const layout = room(bed('wet', 1, 1, watered('bloom')));
         let day: string | undefined;
-        const frame = () => roomFrame({
-            plotKey: 'owner', selfId: 'me', roomKey: 'main',
+        const frame = (): Home3dRoomFrame => ({
+            roomId: 'main',
             leader: { species: 'Pikachu', variant: { shiny: false }, x: 80, y: 120, dir: 'down', moving: false, running: false, sitting: false },
-            peers: [], residents: [], prompt: null,
+            ghosts: [], residents: [], prompt: null,
             ...(day ? { gardenDay: day } : {}),
         });
         const scene = new HeadlessHome3dScene(document.createElement('canvas'), layout, {

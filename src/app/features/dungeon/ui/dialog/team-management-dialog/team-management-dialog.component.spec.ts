@@ -33,6 +33,7 @@ import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-de
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
 import { WardrobeDialogComponent } from '../../../../../shared/components/dialog/wardrobe-dialog/wardrobe-dialog.component';
+import { FusionService } from '../../../services/fusion/fusion.service';
 import { TeamManagementDialogComponent } from './team-management-dialog.component';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { openStatusPanel } from '../status-panel-dialog/status-panel-dialog.component';
@@ -40,6 +41,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../../testing/forme-move-cases';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { eosAbilities, getPMDAbilityDesc, getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
@@ -247,6 +249,8 @@ describe('team & guild register — the party as the first cells of one box of i
     const NOW = new Date('2026-12-22T17:00:00Z');
     const grant = vi.fn();
     const outcomeOf = vi.fn();
+    /** Writes through, as the real one does: no note at all after it. */
+    const separate = vi.fn();
 
     /** The party session, recorded: Make leader has to announce the switch. */
     interface SessionStub {
@@ -278,6 +282,12 @@ describe('team & guild register — the party as the first cells of one box of i
         release.mockClear();
         grant.mockReset().mockResolvedValue('bag');
         outcomeOf.mockReset().mockResolvedValue('storage');
+        separate.mockReset().mockImplementation(async () => {
+            const index = team.findIndex(e => e.fusedWith);
+            const { fusedWith: _note, ...plain } = team[index];
+            team[index] = plain;
+            return { kind: 'separated', name: 'Necrozma', partner: 'Solgaleo' };
+        });
         media = new FakeMediaMatcher();
         const entries = roster();
         team = entries;
@@ -422,6 +432,7 @@ describe('team & guild register — the party as the first cells of one box of i
                 },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: PartySessionService, useValue: session },
+                { provide: FusionService, useValue: { separate } },
                 { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
                 // No manifest: nothing is known of a shiny's sprite unless a spec says.
                 { provide: SpriteManifestService, useValue: { drawsShiny: async () => null } },
@@ -1148,7 +1159,8 @@ describe('team & guild register — the party as the first cells of one box of i
         // A picture that will not load leaves the name alone.
         pictures[0].querySelector('img')!.dispatchEvent(new Event('error'));
         await settle();
-        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+        expect(pane().querySelector('.detail app-item-icon img')).toBeNull();
+        expect(pane().querySelector<HTMLElement>('.detail app-item-icon')!.style.display).toBe('contents');
         expect(detailText()).toContain('Oran Berry');
 
         cell('mon-0004').focus();
@@ -1243,6 +1255,16 @@ describe('team & guild register — the party as the first cells of one box of i
         button.click();
         expect(openMove).toHaveBeenCalledExactlyOnceWith('Quick Attack');
         expect(dialog.panel()).toBe('details');
+    });
+
+    it.each(FORME_MOVES)('$move of $forme is $type in the row, in words and in its "i"', async c => {
+        Object.assign(team.find(e => e.id === 'mon-0004')!, { species: c.species, heldItem: c.itemId, moves: [c.move, 'Growl'] });
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(moveRow(c.move).querySelector('app-type-icon')!.getAttribute('data-type')).toBe(c.type);
+        expect(moveWords(c.move).split(', ')[1]).toBe(c.type);
+        moveInfo(c.move).focus();
+        tick();
+        expect(openTip()!['type']).toBe(c.type);
     });
 
     it('says No PP on a move with none left, in words and in the row', async () => {
@@ -2393,6 +2415,128 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(document.activeElement).toBe(cell(BOX_ORDER[COLS - PARTY_CELLS]));
     });
 
+    describe('two that are fused (doc 113 §3)', () => {
+        const BASE = 'mon-0009';
+        const INSIDE = 'mon-0008';
+
+        /** Necrozma (mon-0009) with Solgaleo (mon-0008), both resting: Dusk Mane. */
+        async function fused(size = COLS * 3): Promise<void> {
+            Object.assign(team.find(e => e.id === BASE)!, {
+                species: 'Necrozma', dexNo: 800, moves: ['Photon Geyser', 'Slash'], fusedWith: { id: INSIDE, species: 'Solgaleo' },
+            });
+            Object.assign(team.find(e => e.id === INSIDE)!, { species: 'Solgaleo', dexNo: 791, heldItem: 'oran_berry' });
+            await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+            await windowOf(size);
+        }
+        const refusedItems = () => menuItems().filter(i => i.getAttribute('aria-disabled') === 'true').map(i => i.querySelector('.item-label')!.textContent!.trim());
+        const hints = () => menuItems().filter(i => i.getAttribute('aria-disabled') === 'true').map(i => i.querySelector('.item-hint')!.textContent!.trim());
+        const noticeLine = () => pane().querySelector('.notice[role="status"]')!.textContent!.trim();
+
+        it('says so on both cells, in the pane and on both pages', async () => {
+            await fused();
+            expect(cell(BASE).getAttribute('aria-label')).toContain('fused with Solgaleo');
+            expect(cell(INSIDE).getAttribute('aria-label')).toContain('fused with Necrozma');
+            expect(cell('mon-0007').getAttribute('aria-label')).not.toContain('fused');
+            cell(INSIDE).focus();
+            await settle();
+            expect(pane().querySelector('[data-testid="fusion"]')!.textContent).toBe('Fused with Necrozma');
+            await chooseFromMenu(cell(INSIDE), 'Info');
+            expect(pane().querySelector('[data-testid="panel-fusion"] dd')!.textContent).toBe('Fused with Necrozma');
+        });
+
+        it('shows the fused one as its form: its name, types, ability and moves, in both lists', async () => {
+            await fused();
+            cell(BASE).focus();
+            await settle();
+            expect(pane().querySelector('[data-testid="fusion"]')!.textContent).toBe('Dusk Mane Necrozma, fused with Solgaleo');
+            expect(detailText()).toContain('Psychic / Steel');
+            await chooseFromMenu(cell(BASE), 'Info');
+            expect(pane().querySelector('[data-testid="panel-fusion"] dd')!.textContent).toBe('Dusk Mane Necrozma, fused with Solgaleo');
+            expect(pane().querySelector('[data-matchups="types"]')!.textContent).toContain('Steel');
+            const moves = () => [...pane().querySelectorAll<HTMLElement>('li[data-move]')].map(row => row.dataset['move']);
+            expect(moves()).toEqual(['Sunsteel Strike', 'Slash']);
+            pane().querySelector<HTMLElement>('.reorder-toggle')!.click();
+            await settle();
+            expect(pane().querySelector('app-move-reorder-list')!.textContent).toContain('Sunsteel Strike');
+        });
+
+        it('refuses the partner to lead, join, hand over its item, be the Town look or go free, each in words', async () => {
+            await fused();
+            await pressCell(cell(INSIDE));
+            expect(refusedItems()).toEqual(['Make leader', 'Join the party', 'Take the Oran Berry', 'Town look', 'Set free']);
+            expect(new Set(hints())).toEqual(new Set(['Solgaleo is fused with Necrozma. Separate them first.']));
+            expect(menuLabels()).toContain('Separate from Necrozma');
+        });
+
+        it('refuses the fused one only to go free', async () => {
+            await fused();
+            await pressCell(cell(BASE));
+            expect(refusedItems()).toEqual(['Set free']);
+            expect(hints()).toEqual(['Necrozma is fused with Solgaleo. Separate them first.']);
+            expect(menuLabels()).toContain('Separate from Solgaleo');
+        });
+
+        it('marks neither in select mode, by hand, by page or as a duplicate, and says why', async () => {
+            await fused();
+            await selectMode();
+            for (const id of [BASE, INSIDE]) {
+                expect(cell(id).getAttribute('aria-disabled')).toBe('true');
+                expect(cell(id).getAttribute('aria-label')).toContain('cannot be set free while fused');
+                cell(id).click();
+                await settle();
+                expect(noticeLine()).toMatch(/is fused with (Solgaleo|Necrozma)\. Separate them first\.$/);
+            }
+            pane().querySelector<HTMLElement>('.select-page')!.click();
+            await settle();
+            expect([BASE, INSIDE].map(id => cell(id).getAttribute('aria-pressed'))).toEqual([null, null]);
+            expect(cell('mon-0007').getAttribute('aria-pressed')).toBe('true');
+        });
+
+        it('separates them from either one’s menu, and both can do everything again', async () => {
+            await fused();
+            await chooseFromMenu(cell(INSIDE), 'Separate from Necrozma');
+            await settle();
+            expect(separate).toHaveBeenCalledExactlyOnceWith(INSIDE);
+            expect(noticeLine()).toBe('Necrozma and Solgaleo are two Pokémon again.');
+            await pressCell(cell(INSIDE));
+            expect(refusedItems()).toEqual([]);
+            expect(menuLabels()).not.toContain('Separate from Necrozma');
+        });
+
+        it('separates them from the page by its button, and puts focus on the one beside it', async () => {
+            await fused();
+            await chooseFromMenu(cell(BASE), 'Info');
+            const button = pane().querySelector<HTMLButtonElement>('button.separate')!;
+            expect(button.textContent!.trim()).toBe('Separate from Solgaleo');
+            button.focus();
+            button.click();
+            await settle();
+            await settle();
+            expect(pane().querySelector('button.separate')).toBeNull();
+            expect(pane().querySelector('[data-testid="panel-fusion"]')).toBeNull();
+            expect((document.activeElement as HTMLElement).classList).toContain('nickname');
+        });
+
+        it('says why they cannot be separated now, and nothing after a no', async () => {
+            await fused();
+            separate.mockResolvedValueOnce({ kind: 'fusion-refused', name: 'Necrozma', why: { key: 'story.fusion.refused.away' } });
+            await chooseFromMenu(cell(BASE), 'Separate from Solgaleo');
+            expect(noticeLine()).toBe("Necrozma: it's out on a saved run, so finish that run first.");
+            separate.mockResolvedValueOnce({ kind: 'declined' });
+            await chooseFromMenu(cell(BASE), 'Separate from Solgaleo');
+            expect(menuLabels()).toEqual([]);
+            expect(cell(BASE).getAttribute('aria-label')).toContain('fused with Solgaleo');
+        });
+
+        it('knows the pair when the other one is on another page', async () => {
+            await fused(COLS);
+            expect([...pane().querySelectorAll<HTMLElement>('.icon')].filter(el => el.getAttribute('aria-label')?.includes('fused with')).length).toBeLessThan(2);
+            dialog.onWindowFit(COLS * 3);
+            await settle();
+            expect(cell(INSIDE).getAttribute('aria-label')).toContain('fused with Necrozma');
+        });
+    });
+
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
         // Ten: Bulbasaur has alternate colors to pick, too.
@@ -2782,6 +2926,88 @@ describe('team & guild register — the party as the first cells of one box of i
         await chooseFromMenu(cell('mon-0003'), 'Set free');
         await settle();
         expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003'], { thanksAt: NOW });
+    });
+
+    // ─── the window closed while Set free is still working (PMD-ONLINE-93) ───
+
+    describe('closing the window in the middle of Set free', () => {
+        interface Freeing {
+            setFree(): Promise<void>;
+            releaseOne(member: PmdRosterEntry): Promise<void>;
+        }
+        const freeing = () => dialog as unknown as Freeing;
+
+        /** `call` waits until `finish`, which lets it do what it did before. */
+        function hold(call: ReturnType<typeof vi.fn>): () => void {
+            const real = call.getMockImplementation() as (...args: unknown[]) => unknown;
+            let finish!: () => void;
+            const gate = new Promise<void>(resolve => (finish = resolve));
+            call.mockImplementationOnce((...args: unknown[]) => gate.then(() => real(...args)));
+            return finish;
+        }
+
+        async function closeWindow(): Promise<void> {
+            TestBed.inject(DialogService).closeAll();
+            await settle();
+            expect(document.querySelector('cdk-dialog-container')).toBeNull();
+        }
+
+        async function markOne(): Promise<void> {
+            await selectMode();
+            await pressCell(cell('mon-0003'));
+        }
+
+        it('asks nothing and frees nobody when it closes while the spares are counted', async () => {
+            const asked = answerRelease(true);
+            await markOne();
+            const finish = hold(save['spareDuplicates'] as ReturnType<typeof vi.fn>);
+            const done = freeing().setFree();
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(save.previewSpareThanks).not.toHaveBeenCalled();
+            expect(asked).toEqual([]);
+            expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['Set free (n)', () => freeing().setFree()],
+            ["a cell's Set free", () => freeing().releaseOne(team.find(e => e.id === 'mon-0003')!)],
+        ])('asks nothing and frees nobody when it closes while the thanks are worked out: %s', async (_, start) => {
+            const asked = answerRelease(true);
+            await markOne();
+            const finish = hold(save.previewSpareThanks);
+            const done = start();
+            await settle();
+            expect(save.previewSpareThanks).toHaveBeenCalledTimes(1);
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(asked).toEqual([]);
+            expect(save.releaseFromRoster).not.toHaveBeenCalled();
+        });
+
+        it('finishes a release the player confirmed, seal and Gummis included, when it closes during the save', async () => {
+            answerRelease(true);
+            await markOne();
+            save.releaseFromRoster.mockImplementation(() =>
+                Promise.resolve({
+                    freed: ['mon-0003'],
+                    refused: [],
+                    stored: [],
+                    thanks: { grantId: 'spare-thanks:1', itemId: 'electric_gummi', qty: 1 },
+                }),
+            );
+            const finish = hold(save.releaseFromRoster);
+            const done = freeing().setFree();
+            await settle();
+            expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
+            await closeWindow();
+            finish();
+            await expect(done).resolves.toBeUndefined();
+            expect(release).toHaveBeenCalledWith(['mon-0003']);
+            expect(grant).toHaveBeenCalledWith(expect.objectContaining({ id: 'spare-thanks:1', interactive: false }));
+        });
     });
 
     // ─── every spare duplicate at once (#7371) ───

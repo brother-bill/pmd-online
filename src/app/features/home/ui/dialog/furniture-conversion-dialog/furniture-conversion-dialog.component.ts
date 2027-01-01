@@ -1,8 +1,8 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { warePicture } from '../../../../../shared/config/pack-assets';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -60,9 +60,9 @@ interface Row {
     ],
 })
 export class FurnitureConversionDialogComponent {
+    private readonly words = injectText();
     protected readonly ref = inject<DialogRef<void>>(DialogRef);
     private readonly due = inject<readonly Due[]>(DIALOG_DATA);
-    private readonly translations = inject(TranslationService);
 
     protected readonly locale = documentLocale();
     /** The recipes that were paid back. */
@@ -76,7 +76,7 @@ export class FurnitureConversionDialogComponent {
             const times = n > 1 ? ` ×${n}` : '';
             return {
                 id: `${receipt}/${id}`,
-                old: itemNameText(id, (key, params) => this.translations.instant(key, params) as string) + times,
+                old: itemNameText(id, this.words) + times,
                 now: name ? pieceLabel(name.replace(/^[a-z]+-/, '').replace(/-[a-z]$/, '').replace(/-/g, ' ')) + times : null,
                 picture: ware && warePicture(ware),
             };
@@ -87,6 +87,6 @@ export class FurnitureConversionDialogComponent {
         .map(({ kind, amount }) => this.t(`paid.${kind}`, { amount: amount.toLocaleString(this.locale) }));
 
     protected t(key: 'title' | 'body' | 'became' | 'refunded' | 'recipes' | 'table' | 'ok' | `paid.${keyof Paid}`, params?: Record<string, string>): string {
-        return this.translations.instant(`packRooms.converted.${key}`, params) as string;
+        return this.words(`packRooms.converted.${key}`, params);
     }
 }

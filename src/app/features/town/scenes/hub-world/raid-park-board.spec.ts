@@ -74,7 +74,7 @@ function boardHub(states: PmdRunState[]) {
         },
         sayStory: vi.fn(async () => undefined),
         runDisplayName: (id: string) => id,
-        rescue: { listMine: async () => [] },
+        gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [] },
         storyState: { hasBeat: async () => false },
         raidSchedule: { current: () => WEEK, localWeek: () => WEEK },
         storyText: (key: string, params?: Record<string, string>) => (params?.['boss'] ? `${params['boss']} Raid` : key),

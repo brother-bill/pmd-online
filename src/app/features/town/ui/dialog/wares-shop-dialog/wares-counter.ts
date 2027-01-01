@@ -76,9 +76,8 @@ export class WaresCounter extends ShopCounter {
         return itemKey === WATERING_CAN_ID ? [warePicture(CAN_WARE)!] : [];
     };
     glyph = (itemKey: string): string => this.glyphFor(itemKey);
-    noIcon = (itemKey: string): void => this.iconFailed(itemKey);
     empty = (key: 'wardrobe' | 'emotes' | 'buyback' | 'sell'): string =>
-        this.say(({ wardrobe: 'story.shop.wardrobe.empty', emotes: 'story.shop.emotes.empty', buyback: 'story.shop.buyback.empty', sell: 'story.shop.sell_empty.wares' } as const)[key]);
+        this.say(({ wardrobe: 'story.shop.wardrobe.empty', emotes: 'story.shop.emotes.empty', buyback: this.buybackRead() ? 'story.shop.buyback.empty' : 'story.shop.loading', sell: 'story.shop.sell_empty.wares' } as const)[key]);
 
     /** Ask for the day's stock again. */
     async retry(): Promise<void> {

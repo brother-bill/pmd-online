@@ -11,6 +11,8 @@ import { moveDetails } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
+import { FORME_MOVES } from '../../../../../testing/forme-move-cases';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { switchablePack } from '../../../../../testing/switchable-pack';
 import { HubMenuComponent } from './hub-menu.component';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -127,7 +129,7 @@ function harness(options: {
     /** The save's egg item bindings (doc 91 §6); the token's default (none) when absent. */
     itemBindings?: EggItemBinding[];
     /** What the leader's roster row holds beside `PARTY`'s (its moves, links, PP). */
-    leader?: { moves?: string[]; moveLinks?: boolean[]; pp?: number[] };
+    leader?: Partial<Pick<PmdRosterEntry, 'species' | 'heldItem' | 'moves' | 'moveLinks' | 'pp'>>;
     /** Providers that win over the ones above (a pack that can switch language). */
     extra?: Provider[];
 }) {
@@ -715,6 +717,19 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
                 data: { itemId: 'zinc', source: 'bag' },
             });
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('takes A once a press: held, it went on into the page it opened and took a held item off there', () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        try {
+            expect(TestBed.inject(LibGamepadService).registerAction).toHaveBeenCalledWith(
+                'hubMenuConfirm',
+                expect.objectContaining({ repeat: false }),
+            );
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -2420,7 +2435,7 @@ describe('hub menu — Friends', () => {
 });
 
 describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87 §7)', () => {
-    async function openMoves(leader?: { moves?: string[]; moveLinks?: boolean[]; pp?: number[] }) {
+    async function openMoves(leader?: Partial<Pick<PmdRosterEntry, 'species' | 'heldItem' | 'moves' | 'moveLinks' | 'pp'>>) {
         const pad = new Subject<{ type: string; action: string }>();
         const useMove = vi.fn();
         const fixture = harness({
@@ -2546,6 +2561,20 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
             // Growl is a Status move that does not rank: no power, no rank.
             const growl = moveDetails('Growl').maxPp;
             expect(row('Growl').getAttribute('aria-label')).toBe(`Growl, Normal, Status, ${growl} of ${growl} PP`);
+        });
+
+        it.each(FORME_MOVES)('$move is $type for a leader in $forme: the badge, the name and the box', async c => {
+            const shown = async (heldItem: string | null) => {
+                const { root, row } = await openMoves({ species: c.species, heldItem, moves: [c.move, 'Growl'] });
+                return [
+                    row(c.move).querySelector('app-type-icon')!.getAttribute('data-type'),
+                    row(c.move).getAttribute('aria-label')!.split(', ')[1],
+                    text(root, 'app-move-box app-type-chip'),
+                ];
+            };
+            expect(await shown(c.itemId)).toEqual([c.type, c.type, c.type]);
+            TestBed.resetTestingModule();
+            expect(await shown(null)).toEqual([c.plain, c.plain, c.plain]);
         });
 
         it("reads the leader's saved PP, says No PP at zero, and stops at the move's own max", async () => {

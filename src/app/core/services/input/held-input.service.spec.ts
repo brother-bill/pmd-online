@@ -86,6 +86,16 @@ describe('HeldInputService — Sprint', () => {
         }
     });
 
+    it('counts presses, an auto-repeat not one, so a tap between two frames is seen', () => {
+        const held = TestBed.inject(HeldInputService);
+        const before = held.keyPresses(SPRINT);
+        key('keydown', 'Shift', 'ShiftLeft');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', code: 'ShiftLeft', repeat: true }));
+        key('keyup', 'Shift', 'ShiftLeft');
+        expect(held.isHeld(SPRINT, null)).toBe(false);
+        expect(held.keyPresses(SPRINT)).toBe(before + 1);
+    });
+
     it('stops listening when its injector goes', () => {
         const held = TestBed.inject(HeldInputService);
         TestBed.resetTestingModule();

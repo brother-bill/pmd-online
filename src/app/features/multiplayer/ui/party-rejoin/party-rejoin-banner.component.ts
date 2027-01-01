@@ -4,6 +4,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGam
 import { TranslationService } from '@singularity/ngx-utils';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PartyRejoinService } from '../../services/party-rejoin.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -124,7 +125,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
                    shorthand invalid, so the declaration was dropped and no
                    edge drawn. White at 0.5 over --pmd-panel-bg is 5.2:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border: max(1px, 0.08em) solid var(--pmd-control-edge);
                 border-radius: 0.5em;
                 background: var(--pmd-panel-bg);
                 color: #fff;
@@ -155,6 +156,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
     ],
 })
 export class PartyRejoinBannerComponent {
+    protected readonly t = injectText();
     protected readonly rejoin = inject(PartyRejoinService);
     protected readonly session = inject(PartySessionService);
     private readonly crashReports = inject(CrashReportService);
@@ -220,10 +222,6 @@ export class PartyRejoinBannerComponent {
             default:
                 return '';
         }
-    }
-
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
     }
 
     private padRetry(): void {

@@ -6,7 +6,6 @@ import {
     Injector,
     afterNextRender,
     computed,
-    effect,
     inject,
     signal,
     viewChild,
@@ -33,12 +32,10 @@ import type {
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
 import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { searchText } from '../../../../../shared/lib/util/search-text';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
-import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { EGG_ART } from '../../../../../shared/config/egg-art.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -46,6 +43,7 @@ import { PmdItemTileComponent } from '../../../../../shared/components/item-icon
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { ITEM_TILE_GAP, ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
+import { injectShelfFocus } from '../../../../../shared/components/item-icon/shelf-focus';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
 import {
     bagRoomFor,
@@ -55,8 +53,11 @@ import {
 } from '../../../../../shared/lib/items/storage-quantity';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
+    HOME_CHEST_KINDS,
     HOME_CHEST_POOLS,
+    KANGASKHAN_KINDS,
     STORAGE_COUNTER_KEYS,
+    STORAGE_KIND_KEYS,
     STORAGE_POOLS,
     perPool,
     storageCost,
@@ -65,6 +66,7 @@ import {
     planPoolDeposit,
     storagePoolFor,
     storageRoomFor,
+    type PoolDepositPlan,
     type StorageCaps,
     type StoragePool,
     type StorageUsage,
@@ -74,7 +76,8 @@ import type { BagRefill } from '../../../../../shared/lib/quick-slots/bag-refill
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
-import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { ChatKeyboardComponent } from '../../../../../shared/components/chat-keyboard/chat-keyboard.component';
+import { injectFieldKeys } from '../../../../../shared/components/chat-keyboard/field-keys';
 import { filterStorageList, isSearching, storageEmptyReason } from '../../../lib/storage/storage-search';
 import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
@@ -90,6 +93,7 @@ import { eggReady, eggStateLines } from '../../../lib/eggs/egg-state';
 import { EggHatchDialogComponent } from '../egg-hatch-dialog/egg-hatch-dialog.component';
 import type { EggHatchOutcome } from '../../../services/egg-hatch.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 
 /**
@@ -103,19 +107,16 @@ type StorageSide = ItemSide | 'eggs';
 /** The two item lists: the tabs with a shelf. */
 type ItemSide = 'bag' | 'vault';
 
-
 /**
  * The lines that say who minds the counter, per door. Written out rather
- * than built from the scope, for the same reason as `kindLabel`. A chest
- * does not speak in Kangaskhan's voice, and its limit grows with the house,
- * not the rank, so "rank up for more room" would be a lie there.
+ * than built from the scope, so the key checks can read them. A chest
+ * does not speak in Kangaskhan's voice.
  */
 const VOICE: Readonly<
     Record<
         StorageScope,
         Readonly<
             Record<
-                | 'vaultFull'
                 | 'bagFull'
                 | 'stuck'
                 | 'bagEmpty'
@@ -131,7 +132,6 @@ const VOICE: Readonly<
     >
 > = {
     kangaskhan: {
-        vaultFull: 'story.storage.notice.vaultFull',
         bagFull: 'story.storage.notice.bagFull',
         stuck: 'story.bag.sticky.cantDeposit',
         bagEmpty: 'story.storage.bagEmpty',
@@ -143,7 +143,6 @@ const VOICE: Readonly<
         bulkLeftover: 'story.storage.bulk.leftover',
     },
     home: {
-        vaultFull: 'story.storage.home.full',
         bagFull: 'story.storage.home.bagFull',
         stuck: 'story.storage.home.stuck',
         bagEmpty: 'story.storage.home.bagEmpty',
@@ -155,6 +154,23 @@ const VOICE: Readonly<
         bulkLeftover: 'story.storage.home.bulk.leftover',
     },
 };
+
+/**
+ * What a full limit says, per limit: Kangaskhan's grows with the rank and
+ * home storage with the house, so "rank up" would be a lie for the others,
+ * and the two shelves grow with nothing.
+ */
+const FULL_KEYS: Readonly<Record<StoragePool, string>> = {
+    kangaskhan: 'story.storage.notice.vaultFull',
+    exclusive: 'story.storage.notice.shelfFull',
+    home: 'story.storage.home.full',
+    materials: 'story.storage.notice.shelfFull',
+};
+
+/** What to say when none of a whole bag fits: the first limit that turned something away. */
+function fullKey(leftover: PoolDepositPlan['leftover']): string {
+    return FULL_KEYS[STORAGE_POOLS.find(pool => leftover[pool] > 0) ?? 'kangaskhan'];
+}
 
 /** The lines of a refill that has nothing to refill for, and of one with nothing missing. */
 interface RefillWords {
@@ -399,7 +415,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  Escape clears what is typed (and only closes the dialog
                  once the field is empty), its clear button puts focus back
                  in the field, and a pad's A on it opens the on-screen keys
-                 below (onSearchClick). -->
+                 below (injectFieldKeys). -->
             <ng-template #finders>
             <!-- Not on the Eggs tab: one Egg at most, nothing to find. -->
             @if (side() !== 'eggs') {
@@ -424,8 +440,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 [label]="t('story.storage.search.label')"
                 [placeholder]="t('story.storage.search.placeholder')"
                 [clearLabel]="t('story.storage.search.clear')"
-                [readonly]="keysOpen()"
-                (fieldClick)="onSearchClick()" />
+                [readonly]="keys.open() !== null"
+                (fieldClick)="keys.fieldClicked('search')" />
             </div>
             }
             </ng-template>
@@ -436,14 +452,14 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  closes the keys rather than the dialog: the team name's
                  and the café sign's pattern. They type into the same query,
                  so the shelf narrows as the player picks letters. -->
-            @if (keysOpen()) {
-            <div #keys class="search-keys">
+            @if (keys.open()) {
+            <div #keysBox class="search-keys">
                 <app-chat-keyboard
                     [text]="query()"
                     (textChange)="setQuery($event)"
                     [padNav]="false"
                     [sendLabel]="t('story.storage.search.done')"
-                    (send)="closeKeys()" />
+                    (send)="keys.close()" />
             </div>
             }
             <!-- How many piles the search left, said once the player has
@@ -479,8 +495,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </h3>
                 } @else {
                 <!-- Only the limits the filter is showing: crafting can
-                     use every pool, materials the shelf, furniture home
-                     storage, and "Everything" counts all three. -->
+                     use three of them, materials and exclusive items their
+                     shelves, furniture home storage, and "Everything"
+                     counts them all. -->
                 <h3 class="section">
                     {{ t('story.storage.vault') }}
                     @for (counter of storageCounters(); track counter.pool) {
@@ -518,7 +535,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 <app-pmd-item-shelf
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
-                    (back)="returnToShelf()">
+                    (back)="shelfFocus.back()">
                 <!-- The F / Y shortcut is the hover-detail directive's, with
                      its card turned OFF (hoverDetailPreview): the pane beside
                      the grid already shows the cursor's pile, and a card
@@ -561,8 +578,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 class="icon"
                                 appPmdItemTile
                                 [name]="item.name"
-                                [iconId]="hasIcon(item.itemId) ? item.itemId : null"
-                                [glyph]="hasIcon(item.itemId) ? null : '?'"
+                                [iconId]="item.itemId"
+                                glyph="?"
                                 [qty]="item.qty"
                                 [detail]="tileNote(item)"
                                 [mark]="item.locked || item.stickyQty > 0 ? '🔒' : ''"
@@ -571,9 +588,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 [active]="slot.active"
                                 ngGridCellWidget
                                 [attr.aria-label]="cellLabel(item)"
-                                (iconFailed)="iconFailed($event)"
-                                (focus)="point(slot.index)"
-                                (click)="openPanel(slot.index)"></button>
+                                (focus)="shelfFocus.point(slot.index)"
+                                (click)="shelfFocus.open(slot.index)"></button>
                         </span>
                         }
                     </li>
@@ -604,12 +620,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                      control-flow block cannot reach a named slot). -->
                 <ng-container ngProjectAs="[pmdShelfArt]">
                     @if (selected(); as cell) {
-                    @if (hasIcon(cell.itemId)) {
-                    <app-item-icon
-                        class="art"
-                        [itemId]="cell.itemId"
-                        (failed)="iconFailed(cell.itemId)" />
-                    } @else { ? }
+                    <app-item-icon standIn class="art" [itemId]="cell.itemId">?</app-item-icon>
                     }
                 </ng-container>
                 <!-- The moves, and the quantity picker before them. A page
@@ -728,9 +739,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     <span class="egg-art" aria-hidden="true">
                         @if (!eggTabArtFailed()) {
                         <img class="egg-tab-art" alt="" [src]="eggTabArt" (error)="eggTabArtFailed.set(true)" />
-                        } @else if (hasIcon(eggItemId)) {
-                        <app-item-icon [itemId]="eggItemId" (failed)="iconFailed(eggItemId)" />
-                        } @else { ? }
+                        } @else {
+                        <app-item-icon standIn [itemId]="eggItemId">?</app-item-icon>
+                        }
                     </span>
                     <div class="egg-words">
                         <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName() }}</h3>
@@ -793,7 +804,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </ng-template>
                 <!-- The panel says it while it is open, and only once. -->
                 @if (!packing() && (notice() || tableNote()); as line) {
-                <p class="notice" role="status">{{ line }}</p>
+                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -899,7 +910,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 --lib-game-search-border-color: rgba(255, 255, 255, 0.5);
             }
 
-            /* The pad's keys under the search (onSearchClick). */
+            /* The pad's keys under the search (injectFieldKeys). */
             .search-keys {
                 flex: 0 0 auto;
                 margin-bottom: var(--ui-space-3);
@@ -910,56 +921,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 display: none;
             }
 
-            /* No flex or overflow here: PmdIconGridDirective host-binds
-               flex: 1 1 0, min-height: 0 and overflow: hidden, so the
-               measured box is what the pane had left rather than what the
-               cells add up to. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            /* Never wraps: a wrapped row is a row of a different height, and
-               one of those desynchronises the measured window from what it
-               measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* The grid's cell is only the tile's wrapper: the tile
-               (appPmdItemTile) is a FIXED box the fit directive sizes, and
-               the icon grid counts its columns off the drawn cell. So no
-               min-width here, which the grid would read as a cell that
-               fills (the old icons grew to fill the row, which is what made
-               them too large beside the shop's, owner 2026-11-20). */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* Stated, and it has to be: a gridcell carries tabindex="-1",
-                   which styles.scss's zero-specificity ring-clearance floor
-                   matches. The cell never takes the ring itself while it
-                   holds a widget (it delegates its tab stop), so the
-                   clearance belongs to the button inside it. */
-                padding: 0;
-            }
-
-            /* …except the EMPTY cell, which holds no widget and therefore IS
-               the focus target. It keeps the floor. */
             .cell.empty {
-                flex: 1 1 auto;
-                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -980,7 +943,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 color: var(--pmd-gold-bright);
             }
 
-            /* Up to three limits side by side in one header line. A narrow
+            /* Up to four limits side by side in one header line. A narrow
                line wraps BETWEEN counters, never inside one, so a number
                is never split from its name. */
             .counter {
@@ -990,17 +953,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .counter + .counter {
                 margin-left: var(--ui-space-4);
-            }
-
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
             }
 
             .section {
@@ -1026,7 +978,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
             }
 
             .notice {
-                margin: var(--ui-space-4) 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
@@ -1263,6 +1215,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
     ],
 })
 export class StorageDialogComponent {
+    protected readonly t = injectText({ live: true });
     static readonly dialogKey = STORAGE_DIALOG;
 
     private readonly data = injectDialogData(STORAGE_DIALOG);
@@ -1271,8 +1224,6 @@ export class StorageDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
-    /** Read by `t`, so every name and line follows a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -1317,9 +1268,7 @@ export class StorageDialogComponent {
      * the filter splits by KIND and not by the ten registry categories.
      */
     protected readonly kinds: readonly StorageKind[] =
-        this.scope === 'home'
-            ? ['base', 'materials', 'crafting', 'furniture']
-            : ['all', 'dungeon', 'held', 'materials', 'crafting', 'furniture'];
+        this.scope === 'home' ? HOME_CHEST_KINDS : KANGASKHAN_KINDS;
     protected readonly kind = signal<StorageKind>(this.kinds[0]);
     /** The kind filter: an item tab with more than one kind to pick. */
     protected readonly filterShown = computed(() => this.kinds.length > 1);
@@ -1349,35 +1298,8 @@ export class StorageDialogComponent {
         `calc(${SHORT_SHELF_MIN_ROWS * (ITEM_TILE_SHORT_HEIGHT + ITEM_TILE_GAP) - ITEM_TILE_GAP + 1}px` +
         ` + ${SHORT_SHELF_FOOT_REAL_PX} * var(--ui-real-px, 1px))`;
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return this.trans.instant(key, params) as string;
-    }
-
-    /**
-     * Written out rather than built from the value. `validate:story-keys`
-     * reads the SOURCE for the keys a component uses, and a key assembled by
-     * concatenation is one it cannot check — which is the whole point of the
-     * validator: a missing key renders as the key (doc 14 §3), so nothing
-     * fails at runtime and the UI quietly says "story.storage.filter.base".
-     */
     protected kindLabel(kind: StorageKind): string {
-        switch (kind) {
-            case 'dungeon':
-                return this.t('story.storage.filter.dungeon');
-            case 'held':
-                return this.t('story.storage.filter.held');
-            case 'base':
-                return this.t('story.storage.filter.home_all');
-            case 'crafting':
-                return this.t('story.storage.filter.crafting');
-            case 'materials':
-                return this.t('story.storage.filter.materials');
-            case 'furniture':
-                return this.t('story.storage.filter.furniture');
-            default:
-                return this.t('story.storage.filter.all');
-        }
+        return this.t(STORAGE_KIND_KEYS[kind]);
     }
 
     protected selectKind(event: Event): void {
@@ -1393,11 +1315,10 @@ export class StorageDialogComponent {
      * the bag finds them in storage too.
      */
     protected readonly query = signal('');
-    /** The pad's on-screen keys are up under the search. */
-    protected readonly keysOpen = signal(false);
-    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
+    private readonly keysBox = viewChild<ElementRef<HTMLElement>>('keysBox');
     private readonly search = viewChild(LibGameSearchComponent);
-    private releaseKeysClaim: (() => void) | null = null;
+    /** The pad's on-screen keys under the search. */
+    protected readonly keys = injectFieldKeys<'search'>({ box: this.keysBox, focus: () => this.search()?.focus() });
 
     /** Typed, cleared, Escape, or the pad's keys: the list narrows as it changes. */
     protected setQuery(value: string): void {
@@ -1416,27 +1337,6 @@ export class StorageDialogComponent {
         this.grid()?.pointTo(0);
         this.pick.set(null);
         this.notice.set('');
-    }
-
-    /**
-     * A on the field (the pad's click) brings up the on-screen keys; a
-     * mouse, a finger or a keyboard types as usual.
-     */
-    protected onSearchClick(): void {
-        if (this.inputDevice.device() === 'gamepad') this.keysOpen.set(true);
-    }
-
-    /** The keys' Done, or B on them: put them away and focus back in the field. */
-    protected closeKeys(): void {
-        if (!this.keysOpen()) return;
-        this.keysOpen.set(false);
-        this.dropKeysClaim();
-        queueMicrotask(() => this.search()?.focus());
-    }
-
-    private dropKeysClaim(): void {
-        this.releaseKeysClaim?.();
-        this.releaseKeysClaim = null;
     }
 
     /** The search's result count for a screen reader; nothing while not searching. */
@@ -1589,6 +1489,11 @@ export class StorageDialogComponent {
     private readonly cursor = signal(0);
 
     private readonly grid = viewChild<PmdIconGridDirective<StorageCell>>('grid');
+    protected readonly shelfFocus = injectShelfFocus({
+        grid: () => this.grid(),
+        cursor: () => this.cursor,
+        enter: () => this.focusMoves(),
+    });
 
     /**
      * The pile the detail pane shows: the CURSOR's, so the arrows, the
@@ -1658,14 +1563,14 @@ export class StorageDialogComponent {
         const keep = this.keepStarred() ? (this.favorites() ?? undefined) : undefined;
         const { moves, leftover, kept } = planPoolDeposit(this.depositable(), this.storage(), this.caps(), keep);
         const room = moves.reduce((sum, move) => sum + move.qty, 0);
-        return { room, loose: room + STORAGE_POOLS.reduce((sum, pool) => sum + leftover[pool], 0), kept };
+        return { room, loose: room + STORAGE_POOLS.reduce((sum, pool) => sum + leftover[pool], 0), kept, leftover };
     });
 
     /** That in words, before the press: how many go, what stays and why. */
     private readonly unpackLine = computed(() => {
-        const { room, loose, kept } = this.unpack();
+        const { room, loose, kept, leftover } = this.unpack();
         if (loose <= 0) return this.t(kept > 0 ? 'story.storage.pack.onlyStarred' : 'story.storage.pack.nothing');
-        if (room <= 0) return this.t(this.voice.vaultFull);
+        if (room <= 0) return this.t(fullKey(leftover));
         const line =
             loose > room
                 ? this.t(this.voice.bulkBodyPartial, { count: loose, room })
@@ -1744,6 +1649,7 @@ export class StorageDialogComponent {
         const cell = this.selected();
         if (!cell) return null;
         return {
+            rowKey: cellKey(cell),
             label: this.panelLabel(cell),
             title: cell.name,
             sub: this.cellDetail(cell),
@@ -1816,16 +1722,6 @@ export class StorageDialogComponent {
     constructor() {
         void inject(PrizeHomeLoader).tableWaits().then(waits => this.tableWaits.set(waits));
         void this.refresh();
-        // B closes the on-screen keys, not the dialog; the pad's walk stays on them.
-        effect(() => {
-            const keys = this.keys()?.nativeElement;
-            if (keys && !this.releaseKeysClaim) {
-                this.releaseKeysClaim = this.dialog.claimInput({ element: keys, cancel: () => this.closeKeys() });
-            } else if (!keys && this.releaseKeysClaim) {
-                this.dropKeysClaim();
-            }
-        });
-        this.destroyRef.onDestroy(() => this.dropKeysClaim());
     }
 
     /**
@@ -1846,24 +1742,6 @@ export class StorageDialogComponent {
             case 'side':
                 return this.t(this.side() === 'bag' ? this.voice.bagEmpty : this.voice.vaultEmpty);
         }
-    }
-
-    /**
-     * Item ids that have no art, so the cell draws a "?" instead of the
-     * browser's broken-image glyph. Two ways in, because there are two ways
-     * to have no art: an id the registry does not know (a save from a build
-     * that had it, a debug grant) has no icon to ask for at all, and an icon
-     * whose every link the CDN 404s fails later, in `ItemIconComponent`. A grid is where this
-     * shows: a row said the NAME and an icon says nothing.
-     */
-    private readonly brokenIcons = signal(new Set<string>());
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
     protected describe(itemId: string): string {
@@ -1940,28 +1818,6 @@ export class StorageDialogComponent {
         return this.t('story.storage.actions-label', { item: cell.name });
     }
 
-    /** Every way of reaching a cell ends here, so one cursor serves all three. */
-    protected point(index: number): void {
-        this.cursor.set(index);
-        this.grid()?.pointTo(index);
-    }
-
-    /**
-     * A cell was pressed (a click, a tap, Enter, Space or the pad's A):
-     * select it, and put focus on the pane's first move so the next press
-     * moves. A pile whose moves are all refused (every copy stuck) puts it
-     * on the favorite star, the one thing left to press; the pane says why.
-     * With no star either, focus stays on the cell.
-     */
-    protected openPanel(index: number): void {
-        this.point(index);
-        // The READ phase, the last of a render: ngGrid puts focus back on its
-        // active cell in an afterRenderEffect of the same render a press
-        // causes, and a hook that ran before it lost the focus to it (a mouse
-        // click left focus on the cell, measured in Chromium 2026-11-13).
-        afterNextRender({ read: () => this.focusMoves() }, { injector: this.injector });
-    }
-
     /** Focus on the pane's first enabled move, or on the star when it has none. */
     private focusMoves(): void {
         const el = this.host.nativeElement;
@@ -2018,28 +1874,14 @@ export class StorageDialogComponent {
         this.favorites.set(next);
         if (!shown) return;
         this.keepPointing(shown);
-        // The read phase, for the reason `openPanel` gives.
+        // The read phase, for the reason `injectShelfFocus` gives.
         if (starHeldFocus) afterNextRender({ read: () => this.starButton()?.focus() }, { injector: this.injector });
     }
 
     /** The list changed under the cursor: put it back on the pile it was on. */
     private keepPointing(shown: StorageCell | null): void {
         const index = shown ? this.cells().findIndex(cell => cellKey(cell) === cellKey(shown)) : -1;
-        if (index >= 0) this.point(index);
-    }
-
-    /**
-     * Focus back on the cursor's cell — not the first cell of the page
-     * (doc 29 §6b): Escape or B from the pane, or a move that emptied it.
-     */
-    protected returnToShelf(): void {
-        const index = this.cursor();
-        afterNextRender(() => this.grid()?.restoreCursor(index), { injector: this.injector });
-    }
-
-    private paneHoldsFocus(): boolean {
-        const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && !!this.host.nativeElement.querySelector('.panel')?.contains(active);
+        if (index >= 0) this.shelfFocus.point(index);
     }
 
     /**
@@ -2237,7 +2079,7 @@ export class StorageDialogComponent {
         // would move the same copies twice from a stale cell.
         if (this.moving) return;
         this.moving = true;
-        const fromPane = this.paneHoldsFocus();
+        const fromPane = this.shelfFocus.inPane();
         try {
             if (isEggItem(cell.itemId)) await this.leaveEggHere();
             else if (this.side() === 'bag') await this.deposit(cell, qty);
@@ -2268,7 +2110,7 @@ export class StorageDialogComponent {
         this.notice.set(
             moved
                 ? this.t('story.storage.notice.stored', { count: qty, item: cell.name })
-                : this.t(this.voice.vaultFull),
+                : this.t(FULL_KEYS[storagePoolFor(cell.itemId)]),
         );
         if (moved) await this.moved();
         await this.refresh();
@@ -2371,7 +2213,7 @@ export class StorageDialogComponent {
             const parts = [
                 stored > 0
                     ? this.t('story.storage.bulk.stored', { count: stored })
-                    : this.t(this.voice.vaultFull),
+                    : this.t(fullKey(result.leftover)),
             ];
             const leftover = STORAGE_POOLS.reduce((sum, pool) => sum + result.leftover[pool], 0);
             if (stored > 0 && leftover > 0) {
@@ -2476,7 +2318,7 @@ export class StorageDialogComponent {
             () => {
                 if (this.focusLeftPane()) return;
                 if (toShelf) this.grid()?.restoreCursor(index);
-                else if (!this.paneHoldsFocus()) this.focusMoves();
+                else if (!this.shelfFocus.inPane()) this.focusMoves();
             },
             { injector: this.injector },
         );
@@ -2503,7 +2345,7 @@ export class StorageDialogComponent {
     /** Focus is on another control of this window: not in the pane, and not lost with a control that went. */
     private focusLeftPane(): boolean {
         const active = this.host.nativeElement.ownerDocument.activeElement;
-        return !!active && this.host.nativeElement.contains(active) && !this.paneHoldsFocus();
+        return !!active && this.host.nativeElement.contains(active) && !this.shelfFocus.inPane();
     }
 
     /**

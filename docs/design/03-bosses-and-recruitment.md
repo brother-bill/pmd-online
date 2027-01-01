@@ -267,6 +267,16 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
 - A shiny always asks to join (owner, 2026-12-06, #5810): the roll is
   skipped, not the draw, so the gameplay stream after the KO is unchanged.
   The trigger is unchanged too: only the leader's KO asks.
+- **The player can switch wild recruits off** (owner, 2026-12-30): New
+  recruits, on the Team page of the dungeon menu, on by default and remembered
+  on the device (`UiSettingsService.wildRecruits`). Off, a plain wild that
+  passed the roll does not ask, and nothing is logged. A shiny still asks, and
+  so do bosses, a story's own joins and a rescued client's, which never take this
+  roll. The switch is read after the draw (`TurnEngine.plainWildsMayJoin`), so
+  the gameplay stream is the same either way. In a party it covers the
+  player's own knockouts only, because each client rolls its own. The row is
+  hidden where no plain wild can join: the Pit, seeded runs, the dojo and the
+  tutorial.
 - **In the Pit only a shiny asks** (owner, 2026-12-25). A plain wild there
   neither rolls nor draws (`TurnEngine.onlyShiniesJoin`), and the shiny has to
   be one the floor rolled, so the purple Kecleon never asks. It goes to storage,

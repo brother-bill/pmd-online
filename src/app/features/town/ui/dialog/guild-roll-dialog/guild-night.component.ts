@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { GuildMembership, GuildNight } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { nightPhase, nightWords } from '../../../lib/guild-night/guild-night';
@@ -178,11 +178,11 @@ import { GuildSectionComponent } from './guild-section.component';
     ],
 })
 export class GuildNightComponent {
+    protected readonly t = injectText();
     readonly membership = input.required<GuildMembership>();
     /** The leader or an officer wants to pick the night. */
     readonly picked = output<void>();
 
-    private readonly trans = inject(TranslationService);
     private readonly guilds = inject(GuildRollService);
     private readonly nights = inject(GuildNightService);
     private readonly auth = inject(PmdAuthService);
@@ -228,11 +228,6 @@ export class GuildNightComponent {
     constructor() {
         const timer = setInterval(() => this.now.set(this.clock.now()), BALANCE.guildNight.checkMs);
         inject(DestroyRef).onDestroy(() => clearInterval(timer));
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     protected when(): string {

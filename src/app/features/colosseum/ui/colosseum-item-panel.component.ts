@@ -144,7 +144,7 @@ import { colosseumT } from './colosseum-hud.model';
                 font-weight: normal;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             /* The heading and its lede wrap under each other when the panel
                is narrow (a phone) rather than cutting the lede to an
@@ -223,7 +223,7 @@ import { colosseumT } from './colosseum-hud.model';
             .count,
             .reach {
                 margin-left: auto;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .sub {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));

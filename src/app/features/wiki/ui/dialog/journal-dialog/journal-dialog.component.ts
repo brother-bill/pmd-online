@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { WikiComponent } from '../../../wiki.component';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -40,7 +40,6 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
     `],
 })
 export class JournalDialogComponent {
+    protected readonly t = injectText();
     protected readonly data = inject<{ section: string }>(DIALOG_DATA);
-    private readonly translation = inject(TranslationService);
-    protected t(key: string): string { return this.translation.instant(key); }
 }

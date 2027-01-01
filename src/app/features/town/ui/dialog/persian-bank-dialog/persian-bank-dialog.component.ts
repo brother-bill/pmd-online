@@ -14,7 +14,6 @@ import type { YardPlotOffer, YardPlotStanding } from '../../../../home/services/
 import { yardPlotPreview } from './yard-plot-preview';
 import type { YardPlotPreview } from './yard-plot-preview';
 import type { DeedOffer } from '../../../../home/services/home-deeds.service';
-import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -23,6 +22,7 @@ import { View2dOnlyService } from '../../../../home/services/view-2d-only.servic
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { terrainFor } from '../../../../../shared/config/terrain-registry';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { DOCUMENT } from '@angular/common';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -336,7 +336,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .deeds {
                 margin-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 padding-top: 8px;
             }
 
@@ -417,7 +417,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
             .yard {
                 margin-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 padding-top: 8px;
             }
 
@@ -512,6 +512,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
     ],
 })
 export class PersianBankDialogComponent {
+    protected readonly t = injectText();
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly deedsService = inject(HomeDeedsService);
@@ -523,7 +524,6 @@ export class PersianBankDialogComponent {
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
     private readonly crashReports = inject(CrashReportService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
     protected readonly deeds = signal<DeedOffer[]>([]);
@@ -643,6 +643,8 @@ export class PersianBankDialogComponent {
 
     /** Buy the yard size on offer; Persian says the line either way (#4606). */
     protected async buyYard(offer: YardPlotOffer): Promise<void> {
+        // The same button then offers the next size: a held press buys one.
+        this.dialogs.ignoreHeldConfirm();
         if (this.buying()) return;
         this.buying.set(true);
         try {
@@ -752,12 +754,6 @@ export class PersianBankDialogComponent {
     private formatNumber(value: number): string {
         const lang = documentLocale(this.document);
         return value.toLocaleString(lang);
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     private async refresh(): Promise<void> {

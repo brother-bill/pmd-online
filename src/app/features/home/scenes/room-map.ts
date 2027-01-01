@@ -81,11 +81,6 @@ export interface InnerDoor {
     readonly face: 'up' | 'down';
 }
 
-/** Does this house have both rooms an inner door joins? */
-export function houseHasBackRoom(rooms: readonly Pick<RoomLayout, 'id'>[]): boolean {
-    return rooms.some(room => room.id === MAIN_ROOM_ID) && rooms.some(room => room.id === BACK_ROOM_ID);
-}
-
 /** The door between the main room and the back room in `room`, or null: none without both rooms. */
 export function innerDoorOf(room: Pick<RoomLayout, 'id' | 'w' | 'h'>, rooms: readonly Pick<RoomLayout, 'id' | 'w' | 'h'>[]): InnerDoor | null {
     const main = rooms.find(candidate => candidate.id === MAIN_ROOM_ID);
@@ -99,12 +94,6 @@ export function innerDoorOf(room: Pick<RoomLayout, 'id' | 'w' | 'h'>, rooms: rea
         return { at: roomDoor(room), intent: 'down', to: MAIN_ROOM_ID, arrive: backRoomDoorCells(main).threshold, face: 'down' };
     }
     return null;
-}
-
-/** Is `cell` where a tap or a step goes through `door`: its step, or the wall cell it is drawn on? */
-export function onInnerDoor(door: InnerDoor, cell: Cell): boolean {
-    const same = (a: Cell, b: Cell) => Math.floor(a.x) === b.x && Math.floor(a.y) === b.y;
-    return same(cell, door.at) || (!!door.wall && same(cell, door.wall));
 }
 
 /** The room's map: its own cells, plus the wall face's rows above row 0. */

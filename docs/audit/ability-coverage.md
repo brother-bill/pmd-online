@@ -17,8 +17,8 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 
 ## Summary
 
-- **273** abilities are held by **1123** species and Mega formes.
-- Works: **215** abilities, held by 1290 bodies (1137 in game).
+- **273** abilities are held by **1124** species and Mega formes.
+- Works: **215** abilities, held by 1291 bodies (1137 in game).
 - Works (damage roll): **49** abilities, held by 363 bodies (342 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **2** abilities, held by 2 bodies (2 in game).
@@ -322,10 +322,10 @@ Every ability they hold does nothing or is declined.
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
 | Toxic Chain | Works | 0 | 3 |
+| Aura Break | Works | 0 | 2 |
 | Stakeout | Works | 0 | 2 |
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |
-| Aura Break | Works | 0 | 1 |
 | Beads of Ruin | Works | 0 | 1 |
 | Chilling Neigh | Works | 0 | 1 |
 | Dark Aura | Works | 0 | 1 |

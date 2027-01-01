@@ -172,6 +172,28 @@ describe('FurnitureTransferRecovery — leaving a good save alone', () => {
         expect(rows()[0]).toMatchObject({ status: 'settled', outcome: 'completed' });
     });
 
+    it.each<[string, Parameters<typeof setup>[0], 'consumeFromStorage' | 'bankToStorage' | 'removeHomePlacement', { placed: string[]; owned: number; outcome: string }]>([
+        ['taking the extra copy', { rooms: WITH_LAMP, storage: [{ itemId: 'lamp', qty: 1, lockedQty: 0 }], transfers: [openRow('to-home', 0)] },
+            'consumeFromStorage', { placed: ['lamp-1'], owned: 0, outcome: 'debited' }],
+        ['handing the piece back', { rooms: [ROOM], transfers: [openRow('to-inventory', 1)] },
+            'bankToStorage', { placed: [], owned: 1, outcome: 'credited' }],
+        ['taking it out of the room', { rooms: WITH_LAMP, storage: [{ itemId: 'lamp', qty: 1, lockedQty: 0 }], transfers: [openRow('to-inventory', 1)] },
+            'removeHomePlacement', { placed: [], owned: 1, outcome: 'unplaced' }],
+    ])('a repair that failed %s stays open, and the next load finishes it once', async (_name, seed, step, done) => {
+        const { recovery, save, placed, owned, rows } = setup(structuredClone(seed));
+        const before = { placed: placed(), owned: owned() };
+        vi.spyOn(save, step).mockRejectedValueOnce(new Error('The read failed'));
+        expect(await recovery.recover()).toBe(0);
+        expect(rows()[0]).toMatchObject({ status: 'open' });
+        expect({ placed: placed(), owned: owned() }).toEqual(before);
+
+        expect(await recovery.recover()).toBe(1);
+        expect(rows()[0]).toMatchObject({ status: 'settled', outcome: done.outcome });
+        expect({ placed: placed(), owned: owned() }).toEqual({ placed: done.placed, owned: done.owned });
+        expect(await recovery.recover()).toBe(0);
+        expect(owned()).toBe(done.owned);
+    });
+
     it('survives a database it cannot read, so the home still opens', async () => {
         TestBed.configureTestingModule({ providers: [
             { provide: DatabaseService, useValue: {

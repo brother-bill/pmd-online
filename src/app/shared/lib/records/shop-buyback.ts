@@ -44,6 +44,8 @@ export interface ShopBuybackRow {
     qty: number;
     /** What the next one costs to buy back: the newest copy's price. */
     price: number;
+    /** What each copy costs, in the order they are bought back: the newest first. */
+    prices: readonly number[];
 }
 
 const SHOP_KINDS: readonly ShopKind[] = ['items', 'tms', 'megas', 'wares'];
@@ -90,13 +92,11 @@ export function buybackRows(
     kind: ShopKind,
 ): ShopBuybackRow[] {
     if (!record || record.dateUtc !== dayKey) return [];
-    const rows = new Map<string, ShopBuybackRow>();
-    for (const entry of [...(record.sold[kind] ?? [])].reverse()) {
-        const row = rows.get(entry.itemId);
-        if (row) row.qty += 1;
-        else rows.set(entry.itemId, { itemId: entry.itemId, qty: 1, price: buybackPrice(entry.paid) });
+    const prices = new Map<string, number[]>();
+    for (const { itemId, paid } of [...(record.sold[kind] ?? [])].reverse()) {
+        prices.set(itemId, [...(prices.get(itemId) ?? []), buybackPrice(paid)]);
     }
-    return [...rows.values()];
+    return [...prices].map(([itemId, each]) => ({ itemId, qty: each.length, price: each[0], prices: each }));
 }
 
 /**
@@ -123,18 +123,19 @@ export function withSaleToShop(
 }
 
 /**
- * The record after the newest kept copy of `itemId` was bought back from
- * `kind`'s counter on `dayKey`. Unchanged when there is no such copy that day.
+ * The record after the newest `copies` kept of `itemId` were bought back from
+ * `kind`'s counter on `dayKey`. Unchanged when there are none that day.
  */
 export function withBuyback(
     record: ShopBuybackRecord | undefined,
     dayKey: string,
     kind: ShopKind,
     itemId: string,
+    copies = 1,
 ): ShopBuybackRecord | undefined {
     if (!record || record.dateUtc !== dayKey) return record;
     const entries = record.sold[kind] ?? [];
-    const at = entries.map(entry => entry.itemId).lastIndexOf(itemId);
-    if (at < 0) return record;
-    return { ...record, sold: { ...record.sold, [kind]: entries.filter((_, index) => index !== at) } };
+    const taken = new Set(entries.flatMap((entry, at) => (entry.itemId === itemId ? [at] : [])).slice(-copies));
+    if (taken.size === 0) return record;
+    return { ...record, sold: { ...record.sold, [kind]: entries.filter((_, at) => !taken.has(at)) } };
 }

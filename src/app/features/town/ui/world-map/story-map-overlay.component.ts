@@ -9,8 +9,8 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { RegionIconComponent } from '../../../../shared/components/region-icon/region-icon.component';
 import {
     WORLD_MAP,
@@ -363,7 +363,7 @@ let routeMaskIds = 0;
             }
 
             .emblem.lit {
-                border-color: var(--pmd-gold, #e8b848);
+                border-color: var(--pmd-gold);
             }
 
             .marks {
@@ -377,7 +377,7 @@ let routeMaskIds = 0;
                 height: calc(130px * var(--story-map-fit, 0.6));
                 transform: translate(-50%, -50%);
                 border-radius: 50%;
-                border: 6px solid var(--pmd-gold, #e8b848);
+                border: 6px solid var(--pmd-gold);
                 box-shadow: 0 0 0 3px var(--ink);
                 animation: story-map-pulse 1400ms ease-in-out infinite alternate;
             }
@@ -415,7 +415,7 @@ let routeMaskIds = 0;
                 top: 0;
                 width: 30px;
                 height: 22px;
-                background: var(--pmd-gold, #e8b848);
+                background: var(--pmd-gold);
                 border: 3px solid var(--ink);
                 clip-path: polygon(0 0, 100% 50%, 0 100%);
             }
@@ -519,10 +519,10 @@ let routeMaskIds = 0;
     ],
 })
 export class StoryMapOverlayComponent {
+    protected readonly t = injectText();
     private readonly maps = inject(StoryMapService);
     private readonly art = inject(WorldMapArtService);
     private readonly assets = inject(AssetService);
-    private readonly trans = inject(TranslationService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly stage = WORLD_MAP;
@@ -652,10 +652,6 @@ export class StoryMapOverlayComponent {
 
     protected placeName(place: StoryMapPlace): string {
         return this.t(storyMapPlaceKey(place));
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        return String(this.trans.instant(key, params));
     }
 
     private list(names: readonly string[]): string {

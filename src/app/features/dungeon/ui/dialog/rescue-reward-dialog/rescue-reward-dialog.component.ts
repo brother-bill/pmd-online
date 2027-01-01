@@ -11,8 +11,8 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { TranslationService } from '@singularity/ngx-utils';
 import type { RescueThanksGift } from '@singularity/pmd-contracts';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import type { RescueThanksSendOutcome } from '../../../lib/rescue-thanks/rescue-thanks-outcome';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -21,7 +21,6 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { describeItem } from '../../../../../shared/config/item-registry';
 import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
 import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One item the rescued player can give: unstuck bag copies plus storage's. */
@@ -168,11 +167,9 @@ const OUTCOME_KEYS = {
                                 (pointerenter)="grid.hover($event, slot.index)"
                                 (focus)="grid.pointTo(slot.index)"
                                 (click)="choose(cell)">
-                                @if (showsIcon(cell.itemId)) {
-                                <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
-                                } @else {
-                                <span class="art glyph" aria-hidden="true">?</span>
-                                }
+                                <app-item-icon standIn class="art" [itemId]="cell.itemId">
+                                    <span class="art glyph" aria-hidden="true">?</span>
+                                </app-item-icon>
                                 @if (cell.key !== poke) {
                                 <span class="count" aria-hidden="true">×{{ cell.count }}</span>
                                 }
@@ -192,7 +189,7 @@ const OUTCOME_KEYS = {
 
             <!-- ONE footer element, outside every control-flow block: content
                  inside an if block cannot reach the frame's footer slot. -->
-            <div class="footer" pmdDialogFooter>
+            <div class="footer" pmdDialogFooter data-pmd-foot-line>
                 <div class="info" [class.moves]="offersTm">
                     <p>{{ infoText() }}</p>
                     @if (cursorMove(); as move) {
@@ -274,40 +271,6 @@ const OUTCOME_KEYS = {
                 max-height: calc(36dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            /* No flex or overflow: the directive host-binds them. */
-            .grid {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: var(--pmd-icon-gap);
-            }
-
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--pmd-icon-gap);
-                flex: 0 0 auto;
-                /* Centred once the cells stopped growing (appPmdIconGrid). */
-                margin-inline-start: var(--pmd-icon-inset, 0);
-            }
-
-            /* A box the grid sizes, counted off its minimum. Padding 0: the
-               cell delegates its tab stop and the ring belongs to the button. */
-            .cell {
-                display: block;
-                flex: 0 0 auto;
-                box-sizing: border-box;
-                /* At least the minimum, and the row shared out once measured
-                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
-                   off min-width, so the filled width cannot feed back into it. */
-                min-width: var(--pmd-icon-cell);
-                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
-                padding: 0;
-            }
-
             .pane[hidden] {
                 display: none;
             }
@@ -332,8 +295,8 @@ const OUTCOME_KEYS = {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                background: var(--pmd-card-fill);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: 4px;
                 color: white;
                 font-family: inherit;
@@ -345,8 +308,8 @@ const OUTCOME_KEYS = {
             }
 
             .icon.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.22);
-                border-color: rgba(128, 216, 255, 0.65);
+                background: var(--pmd-cursor-fill);
+                border-color: var(--pmd-cursor-edge);
             }
 
             /* After the cursor rule, so a cell that is both reads as chosen;
@@ -454,9 +417,9 @@ const OUTCOME_KEYS = {
     ],
 })
 export class RescueRewardDialogComponent {
+    protected readonly t = injectText();
     private readonly dialogRef = inject<DialogRef<RescueRewardResult>>(DialogRef);
     protected readonly data = inject<RescueRewardData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
     private readonly grid = viewChild<PmdIconGridDirective<GiftCell>>('grid');
@@ -493,7 +456,6 @@ export class RescueRewardDialogComponent {
     protected readonly amount = signal(Math.min(this.maxPoke, 100));
     protected readonly phase = signal<'choosing' | 'sending' | 'done'>('choosing');
     protected readonly status = signal('');
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
 
     protected readonly amountValid = computed(() => {
         const amount = this.amount();
@@ -549,14 +511,6 @@ export class RescueRewardDialogComponent {
                   bag: String(cell.bag ?? cell.count),
                   storage: String(cell.storage ?? 0),
               });
-    }
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /** Choose a cell and move focus on to what comes next. */
@@ -637,11 +591,5 @@ export class RescueRewardDialogComponent {
 
     private giftName(gift: RescueThanksGift, cell: GiftCell): string {
         return gift.kind === 'poke' ? this.t('story.rescue.thanks.poke', { amount: String(gift.amount) }) : cell.name;
-    }
-
-    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 }

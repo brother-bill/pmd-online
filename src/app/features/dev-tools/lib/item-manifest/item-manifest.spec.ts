@@ -9,7 +9,7 @@ import { builtChamberPlacements } from '../../../../shared/config/exclusive-item
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import type { ExclusiveGroup, ExclusiveSource } from '../../../../shared/config/exclusive-items/exclusive-item-source';
-import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { FURNITURE_PIECES, getFurniturePiece } from '../../../../shared/config/furniture-registry';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { furniturePlaceholderRows, missingSheetRows } from '../../../../shared/lib/gallery/placeholder-art';
@@ -45,7 +45,7 @@ describe('the item manifest', () => {
                 // An exclusive item nothing hands out yet is left out (the next test).
                 .filter(id => ITEM_REGISTRY[id].category !== 'exclusive' || byKey.has(`item:${id}`))
                 .map(id =>
-                    FURNITURE_REGISTRY[id] ? `furniture:${id}` : SWATCH_LIST.some(s => s.id === id) ? `swatch:${id}` : `item:${id}`,
+                    getFurniturePiece(id) ? `furniture:${id}` : SWATCH_LIST.some(s => s.id === id) ? `swatch:${id}` : `item:${id}`,
                 ),
             ...ACCESSORIES.map(def => `accessory:${def.id}`),
             ...EMOTE_REGISTRY.map(def => `emote:${def.id}`),
@@ -140,7 +140,7 @@ describe('the item manifest', () => {
         const ledger = new Set(
             [
                 ...furniturePlaceholderRows(
-                    Object.values(FURNITURE_REGISTRY).map(def => ({
+                    FURNITURE_PIECES.map(def => ({
                         id: def.id,
                         label: def.label,
                         category: def.category,
@@ -163,6 +163,8 @@ describe('the item manifest', () => {
                 ),
             ].map(row => row.id),
         );
+        // An item with no sprite at all waits for its icon (Ogerpon's masks, doc 109 §11).
+        for (const item of Object.values(ITEM_REGISTRY)) if (!item.texture) ledger.add(item.id);
         const missing = manifest.filter(entry => entry.placeholder !== 'none').map(entry => entry.id);
         expect(new Set(missing)).toEqual(ledger);
     });
@@ -199,11 +201,9 @@ describe('the item manifest, entry by entry', () => {
         expect(sourcesOf('furniture:trophy_shelf')).toContain('prize: café milestone complete');
     });
 
-    it('lists both dojo prizes on the dojo\'s wall, the dummy beside its recipe (doc 25 §2.2)', () => {
+    it('lists both dojo prizes on the dojo\'s wall (doc 25 §2.2)', () => {
         expect(sourcesOf('accessory:dojo-headband')).toEqual(['prize: Marowak Dojo prize wall, 24 tickets']);
-        const dummy = sourcesOf('furniture:dojo_dummy');
-        expect(dummy).toContain('prize: Marowak Dojo prize wall, 12 tickets');
-        expect(dummy.some(source => source.startsWith('craft: '))).toBe(true);
+        expect(sourcesOf('furniture:dojo_dummy')).toEqual(['prize: Marowak Dojo prize wall, 12 tickets']);
     });
 
     it('sends a Moon Stone hunter where the Luminous Spring does', () => {

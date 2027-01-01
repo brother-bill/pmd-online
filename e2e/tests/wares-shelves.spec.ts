@@ -2,7 +2,6 @@ import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { closeDialog } from '../helpers/close-dialog';
 import { enterPlot } from '../helpers/boot';
-import { waresStockResponseFor } from '@singularity/pmd-contracts';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import EN from '../../public/i18n/en.json';
@@ -31,20 +30,17 @@ import EN from '../../public/i18n/en.json';
  *  1. standing in front of the counter, the walk-up prompt is the Wares, and
  *     E (the real key, through Phaser's window listener) opens the shop;
  *  2. the counter really does browse by shelf — every shelf's tab, one icon
- *     grid whose accessible name follows the tab (doc 29 §6c's rule kept
- *     while the tab count went from three to fourteen) — and a row bought
+ *     grid whose accessible name follows the tab (doc 29 §6c's rule)
+ *     — and a row bought
  *     there is a real purchase;
  *  3. it draws no Refresh: the stock is api-time's one list (#4598);
  *  4. with no stock to be had (a 503), the shelves are ONE closed tab
  *     whose panel says so once (Sudowoodo's portrait, the line, Try again,
  *     no pager and no footer line), Sell still buys back, and Try again
  *     once api-time answers brings every shelf back;
- *  5. under the title, the server's weekday set ("Monday Items"), or on a
- *     seasonal day the season's line, and when the stock changes, none of
- *     them at a closed counter. Which key each weekday and season reads,
- *     and the formatting of both dates, are the unit specs'
- *     (`wares-day.spec.ts`, and the dialog's "the day's heading" block);
- *     this proves they reach a real pane from a real answer;
+ *  5. under the title, when the stock changes, and not at a closed counter.
+ *     The formatting of that time is the dialog's unit spec; this proves it
+ *     reaches a real pane from a real answer;
  *  6. the Emotes shelf draws every emote as it will look over the player's
  *     head, off the live CDN (owner playtest 2026-11-21): each cell is an
  *     `app-emote-preview`, never a bare glyph; the Buy panel names whose
@@ -61,13 +57,9 @@ import EN from '../../public/i18n/en.json';
  *     they are on is `plot-wares-stall.spec.ts`'s.
  *
  * Trimmed 2026-11-05 (owner-approved test audit). It used to visit all
- * fourteen shelves, clear a dungeon to watch the Wallpaper shelf re-stock,
- * then enter the base and place and draw a Stump Stool. The shelf contents,
- * the clear-gated swatch shelf and its live re-stock are
- * `kecleon-shop-dialog.component.spec.ts` ("shows only the selected shelf…",
- * "lists the wallpaper of a cleared dungeon", "re-stocks the open shelf when
- * a clear lands…"); a Stump Stool placed and drawn from its real PNG is
- * `furniture-anchoring.spec.ts`'s stool test.
+ * shelves, then enter the base and place and draw a Stump Stool. The shelf
+ * contents are `kecleon-shop-dialog.component.spec.ts`'s ("shows only the
+ * selected shelf…").
  *
  * The walker is put down in front of the counter (`placeWalker`) rather than
  * walked there: the route is the reach spec's to prove. The later tests stand
@@ -82,12 +74,10 @@ import EN from '../../public/i18n/en.json';
  * stock") holds each check verdict and closed reason; this holds the seam: a
  * real request, a real answer, a real purchase.
  *
- * WHY THE PURCHASE IS NOT A NAMED PIECE. Today's stock is a date-seeded
- * roll of six to twelve furniture rows out of the catalogue, plus two set
- * slots (pmd-contracts' `waresStockForDayKey`), so no named piece is
- * reliably on the shelf today.
- * So the buy is "the first stocked shelf's first row", asserted against the
- * shelf's own meaning.
+ * WHY THE PURCHASE IS NOT A NAMED PIECE. The flower beds on the Plants shelf
+ * take turns (`flowerSeedShelf`), so no named bed is reliably there today.
+ * So the buy is that shelf's last row, which is always a bed: the watering
+ * can is first, and buying one opens the planting guide over the shop.
  *
  * Requires the asset CDN; skips itself when it is unreachable, like the rest
  * of the canvas suite.
@@ -96,20 +86,11 @@ import EN from '../../public/i18n/en.json';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** The ten shelves doc 31 §4 D1 names, in tab order, and the rest. */
+/** His shelves, in tab order. He sells no furniture here: that is the 3D shop's and the quick shop's. */
 const SHELVES = [
-    'Seating',
-    'Tables',
-    'Storage',
-    'Wall art',
-    'Statues',
     'Plants',
-    'Outdoor',
-    'Rugs',
-    'Wallpaper',
-    'Floor',
-    // Crafting (doc 53 §2.3): the stations, tools, bulk materials and
-    // the day's recipe scrolls.
+    // Crafting (doc 53 §2.3): the Crafting Table, tools, bulk
+    // materials and the day's recipe scrolls.
     'Workshop',
     // The ground under all of them (doc 33 §3, W5a): one row that moves the
     // whole base to another camp.
@@ -126,28 +107,11 @@ const SHELVES = [
  */
 const COUNTER_TABS = ['Sell', 'Buy back'];
 
-/**
- * Shelves whose rows are not BAG items, so "buy the first row" would prove
- * something other than what this spec is about — and, for Ground, would move
- * the base out from under the rest of the suite.
- */
-const NOT_SHOPPING: readonly string[] = ['Ground', 'Wardrobe', 'Emotes'];
-
 /** A line with one `{{param}}` hole, as a pattern its rendered text matches. */
 function withHole(line: string): RegExp {
     const [before, after] = line.split(/\{\{\w+\}\}/);
     const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`^${escape(before)}.+${escape(after ?? '')}$`);
-}
-
-/** Today's weekday set, as api-time (and the stub) names it. */
-const todaysWeekday = (): string => EN.story.shop.wares.weekday[waresStockResponseFor(new Date()).weekday];
-
-/** What kind of day the header says it is: the season's line on a seasonal day, else the weekday set. */
-async function expectTodaysHeading(dialog: Locator): Promise<void> {
-    const season = waresStockResponseFor(new Date()).season;
-    if (season) await expect(dialog.locator('.wares-day .season')).toHaveText(withHole(EN.story.shop.wares.season[season.id]));
-    else await expect(dialog.locator('.wares-day .weekday')).toHaveText(todaysWeekday());
 }
 
 /**
@@ -223,7 +187,6 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         await expect(dialog.locator('h2.title')).toHaveText('Sudowoodo Wares');
 
         // ─── (5) the day, under the title ───
-        await expectTodaysHeading(dialog);
         await expect(dialog.locator('.wares-day .next-stock')).toHaveText(withHole(EN.story.shop.wares.next_stock));
 
         // ─── (2) the shelves ───
@@ -237,36 +200,26 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         await expect(dialog.locator('ul.grid')).toHaveCount(1);
         await expect(dialog.locator('app-pmd-cursor-rail')).toHaveCount(1);
 
-        // The first shelf with stock today. The grid's accessible name
-        // follows each tab, which is what a screen reader is told changed.
-        // By INDEX, not by text: a tab's textContent carries the template's
-        // own whitespace, so an anchored /^Seating$/ never matches it. The
-        // day's furniture is 6–12 rows and two set slots, so SOME bag shelf
-        // has something every day.
+        // The grid's accessible name follows each tab, which is what a screen
+        // reader is told changed. By INDEX, not by text: a tab's textContent
+        // carries the template's own whitespace.
         const wares = dialog.locator('.grid [role="gridcell"] button.icon');
-        let stocked = -1;
-        for (const [i, shelf] of SHELVES.entries()) {
-            if (NOT_SHOPPING.includes(shelf)) continue;
-            await tabs.nth(i).click();
+        for (const shelf of ['Workshop', 'Plants']) {
+            await tabs.nth(SHELVES.indexOf(shelf)).click();
             await expect(dialog.locator('ul.grid')).toHaveAttribute('aria-label', `${shelf} shelf`);
-            if ((await wares.count()) > 0) {
-                stocked = i;
-                break;
-            }
-            await expect(dialog.locator('.cell.empty')).toBeVisible();
+            await expect(wares.first()).toBeVisible();
         }
-        expect(stocked, 'every shelf was empty today').toBeGreaterThanOrEqual(0);
         await expect(dialog.locator('ul.grid')).toHaveCount(1);
 
-        // Buy its first cell, for real. A cell is ONE control that opens the
+        // Buy a flower bed, for real. A cell is ONE control that opens the
         // ware's action menu (doc 29 §6c), so the purchase is two presses,
         // and the NAME is on the cell's label rather than in a column.
-        const firstCell = wares.first();
-        const boughtName = (await firstCell.getAttribute('aria-label'))!.split(',')[0].trim();
+        const bed = wares.last();
+        const boughtName = (await bed.getAttribute('aria-label'))!.split(',')[0].trim();
         const moneyBefore = await page.evaluate(
             async () => (await (window as any).__pmdTestApi.getProfile()).money,
         );
-        await firstCell.click();
+        await bed.click();
         await dialog.locator('.panel-actions button').click();
         await expect(dialog.locator('.notice')).toContainText(/Bought/);
         const moneyAfter = await page.evaluate(
@@ -320,6 +273,12 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             const total = Number((await quick.locator('[data-testid="quick-total"]').textContent())!.replace(/\D/g, ''));
             await quick.locator('[data-testid="quick-pay"]').focus();
             await page.keyboard.press('Enter');
+            // Two things for one press: asked first, on No, and nothing is paid yet.
+            const question = page.getByRole('alertdialog');
+            await expect(question).toContainText(`Buy 2 items for ${total.toLocaleString('en')} Poké?`);
+            await expect(question.getByRole('button', { name: 'Not now' })).toBeFocused();
+            expect(await money()).toBe(before);
+            await question.getByRole('button', { name: 'Buy' }).click();
             await expect(quick.locator('[data-testid="quick-notice"]')).toHaveText('Bought: 2.');
             expect(await money()).toBe(before - total);
             await quick.getByRole('tab', { name: EN.packRooms.wares.quick.furniture }).click();
@@ -350,16 +309,12 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         }
     });
 
-    test('draws no Refresh: the stock is api-time’s one list for every player, and names its season', async ({ game }) => {
+    test('draws no Refresh: the stock is api-time’s one list for every player', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
-        // A seasonal day, whatever today is: Halloween's line and rows on
-        // today's everyday stock.
-        await routeWaresStock(page, { season: 'halloween' });
+        await routeWaresStock(page);
         const dialog = await openWares(page);
         const day = dialog.locator('.wares-day');
-        await expect(day.locator('.weekday')).toHaveCount(0);
-        await expect(day.locator('.season')).toHaveText(withHole(EN.story.shop.wares.season.halloween));
         await expect(day.locator('.next-stock')).toHaveText(withHole(EN.story.shop.wares.next_stock));
         // Open, with stock: the Ground shelf (built from the save, and on
         // sale only while the counter is open) has its two rows…
@@ -417,7 +372,7 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
             await expect(tabs).toHaveText([...SHELVES, ...COUNTER_TABS]);
             await expect(dialog.locator('.tab[aria-selected="true"]')).toBeFocused();
             await expect(dialog.locator('.closed-state')).toHaveCount(0);
-            await expectTodaysHeading(dialog);
+            await expect(dialog.locator('.wares-day .next-stock')).toBeVisible();
             await closeDialog(dialog);
             await expect(dialog).toHaveCount(0);
         } finally {

@@ -79,7 +79,7 @@ import { NATURAL_REGEN, naturalRegenPerTurn, takeWholeHp, type NaturalRegenRule 
 import { chipImmune } from '../../app/features/dungeon/lib/turn-system/weather-chip';
 import { isDamagingWeather } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { EntityGrid } from '../../app/features/dungeon/lib/turn-system/entity-grid';
-import { takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
+import { dropCharge, takeChargedRelease } from '../../app/features/dungeon/lib/turn-system/held-aim';
 import { applyPermanentBoosts, createEntityStats, getDefaultMoveset, getWildMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
 import { wildMovesetRng } from '../../app/features/dungeon/lib/wild-moveset';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../app/features/dungeon/lib/turn-system/entity-types';
@@ -618,6 +618,7 @@ export class OpeningRunSim {
         });
         for (let t = 0; t < ENCOUNTER_TURN_LIMIT; t++) {
             withGameplayRng(this.stream, () => this.playTurn());
+            this.turnEnded();
             if (this.teams.every(tm => tm.leaderDown || tm.leader.stats.hp <= 0)) return false;
             if (this.living('wild').length === 0) break;
         }
@@ -625,6 +626,19 @@ export class OpeningRunSim {
         // Statuses wear off on the walk.
         for (const e of this.teamBodies()) this.status.clearAll(e);
         return true;
+    }
+
+    /** The end of one turn of a fight, everybody's. */
+    protected turnEnded(): void {}
+
+    /** Does the leader spend this turn on a change of its own (Mega Evolving)? */
+    protected changesItself(_leader: DungeonEntity): boolean {
+        return false;
+    }
+
+    /** What the player weighs a move's power by, besides its type. */
+    protected statBehind(_entity: DungeonEntity, _category: string): number {
+        return 1;
     }
 
     private place(entity: DungeonEntity, side: Body['side'], pos: GridPosition): void {
@@ -647,8 +661,11 @@ export class OpeningRunSim {
             if (entity.stats.hp <= 0 || !this.grid.isIndexed(entity)) continue;
             if (this.living(body.side === 'team' ? 'wild' : 'team').length === 0) return;
             if (body.side === 'wild' && this.staysAsleep(entity)) continue;
-            if (!this.status.canAct(entity)) continue;
-            if (body.leader && this.eat(body)) continue;
+            if (!this.status.canAct(entity)) {
+                dropCharge(entity);
+                continue;
+            }
+            if (body.leader && (this.changesItself(entity) || this.eat(body))) continue;
             this.claimed = new Set(this.living().filter(e => e !== entity).map(e => `${e.position.x},${e.position.y}`));
             const decided = takeChargedRelease(entity) ?? EnemyAI.decide(entity, this.context, false);
             const action = body.leader && !decided.chargedRelease ? this.playerChoice(entity) ?? decided : decided;
@@ -713,7 +730,7 @@ export class OpeningRunSim {
                     const stab = entity.stats.types.includes(move.type) ? 1.5 : 1;
                     const eff = calcPMDTypeEffectiveness(move.type, at.stats.types, GEN);
                     // PMD's 0 is "never misses".
-                    const score = move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1);
+                    const score = move.basePower * stab * eff * (move.accuracy > 0 ? move.accuracy / 100 : 1) * this.statBehind(entity, move.category);
                     if (!best || score > best.score) best = { score, action: { type: 'attack', moveName, direction: dir } };
                     break;
                 }

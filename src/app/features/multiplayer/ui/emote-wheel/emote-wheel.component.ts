@@ -14,9 +14,9 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../services/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -342,8 +342,8 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
             /* The cursor is a RING and the aria-activedescendant, never
                colour alone (1.4.1). */
             .spoke.active {
-                border-color: var(--pmd-gold-bright, #ffd54f);
-                box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold, #c8a02a);
+                border-color: var(--pmd-gold-bright);
+                box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold);
             }
             .spoke.not-theirs,
             .spoke.empty {
@@ -390,7 +390,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 margin: 0 0 0.15em;
                 font-size: 1.1em;
                 line-height: 1.25;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
                 text-align: center;
             }
             .picker-hint {
@@ -414,7 +414,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 text-align: center;
             }
             .choice.active {
-                border-color: var(--pmd-gold-bright, #ffd54f);
+                border-color: var(--pmd-gold-bright);
                 background: rgba(255, 255, 255, 0.12);
             }
             .hint {
@@ -452,12 +452,13 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
             }
             /* Armed state is a WORD change as well as a border (1.4.1). */
             .arrange.armed {
-                border-color: var(--pmd-gold-bright, #ffd54f);
+                border-color: var(--pmd-gold-bright);
             }
         `,
     ],
 })
 export class EmoteWheelComponent {
+    protected readonly t = injectText();
     protected readonly emotes = inject(EmoteService);
     private readonly dialogService = inject(DialogService);
     private readonly sceneService = inject(SceneService);
@@ -465,7 +466,6 @@ export class EmoteWheelComponent {
     private readonly turnStore = inject(DungeonTurnStore);
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dock = inject(HudDockService);
@@ -963,11 +963,6 @@ export class EmoteWheelComponent {
         if (!el || !el.tagName) return false;
         const tag = el.tagName.toLowerCase();
         return tag === 'input' || tag === 'textarea' || el.isContentEditable === true;
-    }
-
-    protected t(key: string, params?: Record<string, string>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** Through `UiSfxService`: never throws, and a blip the boot gave up on is loaded again. */

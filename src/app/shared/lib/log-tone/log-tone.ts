@@ -148,6 +148,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     // how a player learns the ground menu's Mega Evolve row exists at all.
     'floor.mega-ready': 'reward',
     'floor.mega-wrong-stone': 'reward',
+    'floor.mega-waiting': 'reward',
     // Primal Reversion's, the same two (doc 109).
     'floor.primal-ready': 'reward',
     'floor.primal-wrong-orb': 'reward',

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM_LANES, laneNameKey, type RhythmLane } from '../config/rhythm.config';
 import type { ActiveNote } from '../lib/rhythm-machine';
@@ -223,7 +223,7 @@ export interface RhythmJudgementFlash {
                 --rh-lane: #7fe0ff;
             }
             [data-lane='down'] {
-                --rh-lane: var(--pmd-gold, #ffd76a);
+                --rh-lane: var(--pmd-gold);
             }
             [data-lane='up'] {
                 --rh-lane: #ff9de2;
@@ -460,7 +460,7 @@ export interface RhythmJudgementFlash {
                 letter-spacing: 0.14em;
             }
             .card-title {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: min(calc(24px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.07));
                 line-height: 0.85;
             }
@@ -494,9 +494,9 @@ export interface RhythmJudgementFlash {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border: 5px solid var(--pmd-gold, #ffd76a);
+                border: 5px solid var(--pmd-gold);
                 border-radius: 50%;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 font-size: min(calc(48px * var(--ui-font-scale, 1)), calc(var(--rh-bh) * 0.13), 45cqh);
                 line-height: 0.7;
                 font-variant-numeric: tabular-nums;
@@ -582,7 +582,7 @@ export interface RhythmJudgementFlash {
     ],
 })
 export class RhythmHighwayComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
 
     readonly notes = input.required<readonly ActiveNote[]>();
     readonly lit = input<ReadonlySet<RhythmLane>>(new Set());
@@ -610,10 +610,6 @@ export class RhythmHighwayComponent {
     protected readonly lanes = RHYTHM_LANES;
     protected readonly hitPct = `${RHYTHM_HIT_FRACTION * 100}%`;
     protected readonly hitFraction = String(RHYTHM_HIT_FRACTION);
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params);
-    }
 
     protected laneName(lane: RhythmLane): string {
         return laneNameKey(lane);

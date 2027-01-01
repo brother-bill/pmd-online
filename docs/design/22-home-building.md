@@ -476,6 +476,34 @@ earned path uses; the planting goes through the live `PlotScene` so the yard
 redraws, and says "you are not on the plot" rather than writing something
 invisible. Doc 31 §2.1 has the rest of that legibility pass.
 
+### 5.2a The old furniture is a name and an icon (2027-01-01)
+
+Furniture is the art packs' (§6.1). The 346 pieces of the table above are
+turned into it once (`features/home/lib/furniture-conversion.ts`), and nothing
+offers them as something to use any more, in any build:
+
+- **Gone:** their shelves at the Wares counter with the weekday sets and the
+  season's line, the 148 recipes that made them with the story's statues and
+  the ranks' trophies (doc 53 §15), the furniture sets and their effects, the
+  palette, the material audit and the projection audit, the starter tents and
+  houses (`house_tent_*`, `h1s01` to `h1s16`; an old id on the wire reads as
+  the plain tent or house), the 3D rows of everything nothing stands, and the
+  wiki's furniture page.
+- **Kept for good:** every old id with its name, icon and price, because a
+  save, a parcel, a market listing or a gift can still show one
+  (`furniture-old-rows.config.ts`, 315 rows; `getFurniturePiece`), the
+  conversion and its table, and every id the server accepts.
+- **Kept because the game stands them itself:** 31 of them, in the neighbors'
+  homes, a camp's fire, the Crafting Table of a build without the packs, weeds
+  and the Gracidea beds. Those are still whole rows of `FURNITURE_REGISTRY`.
+- A piece with only a name is neither drawn nor counted in a saved room, and
+  is written back untouched (`isConvertedPiece`).
+- The server's market table still lists the old rows. `scripts/old-wares.ts`
+  holds what the generator needs to keep that table as it is until the library
+  and the server drop them.
+- **Its art is still on the asset host**, and nothing deletes it without the
+  owner's yes: [the list](../audit/unused-home-art.md).
+
 ### 5.3 Wallpapers and floors are free
 
 Every one of the 104 dungeon atlases carries a complete `wall` and `floor`
@@ -783,6 +811,29 @@ door (`PackVisitDialogComponent`):
 - The model homes are furnished with the packs' pieces in
   `model-home-rooms.ts` (stills: `previews/visited-homes/`).
 - The residents say their line of the day when talked to, as in the old rooms.
+
+**The old rooms are gone from the code (owner, 2026-12-27).** Their editor,
+its docked 3D view and their 3D walk are deleted. What is left in 2D is the
+one plain room for a device that cannot draw 3D (owner, 2026-12-21), and a
+build without the packs opens that same room for everybody. Old saves,
+snapshots, parcels and gifts are still read, and their furniture is still
+converted (`furniture-conversion.ts`, `furniture-swaps.config.ts`).
+
+What the old rooms could do and the new ones cannot yet, to be built again
+later. All of it last worked indoors in commit `40f458994` (for a visitor,
+`281c65102`), in the files named here:
+
+| What | Where it was |
+|---|---|
+| Game tables | `PlotScene.dispatch`, verb `play` → `TABLE_DIALOG` (`homeTableOpening`) |
+| Crafting stations | verb `craft` → `CRAFTING_DIALOG` (`homeCraftingOpening`) |
+| Books and signs | verb `read`, the piece's `readLines` (`furniture-registry.ts`) |
+| The bell | verb `ring`, `bell-sway.ts` |
+| Flower beds indoors | `garden-verbs.ts`, `garden.service.ts`; drawn by `placed-props.ts` in 2D and `home-3d-room.ts` in 3D |
+| Accessories | what a resident wears, `PlotScene.spawnResidents` (`driver.setAccessories`) |
+| Room mood | `room-effects.ts`, `room-effects.config.ts`, `furniture-sets.config.ts` |
+
+The verbs themselves still answer on old pieces standing in the yard.
 
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and
@@ -1213,6 +1264,17 @@ standard gates green in both repos; Playwright skipped; `git status
 
 ## Open items
 
+- none (proposed as fleet tickets by job 12337) What the old rooms leave
+  behind: the half of `HomeEditorStore` that only their editor used, the
+  indoor drawing and verbs of `PlotScene`, the old rows of the Controls
+  screen, and the shared 3D files still under `view-3d/home` (§6.1).
+- none (proposed as fleet tickets by job 12687) What the old furniture leaves
+  behind (§5.2a): the old rows of pmd-contracts' market table, library and
+  server first; the neighbors' homes, the camp's fire and four kinds of floor
+  loot, which still use old pieces; the prizes that hand one over to be
+  converted at once; and the drawing options and verbs no piece declares now.
+- none (owner, 2026-12-27: later) What visitors can do in the new rooms, from
+  the table in §6.1.
 - #2018 superseded by the removal of friend plots (§6.4).
 - none (server work the owner has to schedule after the client ships) Refuse
   new deeds, then the one-time refund and delete of the sold ones (§6.4).

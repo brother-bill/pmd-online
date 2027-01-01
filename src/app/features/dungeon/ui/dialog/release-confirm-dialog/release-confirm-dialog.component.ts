@@ -1,15 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { DuplicateThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
@@ -100,7 +99,7 @@ export interface ReleaseConfirmData {
                             <span class="shiny"><span aria-hidden="true">✨ </span>{{ t('story.register.release.shiny') }}</span>
                             }
                         </span>
-                        <span class="held" [class.nothing]="!member.heldItemName">@if (iconOf(member); as id) {<app-item-icon class="held-art" [itemId]="id" (failed)="iconFailed(id)" />}{{ holds(member) }}</span>
+                        <span class="held" [class.nothing]="!member.heldItemName">@if (member.heldItemId; as id) {<app-item-icon standIn class="held-art" [itemId]="id" />}{{ holds(member) }}</span>
                         @if (member.registered) {
                         <span class="sealed">{{ t('story.register.release.sealed') }}</span>
                         }
@@ -223,9 +222,9 @@ export interface ReleaseConfirmData {
     ],
 })
 export class ReleaseConfirmDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
     protected readonly data = inject<ReleaseConfirmData>(DIALOG_DATA);
-    private readonly trans = inject(TranslationService);
 
     private readonly one = this.data.members.length === 1;
 
@@ -266,26 +265,10 @@ export class ReleaseConfirmDialogComponent {
         return lines;
     }
 
-    /** Items whose every icon link failed: the words stand alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected iconOf(member: ReleaseConfirmMember): string | null {
-        const id = member.heldItemId;
-        return id && hasItemIcon(id) && !this.brokenIcons().has(id) ? id : null;
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
-    }
-
     protected holds(member: ReleaseConfirmMember): string {
         return member.heldItemName
             ? this.t('story.register.release.holds', { item: member.heldItemName })
             : this.t('story.register.release.holds_nothing');
-    }
-
-    protected t(key: string, params?: object): string {
-        return String(this.trans.instant(key, params));
     }
 }
 

@@ -74,6 +74,7 @@ describe('SyncService: Pokémon registered to another account', () => {
                 {
                     provide: DatabaseService,
                     useValue: {
+                        listRunStates: async () => [],
                         getProgress: async () => ({ id: 'main', highestUnlockedIndex: 1, clearedIds: [], updatedAt: AT }),
                         recreated: () => false, dexNoRepair: () => null,
                     },

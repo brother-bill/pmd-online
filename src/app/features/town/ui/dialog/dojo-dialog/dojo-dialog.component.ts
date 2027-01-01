@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -17,6 +16,7 @@ import {
     getDojoRuleset,
 } from '../../../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../../../shared/config/dojo/dojo.config';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { sparTally } from '../../../../../shared/lib/records/dojo-tickets';
 import type { DojoSparTally, PmdDojoRecord } from '../../../../../shared/lib/records/dojo-tickets';
@@ -601,8 +601,8 @@ export type DojoChoice = DojoBoutChoice;
     ],
 })
 export class DojoDialogComponent {
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<DojoChoice | undefined>>(DialogRef);
-    private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
 
     /** Labels resolved once: the strip prints strings, not keys. */
@@ -661,11 +661,6 @@ export class DojoDialogComponent {
         ]);
         this.record.set(record);
         this.remaining.set(remaining);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
     }
 
     /** This save's spar record; an old save, or one not loaded yet, reads 0. */

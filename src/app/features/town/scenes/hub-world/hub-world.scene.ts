@@ -390,6 +390,7 @@ import {
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
+import { shortcutRankTier } from '../../../dungeon/lib/rescue-shortcut/rescue-shortcut';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
 import type { GhostNameplate } from '../district/ghost-nameplate';
@@ -1453,8 +1454,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Down the stairs into the hall (a lazy scene), the walker held under the fade. */
     private async goDownGuildStairs(data: object = { from: Scenes.HubWorld }): Promise<void> {
-        if (this.player) this.player.inputLocked = true;
-        await this.transitionToLazy(Scenes.GuildHall, data);
+        await this.leaveFor(Scenes.GuildHall, () => this.transitionToLazy(Scenes.GuildHall, data), { fadeMs: 0 });
     }
 
     /**
@@ -1663,15 +1663,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The camera stays where the tour left it rather than jumping back to
         // the walker under the fade (the scene's end re-followed the walker).
         holdCameraAt(this.cameras.main, left);
-        if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
             // Straight down the stairs beside the desk, arriving at their foot.
             await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
             return;
         }
-        await this.fadeOut(500);
-        if (!alive()) return;
-        await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+        await this.leaveFor(
+            Scenes.DistrictNorth,
+            () => this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub')),
+            { fadeMs: 500, live: alive },
+        );
     }
 
     /**
@@ -5257,7 +5258,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 states = await this.db.listRunStates();
             }
             if (!alive()) return;
-            const mine = sosOpen ? await this.rescue.listMine() : [];
+            const mine = sosOpen ? await this.gatheringLine.during(this.rescue.listMine(), 'rescue') : [];
             if (!alive()) return;
             const retired: string[] = [];
             for (const state of states) {
@@ -5560,7 +5561,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // the only honest answer, and "Give up" on the expedition board is
         // how the player ends it.
         if (state.rescueCode && state.rescueJobId == null) return 'waiting';
-        const jobs = mine ?? await this.rescue.listMine();
+        const jobs = mine ?? await this.gatheringLine.during(this.rescue.listMine(), 'rescue');
         const job = jobs.find(j => j.id === state.rescueJobId);
         if (job && (job.status === 'open' || job.status === 'claimed')) {
             return 'waiting';
@@ -6640,7 +6641,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
                 runNumber,
-                shortcutRank: async () => (BALANCE.rescueShortcuts.enabled ? rankForRp((await this.save.getProfile()).rankPoints).tier : null),
+                shortcutRank: async () => {
+                    if (!BALANCE.rescueShortcuts.enabled) return null;
+                    const [profile, clears] = await Promise.all([this.save.getProfile(), this.townRecords.dungeonClears(dungeonId)]);
+                    return shortcutRankTier(rankForRp(profile.rankPoints).tier, clears);
+                },
                 ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { HELD_FORMES } from '../../../shared/lib/pokemon-data';
-import { formeItemDrops, formeItemMissFlag, formeItemOfBoss, formeItemRoll, settleFormeItem, type FormeItemHost } from './forme-item-drop';
+import { formeItemDrops, formeItemMissFlag, formeItemRoll, formeItemsOfBoss, pickFormeItem, settleFormeItem, type FormeItemHost } from './forme-item-drop';
 
 /**
  * Doc 109 §3 (owner 2026-12-29): 10% for each win after the first clear,
@@ -12,10 +12,20 @@ import { formeItemDrops, formeItemMissFlag, formeItemOfBoss, formeItemRoll, sett
 
 const switches = BALANCE.formeItems as { dropsEnabled: boolean };
 const shipped = switches.dropsEnabled;
-beforeEach(() => void (switches.dropsEnabled = true));
-afterEach(() => void (switches.dropsEnabled = shipped));
+const maskSwitch = BALANCE.ogerponMasks as { dropsEnabled: boolean };
+const shippedMasks = maskSwitch.dropsEnabled;
+const megaSwitch = BALANCE.zygardeMega as { dropsEnabled: boolean };
+const megaShipped = megaSwitch.dropsEnabled;
+beforeEach(() => void (switches.dropsEnabled = maskSwitch.dropsEnabled = megaSwitch.dropsEnabled = true));
+afterEach(() => {
+    switches.dropsEnabled = shipped;
+    maskSwitch.dropsEnabled = shippedMasks;
+    megaSwitch.dropsEnabled = megaShipped;
+});
 
 const CAVERN = { dungeonId: 'magma-cavern', species: 'Groudon' };
+const FOREST = { dungeonId: 'uproar-forest', species: 'Ogerpon' };
+const MASKS = ['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask'];
 const seedWhere = (dungeonId: string, hit: boolean, from = 1): number => {
     for (let seed = from; ; seed++) if (formeItemRoll(seed, dungeonId) < BALANCE.formeItems.dropChance === hit) return seed;
 };
@@ -48,7 +58,8 @@ function save() {
                 if (!ledger.has(id)) ledger.set(id, { itemId, queued: true });
                 return 'pending';
             },
-            owed: async () => [...ledger.values()].filter(row => row.queued),
+            owed: async () => [...ledger].filter(([, row]) => row.queued).map(([id, row]) => ({ id, ...row })),
+            outcomeOf: async (id: string) => (ledger.get(id)?.queued === false ? 'bag' : null),
         },
     } as unknown as FormeItemHost;
     return {
@@ -69,10 +80,13 @@ function save() {
 describe('the places and the odds', () => {
     it('every item is one boss’s, in one dungeon', () => {
         for (const row of HELD_FORMES) {
-            expect(formeItemOfBoss(row.species)).toBe(row.itemId);
+            expect(formeItemsOfBoss(row.species)).toContain(row.itemId);
+            if (!row.mask) expect(formeItemsOfBoss(row.species)).toHaveLength(1);
             expect(DUNGEON_REGISTRY.filter(def => def.boss.species === row.species), row.species).toHaveLength(1);
         }
-        expect(formeItemOfBoss('Mewtwo')).toBeUndefined();
+        expect(formeItemsOfBoss('Mewtwo')).toEqual([]);
+        expect(formeItemsOfBoss('Ogerpon')).toEqual(MASKS);
+        expect(DUNGEON_REGISTRY.find(def => def.boss.species === 'Ogerpon')!.id).toBe(FOREST.dungeonId);
     });
 
     it('ships on, at 10% a win and certain by the tenth', () => {
@@ -100,6 +114,36 @@ describe('the places and the odds', () => {
     it('is a roll of its own: not the boss offer’s, and another in each dungeon', () => {
         expect(formeItemRoll(77, 'magma-cavern')).toBe(formeItemRoll(77, 'magma-cavern'));
         expect(formeItemRoll(77, 'magma-cavern')).not.toBe(formeItemRoll(77, 'stormy-sea'));
+    });
+});
+
+describe('the Zygardite (doc 114 §4)', () => {
+    const SOUTHERN = { dungeonId: 'southern-cavern', species: 'Zygarde' };
+
+    it('ships off behind a switch of its own, which waits for Complete Zygarde', () => {
+        expect(megaShipped).toBe(false);
+        expect(megaShipped && !BALANCE.zygardeComplete.enabled).toBe(false);
+        megaSwitch.dropsEnabled = false;
+        expect(formeItemsOfBoss('Zygarde')).toEqual([]);
+        expect(formeItemsOfBoss('Groudon')).toEqual(['red_orb']);
+        [switches.dropsEnabled, megaSwitch.dropsEnabled] = [false, true];
+        expect(formeItemsOfBoss('Zygarde')).toEqual(['zygardite']);
+        expect(formeItemsOfBoss('Groudon')).toEqual([]);
+    });
+
+    it('off, a win drops nothing and counts nothing', async () => {
+        megaSwitch.dropsEnabled = false;
+        const s = save();
+        for (const hit of [true, false]) expect(await s.win(seedWhere(SOUTHERN.dungeonId, hit), [], SOUTHERN)).toBeNull();
+        expect([s.ledger.size, s.flags()]).toEqual([0, ['some.other.flag']]);
+    });
+
+    it('on, it drops on a hit, and on the tenth win without one', async () => {
+        expect(await save().win(seedWhere(SOUTHERN.dungeonId, true), [], SOUTHERN)).toBe('zygardite');
+        const s = save();
+        const seeds = missingSeeds(10, SOUTHERN.dungeonId);
+        for (const seed of seeds.slice(0, 9)) expect(await s.win(seed, [], SOUTHERN)).toBeNull();
+        expect(await s.win(seeds[9], [], SOUTHERN)).toBe('zygardite');
     });
 });
 
@@ -185,5 +229,89 @@ describe('settling a win', () => {
         const hit = seedWhere(CAVERN.dungeonId, true);
         expect(await host.win(hit)).toBeNull();
         expect(await guest.win(hit)).toBe('red_orb');
+    });
+});
+
+describe('Ogerpon’s masks (doc 109 §11)', () => {
+    const hits = (count: number): number[] => {
+        const seeds: number[] = [];
+        for (let seed = 1; seeds.length < count; seed = seeds.at(-1)! + 1) seeds.push(seedWhere(FOREST.dungeonId, true, seed));
+        return seeds;
+    };
+
+    it('ship off behind a switch of their own, which leaves the other five as they are', async () => {
+        expect(shippedMasks).toBe(false);
+        maskSwitch.dropsEnabled = false;
+        const s = save();
+        expect(await s.win(hits(1)[0], [], FOREST)).toBeNull();
+        expect(await s.win(missingSeeds(1, FOREST.dungeonId)[0], [], FOREST)).toBeNull();
+        expect(s.flags()).toEqual(['some.other.flag']);
+        expect(await s.win(seedWhere(CAVERN.dungeonId, true))).toBe('red_orb');
+        // And the other way round.
+        maskSwitch.dropsEnabled = true;
+        switches.dropsEnabled = false;
+        expect(MASKS).toContain(await s.win(hits(1)[0], [], FOREST));
+        expect(await save().win(seedWhere(CAVERN.dungeonId, true))).toBeNull();
+    });
+
+    it('come one at a time, each one the player lacks, and then no more', async () => {
+        const s = save();
+        const got: (string | null)[] = [];
+        for (const seed of hits(5)) {
+            got.push(await s.win(seed, [], FOREST));
+            s.deliver();
+        }
+        expect(got.slice(0, 3).sort()).toEqual([...MASKS].sort());
+        expect(got.slice(3)).toEqual([null, null]);
+        // With all three, a win that drops nothing is not counted either.
+        expect(await s.win(missingSeeds(1, FOREST.dungeonId)[0], [], FOREST)).toBeNull();
+        expect(s.flags()).toEqual(['some.other.flag']);
+        // One lost: that one, and only that one, can come again.
+        s.bag.splice(s.bag.findIndex(row => row.itemId === 'hearthflame_mask'), 1);
+        expect(await s.win(hits(6)[5], [], FOREST)).toBe('hearthflame_mask');
+    });
+
+    it('each is certain by the tenth win without one, and the count starts again after it', async () => {
+        const s = save();
+        const seeds = missingSeeds(30, FOREST.dungeonId);
+        for (let mask = 0; mask < 3; mask++) {
+            for (const seed of seeds.slice(mask * 10, mask * 10 + 9)) expect(await s.win(seed, [], FOREST)).toBeNull();
+            expect(s.flags()).toHaveLength(10);
+            expect(MASKS).toContain(await s.win(seeds[mask * 10 + 9], [], FOREST));
+            expect(s.flags()).toEqual(['some.other.flag']);
+            s.deliver();
+        }
+        expect(new Set(s.bag.map(row => row.itemId))).toEqual(new Set(MASKS));
+    });
+
+    it('a run settled again gives no second mask and starts no count, owed or paid', async () => {
+        const s = save();
+        const seeds = missingSeeds(10, FOREST.dungeonId);
+        for (const seed of seeds.slice(0, 9)) await s.win(seed, [], FOREST);
+        expect(MASKS).toContain(await s.win(seeds[9], [], FOREST));
+        expect(await s.win(seeds[9], [], FOREST)).toBeNull();
+        s.deliver();
+        expect(await s.win(seeds[9], [], FOREST)).toBeNull();
+        expect(s.ledger.size).toBe(1);
+        expect(s.flags()).toEqual(['some.other.flag']);
+    });
+
+    it('a party shares the roll, and each player gets one they lack', async () => {
+        const seed = hits(1)[0];
+        const first = pickFormeItem(MASKS, seed, FOREST.dungeonId);
+        const [host, guest] = [save(), save()];
+        host.roster[0].heldItem = first;
+        expect(await guest.win(seed, [], FOREST)).toBe(first);
+        const other = await host.win(seed, [], FOREST);
+        expect(MASKS.filter(mask => mask !== first)).toContain(other);
+    });
+
+    it('each mask is as likely as the others', () => {
+        const count = new Map<string, number>();
+        for (let seed = 1; seed <= 9000; seed++) {
+            const mask = pickFormeItem(MASKS, seed, FOREST.dungeonId);
+            count.set(mask, (count.get(mask) ?? 0) + 1);
+        }
+        for (const mask of MASKS) expect(count.get(mask)! / 9000, mask).toBeCloseTo(1 / 3, 1);
     });
 });

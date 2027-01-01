@@ -9,6 +9,7 @@ import type { ItemStack } from '../../../shared/lib/items/item-stacking';
 import { translateLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { toLogLine } from '../../../shared/lib/log-line/log-line-model';
 import { FLOOR_SWEEP_INTERVAL_MS } from '../../multiplayer/lib/protocol';
+import { FloorWaitService } from '../services/floor-wait/floor-wait.service';
 import { DungeonScene } from './dungeon.scene';
 
 /**
@@ -34,6 +35,8 @@ interface Player {
     readonly net: NetClient;
     readonly scene: object & { stairsVote: unknown; detourPending?: string };
     readonly log: string[];
+    /** The waiting screen of a player who left the floor first. */
+    readonly screen: FloorWaitService;
     /** When this client left a floor, and by which stairs. */
     readonly left: { at: number; by: string | undefined }[];
     /** The forget prompt on screen, if any. */
@@ -90,7 +93,8 @@ describe('the party waits for an open move decision', () => {
         const relay = (send: (to: typeof session) => void) => {
             for (const to of net.others(id)) queueMicrotask(() => to.here && send(to.session as typeof session));
         };
-        const self = { net: client, log, left, prompt: null, pressedAt: () => Date.now(), dialogSays: null,
+        const screen = new FloorWaitService();
+        const self = { net: client, log, left, screen, prompt: null, pressedAt: () => Date.now(), dialogSays: null,
             bag: [], stored: [{ itemId: 'oran_berry', qty: 50 }], restocked: 0 } as unknown as Player;
         const scene = Object.assign(Object.create(DungeonScene.prototype) as Player['scene'], {
             scene: { isActive: () => true },
@@ -106,7 +110,7 @@ describe('the party waits for an open move decision', () => {
             // Her writes are `pit-restock.spec.ts`'s: here they always land
             saveService: {
                 getStorage: async () => self.stored,
-                getStorageCaps: async () => ({ kangaskhan: 50, home: 50, materials: 50 }),
+                getStorageCaps: async () => ({ kangaskhan: 50, home: 50, materials: 50, exclusive: 50 }),
                 normalizeStorageOverflow: async () => undefined,
                 openPitRestock: async (_ref: unknown, moves: RestockMoves) => {
                     const after = new Map(storageAfter([], moves).map(({ itemId, qty }) => [itemId, qty]));
@@ -139,6 +143,7 @@ describe('the party waits for an open move decision', () => {
             entityGrid: { remove: vi.fn(), getAllAllies: () => [] },
             stairsVote: null,
             waitingAtStairs: false,
+            floorWaitScreen: screen,
             leavingQuestion: null,
             leavingQuestionBuild: 0,
             unfinishedFloorMissions: () => [],
@@ -226,6 +231,29 @@ describe('the party waits for an open move decision', () => {
         await vi.advanceTimersByTimeAsync(SETTLE);
         await deliver();
         expect(all.map(p => p.left.map(l => l.at))).toEqual([[answered + SETTLE], [answered + SETTLE], [answered + SETTLE]]);
+    });
+
+    it('the waiting screen of whoever went first says who is choosing once the countdown is over, and goes with the floor', async () => {
+        const [chooser, first, other] = three();
+        const asked = chooser.ask();
+        await deliver();
+        first.stairs();
+        await deliver();
+        expect(first.screen.wait()).toMatchObject({ way: 'stairs', choosing: [], seconds: VOTE / 1000 });
+        expect([chooser.screen.wait(), other.screen.wait()]).toEqual([null, null]);
+
+        await vi.advanceTimersByTimeAsync(VOTE + SETTLE);
+        await deliver();
+        const held = first.screen.wait();
+        expect(held?.seconds).toBeNull();
+        expect(held?.choosing.map(line => translateLine(line, t))).toEqual(waits(first).slice(0, 1));
+
+        chooser.answer(null);
+        await asked;
+        await vi.advanceTimersByTimeAsync(SETTLE * 2);
+        await deliver();
+        expect(first.left).toHaveLength(1);
+        expect(first.screen.wait()).toBeNull();
     });
 
     it('a decision closed before the countdown ends changes nothing', async () => {

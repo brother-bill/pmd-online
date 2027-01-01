@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { MOVE_BOX_SIZE, type MoveBoxSize } from '../../config/list-rows.config';
-import { moveDetails, moveRankDetail } from '../../lib/pokemon-data';
+import { moveRankDetail, userMoveDetails, type MoveUser } from '../../lib/pokemon-data';
 import { MoveDetailsComponent } from '../move-details/move-details.component';
 import type { MoveRowPp } from '../move-row/move-row-label';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
@@ -95,7 +95,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
     template: `
         @let m = details();
         @if (size() === 'full') {
-        <app-move-details class="details" [id]="detailsId" [move]="move()" />
+        <app-move-details class="details" [id]="detailsId" [move]="move()" [user]="user()" />
         } @else {
         <!-- Real spaces between the parts (&ngsp;, which the compiler
              keeps), so the words read apart on screen and in the list
@@ -333,10 +333,13 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
     ],
 })
 export class MoveBoxComponent {
+    protected readonly t = injectText();
     /** The move, by registry name. */
     readonly move = input.required<string>();
     /** The slot's PP left and max; null where the list has none (the hub's Moves page), which shows the move's own max. */
     readonly pp = input<MoveRowPp | null>(null);
+    /** Whose move it is, for the type its forme gives the move; absent, the move's own. */
+    readonly user = input<MoveUser | null | undefined>(null);
     /**
      * The team's rank points on this move (doc 87), or undefined where the
      * list shows no rank (a story guest's moves, the restore picker): no rank
@@ -353,9 +356,8 @@ export class MoveBoxComponent {
     readonly share = input<number | null>(null);
     /** Owner question Q3: the compact box, or the full details panel. */
     readonly size = input<MoveBoxSize>(MOVE_BOX_SIZE);
-    private readonly trans = inject(TranslationService);
 
-    protected readonly details = computed(() => moveDetails(this.move()));
+    protected readonly details = computed(() => userMoveDetails(this.move(), this.user()));
     protected readonly lines = computed(() => this.share() ?? MOVE_BOX_LINES[this.size()]);
     /** The inner details panel's own id (it requires one); nothing points at it, the box is what a list names. */
     protected readonly detailsId = `move-box-details-${nextDetailsId++}`;
@@ -375,9 +377,4 @@ export class MoveBoxComponent {
         const used = 2 + (this.hint() ? 1 : 0);
         return Math.max(1, this.lines() - used);
     });
-
-    /** The game's one translator, as every menu around the box reads it. */
-    protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
-    }
 }

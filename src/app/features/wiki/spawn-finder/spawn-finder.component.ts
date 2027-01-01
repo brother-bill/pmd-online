@@ -2,12 +2,15 @@ import {
     afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { FRIEND_AREAS_READER_HREF, STARTER_HOUSED_NOTE, friendAreaPriceText } from '../lib/friend-area-words';
+import { IQ_GROUP_TEXT, IQ_SKILLS_READER_HREF } from '../lib/iq-groups';
 import type { DungeonSpawnRow, DungeonSpawns, SpawnIndex, SpeciesSpawns } from '../lib/spawn-index';
 import {
     DEX_GENERATIONS, TIER_WORDS, evolutionShort, floorsText, generationLabel, percentText, placeText, searchSpecies,
     speciesOfGeneration,
 } from '../lib/spawn-words';
+import type { WikiText } from '../wiki.models';
 import { WikiSpawnIndexService } from './spawn-index.service';
 
 /** The eighteen types, in the order the type chart lists them. */
@@ -50,7 +53,8 @@ interface RelativeView {
  * a generation at a time with every Pokémon's habitats on its row (Discord
  * #chat, 2026-12-05). Filters by type and by whether a wild one can be
  * recruited. Every card and row names the Friend Area the Pokémon lives in
- * and its price (#6139), linked to the wiki's Friend Areas section.
+ * and its price (#6139), linked to the wiki's Friend Areas section. A card
+ * also names the Pokémon's IQ group, linked to the IQ skills table.
  *
  * The data is `buildSpawnIndex` over the live spawn tables, loaded the
  * first time the finder scrolls near the screen or is touched
@@ -75,6 +79,7 @@ interface RelativeView {
 export class WikiSpawnFinderComponent {
     private readonly loader = inject(WikiSpawnIndexService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly translation = inject(TranslationService);
     private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
     protected readonly types = FINDER_TYPES;
@@ -86,6 +91,8 @@ export class WikiSpawnFinderComponent {
     protected readonly friendAreasHref = FRIEND_AREAS_READER_HREF;
     protected readonly friendAreaPriceText = friendAreaPriceText;
     protected readonly starterNote = STARTER_HOUSED_NOTE;
+    protected readonly iqSkillsHref = IQ_SKILLS_READER_HREF;
+    protected readonly iqText = IQ_GROUP_TEXT;
 
     protected readonly index = signal<SpawnIndex | null>(null);
     protected readonly loadState = signal<'idle' | 'loading' | 'failed'>('idle');
@@ -217,6 +224,15 @@ export class WikiSpawnFinderComponent {
             },
             () => this.loadState.set('failed'),
         );
+    }
+
+    /** The IQ line is in the player's language, unlike the rest of the finder. */
+    protected language(): string {
+        return this.translation.getCurrentLang() || 'en';
+    }
+
+    protected words(text: WikiText): string {
+        return String(this.translation.instant(text.key, {}));
     }
 
     protected recruitableInWild(species: SpeciesSpawns): boolean {

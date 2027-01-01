@@ -1393,6 +1393,11 @@ export const BALANCE = {
      * A change of delay is eased, never jumped (a jump moves every ghost at
      * once): it moves at most `slewUp` (or `slewDown`) ms per ms, so a ghost
      * plays at 75% to 110% speed for a moment while it settles.
+     *
+     * Reports that land bunched (one held up, the next right behind it) are
+     * spread out: between two of them a ghost is never drawn faster than
+     * `catchUpPace` times a sprint, before that easing. Above 1, or a
+     * sprinter held up once would stay behind until they stopped.
      */
     ghostInterp: {
         floorMs: 120,
@@ -1404,6 +1409,7 @@ export const BALANCE = {
         maxGapMs: 1_000,
         slewUp: 0.25,
         slewDown: 0.1,
+        catchUpPace: 1.75,
         /** Reports kept per ghost; at 10 Hz two seconds, far past any delay. */
         maxSnaps: 20,
     },
@@ -1596,16 +1602,23 @@ export const BALANCE = {
     },
     /**
      * Shortcuts on long rescues (doc 105): at the stairs of a few floors, a
-     * team of a high enough rank may skip 10 to 20 floors.
+     * team of a high enough rank, or with enough clears of that dungeon, may
+     * skip 10 to 20 floors.
      *
      * - `enabled`: the switch, on since 2026-12-26. Off, no run may have one
      *   (`runMayHaveShortcuts`).
+     * - `clearsToOpen`: clears of a dungeon that open its shortcuts below the
+     *   first rank that finds them, at that rank's odds (owner, 2026-12-31).
+     * - `clearsPerTier`: every this many more clears count as one rank, which
+     *   is 5 points a roll, up to the last rank's 50% (`shortcutRankTier`).
      *
      * The rule's own numbers are `RESCUE_SHORTCUTS` in pmd-contracts: the
      * server allows for the same ones.
      */
     rescueShortcuts: {
         enabled: true as boolean,
+        clearsToOpen: 10,
+        clearsPerTier: 5,
     },
     /**
      * The items that give a legendary its other forme, from its own boss (doc
@@ -1623,6 +1636,55 @@ export const BALANCE = {
         dropsEnabled: true as boolean,
         dropChance: 0.1,
         certainByWin: 10,
+    },
+    /**
+     * Complete Zygarde (doc 114): Power Construct for every Zygarde.
+     *
+     * - `enabled`: the switch. Off, no Zygarde has the ability and the wiki
+     *   says nothing of it. The owner turns it on once the Pit's numbers are
+     *   in the doc (§8).
+     * - `seededGenerator`: the floor generator a Daily Descent or a Weekly
+     *   Trial has it from (`powerConstructPlays`): the first one after the
+     *   generator it was turned on under.
+     */
+    zygardeComplete: {
+        enabled: false as boolean,
+        seededGenerator: 24,
+    },
+    /**
+     * Ogerpon's three masks, from her own boss in Uproar Forest (doc 109 §11).
+     * The odds and the certain win are `formeItems`' own (the owner's rule).
+     *
+     * - `dropsEnabled`: a switch of their own, off until the owner turns it
+     *   on. It needs the server that knows the three items (pmd-contracts'
+     *   lists, and the town relay's `tf`) and their icons. Off, her boss drops
+     *   none and no public page names them.
+     */
+    ogerponMasks: {
+        dropsEnabled: false as boolean,
+    },
+    /**
+     * Mega Zygarde (doc 114 §3.4): the Zygardite from Zygarde's own boss. Its
+     * odds and the certain win are `formeItems`' own.
+     *
+     * - `dropsEnabled`: a switch of its own, off until the owner turns it on.
+     *   `zygardeComplete` has to be on first, and the server has to know the
+     *   item (pmd-contracts' lists). Off, the boss drops none and no public
+     *   page names it.
+     */
+    zygardeMega: {
+        dropsEnabled: false as boolean,
+    },
+    /**
+     * The fusion tools: the DNA Splicers, the N-Solarizer and the N-Lunarizer
+     * (doc 113 §3).
+     *
+     * - `dropsEnabled`: the switch, off until the owner has seen the Pit's
+     *   numbers (§7). Off, nothing hands a tool out and no public page names
+     *   one. Separating never asks it.
+     */
+    fusions: {
+        dropsEnabled: false as boolean,
     },
     /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
@@ -2644,12 +2706,13 @@ export const BALANCE = {
     },
 
     /**
-     * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
-     * party stood frozen ~15 s before a Keeper's intro on a slow link).
+     * A cutscene's wait on its assets (owner playtest 2026-11-04: the party
+     * stood frozen ~15 s before a Keeper's intro on a slow link). The town's
+     * story scenes, which hold the walker, wait for their portraits as long.
      */
     cutsceneAssets: {
         /**
-         * How long the intro waits for its speakers' portraits before it
+         * How long the scene waits for its speakers' portraits before it
          * plays on with whatever arrived. The rest keep loading behind the
          * scene, and a line whose face is not in yet loads it itself
          * (`StoryTextDialogComponent.loadPortrait`). Measured on the live
@@ -2882,12 +2945,49 @@ export const BALANCE = {
          */
         settleMs: 250,
         /**
+         * How long the open waits for one small read of every collection
+         * (`SaveReopen.unreadable`) before it goes on without the answer. A
+         * healthy read takes milliseconds, and a file the browser cannot open
+         * says so at once; this only keeps a read that never answers from
+         * holding the boot.
+         */
+        firstReadMs: 5_000,
+        /**
          * The bound on the whole reopen: opening the connections and reading
          * every collection to check it. A healthy one is well under a second
          * on a phone; past this the save is treated as closed and the Reload
          * prompt goes up, rather than holding every write for good.
          */
         timeoutMs: 15_000,
+    },
+
+    /**
+     * A live read of the save that failed (`retryFailedRead`) is made again
+     * after `firstMs`, then twice as long each time, up to `maxMs`.
+     */
+    saveReadRetry: {
+        firstMs: 1_000,
+        maxMs: 30_000,
+    },
+
+    /**
+     * A newer build asking the other tabs for the save before it migrates it
+     * (`save-handover.ts`).
+     */
+    saveHandover: {
+        /**
+         * How long the opening tab listens for an answer. Every returning
+         * player waits it once per deploy that bumps a schema, most with no
+         * other tab, so it is short. A tab too busy to answer in it is told
+         * by the delete of its database instead, as before.
+         */
+        answerMs: 400,
+        /**
+         * How long a tab that answered may take to write what it holds and
+         * close: a handful of IndexedDB writes, so well under a second unless
+         * the tab's timers are throttled in the background.
+         */
+        letGoMs: 4_000,
     },
 
     /**
@@ -3764,6 +3864,13 @@ export const BALANCE = {
      */
     storageQtyBigStep: 10,
     /**
+     * A held minus or plus (`PmdHoldStepsDirective`, owner 2026-12-31): its
+     * first step by itself comes `delayMs` after the press, the next
+     * `firstMs` later, and each wait after that is `fasterBy` of the one
+     * before, down to `leastMs`. From 1 to 99 takes under 6 seconds.
+     */
+    holdSteps: { delayMs: 400, firstMs: 160, fasterBy: 0.9, leastMs: 50 },
+    /**
      * How far one arrow or −/+ press moves Persian Bank's amount, to the next
      * round multiple (owner 2026-12-23). Any exact amount can be typed.
      */
@@ -4489,6 +4596,12 @@ export const BALANCE = {
          * or below. The main series' half.
          */
         shieldsDownHpFraction: 0.5,
+        /**
+         * Power Construct (doc 114 §3.1): Zygarde turns Complete at the end of
+         * its turn with this share of its maximum HP or less. The main
+         * series' half.
+         */
+        powerConstructHpFraction: 0.5,
         /**
          * Disguise (#6486, part 19): the share of its maximum HP Mimikyu
          * loses when its disguise takes a hit in its place. The main
@@ -6253,6 +6366,8 @@ export const BALANCE = {
     sceneLoading: {
         /** A load shorter than this is a plain cut to black and back: no progress line (owner, 2026-10-28). */
         indicatorAfterMs: 500,
+        /** The square's "Checking on your team's rescue…" line waits this long: nobody pressed anything for it (owner, 2026-12-30). */
+        rescueCheckAfterMs: 1_000,
         /** From here the card says the connection is slow, whatever the health signal says. */
         slowAfterMs: 5_000,
         /**
@@ -7653,7 +7768,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'e5111062' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'b9233062' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -8545,8 +8660,9 @@ export const BALANCE = {
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture and tools count here, a stack of up
      * to 99 as one and a non-stackable piece as one; crafting materials go
-     * on their own shelf (`materialShelfStacks`) and everything else counts
-     * toward Kangaskhan's `storageCap`. No home yet reads the campsite's
+     * on their own shelf (`materialShelfStacks`), exclusive items on theirs
+     * (`exclusiveShelfSpaces`), and everything else counts toward
+     * Kangaskhan's `storageCap`. No home yet reads the campsite's
      * number (`homeStorageCap`).
      */
     homeStorageStacksByTier: [500, 500, 1000, 2000, 2000],
@@ -8560,6 +8676,15 @@ export const BALANCE = {
      * runaway grant cannot grow the save without end.
      */
     materialShelfStacks: 999,
+    /**
+     * The exclusive items' shelf's limit, in spaces of one copy, for none of
+     * them stack (doc 57 §10): the same at every rank and home tier. Owner
+     * 2026-12-30. 2,000 is two of each of today's 909 and 182 more, twice
+     * all of a Guildmaster's storage, and still a number. The limit does not
+     * bound the save: a row is one item id whatever it holds, so the shelf is
+     * at most 909 rows (about 30 KB) at any limit.
+     */
+    exclusiveShelfSpaces: 2000,
     /**
      * How far the yard reaches from the door, in CELLS (doc 33 §3, W5a).
      *
@@ -9624,19 +9749,32 @@ export const BALANCE = {
      * The desktop chat moved or resized by its handles (#6128 items 1 and 2,
      * `floating-panel/panel-geometry.ts`).
      *
-     * - `minWidthEm` / `minHeightEm`: the smallest panel, in the widget's own
-     *   `em` (12px times the UI magnification), so it holds the footer (Quick
-     *   Chat folded to its icon, the field's 120px, three icons) and two lines
-     *   of the log at every UI size. A drag stops there, and a re-solve
-     *   shrinks the panel no further before it moves it instead.
+     * - `minWidthPx` / `minWidthEm`: the narrowest panel, the larger of the two
+     *   (`chatMinWidth`, the only floor there is; owner 2026-12-31: "resized
+     *   real small"). 160 CSS px holds the strip's four 24px buttons; 4.5 of
+     *   the widget's own `em` (12px times the UI magnification) is 162px at
+     *   1920x1080 and holds a twelve-letter name on one line at every UI size.
+     * - `squeezeWidthEm`: how narrow a HUD piece in its way may squeeze a panel
+     *   the player left wider, before it is moved aside instead.
+     * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
+     *   stops at both, and a re-solve shrinks the panel no further before it
+     *   moves it instead.
+     * - `cornerSnapPx`: a panel dropped this near the bottom-left corner stands
+     *   in it (`panel-corner.ts`), and `cornerMaxShare` is the most of the
+     *   picture's height it takes there on a floor, so the party panel over it
+     *   keeps the rest.
      * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
      *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
      * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
      *   and one with Shift held, real CSS px.
      */
     chatFloat: {
-        minWidthEm: 12,
+        minWidthPx: 160,
+        minWidthEm: 4.5,
+        squeezeWidthEm: 12,
         minHeightEm: 4.5,
+        cornerSnapPx: 48,
+        cornerMaxShare: 0.6,
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,
@@ -9756,6 +9894,15 @@ export const BALANCE = {
      * adjusted does not wait: it is drawn at once, one picture at a time.
      */
     wardrobePreviewDebounceMs: 200,
+    /**
+     * A held direction in the wardrobe's Adjust tab (`heldPixels`): one pixel
+     * a repeat for the first `slowMs`, then faster over `rampMs` up to
+     * `pxPerSecond`, and never more than `maxPx` in one repeat, which is what
+     * a pad's 4 repeats a second come to. Most sprites' frames are 24 to 64 px
+     * across, so a long way is a second or two. `shiftPx` is Shift with an
+     * arrow key.
+     */
+    wardrobeHeldNudge: { slowMs: 500, rampMs: 1000, pxPerSecond: 60, maxPx: 8, shiftPx: 8 },
     /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
@@ -11723,6 +11870,13 @@ export const BOARD = {
      * the server refuses as out of its window must not pay here either.
      */
     completeTimeoutMs: 8_000,
+    /**
+     * How long a pressed Claim waits for the save push that a rescue in a
+     * just-opened dungeon needs first (`claimRescue`). Past this the board
+     * says the claim did not go through; the push goes on behind it, so the
+     * next press usually finds the server up to date.
+     */
+    claimPushWaitMs: 20_000,
 } as const;
 
 /**
@@ -11788,8 +11942,8 @@ export const SAVE_SYNC = {
      */
     checkpointWindowMs: 5 * 60_000,
     /**
-     * A change to what the player owns, at a shop counter or in storage
-     * (`markDirty({ soon: true })`), goes up this long after the LAST such
+     * A change to what the player owns, at a shop counter or in storage, or
+     * a dungeon that opened (`markDirty({ soon: true })`), goes up this long after the LAST such
      * change rather than at the end of the window. A run's exit push starts a
      * window, and the shop visit after a run is where the window used to
      * hold the sale back for up to five minutes. A checkpoint whose save

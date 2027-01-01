@@ -1,10 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output } from '@angular/core';
 import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -110,13 +110,13 @@ const PAD_ROW_BUTTONS: readonly number[] = [
     `],
 })
 export class View3dFallbackNoticeComponent {
+    protected readonly t = injectText();
     /** Which picture is 2D-only: the camp or the room. */
     readonly surface = input.required<'camp' | 'room'>();
     /** The 3D failed this session and may be tried again ("Try 3D again" shown). False where the device cannot draw 3D. */
     readonly retry = input(false);
     readonly retried = output<void>();
     readonly dismissed = output<void>();
-    private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
@@ -282,10 +282,5 @@ export class View3dFallbackNoticeComponent {
         const active = this.document.activeElement;
         if (back?.isConnected) back.focus();
         else if (active instanceof HTMLElement && row?.contains(active)) active.blur();
-    }
-
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
     }
 }

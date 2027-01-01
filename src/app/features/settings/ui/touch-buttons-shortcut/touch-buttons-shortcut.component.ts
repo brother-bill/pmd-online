@@ -14,8 +14,8 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -136,6 +136,7 @@ const ACTION = INPUT_ACTIONS.TOUCH_BUTTONS;
     ],
 })
 export class TouchButtonsShortcutComponent {
+    protected readonly t = injectText();
     /** A full view covers the screen (the pond, the home editor in 3D): it has no touch buttons to show. */
     readonly covered = input(false);
 
@@ -145,7 +146,6 @@ export class TouchButtonsShortcutComponent {
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
     private readonly gamepad = inject(LibGamepadService);
-    private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
 
     private readonly button = viewChild<ElementRef<HTMLButtonElement>>('button');
@@ -348,9 +348,5 @@ export class TouchButtonsShortcutComponent {
             had,
         );
         if (had?.left !== left || had.top !== top) this.spot.set({ left, top });
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

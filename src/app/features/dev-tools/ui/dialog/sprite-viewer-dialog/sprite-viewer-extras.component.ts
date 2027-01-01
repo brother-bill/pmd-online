@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, InjectionToken, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../../core/services/asset.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { AppEvents, EventBus } from '../../../../../shared/events';
@@ -250,10 +250,10 @@ function revokeAll(faces: ReadonlyMap<string, string>): void {
     ],
 })
 export class SpriteViewerLiveComponent {
+    private readonly tr = injectText();
     private readonly scenes = inject(SceneService);
     private readonly assets = inject(AssetService);
     private readonly tilesets = inject(DungeonLoaderService);
-    private readonly translations = inject(TranslationService);
 
     readonly animation = input<string | null>(null);
     readonly direction = input<Direction8>('down');
@@ -286,9 +286,6 @@ export class SpriteViewerLiveComponent {
             untracked(() => void this.loadParticles());
         });
     }
-
-    private readonly tr = (key: string, params?: Record<string, unknown>): string =>
-        this.translations.instant(key, params) as string;
 
     /** The animation on the stage, played by the live leader (the old picker's preview). */
     protected playOnLeader(): void {

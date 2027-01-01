@@ -8,7 +8,7 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { BALANCE } from '../../../../shared/config/balance.config';
 
@@ -120,8 +120,8 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
     ],
 })
 export class DungeonFloorBannerComponent {
+    private readonly words = injectText();
     protected readonly store = inject(DungeonTurnStore);
-    private readonly trans = inject(TranslationService);
 
     /** The banner currently held on screen (null once it has timed out). */
     protected readonly shown = signal<{
@@ -181,7 +181,6 @@ export class DungeonFloorBannerComponent {
 
     private t(key: string | undefined, params?: Record<string, string | number>): string {
         if (!key) return '';
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
+        return this.words(key, params);
     }
 }

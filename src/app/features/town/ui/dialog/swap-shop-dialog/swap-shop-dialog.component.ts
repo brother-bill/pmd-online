@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -13,7 +12,6 @@ import { ItemIconComponent } from '../../../../../shared/components/item-icon/it
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { describeExclusiveEffectOnly } from '../../../../../shared/config/exclusive-items/exclusive-effect-text';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts } from '../../../../../shared/lib/craft-resolver/craft-resolver';
@@ -23,9 +21,11 @@ import { exclusiveItemHelps } from '../../../../../shared/lib/items/exclusive-it
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { exclusiveHoldings, offeredSwaps, swapHelpsTeam, swapPlan } from '../../../lib/swap-shop/swap-shop';
 import type { SwapRecipe } from '../../../lib/swap-shop/swap-shop';
 import { SwapShopService } from '../../../services/swap-shop/swap-shop.service';
@@ -88,9 +88,10 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
  *
  * The list is an `appPmdCursorList` of one button per row: moving the cursor
  * shows the row in the detail pane, pressing it moves focus to Swap, and
- * pressing Swap swaps. Two presses, so a mis-tap never spends an item, and a
- * held A, Enter or Space counts as one (`DialogService.ignoreHeldConfirm`):
- * it neither runs on into Swap nor swaps twice. The any-five picker's
+ * pressing Swap asks (`manyQuestion`: two or five exclusive items go for
+ * good) and swaps on Yes. A held A, Enter or Space counts as one press
+ * (`DialogService.ignoreHeldConfirm`): it neither runs on into Swap nor
+ * answers the question. The any-five picker's
  * buttons, and Swap, sit outside the list in the dialog walk.
  *
  * ## WCAG 2.2 AA
@@ -183,9 +184,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                         @if (selected(); as row) {
                         <div class="output">
                             <span class="thumb" aria-hidden="true">
-                                @if (hasIcon(row.outputId)) {
-                                <app-item-icon class="art" [itemId]="row.outputId" (failed)="iconFailed(row.outputId)" />
-                                }
+                                <app-item-icon standIn class="art" [itemId]="row.outputId" />
                             </span>
                             <span class="output-lines">
                                 <h3 class="output-name" [id]="detailId">{{ itemName(row.outputId) }}</h3>
@@ -540,7 +539,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
     ],
 })
 export class SwapShopDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     private readonly shop = inject(SwapShopService);
     private readonly save = inject(SaveService);
     private readonly crashReports = inject(CrashReportService);
@@ -569,7 +568,6 @@ export class SwapShopDialogComponent {
     private readonly party = signal<readonly PmdRosterEntry[]>([]);
     protected readonly loaded = computed(() => this.counts() !== null);
     private readonly busy = signal(false);
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly announcement = signal('');
 
     /** Every swap this build offers (`offeredSwaps`), read once. */
@@ -660,11 +658,6 @@ export class SwapShopDialogComponent {
         void this.load();
     }
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
-    }
-
     private async load(): Promise<void> {
         try {
             const [party] = await Promise.all([this.save.getParty(), this.refreshCounts()]);
@@ -743,14 +736,6 @@ export class SwapShopDialogComponent {
         return getItemDef(itemId)?.name ?? itemId;
     }
 
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set([...set, itemId]));
-    }
-
     /**
      * Swap for the selected item. A refused press says why in the live region
      * as well as under the button.
@@ -765,10 +750,17 @@ export class SwapShopDialogComponent {
         // Focus stays on Swap while the pane may move on to the next recipe:
         // each swap takes its own press.
         this.dialogs.ignoreHeldConfirm();
+        const picks = this.pickList();
+        // Two exclusive items or five leave for good, so the swap itself is asked about.
+        const count = row.kind === 'any' ? row.count : row.inputs.length;
+        if (count > 1) {
+            const sure = await this.dialogs.confirm(manyQuestion((key, params) => this.t(key, params), { way: 'swap', count, item: this.itemName(row.outputId) }));
+            if (!sure || this.busy()) return;
+        }
         this.busy.set(true);
         this.announcement.set('');
         try {
-            const result = await this.shop.swap(row.outputId, { picks: this.pickList(), interactive: true });
+            const result = await this.shop.swap(row.outputId, { picks, interactive: true });
             await this.refreshCounts();
             if (result.ok) this.picks.set(new Map());
             this.announcement.set(this.resultSentence(result));

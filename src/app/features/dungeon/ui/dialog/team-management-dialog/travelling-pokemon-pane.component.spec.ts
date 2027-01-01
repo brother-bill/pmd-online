@@ -20,6 +20,7 @@ import type {
     PortraitManifest,
     PortraitVariant,
 } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { FusionService, type FusionOutcome } from '../../../services/fusion/fusion.service';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { TRAVELLING_FILTER_KEY } from './travelling-rows';
 
@@ -124,6 +125,10 @@ const ROSTER = [
     entry({ id: 'holder', species: 'Shinx', heldItem: 'oran-berry' }),
 ];
 
+/** Two that are fused, and could travel otherwise. */
+const KYUREM = entry({ id: 'kyurem', species: 'Kyurem', fusedWith: { id: 'zekrom', species: 'Zekrom' } });
+const ZEKROM = entry({ id: 'zekrom', species: 'Zekrom' });
+
 const linked = (travellers: MinecraftTraveller[]): MinecraftListState => ({
     kind: 'linked',
     minecraftName: 'Steve',
@@ -147,6 +152,8 @@ describe('TravellingPokemonPaneComponent', () => {
         cancel: vi.fn<(t: MinecraftTraveller) => Promise<MinecraftOutcome>>(),
     };
     const confirm = vi.fn(async () => confirmAnswer);
+    let team: PmdRosterEntry[];
+    const separate = vi.fn<(id: string, options: { leaving: boolean }) => Promise<FusionOutcome>>();
     /** No CDN: every species has no portrait unless a test hands one over. */
     let manifests: Record<string, PortraitManifest>;
     const portraits = {
@@ -158,6 +165,8 @@ describe('TravellingPokemonPaneComponent', () => {
 
     beforeEach(async () => {
         confirmAnswer = true;
+        team = ROSTER;
+        separate.mockReset();
         manifests = {};
         confirm.mockClear();
         for (const fn of [...Object.values(brobot), ...Object.values(minecraft)]) fn.mockReset();
@@ -178,11 +187,12 @@ describe('TravellingPokemonPaneComponent', () => {
                 {
                     provide: SaveService,
                     useValue: {
-                        getRoster: async () => ROSTER,
+                        getRoster: async () => team,
                         getProfile: async () => ({ heroRosterId: 'hero', partnerRosterId: null }),
                     },
                 },
                 { provide: PortraitLoaderService, useValue: portraits },
+                { provide: FusionService, useValue: { separate } },
             ],
         }).compileComponents();
     });
@@ -439,6 +449,23 @@ describe('TravellingPokemonPaneComponent', () => {
                 `transfer.refusal.dailyLimit {"species":"Bulbasaur","count":${TRAVEL_RULES.sendsPerDay}}`,
             );
             expect(rowButtons(el)[0].textContent!.trim()).toBe('transfer.action.sendBack');
+        });
+
+        it('offers to separate a fused one before it is sent back to brobot (doc 113 §3)', async () => {
+            team = [KYUREM, ZEKROM];
+            separate.mockResolvedValueOnce({ kind: 'declined' }).mockResolvedValueOnce({ kind: 'separated', name: 'Kyurem', partner: 'Zekrom' });
+            brobot.list.mockResolvedValue(brobotLinked([brobotMon({ species: 'Zekrom', state: 'here', registerId: 'zekrom' })]));
+            brobot.sendBack.mockResolvedValue({ ok: false, reason: 'offline' });
+            const el = await render(null);
+            rowButtons(el)[0].click();
+            await settle();
+            expect(notice(el)).toBe('transfer.refusal.fused {"species":"Zekrom"}');
+            expect(confirm).not.toHaveBeenCalled();
+            expect(brobot.sendBack).not.toHaveBeenCalled();
+            rowButtons(el)[0].click();
+            await settle();
+            expect(confirm).toHaveBeenCalledTimes(1);
+            expect(brobot.sendBack).toHaveBeenCalledTimes(1);
         });
 
         it('says signed out in brobot’s own words', async () => {
@@ -760,6 +787,37 @@ describe('TravellingPokemonPaneComponent', () => {
                 expect(confirm).not.toHaveBeenCalled();
                 expect(minecraft.send).not.toHaveBeenCalled();
                 expect(notice(el)).toContain('minecraftTravel.refusal.holding');
+            });
+
+            it('offers to separate either one of a fusion, and then it can go (doc 113 §3)', async () => {
+                team = [KYUREM, ZEKROM];
+                separate.mockImplementation(async () => {
+                    team = [{ ...KYUREM, fusedWith: undefined }, ZEKROM];
+                    return { kind: 'separated', name: 'Kyurem', partner: 'Zekrom' };
+                });
+                const el = await render(linked([]));
+                await openPicker(el);
+                for (const button of rowButtons(el)) {
+                    expect(button.getAttribute('aria-disabled')).toBe('true');
+                    expect(button.getAttribute('aria-label')).toContain('minecraftTravel.refusal.fused');
+                }
+                rowButtons(el)[1].click();
+                await settle();
+                expect(separate).toHaveBeenCalledExactlyOnceWith('zekrom', { leaving: true });
+                expect(minecraft.send).not.toHaveBeenCalled();
+                expect(notice(el)).toBe('story.fusion.done.separated {"name":"Kyurem","partner":"Zekrom"}');
+                expect(rowButtons(el).map(button => button.getAttribute('aria-disabled'))).toEqual([null, null]);
+            });
+
+            it('says why it cannot go when the player would rather not separate them', async () => {
+                team = [KYUREM, ZEKROM];
+                separate.mockResolvedValue({ kind: 'declined' });
+                const el = await render(linked([]));
+                await openPicker(el);
+                rowButtons(el)[0].click();
+                await settle();
+                expect(notice(el)).toContain('minecraftTravel.refusal.fused');
+                expect(minecraft.send).not.toHaveBeenCalled();
             });
 
             it('sends after the confirm, and shows the traveller on its way', async () => {
