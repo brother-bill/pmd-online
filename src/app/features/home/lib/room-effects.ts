@@ -57,11 +57,6 @@ export function resolveRoomEffects(room: RoomLayout | undefined): RoomEffects {
     return out;
 }
 
-/** True when two resolutions are the same — the scene's "did anything change". */
-export function sameRoomEffects(a: RoomEffects, b: RoomEffects): boolean {
-    return ROOM_EFFECT_FIELDS.every(field => a[field] === b[field]);
-}
-
 /**
  * The cells a room's ambience emitters stand on (doc 31 §2.2), one per
  * `AMBIENCE_EMITTERS`: a deterministic lattice, not a scatter. Two coprime

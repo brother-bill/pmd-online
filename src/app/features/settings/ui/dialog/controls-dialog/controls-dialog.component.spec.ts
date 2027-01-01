@@ -1,7 +1,7 @@
 import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -10,8 +10,9 @@ import { View3dSwitchService } from '../../../../home/services/view-3d-switch.se
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
     ALL_INPUT_ACTIONS,
+    CAFE_PLAN_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
-    HOME_EDITOR_ACTIONS,
+    FIXED_ACTIONS,
     PLOT_ACTIONS,
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
@@ -23,7 +24,6 @@ import {
 } from '../../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
 import { ControlsDialogComponent } from './controls-dialog.component';
-import { CONTROLS_DIALOG, openControlsDialog } from '../../../../../core/dialogs/controls.dialog';
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { padButtonName } from '../../../../../shared/lib/controls-labels/controls-labels';
@@ -38,8 +38,8 @@ import { padButtonName } from '../../../../../shared/lib/controls-labels/control
  */
 
 const STORAGE_KEY = 'pmd:input-bindings';
-/** How many actions have a row: all but the lake's Cheer while the shared pier is off. */
-const LISTED = ALL_INPUT_ACTIONS.length - (BALANCE.sharedPier ? 0 : 1);
+/** How many actions have a row: all but the fixed ones, and the lake's Cheer while the shared pier is off. */
+const LISTED = ALL_INPUT_ACTIONS.length - FIXED_ACTIONS.length - (BALANCE.sharedPier ? 0 : 1);
 
 /** The real en.json, so a missing key fails here too. */
 const transStub = {
@@ -155,18 +155,17 @@ describe('ControlsDialogComponent', () => {
     it('lists every action once, under its surface, with its routes in words', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // Every action, the home's "3D view" among them: it ships on (ticket #1583, step 3).
+        // Every action a player can change, the home's "3D view" among them: it ships on (ticket #1583, step 3).
         expect(names).toHaveLength(LISTED);
         expect(new Set(names).size).toBe(LISTED);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
         expect(headings).toEqual([
             'Walking',
-            'Home editor',
             'Home plot',
             'Menus and dialogs',
             'The bag',
-            'Home in 3D',
             'Camp in 3D',
+            'Café floor plan',
             'Fishing',
             'Colosseum',
             'In a dungeon',
@@ -180,7 +179,6 @@ describe('ControlsDialogComponent', () => {
         expect(rotate).toContain('Keyboard: R');
         expect(rotate).toContain('Controller: X button');
         expect(h.row('Talk or use a door').textContent).toContain('Keyboard: E, Space');
-        expect(h.row('Done decorating').textContent).toContain('Keyboard: none');
         // Every control has a name that contains its visible text (2.5.3).
         expect(h.change('Rotate').getAttribute('aria-label')).toBe('Change Rotate');
         // The 3D camera's rows (doc 56 §4): zoom and recentre, and no look —
@@ -189,6 +187,10 @@ describe('ControlsDialogComponent', () => {
         expect(zoomIn).toContain('Keyboard: =');
         expect(zoomIn).toContain('Controller: Right trigger (RT)');
         expect(h.row('3D camera: recenter').textContent).toContain('Keyboard: C');
+        // Nothing of the old rooms' editor, which is gone, nor a row that changes nothing.
+        for (const gone of ['Move up', 'Select / Place', 'Free placement on or off', 'Put away', 'Next room', 'Undo', 'Done decorating', 'Open these controls from the editor']) {
+            expect(names, gone).not.toContain(gone);
+        }
         expect(names).not.toContain('3D camera: look left');
         expect(names).not.toContain('3D camera: look right');
         // The camp's camera turns between its stops (ticket #3303, B3D-10):
@@ -223,7 +225,10 @@ describe('ControlsDialogComponent', () => {
         const section = h.el.querySelector('section[data-group="camp3d"]')!;
         const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
         // …and the way to the 2D camp's notice, F6 / the right stick up.
-        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right', '2D camp or house: go to the buttons of the notice']);
+        expect(rows).toEqual([
+            '3D camera: turn left', '3D camera: turn right', '3D camera: zoom in', '3D camera: zoom out', '3D camera: recenter',
+            '2D camp or house: go to the buttons of the notice',
+        ]);
         const camp = INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')!;
         for (const turn of [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, INPUT_ACTIONS.CAMP_HUD_FOCUS]) {
             const { keys, buttons } = DEFAULT_INPUT_BINDINGS[turn];
@@ -235,34 +240,33 @@ describe('ControlsDialogComponent', () => {
         // A remap onto a key the walked camp already uses is refused, and says whose it is.
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'shift' }))
             .toEqual({ action: INPUT_ACTIONS.SPRINT, group: 'camp3d' });
-        // The docked editor's group comes first, and is live beside the turns
-        // too (doc 77 §2.2), so a route both hold is refused in its name.
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'e' }))
-            .toEqual({ action: INPUT_ACTIONS.DIALOG_TAB_NEXT, group: 'home3d' });
+            .toEqual({ action: INPUT_ACTIONS.HOME_INTERACT, group: 'camp3d' });
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { button: LibGamepadButton.R3 }))
-            .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'home3d' });
+            .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'camp3d' });
     });
 
-    it("notes the camp's turns under Home in 3D, which lists none of their rows, and says turning works on a yard over the camp (doc 77 §2.2)", () => {
+    it('lists Decorate with the plot, where it opens the yard, and its key is no other verb\'s there', () => {
         h = render();
-        const home3d = h.el.querySelector('section[data-group="home3d"]')!;
-        const rows = [...home3d.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        const turns = ['3D camera: turn left', '3D camera: turn right'];
-        for (const turn of turns) expect(rows).not.toContain(turn);
-        const hints = [...home3d.querySelectorAll(':scope > .hint')].map(p => p.textContent?.trim());
-        expect(hints).toContain(enText('story.controls.sharedNoteBelow').replace('{{actions}}', turns.join(', ')));
-        expect(hints).toContain(enText('story.controls.intro.home3dCampTurn'));
-        // The "set above" note still names only what an earlier section lists.
-        const above = hints.find(hint => hint?.endsWith('set above.')) ?? '';
-        for (const turn of turns) expect(above).not.toContain(turn);
-        // Each turn is still listed once, under the camp, below.
-        const sections = [...h.el.querySelectorAll<HTMLElement>('section[data-group]')].map(s => s.dataset['group']);
-        expect(sections.indexOf('camp3d')).toBeGreaterThan(sections.indexOf('home3d'));
-        const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        for (const turn of turns) {
-            expect(names.filter(name => name === turn)).toHaveLength(1);
-            expect(h.row(turn).closest('section')?.getAttribute('data-group')).toBe('camp3d');
-        }
+        const name = enText('story.controls.action.decorate');
+        expect(h.row(name).closest('section')?.getAttribute('data-group')).toBe('plot');
+        expect(h.row(name).textContent).toContain('Keyboard: F');
+        startCapture(h, name);
+        h.press('g');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)).toEqual(['f']);
+        expect(h.notice()).toContain('G is already Residents in Home plot');
+        h.press('ArrowUp');
+        expect(h.notice()).toContain('Up Arrow is already Move up in Home plot');
+    });
+
+    it('lists the café\'s floor plan by itself: what it is, its two keys, and the tabs it shares', () => {
+        h = render();
+        const section = h.el.querySelector('section[data-group="cafePlan"]')!;
+        expect([...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim())).toEqual(['Rotate', 'Back']);
+        const hints = [...section.querySelectorAll(':scope > .hint')].map(p => p.textContent?.trim());
+        expect(hints.slice(0, 2)).toEqual([enText('story.restaurant.planning.layout.how'), enText('story.restaurant.planning.layout.touch')]);
+        expect(hints[2]).toContain(enText('story.controls.action.dialogTabPrev'));
+        expect(hints[2]).not.toContain(enText('story.controls.action.homeUp'));
     });
 
     describe('the dungeon HUD section (doc 69 §6.2, ticket F4)', () => {
@@ -557,10 +561,10 @@ describe('ControlsDialogComponent', () => {
         const press = h.press('k');
 
         expect(press.defaultPrevented).toBe(true);
-        expect(h.bindings.actionFor(keydown('k'), HOME_EDITOR_ACTIONS)).toBe(
+        expect(h.bindings.actionFor(keydown('k'), CAFE_PLAN_ACTIONS)).toBe(
             INPUT_ACTIONS.HOME_ROTATE,
         );
-        expect(h.bindings.actionFor(keydown('r'), HOME_EDITOR_ACTIONS)).toBeNull();
+        expect(h.bindings.actionFor(keydown('r'), CAFE_PLAN_ACTIONS)).toBeNull();
         // Only the keyboard side changed.
         expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
         expect(h.row('Rotate').textContent).toContain('Keyboard: K');
@@ -576,13 +580,13 @@ describe('ControlsDialogComponent', () => {
         window.addEventListener('keydown', onKey);
         window.addEventListener('keyup', onKey);
         try {
-            startCapture(h, 'Move up');
+            startCapture(h, 'Residents');
             h.press('ArrowLeft');
-            // ArrowLeft is Move left's already — refused, and focus did not move.
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UP)).toEqual(['arrowup']);
-            expect(document.activeElement).toBe(h.change('Move up'));
+            // ArrowLeft is the walk's already — refused, and focus did not move.
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_RESIDENTS)).toEqual(['g']);
+            expect(document.activeElement).toBe(h.change('Residents'));
             h.press('w');
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UP)).toEqual(['w']);
+            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_RESIDENTS)).toEqual(['w']);
             // The keydowns stopped; the keyups still arrive, so no key sticks.
             expect(phaser).toEqual(['keyup:ArrowLeft', 'keyup:w']);
         } finally {
@@ -593,12 +597,12 @@ describe('ControlsDialogComponent', () => {
 
     it('binds a key with its modifier, and waits through a bare modifier', () => {
         h = render();
-        startCapture(h, 'Undo');
+        startCapture(h, 'Residents');
         h.press('Shift', { shiftKey: true });
-        expect(h.change('Undo').textContent?.trim()).toBe('Cancel');
+        expect(h.change('Residents').textContent?.trim()).toBe('Cancel');
         h.press('Z', { shiftKey: true });
-        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['shift+z']);
-        expect(h.row('Undo').textContent).toContain('Keyboard: Shift + Z');
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_RESIDENTS)).toEqual(['shift+z']);
+        expect(h.row('Residents').textContent).toContain('Keyboard: Shift + Z');
     });
 
     it('binds Sprint to a lone Shift — a held action is one key held', () => {
@@ -664,20 +668,20 @@ describe('ControlsDialogComponent', () => {
     it('refuses a key another action on the same surface uses, and says which', () => {
         h = render();
         startCapture(h, 'Rotate');
-        h.press('h');
+        h.press('q');
         expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['r']);
-        expect(h.notice()).toContain('H is already Next room in Home editor');
+        expect(h.notice()).toContain('Q is already Previous tab in Café floor plan');
         // Still capturing: the next press is the next try.
         expect(h.change('Rotate').textContent?.trim()).toBe('Cancel');
         h.press('k');
         expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['k']);
     });
 
-    it('lets a key another SURFACE uses through — the pond is not the editor', () => {
+    it('lets a key another SURFACE uses through — the pond is not the café', () => {
         h = render();
         startCapture(h, 'Rotate');
         // Space is Strike's (fishing) and Interact's (plot), neither of
-        // which is live in the editor.
+        // which is live in the café's floor plan.
         h.press(' ');
         expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['space']);
     });
@@ -775,19 +779,16 @@ describe('ControlsDialogComponent', () => {
         expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
 
         startCapture(h, 'Rotate');
-        h.pad(LibGamepadButton.Y);
+        h.pad(LibGamepadButton.RB);
         expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual([LibGamepadButton.X]);
-        expect(h.notice()).toContain('Y button is already Next room in Home editor');
+        expect(h.notice()).toContain('Right bumper (RB) is already Next tab in Café floor plan');
     });
 
-    it('lets a shipped overlap be put back — Y both opens the editor and walks its rooms', () => {
+    it('lets a shipped overlap be put back — RT pages a list and zooms the camp\'s camera', () => {
         const map = { ...DEFAULT_INPUT_BINDINGS };
-        const route = { button: LibGamepadButton.Y };
-        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_EDITOR, route)).toBeNull();
-        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, route)).toEqual({
-            action: INPUT_ACTIONS.HOME_ROOM_NEXT,
-            group: 'homeEditor',
-        });
+        const route = { button: LibGamepadButton.RT };
+        expect(findBindingConflict(map, INPUT_ACTIONS.DIALOG_PAGE_NEXT, route)).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN, route)).toBeNull();
         // The tab and page pairs are one surface.
         expect(
             findBindingConflict(map, INPUT_ACTIONS.DIALOG_PAGE_NEXT, { key: 'E' }),
@@ -811,25 +812,19 @@ describe('ControlsDialogComponent', () => {
             action: INPUT_ACTIONS.ISSUE_REPORT,
             group: 'global',
         });
-        // SELECT is shared with home-editor undo by design (the shell's
-        // ownership guard decides who acts), so it can always be put back.
+        // SELECT is its own, and can always be put back.
         const select = { button: LibGamepadButton.SELECT };
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, select)).toBeNull();
-        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_UNDO, select)).toBeNull();
-        // R3 is the editor's Free toggle (doc 73 §6) and the 3D camera's
-        // recentre (ticket #1583, doc 56 §4), so the global shortcut may not
-        // take it; the editor's own group is the first to say so. The two
-        // share it by design (the docked editor gives it to the camera), so
-        // either can always be put back. LB likewise is the pane tabs'.
+        // R3 is the 3D camera's recentre (ticket #1583, doc 56 §4), so the
+        // global shortcut may not take it.
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.R3 })).toEqual({
-            action: INPUT_ACTIONS.HOME_FREE,
-            group: 'homeEditor',
+            action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
+            group: 'camp3d',
         });
-        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_FREE, { button: LibGamepadButton.R3 })).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.R3 })).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { button: LibGamepadButton.LB })).toEqual({
             action: INPUT_ACTIONS.DIALOG_TAB_PREV,
-            group: 'home3d',
+            group: 'cafePlan',
         });
     });
 
@@ -838,7 +833,7 @@ describe('ControlsDialogComponent', () => {
         expect(h.el.textContent).not.toContain('Try the 3D view again');
         // …and its camera, section and all.
         expect(h.el.textContent).not.toContain('3D camera');
-        expect(h.el.textContent).not.toContain('Home in 3D');
+        expect(h.el.textContent).not.toContain('Camp in 3D');
         h.fixture.destroy();
         (h.fixture.nativeElement as HTMLElement).remove();
         TestBed.resetTestingModule();
@@ -855,7 +850,7 @@ describe('ControlsDialogComponent', () => {
         expect(h.reset('Rotate').disabled).toBe(true);
         startCapture(h, 'Rotate');
         h.press('k');
-        startCapture(h, 'Undo');
+        startCapture(h, 'Residents');
         h.press('u');
         expect(h.reset('Rotate').disabled).toBe(false);
 
@@ -865,7 +860,7 @@ describe('ControlsDialogComponent', () => {
         expect(h.bindings.binding(INPUT_ACTIONS.HOME_ROTATE)).toEqual(
             DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_ROTATE],
         );
-        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual(['u']);
+        expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_RESIDENTS)).toEqual(['u']);
         expect(h.reset('Rotate').disabled).toBe(true);
         expect(document.activeElement).toBe(h.change('Rotate'));
         expect(h.notice()).toBe('Rotate is back to its default.');
@@ -920,7 +915,7 @@ describe('ControlsDialogComponent', () => {
         for (const [action, binding] of Object.entries(expected)) {
             expect(reloaded.binding(action as InputAction)).toEqual(binding);
         }
-        expect(reloaded.actionFor(keydown('k'), HOME_EDITOR_ACTIONS)).toBe(
+        expect(reloaded.actionFor(keydown('k'), CAFE_PLAN_ACTIONS)).toBe(
             INPUT_ACTIONS.HOME_ROTATE,
         );
     });
@@ -934,60 +929,8 @@ describe('ControlsDialogComponent', () => {
         h = undefined;
         expect(unregister).toHaveBeenCalledWith('controlsCapture');
     });
-    /**
-     * The home editor's Controls button, `?` and START open this dialog AT
-     * the home's section (owner playtest 2026-10-07: the controls belong
-     * "in an options menu", not on the editor).
-     */
-    describe('opened from the home editor', () => {
-        it('puts focus on the first row of the section it was asked for, and scrolls it into view', async () => {
-            const scrolled = vi.fn();
-            const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
-            HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, arg?: boolean | ScrollIntoViewOptions) {
-                scrolled(this, arg);
-            };
-            try {
-                for (const [section, title] of [['homeEditor', 'Home editor'], ['home3d', 'Home in 3D']] as const) {
-                    h = render([{ provide: DIALOG_DATA, useValue: { section } }]);
-                    await h.fixture.whenStable();
-                    const group = h.el.querySelector<HTMLElement>(`section[data-group="${section}"]`)!;
-                    expect(group.querySelector('.group-title')?.textContent?.trim()).toBe(title);
-                    expect(scrolled).toHaveBeenLastCalledWith(group, { block: 'start' });
-                    const first = group.querySelector('.binding-actions button');
-                    expect(document.activeElement).toBe(first);
-                    h.fixture.destroy();
-                    (h.fixture.nativeElement as HTMLElement).remove();
-                    h = undefined;
-                    TestBed.resetTestingModule();
-                }
-            } finally {
-                // Put back exactly what was there. jsdom has no
-                // scrollIntoView, and writing the absent one back would leave
-                // an own `undefined` that shadows any later polyfill.
-                if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
-                else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
-            }
-        });
 
-        it('opens at the top, on its first row, when the section is not listed (3D off)', async () => {
-            h = render([
-                { provide: DIALOG_DATA, useValue: { section: 'home3d' } },
-                { provide: View3dSwitchService, useValue: { enabled: () => false } },
-            ]);
-            await h.fixture.whenStable();
-            expect(document.activeElement).toBe(h.el.querySelector('.binding-actions button'));
-        });
-
-        it('says what the editor is for, and its touch and pointer routes, above the rows', () => {
-            h = render();
-            const intro = (section: string) =>
-                [...h!.el.querySelectorAll(`section[data-group="${section}"] > .hint`)].map(p => p.textContent?.trim());
-            expect(intro('homeEditor')).toEqual(
-                expect.arrayContaining([enText('story.home.editor.how'), enText('story.controls.intro.homeTouch')]),
-            );
-            expect(intro('home3d')).toEqual(expect.arrayContaining([enText('story.controls.intro.home3d')]));
-        });
-
+    describe('what a section says above its rows', () => {
         it('says how the pointer walks and turns in a dungeon, above its rows (#4540)', () => {
             h = render();
             const intro = [...h.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
@@ -1015,86 +958,6 @@ describe('ControlsDialogComponent', () => {
             // The deck plays as a pad, so a Sprint moved to Ⓨ is Ⓨ on the deck too.
             h.bindings.setBinding(INPUT_ACTIONS.SPRINT, { buttons: [LibGamepadButton.Y] });
             expect(intro()).toContain(onTouch('Ⓨ'));
-        });
-
-        it("lists the editor's own Controls action: ? and START, remappable", () => {
-            h = render();
-            const row = h.row(enText('story.controls.action.homeControls')).textContent ?? '';
-            expect(row).toContain('Keyboard: ?');
-            expect(row).toContain(enText('story.controls.pad.start'));
-            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_CONTROLS]).toEqual({ keys: ['?'], buttons: [LibGamepadButton.START] });
-            // START was Done's; Done keeps its named button and B, and no
-            // pad button collides on the editor's surfaces.
-            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_DONE].buttons).toEqual([]);
-            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { button: LibGamepadButton.START })).toBeNull();
-            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CONTROLS, { key: '?' })).toBeNull();
-        });
-
-        it('lists Put away under the editor: Delete, no pad button, checked on both home surfaces', () => {
-            h = render();
-            const name = enText('story.controls.action.homePutAway');
-            const row = h.row(name).textContent ?? '';
-            expect(row).toContain(enText('story.controls.keyboard').replace('{{keys}}', enText('story.controls.key.delete')));
-            expect(row).toContain(
-                enText('story.controls.controller').replace('{{buttons}}', enText('story.controls.none')),
-            );
-            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_PUT_AWAY]).toEqual({ keys: ['delete'], buttons: [] });
-            // Live in the 2D editor and in the docked 3D one alike.
-            for (const id of ['homeEditor', 'home3d'] as const) {
-                expect(INPUT_ACTION_GROUPS.find(group => group.id === id)!.actions).toContain(INPUT_ACTIONS.HOME_PUT_AWAY);
-            }
-            // The shipped map has no overlap on Delete, both ways round.
-            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_PUT_AWAY, { key: 'Delete' })).toBeNull();
-            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_ROTATE, { key: 'Delete' })).toEqual({
-                action: INPUT_ACTIONS.HOME_PUT_AWAY,
-                group: 'homeEditor',
-            });
-            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'Delete' })).toEqual({
-                action: INPUT_ACTIONS.HOME_PUT_AWAY,
-                group: 'home3d',
-            });
-
-            // A key the editor already answers to is refused by name …
-            startCapture(h, name);
-            h.press('r');
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
-            expect(h.notice()).toContain(enText('story.controls.action.homeRotate'));
-            // … and so is the 3D camera's, which is live beside the docked editor …
-            h.press('c');
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
-            expect(h.notice()).toContain(enText('story.controls.action.homeCameraRecentre'));
-            // … as is a pad button the editor holds; a free key goes straight in.
-            h.pad(LibGamepadButton.A);
-            expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual([]);
-            expect(h.notice()).toContain(enText('story.controls.action.homeSelectPlace'));
-            h.press('k');
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['k']);
-        });
-
-        it('lists Done with no controller button by default, rather than leaving it out', () => {
-            h = render();
-            const row = h.row(enText('story.controls.action.homeDone'));
-            expect(row.textContent).toContain(
-                enText('story.controls.controller').replace('{{buttons}}', enText('story.controls.none')),
-            );
-            // …and it is a real row a player can bind. Every pad button is
-            // spoken for in the 3D editor, so a pad button is refused BY NAME
-            // until the player frees one; a free key goes straight in.
-            startCapture(h, enText('story.controls.action.homeDone'));
-            h.pad(LibGamepadButton.R3);
-            expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)).toEqual([]);
-            // R3 is the editor's Free toggle (doc 73 §6) and, in 3D, the camera's
-            // recentre; the editor's own group is checked first.
-            expect(h.notice()).toContain(enText('story.controls.action.homeFree'));
-            h.press('k');
-            expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_DONE)).toEqual(['k']);
-        });
-
-        it('is opened with the section as data and CDK autofocus off', () => {
-            const openDialog = vi.fn();
-            openControlsDialog({ openDialog } as unknown as DialogService, 'home3d');
-            expect(openDialog).toHaveBeenCalledWith(CONTROLS_DIALOG, { data: { section: 'home3d' }, autoFocus: false });
-            expect(ControlsDialogComponent.dialogKey).toBe(CONTROLS_DIALOG);
         });
     });
 });

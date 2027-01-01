@@ -6,7 +6,7 @@
  * mouse wheel, a finger, the keyboard and a controller.
  *
  * Boots a BUILT e2e app as a guest, places a Crafting Table in the plot's
- * house, seeds the recipes, table level and stock through
+ * yard, seeds the recipes, table level and stock through
  * the save, walks up and presses E. From apps/pmd-online:
  *
  *   pnpm --filter @singularity/pmd-capture run build
@@ -57,8 +57,8 @@ const LEVEL_1 = { level: 1, known: [], stock: [['wood', 1]] };
 const LEVEL_3 = {
     level: 3, stock: [['wood', 9], ['saw', 1], ['twigs', 2]],
     known: [
-        'well', 'treasure_chest_deluxe', 'clock', 'wreath_flower', 'explorer_campfire_set', 'watering_can_copper', 'berry_basket_blue', 'pelipper_post_box',
-        'iron_ingot', 'iron_fence', 'lantern', 'string', 'yarn', 'cloth', 'rug_red', 'glass', 'paper', 'dye',
+        'crop_bed_reviver', 'watering_can_gold', 'watering_can_copper', 'flowerbed', 'meal_box', 'bloom_crown', 'toolbox',
+        'iron_thorn', 'bell_collar', 'string_fiber', 'beanie', 'cloth_scarf', 'scarf_red', 'feather_pin', 'tile_wonder', 'goggles',
     ],
 };
 /** An item's name in the language of the run. */
@@ -67,8 +67,8 @@ function itemName(id, english) {
 }
 /** Rows of the Woodwork tab, by the words on them. */
 const SHOWN = [
-    ['many-materials', itemName('well', 'Well')],
-    ['long-name', itemName('treasure_chest_deluxe', 'Deluxe Treasure Chest')],
+    ['many-materials', itemName('crop_bed_reviver', 'Reviver Seed Bed')],
+    ['long-name', itemName('watering_can_gold', 'Golden Watering Can')],
     ['locked', page => page.locator('app-crafting-dialog .recipe.locked')],
     ['ready', itemName('plank', 'Plank')],
 ];
@@ -89,30 +89,29 @@ async function seed(page, { level, known, stock }) {
     }, { level, known, stock });
 }
 
+/** The table's cell in the yard: its bottom row, clear of the house in the middle. */
+const TABLE = { x: 3, y: 6 };
+
 async function standAtTable(page) {
-    // The flat room: a 3D one, drawn in software behind the window, is most of the run.
-    await page.evaluate(() => { const api = window.__pmdTestApi; api.homeRendererPreference.pin2d(); api.campRendererPreference.pin2d(); });
+    // The flat camp: a 3D one, drawn in software behind the window, is most of the run.
+    await page.evaluate(() => window.__pmdTestApi.campRendererPreference.pin2d());
     await page.evaluate(() => window.__pmdTestApi.setHomeTier(1));
     await page.evaluate(() => window.__pmdTestApi.openPlot());
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'PlotScene' && !!window.__pmdTestApi.playerPos(), undefined, { timeout: 60_000 });
-    const placed = await page.evaluate(async () => {
+    const put = await page.evaluate(async cell => {
         const api = window.__pmdTestApi;
         await api.addToBag('crafting_table', 1);
-        const editor = api.homeEditor;
-        if (!(await editor.open())) return 'the editor refused to open';
-        for (let i = 0; i < 4; i++) { editor.room(i); if (editor.state().roomId === 'main') break; }
-        editor.select('crafting_table');
-        editor.cursor(3, 3);
-        const ok = await editor.place();
-        const said = editor.state().announcement;
-        editor.close();
-        return ok ? null : said;
-    });
-    if (placed) throw new Error(placed);
-    for (let i = 0; i < 60 && !(await page.evaluate(() => window.__pmdTestApi.openPlotHouse())); i++) await page.waitForTimeout(500);
-    await page.keyboard.down('ArrowUp');
-    await page.waitForFunction(() => window.__pmdTestApi.homeInteract()?.furnitureId === 'crafting_table', undefined, { timeout: 30_000 });
-    await page.keyboard.up('ArrowUp');
+        return api.placeInYard('crafting_table', [cell]);
+    }, TABLE);
+    if (put.placed !== 1) throw new Error(`the yard refused the table: ${put.refused.join(', ')}`);
+    // Beside it, a cell to its left, once the yard is drawn with it.
+    await page.waitForFunction(({ x, y }) => {
+        const api = window.__pmdTestApi;
+        const { yardOrigin, furnitureId, swallowed } = api.homeInteract();
+        if (furnitureId === 'crafting_table' && !swallowed) return true;
+        api.placeWalker(yardOrigin.x + (x - 0.5) * 16, yardOrigin.y + (y + 0.5) * 16);
+        return false;
+    }, TABLE, { timeout: 30_000, polling: 250 });
 }
 
 async function openWindow(page) {
@@ -351,7 +350,9 @@ async function main() {
         await hold();
         for (const size of sizes) { await at(size); await check(size, 'level1-upgrade'); }
         await wake();
-        await page.keyboard.press('Escape');
+        // Gone before the save under it is replaced: a window left up keeps the level 1 list.
+        await page.evaluate(() => window.__pmdTestApi.closeDialogs());
+        await page.locator('app-crafting-dialog').waitFor({ state: 'detached', timeout: 15_000 });
         await seed(page, LEVEL_3);
         await at(sizes[0]);
         await openWindow(page);

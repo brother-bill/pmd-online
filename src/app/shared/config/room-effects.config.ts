@@ -73,41 +73,6 @@ export const AMBIENCE_EMITTERS = 5;
  */
 export type RoomMood = 'cosy' | 'lively' | 'restful' | 'solemn';
 
-/** What a mood does to the residents standing in the room. */
-export interface MoodBehaviour {
-    /**
-     * Animation the residents hold between steps. `PMDAnimationDriver` falls
-     * back to a loaded animation and repairs the real one on demand, so a
-     * species whose dump has no `Sleep` degrades to its idle rather than
-     * rendering nothing.
-     */
-    idleAnim: string;
-    /** Milliseconds between wander steps (the scene's own default is 4200). */
-    wanderMs: number;
-    /**
-     * Sprite animation set to load for a resident in this room. Named sets
-     * only (CLAUDE.md: never a FULL variant), and never a guessed narrow one
-     * — this is `HUB_NPC_ANIMATIONS` plus at most the one name the mood
-     * actually plays.
-     */
-    animations: readonly string[];
-}
-
-/** The base every mood extends: what a resident did before D3. */
-const BASE_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
-
-export const MOOD_BEHAVIOUR: Record<RoomMood, MoodBehaviour> = {
-    // A warm room: the residents settle and drift a little slower than the
-    // scene's default, which reads as "at home" rather than "idle".
-    cosy: { idleAnim: 'Idle', wanderMs: 5200, animations: BASE_ANIMATIONS },
-    // Music, sparkles, a party: they move about twice as often.
-    lively: { idleAnim: 'Idle', wanderMs: 2400, animations: BASE_ANIMATIONS },
-    // A bedroom: they sleep where they stand and almost never move.
-    restful: { idleAnim: 'Sleep', wanderMs: 12_000, animations: [...BASE_ANIMATIONS, 'Sleep'] },
-    // A shrine, a vault, a moonlit hall: still, but awake.
-    solemn: { idleAnim: 'Idle', wanderMs: 9000, animations: BASE_ANIMATIONS },
-};
-
 /** An ambient tint over the room (doc 31 §2.2: "dawn / candle / moonlit"). */
 export type RoomLight = 'dawn' | 'candle' | 'moonlit' | 'gloom';
 
@@ -150,8 +115,3 @@ export interface RoomEffects {
 
 /** The fields, in one place, so a resolver cannot forget one. */
 export const ROOM_EFFECT_FIELDS = ['ambience', 'bgm', 'mood', 'light'] as const;
-
-/** Behaviour for a room's mood — the scene's defaults when there is none. */
-export function moodBehaviour(mood: RoomMood | undefined): MoodBehaviour | undefined {
-    return mood ? MOOD_BEHAVIOUR[mood] : undefined;
-}

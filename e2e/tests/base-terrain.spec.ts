@@ -20,7 +20,7 @@ import { type Point, walkerRested, waitForPlayerControl } from '../helpers/walk'
  * question, so it is asked here, by walking it:
  *
  *   pick the forest → arrive from the square → walk to the door →
- *   open the editor → put a piece down in the yard → check it is saved.
+ *   put a piece down in the yard → check it is saved.
  *
  * …and then the other half of doc 33 §3's promise: a visit to a base on a
  * DIFFERENT camp puts you on THEIR ground. That is driven through a model
@@ -320,50 +320,16 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             expect(live?.prompt).toBe('door');
         }).toPass({ timeout: 15_000 });
 
-        // ─── open the editor and put a piece down in the yard ───
-        // Through the door (the real `enterInterior`, fade and all) — the
-        // editor only opens on a real room, never over a tent.
-        await expect(async () => {
-            expect(
-                await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse()),
-            ).toBe(true);
-        }).toPass({ timeout: 40_000 });
-
-        const placed = await page.evaluate(async () => {
+        // ─── put a piece down in the yard ───
+        const put = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            // Own a piece to put down, then edit the YARD room rather than
-            // the cabin: the yard is the room W5a changed the shape of.
-            // Tier 1 has one interior room, so the yard is room index 1.
             await api.addToBag('flowerbed', 1);
-            await api.homeEditor.open();
-            api.homeEditor.room(1);
-            api.homeEditor.select('flowerbed');
             // The ground a 5×5 yard's bottom-left cell was, (1,5) on the 7×7
             // one (#4606): clear of the house, which stands in the middle of
             // its own garden.
-            api.homeEditor.cursor(1, 5);
-            const ok = await api.homeEditor.place();
-            const state = api.homeEditor.state();
-            api.homeEditor.close();
-            return { ok, announcement: state.announcement, placed: state.placed.length };
+            return api.placeInYard('flowerbed', [{ x: 1, y: 5 }]);
         });
-        expect(placed.ok, `yard placement refused: ${placed.announcement ?? ''}`).toBe(true);
-        expect(placed.placed).toBeGreaterThan(0);
-
-        // Done restores the interior room at its doorway, a beat after the
-        // editor names it: `swallowed` holds until that room is staged and
-        // the walker stands on its door, where E leaves. Leave the room
-        // before inspecting the yard's outdoor renderer and terrain mask.
-        await page.waitForFunction(() => {
-            const state = (window as any).__pmdTestApi.homeInteract();
-            return state?.roomId === 'main' && !state.swallowed;
-        }, undefined, { timeout: 30_000 });
-        await page.keyboard.press('e');
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'PlotScene',
-            undefined,
-            { timeout: 30_000 },
-        );
+        expect(put, 'yard placement refused').toEqual({ placed: 1, refused: [] });
 
         // …and the scene drew it on the camp, on the ground around the house.
         await expect(async () => {
@@ -372,8 +338,8 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         }).toPass({ timeout: 20_000 });
 
         // The ground itself vetoes some of that grid — the house is standing
-        // in the middle of it — and the editor says so per cell rather than
-        // dead-clicking (`not-your-ground`).
+        // in the middle of it — and a bed put there is refused
+        // (`not-your-ground`).
         expect((await plotBase(page)).yard.blocked).toBeGreaterThan(0);
     });
 

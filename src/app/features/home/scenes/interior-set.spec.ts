@@ -1,4 +1,3 @@
-import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../../../core/scenes/district-kit/district-ground-surfaces-renderer';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (`phaser.mock.ts`), and
@@ -20,23 +19,14 @@ import {
     type FakePhaserScene,
 } from '../../../../testing/phaser-scene.fake';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
-import { decorOnHost } from '../../../../testing/decor-on-host';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import type { FurnitureDef } from '../../../shared/config/furniture-registry';
-import { CELL_PX, WALL_FACE_PX, propDepth } from '../../../shared/lib/home-draw/furniture-draw';
+import { CELL_PX, WALL_FACE_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { roomDoor } from '../../../shared/lib/home-layout/placement';
-import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { SheetSwatchRef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_STYLES, homeStyleTrim } from '../../../shared/config/home/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home/home-style.config';
-import { houseForTier } from '../../../shared/config/home/house-registry';
-import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
-import { yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
-import { buildInteriorSet, INTERIOR_DEPTHS, yardPaneHouseDepth, type YardGroundArt } from './interior-set';
-import { useFurnitureShapes } from '../../../../testing/furniture-shapes';
-
-useFurnitureShapes();
+import { buildInteriorSet, INTERIOR_DEPTHS } from './interior-set';
 
 /**
  * Rooms that move — the surface half (design doc 31 §2.2, ticket D3).
@@ -141,12 +131,6 @@ function room(overrides: Partial<RoomLayout> = {}): RoomLayout {
     return { id: 'main', w: 4, h: 3, placed: [], ...overrides };
 }
 
-let counter = 0;
-function at(furnitureId: string, x: number, y: number): PlacedItem {
-    const def = getFurnitureDef(furnitureId)!;
-    return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot: 0, layer: def.layer };
-}
-
 function build(
     layout: RoomLayout,
     options: {
@@ -155,19 +139,15 @@ function build(
         swatchSkin?: (ref: SheetSwatchRef) => AnimatedPropHandle | null;
         reducedMotion?: boolean;
         style?: HomeStyleDef;
-        yardGround?: () => YardGroundArt;
     } = {},
 ) {
-    const { scene, added, make } = fakeScene(options.textures ?? [], options.frames ?? []);
+    const { scene, added } = fakeScene(options.textures ?? [], options.frames ?? []);
     const set = buildInteriorSet({
         scene,
         room: layout,
         style: options.style ?? HOME_STYLES.house,
         originX: ORIGIN.x,
         originY: ORIGIN.y,
-        debug: false,
-        text: (x: number, y: number, label: string) => make('text', x, y, [label]) as never,
-        nameOf: (def: FurnitureDef) => def.label,
         swatchSkin: options.swatchSkin,
         // The REAL format, straight off `DungeonLoaderService.atlasKey()`.
         // Nothing in the app registers `<tileset>-atlas`, which is what this
@@ -177,7 +157,6 @@ function build(
             return `dungeon:atlas:${tileset}`;
         },
         reducedMotion: options.reducedMotion,
-        yardGround: options.yardGround,
     });
     return { set, added };
 }
@@ -188,53 +167,6 @@ beforeEach(() => {
     atlasKeyCalls = [];
 });
 
-describe('interior placement redraw', () => {
-    it.each([1, 2])('draws an implicit box surface item on row %s at the host bottom-row depth', y => {
-        // Turning this 2×1 box makes a two-row host; row 1 is its back cell.
-        const host = { ...at('bookcase_wide', 1, 1), rot: 1 as const };
-        const vase = at('vase', 1, y);
-        expect(getFurnitureDef(host.furnitureId)!.surfaceSlots).toBeUndefined();
-        const { added } = build(room({ placed: [host, vase] }), { textures: ['furniture-vase'] });
-        const piece = added.find(object => object.kind === 'image' && object.args[0] === 'furniture-vase')!;
-        expect(piece).toBeDefined();
-        expect(piece.depth).toBe(propDepth(INTERIOR_DEPTHS.surface, 2));
-        if (y === 1) expect(piece.depth).not.toBe(propDepth(INTERIOR_DEPTHS.surface, y));
-    });
-
-    it("sorts by the placement, not the row (#4859): an object-layer row on a table's top takes the host's row in the surface band", () => {
-        const { room: layout, host, decor, floor } = decorOnHost();
-        expect(getFurnitureDef(decor.furnitureId)!.layer).toBe('object');
-        const { added } = build(layout, { textures: [`furniture-${decor.furnitureId}`, `furniture-${host.furnitureId}`] });
-        const drawn = (item: PlacedItem) => added.find(object => object.kind === 'image'
-            && object.args[0] === `furniture-${item.furnitureId}` && object.x === ORIGIN.x + (item.x + 0.5) * CELL_PX)!;
-        // The host's bottom row: a 2×2 table from row 2.
-        const hostRow = host.y + 1;
-        expect(drawn(decor).depth).toBe(propDepth(INTERIOR_DEPTHS.surface, hostRow));
-        // The same row on the floor sorts in the object band, by its own row.
-        expect(drawn(floor).depth).toBe(propDepth(INTERIOR_DEPTHS.object, floor.y));
-    });
-
-    it.each([true, false])('draws the committed piece at its cell, with art loaded: %s', loaded => {
-        const item = at('chest', 2, 1);
-        const { set, added } = build(room(), { textures: loaded ? ['furniture-chest'] : [] });
-        const previous = [...added];
-        set.refresh(room({ placed: [item] }));
-        expect(previous.every(object => object.destroyed)).toBe(true);
-        const live = added.filter(object => !object.destroyed);
-        const piece = loaded
-            ? live.find(object => object.kind === 'image' && object.args[0] === 'furniture-chest')
-            : live.find(object => object.kind === 'text' && object.args[0] === getFurnitureDef('chest')!.label);
-        expect(piece).toBeDefined();
-        expect(piece!.x).toBe(ORIGIN.x + (item.x + 0.5) * CELL_PX);
-        expect(piece!.depth).toBeGreaterThan(INTERIOR_DEPTHS.floorSkin);
-        // Another refresh (for late-arriving art) retains this exact placement.
-        set.refresh(room({ placed: [item] }));
-        expect(added.filter(object => !object.destroyed && object.kind === piece!.kind
-            && object.args[0] === piece!.args[0])).toHaveLength(1);
-    });
-});
-
-/** A loaded strip, as `sheetStripHandle` would hand it over. */
 function handle(overrides: Partial<AnimatedPropHandle> = {}): AnimatedPropHandle {
     return {
         texture: 'sheet:objects:Sea_Cradle.None',
@@ -591,8 +523,8 @@ describe('the lighting pass (#1583)', () => {
             tuning.wallShadow.px,
             Math.ceil(tuning.wallShadow.px / 2),
         ]);
-        // Over the floor and the rugs, under everything that stands.
-        expect(INTERIOR_DEPTHS.shadow).toBeGreaterThan(INTERIOR_DEPTHS.rug);
+        // Over the floor, under everybody who stands.
+        expect(INTERIOR_DEPTHS.shadow).toBeGreaterThan(INTERIOR_DEPTHS.floorSkin);
         expect(INTERIOR_DEPTHS.shadow).toBeLessThan(INTERIOR_DEPTHS.wall);
     });
 
@@ -626,8 +558,8 @@ describe('the lighting pass (#1583)', () => {
         // Left segment ends at the door; right one starts a cell after it.
         expect(lip[0].x + (lip[0].args[0] as number)).toBe(doorLeft);
         expect(lip[1].x).toBe(doorLeft + CELL_PX);
-        // The trim is the room's edge: residents and furniture stand over it.
-        expect(INTERIOR_DEPTHS.trim).toBeLessThan(INTERIOR_DEPTHS.object);
+        // The trim is the room's edge: residents stand over it.
+        expect(INTERIOR_DEPTHS.trim).toBeLessThan(INTERIOR_DEPTHS.resident);
     });
 
     it('takes its trim colour from the structure on screen', () => {
@@ -637,26 +569,6 @@ describe('the lighting pass (#1583)', () => {
         );
         expect(tent.every(t => t.args[2] === homeStyleTrim('tent'))).toBe(true);
         expect(homeStyleTrim('tent')).not.toBe(homeStyleTrim('house'));
-    });
-});
-
-describe('the interior reports what the room DOES (doc 31 §2.2)', () => {
-    it('resolves the rooms effects, and re-resolves them on refresh', () => {
-        const { set } = build(room({ floor: SHEET_REF }), { swatchSkin: seaOnly });
-        // `Sea_Cradle.None` as a FLOOR is the Stormy Sea Tidepool row.
-        expect(set.effects()).toEqual({
-            mood: 'restful',
-            light: 'moonlit',
-            bgm: 'explorers_of_sky/1-24-waterfall-cave',
-        });
-
-        set.refresh(room());
-        expect(set.effects()).toEqual({});
-    });
-
-    it('is empty for a room that declares nothing — every pre-D3 save', () => {
-        const { set } = build(room({ floor: ATLAS_REF }));
-        expect(set.effects()).toEqual({});
     });
 });
 
@@ -721,143 +633,5 @@ describe('the handle behind an animated swatch (doc 31 §2.2)', () => {
         ).resolves.toBe(false);
         expect(fake.loads).toEqual([]);
         expect(sheetStripHandle(fake.scene, loader, 'Floor_MagmaCavern2.None', spec)).toBe(null);
-    });
-});
-
-describe('the yard is outdoors, never the room (owner playtest 2026-10-07)', () => {
-    /** A 5×5 yard — tier 1's — with a swatch saved on it from before the store refused them. */
-    const yard = (overrides: Partial<RoomLayout> = {}): RoomLayout =>
-        room({ id: EXTERIOR_ID, w: 5, h: 5, floor: SHEET_REF, wallpaper: ATLAS_REF, ...overrides });
-    const PAINTING = 'plot-forest-below';
-    const CUT = yardGroundCut({ x: 180, y: 156 }, { w: 5, h: 5 }, { w: 504, h: 552 })!;
-    const HOUSE = houseForTier('house', 1);
-    const HOUSE_TEXTURE = 'sheet:objects:House.Flip';
-    const ART: YardGroundArt = {
-        ground: { texture: PAINTING, cut: CUT },
-        house: { def: HOUSE, texture: HOUSE_TEXTURE, frame: 'House_000_000.png', door: { x: 40, y: 40 } },
-    };
-    /** Every interior picture the registry could offer: the swatch's atlas and all four styles'. */
-    const INTERIOR_TEXTURES = [
-        ATLAS_TEXTURE,
-        ...Object.values(HOME_STYLES).flatMap(style => [
-            `dungeon:atlas:${style.floor.tileset}`,
-            `dungeon:atlas:${style.wall.tileset}`,
-        ]),
-    ];
-    const INTERIOR_FRAMES = INTERIOR_TEXTURES.flatMap(key => [`${key}|tileset_0_floor_7`, `${key}|tileset_0_wall_7`]);
-
-    function buildYard(layout = yard(), art: YardGroundArt = ART, style: HomeStyleDef = HOME_STYLES.house) {
-        const swatchSkin = vi.fn(seaOnly);
-        const built = build(layout, {
-            textures: [...INTERIOR_TEXTURES, PAINTING, HOUSE_TEXTURE],
-            frames: [...INTERIOR_FRAMES],
-            swatchSkin,
-            style,
-            yardGround: () => art,
-        });
-        return { ...built, swatchSkin };
-    }
-
-    it.each(Object.values(HOME_STYLES).map(style => [style.id, style] as const))(
-        'never resolves an interior surface key, in a %s, with every one of them loaded',
-        (_id, style) => {
-            const { added, swatchSkin } = buildYard(yard(), ART, style);
-            expect(atlasKeyCalls).toEqual([]);
-            expect(swatchSkin).not.toHaveBeenCalled();
-            const keys = added.filter(a => a.kind === 'image' || a.kind === 'sprite').map(a => String(a.args[0]));
-            for (const key of keys) expect(INTERIOR_TEXTURES).not.toContain(key);
-            expect(keys.some(key => key.startsWith('sheet:objects:Floor_Home') || key.startsWith('sheet:objects:Wall_Home'))).toBe(false);
-        },
-    );
-
-    it('stands on the camp painting, cut under its grid', () => {
-        const { added } = buildYard();
-        const ground = added.find(a => a.kind === 'image' && a.args[0] === PAINTING)!;
-        expect(ground).toBeDefined();
-        expect(ground.args[1]).toBe(`yard-ground:${CUT.region.x},${CUT.region.y},${CUT.region.w},${CUT.region.h}`);
-        expect({ x: ground.x, y: ground.y }).toEqual({ x: ORIGIN.x + CUT.at.x, y: ORIGIN.y + CUT.at.y });
-        expect(ground.depth).toBe(INTERIOR_DEPTHS.floorSkin);
-    });
-
-    it('falls back to generic grass with no painting — still never the floor', () => {
-        const { added } = buildYard(yard(), { ground: null, house: null });
-        const grass = added.find(a => a.kind === 'rectangle' && a.args[2] === BALANCE.homeYard.grass);
-        expect(grass).toBeDefined();
-        expect(added.some(a => a.kind === 'rectangle' && (a.args[2] === 0xd9b06a || a.args[2] === 0x6b5a48))).toBe(false);
-        expect(atlasKeyCalls).toEqual([]);
-    });
-
-    it('has no wall face, no trim, no contact shadow and no lit threshold', () => {
-        const { added } = buildYard();
-        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin)).toEqual([]);
-        expect(atDepth(added, INTERIOR_DEPTHS.shadow)).toEqual([]);
-        expect(atDepth(added, INTERIOR_DEPTHS.threshold)).toEqual([]);
-        const colours = added.filter(a => a.kind === 'rectangle').map(a => a.args[2]);
-        expect(colours).not.toContain(homeStyleTrim('house'));
-        expect(colours).not.toContain(BALANCE.homeInterior.door.colour);
-        // The margin is the open plot, dimmed — under the pieces, over the ground.
-        const veil = added.filter(a => a.kind === 'rectangle' && a.args[2] === BALANCE.homeYard.veil.colour
-            && a.args[3] === BALANCE.homeYard.veil.alpha);
-        expect(veil).toHaveLength(4);
-        for (const band of veil) expect(band.depth).toBe(INTERIOR_DEPTHS.trim);
-    });
-
-    it('stands the structure on its door, y-sorted with the pieces on that row', () => {
-        const { added } = buildYard();
-        const house = added.find(a => a.kind === 'sprite' && a.args[0] === HOUSE_TEXTURE)!;
-        expect(house).toBeDefined();
-        expect({ x: house.x, y: house.y }).toEqual({ x: ORIGIN.x + 40, y: ORIGIN.y + 40 });
-        expect({ w: house.w, h: house.h }).toEqual(HOUSE.art);
-        expect(house.depth).toBe(yardPaneHouseDepth(2));
-    });
-
-    it('keeps drawing its pieces — a yard-only one included', () => {
-        const item = at('house_normal', 0, 3);
-        const { added, set } = build(yard({ placed: [item] }), {
-            textures: [PAINTING, 'furniture-house_normal'],
-            yardGround: () => ART,
-        });
-        expect(added.some(a => a.kind === 'image' && a.args[0] === 'furniture-house_normal')).toBe(true);
-        // …and a commit redraws the ground with them.
-        set.refresh(yard({ placed: [item, at('pot', 4, 4)] }));
-        const live = added.filter(a => !a.destroyed);
-        expect(live.filter(a => a.kind === 'image' && a.args[0] === PAINTING)).toHaveLength(1);
-        expect(atlasKeyCalls).toEqual([]);
-    });
-
-    it('a ROOM is still the room: the yard branch takes nothing from it', () => {
-        const { added } = build(room(), { textures: [ATLAS_TEXTURE], frames: ATLAS_FRAMES, yardGround: () => ART });
-        expect(added.some(a => a.args[0] === PAINTING || a.args[0] === HOUSE_TEXTURE)).toBe(false);
-        expect(atDepth(added, INTERIOR_DEPTHS.wallSkin).length).toBeGreaterThan(0);
-    });
-});
-
-
-describe('actual yard builder required-support failure', () => {
-    it.each([false, true])('cleans every owned allocation when timber readiness is %s', ready => {
-        const f = fakeScene(ready ? [GROUND_TIMBER_TEXTURE] : []);
-        const pixels = new Uint8ClampedArray(24 * 24 * 4).fill(255);
-        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-            drawImage: vi.fn(), getImageData: () => ({ data: pixels }),
-        } as unknown as CanvasRenderingContext2D);
-        const texture = vi.spyOn(f.scene.textures, 'get').mockReturnValue({
-            get: () => ({ realWidth: 24, realHeight: 24 }), getSourceImage: () => ({}),
-            has: () => false, add: vi.fn(),
-        } as unknown as Phaser.Textures.Texture);
-        let count = 0;
-        const image = vi.spyOn(f.scene.add, 'image').mockImplementation(() => {
-            if (++count === 2) throw new Error('partial support allocation');
-            return f.make('image', 0, 0, []) as unknown as Phaser.GameObjects.Image;
-        });
-        const supports = [0, 24].map(x => ({ at: { x, y: 0, w: 24, h: 24 }, source: { x: 0, y: 0, w: 24, h: 24 } }));
-        try {
-            expect(groundTimberReady(f.scene)).toBe(ready);
-            expect(() => buildInteriorSet({ scene: f.scene, room: room({ id: EXTERIOR_ID }), style: HOME_STYLES.house,
-                originX: 0, originY: 0, debug: false, text: () => { throw new Error('unexpected text'); }, nameOf: def => def.label,
-                atlasKey: key => key, yardGround: () => ({ ground: null, house: null, supports }),
-            })).toThrow(ready ? 'partial support allocation' : 'Required yard timber is unavailable');
-            expect(f.added.every(object => object.destroyed)).toBe(true);
-            if (!ready) expect(f.added).toHaveLength(0);
-        } finally { image.mockRestore(); texture.mockRestore(); canvas.mockRestore(); }
     });
 });

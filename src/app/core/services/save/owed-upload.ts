@@ -94,6 +94,22 @@ export function hadReward(flags: Readonly<Record<string, boolean>>, id: string):
     return !isRunLoot(id) && Object.entries(flags).some(([flag, on]) => on && speaksOf(flag, id));
 }
 
+/**
+ * A cloud save of this same account was taken, with these flags: did what this
+ * settled row speaks for go with the save it replaced? The copy names what it
+ * has had (`due.`, `paid.`, `given.`), and a row it does not name would refuse
+ * a reward that is then earned again. So this device's ledger is left knowing
+ * what a new device would be told, and no more. What is still owed is not
+ * settled, and stays owed (`settleCounted`).
+ *
+ * Kept whatever the flags say, since they never name either: a run's own loot,
+ * which goes by its run (`returnOf`), and a trade's rows, because the trade
+ * ledger stays on the device too and asks by them whether it has paid.
+ */
+export function wentWithSave({ id, status }: Pick<PmdPendingGrant, 'id' | 'status'>, flags: Readonly<Record<string, boolean>>): boolean {
+    return status === 'settled' && !isRunLoot(id) && !id.startsWith('trade:') && !hadReward(flags, id);
+}
+
 /** The flags with nothing said of the reward `id`: the save does not have it after all. */
 export function withoutReward(flags: Readonly<Record<string, boolean>>, id: string): Record<string, boolean> {
     return Object.fromEntries(Object.entries(flags).filter(([flag]) => !speaksOf(flag, id)));

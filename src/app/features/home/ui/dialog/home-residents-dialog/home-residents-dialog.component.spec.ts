@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeResidentsDialogComponent } from './home-residents-dialog.component';
 import { HomeResidentsService } from '../../../services/home-residents.service';
@@ -9,6 +9,7 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { HELD_CONFIRMS } from '../../../../../../testing/held-confirm';
+import { holdPad, pressEscape } from '../../../../../../testing/hold-confirm';
 
 const entry = (id: string, species: string): PmdRosterEntry =>
     ({ id, species, dexNo: 1, level: 5, xp: 0, moves: [] }) as unknown as PmdRosterEntry;
@@ -171,6 +172,29 @@ describe('HomeResidentsDialogComponent — a held press', () => {
 
     const cells = () => [...document.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')];
     const action = () => document.querySelector<HTMLButtonElement>('.panel-actions button');
+
+    for (const [name, press] of [
+        ['B', () => holdPad(LibGamepadButton.B)],
+        ['Escape', pressEscape],
+    ] as const) {
+        it(`one ${name} closes the menu, and the next one the dialog`, async () => {
+            here = [entry('p1', 'Bulbasaur')];
+            waiting = [];
+            const closed = vi.fn();
+            TestBed.inject(DialogService).open(HomeResidentsDialogComponent).closed.subscribe(closed);
+            TestBed.tick();
+            await settle();
+            cells()[0].click();
+            await settle();
+            expect(action()).not.toBeNull();
+            await press();
+            expect(action()).toBeNull();
+            expect(closed).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(cells()[0]);
+            await press();
+            expect(closed).toHaveBeenCalledOnce();
+        });
+    }
 
     for (const press of HELD_CONFIRMS) {
         for (const side of ['in', 'out'] as const) {

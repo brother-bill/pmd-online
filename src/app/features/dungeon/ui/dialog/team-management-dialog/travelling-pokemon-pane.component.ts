@@ -11,6 +11,7 @@ import {
 import type { OnInit } from '@angular/core';
 import { TRANSFER_CONFIG, TRAVEL_RULES } from '@singularity/pmd-contracts';
 import type { MinecraftTraveller, TravellingPokemon } from '@singularity/pmd-contracts';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import {
@@ -771,6 +772,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     });
 
     constructor() {
+        injectDialogPageBack(() => this.picking(), () => this.closePicker());
         if (this.online) void this.refreshBrobot();
     }
 
