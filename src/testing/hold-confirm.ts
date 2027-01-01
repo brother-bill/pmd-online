@@ -41,3 +41,11 @@ export async function rendered(): Promise<void> {
     await vi.advanceTimersByTimeAsync(50);
     TestBed.tick();
 }
+
+/** One fresh Escape on whatever has focus, as the CDK's overlays read it (by its code). */
+export async function pressEscape(): Promise<void> {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'keyCode', { value: 27 });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    await rendered();
+}

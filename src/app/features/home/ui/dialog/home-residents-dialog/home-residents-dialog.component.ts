@@ -14,6 +14,7 @@ import {
     HomeResidentsService,
     residentRefusalKey,
 } from '../../../services/home-residents.service';
+import { injectDialogPageBack } from '../../../../../core/services/dialog/dialog-page-back';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
@@ -205,8 +206,7 @@ type ResidentSide = 'here' | 'waiting';
                     <div
                         class="panel"
                         role="group"
-                        [attr.aria-label]="panelLabel(entry)"
-                        (keydown)="onPanelKeydown($event)">
+                        [attr.aria-label]="panelLabel(entry)">
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="panel-close"
@@ -567,6 +567,8 @@ export class HomeResidentsDialogComponent {
     );
 
     constructor() {
+        // B and Escape close the MENU, not the dialog.
+        injectDialogPageBack(() => this.panelEntry() !== null, () => this.closePanel());
         void this.refresh();
     }
 
@@ -612,18 +614,6 @@ export class HomeResidentsDialogComponent {
         this.side.set(value);
         this.panelEntry.set(null);
         this.cursor.set(0);
-    }
-
-    /**
-     * Escape closes the MENU, not the dialog. Stopped rather than only
-     * prevented: the CDK overlay listens for Escape on the document, and a
-     * player closing a menu does not expect the counter to close too.
-     */
-    protected onPanelKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.closePanel();
     }
 
     /** Every way of reaching a cell ends here, so one cursor serves all three. */

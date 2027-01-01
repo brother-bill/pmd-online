@@ -67,6 +67,14 @@ export interface DialogInputClaim {
     /** What B does instead of closing the dialog. */
     readonly cancel: () => void;
     /**
+     * Escape is `cancel` too, and then nobody else's: neither the CDK, which
+     * closes the dialog on it, nor a list in the claimed element hears it.
+     * For a page of a dialog (`injectDialogPageBack`), whose `element` is the
+     * dialog's own container. What stands inside the page and answers Escape
+     * itself (a search field, a picked-up row) still gets it first.
+     */
+    readonly escape?: boolean;
+    /**
      * Hold the confirm input to a yes/no prompt's rule (`ConfirmGrace`):
      * nothing activates the panel for `BALANCE.confirmGraceMs` after the
      * claim, and a pad A or a key held from before it has to be let go first.
@@ -448,13 +456,19 @@ export class DialogService {
                     // dialog it was opened from. Unless a dialog has opened
                     // over the panel since (`claimOnTop`).
                     const claim = this.inputClaims[this.inputClaims.length - 1];
-                    if (claim && this.claimOnTop()) {
+                    const claimed = !!claim && this.claimOnTop();
+                    if (claimed && !claim.escape) {
                         claim.cancel();
                         break;
                     }
                     // An open ngx-ui info tip on the focused "i" answers B
-                    // the way it answers Escape: it closes, the dialog stays.
+                    // the way it answers Escape: it closes, and the dialog
+                    // (or the page of it) stays.
                     if (this.dismissFocusedInfoTip()) break;
+                    if (claimed) {
+                        claim.cancel();
+                        break;
+                    }
                     const top = this.openRefs[this.openRefs.length - 1];
                     if (top && !top.config.disableClose) top.close();
                     break;
@@ -693,7 +707,10 @@ export class DialogService {
         if (claim.guardConfirm) {
             this.claimGraces.set(claim, new ConfirmGrace(Date.now(), this.padConfirmHeld));
         }
+        const escape = (event: KeyboardEvent): void => void this.claimEscape(claim, event);
+        if (claim.escape) claim.element.addEventListener('keydown', escape);
         return () => {
+            claim.element.removeEventListener('keydown', escape);
             const index = this.inputClaims.indexOf(claim);
             if (index >= 0) this.inputClaims.splice(index, 1);
         };
@@ -800,10 +817,31 @@ export class DialogService {
      * 1.4.13) instead of losing the whole dialog. Returns whether it did.
      */
     private dismissFocusedInfoTip(): boolean {
+        const tip = this.focusedInfoTip();
+        tip?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return tip !== null;
+    }
+
+    /** The focused ngx-ui "i" whose tip is open, if that is where the focus is. */
+    private focusedInfoTip(): HTMLElement | null {
         const active = this.documentRef.activeElement;
-        if (!(active instanceof HTMLElement)) return false;
-        if (!active.closest('lib-info-tip') || active.getAttribute('aria-expanded') !== 'true') return false;
-        active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        if (!(active instanceof HTMLElement) || !active.closest('lib-info-tip')) return null;
+        return active.getAttribute('aria-expanded') === 'true' ? active : null;
+    }
+
+    /**
+     * Escape for a claim that takes it (`DialogInputClaim.escape`): true when
+     * `claim` is the surface being driven and has answered it. Heard as the
+     * key leaves the claimed element, after whatever inside it answers
+     * Escape itself, or from `onKeydown` when the focus is not in there.
+     */
+    private claimEscape(claim: DialogInputClaim | undefined, event: KeyboardEvent): boolean {
+        if (!claim?.escape || event.key !== 'Escape' || event.defaultPrevented) return false;
+        if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return false;
+        if (claim !== this.inputClaims.at(-1) || !this.claimOnTop() || this.focusedInfoTip()) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        claim.cancel();
         return true;
     }
 
@@ -1457,6 +1495,9 @@ export class DialogService {
             event.stopPropagation();
             return;
         }
+        // The focus went with the row that had it: the page's Escape all the same.
+        const claim = this.inputClaims.at(-1);
+        if (claim && !claim.element.contains(event.target as Node | null) && this.claimEscape(claim, event)) return;
         // Anywhere in the game, dialog or none: the browser clicks a button
         // again on every repeat of a held Enter, which flips a toggle on and
         // off. Only the click is canceled, as in `refusesConfirmKey`.

@@ -4,7 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { MARKET_CONFIG, parcelPokeFeeFor } from '@singularity/pmd-contracts';
 import type { Parcel, VaultResponse } from '@singularity/pmd-contracts';
-import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
+import { DialogService, type DialogInputClaim } from '../../../../../../core/services/dialog/dialog.service';
 import { enText } from '../../../../../../../testing/en-pack';
 import {
     authStub,
@@ -527,6 +527,32 @@ describe('Trade Post: the Parcels counter', () => {
             button('.who-head button.back-good')!.click();
             await settle();
             expect(field(header(), 'step')).toContain(enText('story.market.parcels.step.good'));
+        });
+
+        it('takes B and Escape for one step back, to the good, which gives them back to the Post', async () => {
+            await open();
+            const claims: DialogInputClaim[] = [];
+            vi.spyOn(TestBed.inject(DialogService), 'claimInput').mockImplementation(claim => {
+                claims.push(claim);
+                return () => void claims.splice(claims.indexOf(claim), 1);
+            });
+            // The pane's own claim (back to its tile) has no Escape: it answers that itself.
+            const page = () => claims.filter(claim => claim.escape);
+            await pick('send');
+            expect(page()).toHaveLength(0);
+            button('.form button.next')!.click();
+            await settle();
+            button('.form button.choose')!.click();
+            await settle();
+            expect(element.querySelector('.review')).not.toBeNull();
+            expect(page()).toHaveLength(1);
+            page()[0].cancel();
+            await settle();
+            expect(field(header(), 'step')).toContain(enText('story.market.parcels.step.who'));
+            page()[0].cancel();
+            await settle();
+            expect(field(header(), 'step')).toContain(enText('story.market.parcels.step.good'));
+            expect(page()).toHaveLength(0);
         });
 
         it('says "Not sent" when the Post refuses the parcel', async () => {
