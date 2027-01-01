@@ -201,7 +201,7 @@ describe('a foe whose Destiny Bond would pass on a knockout', () => {
         const back = b.decide();
         expect(back.type).toBe('move');
         expect(chebyshev(back.targetPosition!, b.leader.position)).toBeLessThan(chebyshev(partner.position, b.leader.position));
-        expect(partner.lastKnownPlayerPos).toBeUndefined();
+        expect((partner as { lastKnownPlayerPos?: GridPosition }).lastKnownPlayerPos).toBeUndefined();
     });
 
     it('does not keep a partner from healing the hurt leader', () => {
