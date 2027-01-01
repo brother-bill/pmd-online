@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { portraitSubjectKey, speciesArtKey } from '../../lib/portraits/species-portrait';
 import type { PortraitSubject, SpeciesArtStatus } from '../../lib/portraits/species-portrait';
 import { SpriteManifestService } from '../../lib/sprites/sprite-manifest.service';
@@ -45,7 +45,7 @@ import { SpriteManifestService } from '../../lib/sprites/sprite-manifest.service
     ],
 })
 export class SpeciesArtNoteComponent {
-    private readonly trans = inject(TranslationService);
+    private readonly words = injectText();
     private readonly sprites = inject(SpriteManifestService);
 
     readonly status = input<SpeciesArtStatus | null | undefined>(null);
@@ -75,7 +75,7 @@ export class SpeciesArtNoteComponent {
     protected readonly text = computed(() => {
         const status = this.status();
         if (!status) return '';
-        return this.trans.instant(this.shinyUndrawn() ? 'speciesArt.shinyUndrawn' : speciesArtKey(status)) as string;
+        return this.words(this.shinyUndrawn() ? 'speciesArt.shinyUndrawn' : speciesArtKey(status));
     });
 
     constructor() {

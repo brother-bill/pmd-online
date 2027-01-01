@@ -14,7 +14,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
 import { PmdDialogLists } from './pmd-dialog-lists';
 import { PmdPageCueComponent, injectPageCue } from './pmd-page-cue.component';
@@ -285,6 +285,7 @@ let railSeq = 0;
     ],
 })
 export class PmdCursorRailComponent {
+    protected readonly t = injectText();
     readonly list = input.required<PmdCursorRailHost>();
     /** Frame-owned pager for multiple lists; ordinary consumers omit these. */
     readonly consolidated = input(false);
@@ -308,7 +309,6 @@ export class PmdCursorRailComponent {
         () => !this.consolidated() && (this.dialogLists?.multiple() ?? false),
     );
 
-    private readonly trans = inject(TranslationService);
     private readonly announcer = inject(LiveAnnouncer);
 
     protected readonly descriptionId = `pmd-cursor-rail-${railSeq++}`;
@@ -416,9 +416,5 @@ export class PmdCursorRailComponent {
     protected turn(direction: 1 | -1): void {
         this.pressed = direction;
         this.list().pageBy(direction);
-    }
-
-    protected t(key: string, params?: Record<string, string | number>): string {
-        return this.trans.instant(key, params) as string;
     }
 }

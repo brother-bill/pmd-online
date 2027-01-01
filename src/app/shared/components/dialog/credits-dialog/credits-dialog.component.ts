@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { environment } from '../../../../../environments/environment';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { GAME_AUTHOR } from '../../../config/credits.config';
 import { CREDITS } from '../../../lib/credits/credits.generated';
 import type { CreditsData } from '../../../lib/credits/notice-credits';
@@ -260,6 +261,7 @@ export function openCredits(dialogs: DialogService): void {
     ],
 })
 export class CreditsDialogComponent {
+    protected readonly t = injectText();
     protected readonly repositoryUrl = inject(REPOSITORY_URL);
     protected readonly credits = inject(CREDITS_DATA);
     private readonly trans = inject(TranslationService);
@@ -273,9 +275,5 @@ export class CreditsDialogComponent {
         return this.trans.instant('story.settings.credits.spriteArtistsUnnamed', {
             count: this.credits.spriteArtists.unnamed,
         }) as string;
-    }
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
     }
 }

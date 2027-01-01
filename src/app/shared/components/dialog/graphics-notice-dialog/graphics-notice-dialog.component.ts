@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { graphicsNoticeKeys, type GraphicsAdvice } from '../../../lib/rendering/graphics-advice';
@@ -78,12 +78,8 @@ export type GraphicsNoticeData = GraphicsAdvice;
     ],
 })
 export class GraphicsNoticeDialogComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<GraphicsNoticeData>(DIALOG_DATA);
     protected readonly keys = graphicsNoticeKeys(this.data);
-
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
-    }
 }

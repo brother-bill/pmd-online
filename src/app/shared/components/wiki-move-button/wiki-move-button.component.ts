@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslationService } from '@singularity/ngx-utils';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { HANDBOOK } from '../../../core/services/handbook/handbook';
-import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
+import { injectText } from '../../../core/services/i18n/inject-text';
 
 /**
  * "Read more in the Wiki" about one move (doc 101 §8, ticket 13): the wiki
@@ -47,20 +46,13 @@ import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
     ],
 })
 export class WikiMoveButtonComponent {
+    protected readonly t = injectText({ live: true });
     /** The move, by name, registry English. */
     readonly move = input.required<string>();
     readonly compact = input(false);
 
     private readonly handbook = inject(HANDBOOK);
     private readonly crashReports = inject(CrashReportService);
-    private readonly translation = inject(TranslationService);
-    /** Read by `t`, so the words follow a language switch. */
-    private readonly language = inject(PAGE_LANGUAGE);
-
-    protected t(key: string, params?: Record<string, string>): string {
-        this.language();
-        return String(this.translation.instant(key, params));
-    }
 
     protected open(): void {
         this.handbook.openMove(this.move()).catch(this.crashReports.reportRejection('WikiMoveButton.open'));

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import type { Direction8 } from '../../../types/grid';
 import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
 import { WARDROBE_FACINGS, WardrobePictures } from './wardrobe-pictures';
@@ -60,12 +60,8 @@ const FACING_KEYS: Readonly<Record<Direction8, string>> = {
     `],
 })
 export class WardrobePreviewComponent {
-    private readonly trans = inject(TranslationService);
+    protected readonly t = injectText();
     protected readonly pictures = inject(WardrobePictures);
     protected readonly facings = WARDROBE_FACINGS;
     protected readonly facingKeys = FACING_KEYS;
-
-    protected t(key: string): string {
-        return this.trans.instant(key) as string;
-    }
 }

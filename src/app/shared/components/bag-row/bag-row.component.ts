@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
-import { TranslationService } from '@singularity/ngx-utils';
 import { isExclusiveItem } from '../../config/item-registry';
 import { hasItemIcon } from '../../lib/items/item-icon';
 import { EXCLUSIVE_BAG_GLYPH, EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
 import { bagLimitNote } from '../../lib/items/bag-limit-note';
 import { itemNameLang } from '../../lib/items/item-name';
+import { injectText } from '../../../core/services/i18n/inject-text';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeIconComponent } from '../type-icon/type-icon.component';
@@ -292,6 +292,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
     ],
 })
 export class BagRowComponent {
+    protected readonly t = injectText({ live: true });
     /** The item's registry id: its sprite, and a TM's move. */
     readonly itemId = input.required<string>();
     /** The item's name in the player's language (`itemNameText`). */
@@ -308,7 +309,6 @@ export class BagRowComponent {
     /** A fixed side for the sprite's box, in px (the dungeon bag's 16); none: the text's size. */
     readonly artPx = input<number | null>(null);
 
-    private readonly trans = inject(TranslationService);
     private readonly language = inject(PAGE_LANGUAGE);
     /** `en` on a name shown in English on a page that is not (WCAG 3.1.2). */
     protected readonly nameLang = computed(() => itemNameLang(this.itemId(), this.language()));
@@ -331,10 +331,4 @@ export class BagRowComponent {
     /** Every link of the icon chain failed: the box stays, empty. Reset when the id changes. */
     protected readonly artFailed = linkedSignal({ source: this.itemId, computation: () => false });
     protected readonly showArt = computed(() => !this.artFailed() && hasItemIcon(this.itemId()));
-
-    /** The game's one translator, as every menu around the row reads it. */
-    protected t(key: string, params?: Record<string, string | number>): string {
-        this.language();
-        return String(this.trans.instant(key, params));
-    }
 }

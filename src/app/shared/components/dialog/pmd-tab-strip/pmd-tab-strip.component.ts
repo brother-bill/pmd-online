@@ -26,6 +26,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService, type PadTranslate } from '../../../../core/services/input/input-device.service';
 import {
@@ -542,6 +543,7 @@ const FOCUSABLE_SELECTOR = [
     ],
 })
 export class PmdTabStripComponent<K extends string = string> implements OnInit {
+    protected readonly t = injectText();
     readonly tabs = input.required<readonly PmdTab<K>[]>();
     readonly selected = input.required<K>();
     /**
@@ -699,12 +701,6 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
     protected readonly prevButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_PREV));
     protected readonly nextKeys = computed(() => this.bindings.keysFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
     protected readonly nextButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
-
-    /** A key from the shared packs, for the scroll strip's arrow tooltips. */
-    protected t(key: string): string {
-        const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
-    }
 
     /**
      * The cue as one sentence for AT. On a pad it names the shoulders the way
