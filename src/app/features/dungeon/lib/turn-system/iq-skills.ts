@@ -11,6 +11,7 @@ import { hasIqSkill, iqGroupFor, iqSkillListed, calcPMDTypeEffectiveness, pmdGen
 import { who } from './log-ref';
 import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
 import { isStrongerSpecies } from './species-strength';
+import { areHostile } from './entity-queries';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -78,8 +79,9 @@ import { isStrongerSpecies } from './species-strength';
  *
  * The last skills (doc 112, 2027-01-01) are this game's own too, behind
  * `BALANCE.lastIqSkills.enabled`: Giant Toppler (`iqDamageDealtScalar`), Sly
- * Dodger (`iqAccuracyPenalty`), Big-Hit Softener (`iqSoftenedHit`) and Berry
- * Booster (`takeBerryBoost`). None draws from the seeded stream.
+ * Dodger (`iqAccuracyPenalty`), Big-Hit Softener (`iqSoftenedHit`), Berry
+ * Booster (`takeBerryBoost`) and Nimble Stepper (`iqExtraStep`, taken by
+ * `TurnEngine.mayTakeExtraStep`). None draws from the seeded stream.
  *
  * No-Charger IS wired (2026-09-21): the "no charge system" note it used to
  * carry went stale the day two-turn charge moves shipped. See `iqNoCharger`.
@@ -284,6 +286,17 @@ export function takeBerryBoost(eater: DungeonEntity): Record<'atk' | 'def' | 'sp
     eater.stats.berryBoosted = true;
     const stages = BALANCE.lastIqSkills.berryBoosterStages;
     return { atk: stages, def: stages, spAtk: stages, spDef: stages };
+}
+
+/**
+ * Nimble Stepper — has the holder a foe of a stronger species among the
+ * bodies `near` it (within `BALANCE.lastIqSkills.nimbleStepperTiles`)? Then
+ * it may take one extra step this turn, before it acts. A foe's decoy is not
+ * a foe, and a calm shopkeeper is nobody's.
+ */
+export function iqExtraStep(entity: DungeonEntity, near: () => readonly DungeonEntity[]): boolean {
+    return active(entity, 'Nimble Stepper') && near().some(foe =>
+        foe.stats.hp > 0 && !foe.isDecoy && areHostile(entity, foe) && isStrongerSpecies(foe, entity));
 }
 
 /**

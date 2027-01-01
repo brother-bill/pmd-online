@@ -2759,7 +2759,7 @@ export class DungeonScene extends BaseScene {
         // slowed by a Slow Trap or a String Shot looked exactly like a peer at
         // normal speed — and the same clamp would have hidden any level the
         // host later learns to use.
-        const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+        const spd = this.ownActionSpeed();
         if (action.type === 'attack') {
             // Refused before any strike resolved (a seal, no PP): nothing to
             // draw, but the turn is still spent — and the swing still played
@@ -2819,6 +2819,11 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** The speed every action of ours goes to the party with: our travel speed, or what Nimble Stepper makes of it. */
+    private ownActionSpeed(): number {
+        return this.turnEngine?.actionSpeed() ?? this.playerAdapter?.stats.travelSpeed ?? 1;
+    }
+
     /**
      * One of our strikes, at its hit frame (doc 51 §1), resolved by our own
      * engine: the floor host's on a co-op floor, which goes out as its
@@ -2832,7 +2837,7 @@ export class DungeonScene extends BaseScene {
     private mirrorStrikeToParty(strike: PlayerStrike): void {
         try {
             if (!this.session.isActive() || !this.playerAdapter) return;
-            const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+            const spd = this.ownActionSpeed();
             if (this.floorSync.hostResolvesCombat()) this.submitHostStrike(strike, spd);
             else this.submitAttack(strike, spd);
         } finally {
@@ -3115,7 +3120,7 @@ export class DungeonScene extends BaseScene {
      */
     private bumpIntoTeammate(teammate: DungeonEntity, at: GridPosition): void {
         if (!this.session.isActive() || !this.playerAdapter) return;
-        const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+        const spd = this.ownActionSpeed();
         this.floorSync.offerSwap({ x: at.x, y: at.y }, this.roomIndexAt(at), spd);
         const peerId = [...this.peerMirrors].find(([, mirror]) => mirror === teammate)?.[0];
         const name = this.session.peers().find(p => p.peerId === peerId)?.name;
@@ -5715,7 +5720,7 @@ export class DungeonScene extends BaseScene {
             engine.partySwapsOrdered = () => this.floorSync.hostResolvesCombat();
             engine.configurePartyItems((itemKey, user, resolve) => {
                 const sent = this.floorSync.submitItem({
-                    kind: 'useItem', itemKey, spd: user.stats.travelSpeed ?? 1,
+                    kind: 'useItem', itemKey, spd: this.ownActionSpeed(),
                     ...(resolve ? { sheet: combatSheetOf(user) } : {}),
                 });
                 if (!sent) this.floorSync.onItemRefused?.(itemKey);
@@ -14230,7 +14235,7 @@ export class DungeonScene extends BaseScene {
             ...(request.struggle ? { struggle: true as const } : {}),
             ...(request.paidMoves ? { paidMoves: request.paidMoves } : {}),
             direction: action.direction ?? adapter.direction,
-            spd: adapter.stats.travelSpeed ?? 1,
+            spd: this.ownActionSpeed(),
             sheet: request.sheet,
             hitDelayMs: request.hitDelayMs,
             animMs: request.animMs,
@@ -14345,7 +14350,7 @@ export class DungeonScene extends BaseScene {
                 kind: 'throwItem',
                 direction: request.direction,
                 itemKey: request.itemKey,
-                spd: adapter.stats.travelSpeed ?? 1,
+                spd: this.ownActionSpeed(),
                 sheet: combatSheetOf(request.thrower),
                 hitDelayMs: request.hitDelayMs,
                 animMs: request.hitDelayMs,
@@ -14944,7 +14949,7 @@ export class DungeonScene extends BaseScene {
      */
     private announceOwnThrow(cue: LocalThrowCue): boolean {
         if (!this.session.isActive() || !this.playerAdapter) return false;
-        this.floorSync.reportThrow(cue.direction, cue.itemKey, this.playerAdapter.stats.travelSpeed ?? 1, {
+        this.floorSync.reportThrow(cue.direction, cue.itemKey, this.ownActionSpeed(), {
             flight: cue.flight,
             hitDelayMs: cue.hitDelayMs,
         });

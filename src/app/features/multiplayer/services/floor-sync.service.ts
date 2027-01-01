@@ -1213,6 +1213,8 @@ export class FloorSyncService {
      * ordered delivery watermark. They never expire merely because lagged.
      */
     private pendingSpends: number[] = [];
+    /** What the last of them makes our allowance, once it is ordered (`clampAllowance`). */
+    private pendingAllowance = 1;
     /** Which of our own turns the rounds age, and which age at the step. */
     private readonly ownUpkeep = new OwnUpkeep();
     /**
@@ -2601,6 +2603,10 @@ export class FloorSyncService {
         } else {
             if (this.isSpendingIntent(intent)) {
                 this.pendingSpends.push(seq);
+                this.pendingAllowance = clampAllowance(
+                    'spd' in intent ? intent.spd : undefined,
+                    this.state.peers[this.session.selfId]?.allowance ?? 1,
+                );
                 this.refreshRoundSignals();
             }
             // Mid-handover the number is the old stream's; the host we are
@@ -5310,10 +5316,17 @@ export class FloorSyncService {
         const selfEngaged =
             me !== undefined &&
             (engagedNow.has(this.session.selfId) || this.pendingSpends.length > 0);
+        // The allowance in shared state is the last turn's until this turn's
+        // first action is ordered. One that ends a faster turn (a boost that
+        // wore off, no extra step from Nimble Stepper) closes the gate at
+        // once, or a second action would leave only to be refused.
+        const allowance = this.pendingSpends.length > 0
+            ? Math.min(me?.allowance ?? 1, this.pendingAllowance)
+            : me?.allowance ?? 1;
         const canAct =
             !this.isCatchingUp() &&
             !this.reseating &&
-            (!me || !selfEngaged || me.spent + this.pendingSpends.length < me.allowance);
+            (!me || !selfEngaged || me.spent + this.pendingSpends.length < allowance);
         if (this._myTurn() !== canAct) {
             mplog(
                 'turn',

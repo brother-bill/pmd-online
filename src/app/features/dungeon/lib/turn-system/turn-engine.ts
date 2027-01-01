@@ -92,6 +92,7 @@ import {
     isThroatChopped,
     isRooted,
     losesTurnOutright,
+    mayLoseTurn,
     statusBeamKey,
     statusTraversal,
     walkBlocker,
@@ -205,6 +206,7 @@ import {
     applyDeepBreatherOnEntry,
     iqItemMaster,
     iqCollector,
+    iqExtraStep,
     COLLECTOR_BOX_DROP_CHANCE,
     COLLECTOR_BOXES,
     permanentTravelSpeed,
@@ -486,6 +488,7 @@ export type AnimationAwaitLabel =
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
+    | 'extra-step-batch'
     | 'ally-second-choice'
     | 'enemy-attack'
     | 'trap-walk'
@@ -592,6 +595,12 @@ interface OutOfTurnAnswer {
     /** A sleeper's Snore: the foe that struck it. Absent for a sprung trap. */
     readonly asleepAt?: DungeonEntity;
 }
+
+/**
+ * One of a turn's rounds before the normal one: a travel speed's, in which
+ * who is that fast takes a whole action, or Nimble Stepper's, a step only.
+ */
+type SubRound = number | 'step';
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -1203,10 +1212,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * The speed sub-rounds still to run this turn (`SPEED_SUB_ROUNDS`
-     * order), or null between turns. Solo only: a co-op leader's extra
-     * action is the round allowance (doc 10 §3).
+     * order, then Nimble Stepper's `'step'`), or null between turns. Solo
+     * only: a co-op leader's extra action is the round allowance (doc 10 §3).
      */
-    private speedTurn: number[] | null = null;
+    private speedTurn: SubRound[] | null = null;
 
     /**
      * The sub-round the leader's current action belongs to, or null for the
@@ -1215,7 +1224,23 @@ export class TurnEngine implements TurnEngineContext {
      * so the leader's extra action runs down the same player phase as the
      * normal one and only the phases after it differ (`finishSpeedSubRound`).
      */
-    private playerSpeedSlot: number | null = null;
+    private playerSpeedSlot: SubRound | null = null;
+
+    /**
+     * Nimble Stepper, solo: the leader acted instead of taking its extra step,
+     * which makes that action the turn's own. Its partners' extra steps are
+     * still to come (`runExtraSteps`).
+     */
+    private partnerStepsOwed = false;
+
+    /**
+     * Nimble Stepper, in a party: the leader took its extra step in the open
+     * round, so the round owes it its own action still (`actionSpeed`).
+     */
+    private extraStepTaken = false;
+
+    /** The leader has been told of its extra step on this floor. */
+    private extraStepSaid = false;
 
     /** The leader attacked in a sub-round this turn (natural healing pauses). */
     private attackedInSpeedSlot = false;
@@ -1381,6 +1406,8 @@ export class TurnEngine implements TurnEngineContext {
         // completion must not write its round over the one set here.
         this.activeExternalTick?.resolve();
         this.activeExternalTick = undefined;
+        // A step charged to a round that was jumped over buys nothing in this one.
+        if (round !== this.lastProcessedRound) this.extraStepTaken = false;
         this.lastProcessedRound = round;
         if (this.roundGap !== null) {
             this.roundGap = null;
@@ -2402,6 +2429,8 @@ export class TurnEngine implements TurnEngineContext {
             const wasCharging = heldAim(this.playerAdapter) !== null;
             /** The partner's half of a place-swap, walked with the round's batch. */
             let swapWalk: Promise<void> | undefined;
+            /** Nimble Stepper, in a party: a step taken now is the extra one. */
+            let extraStep = false;
             if (this.pendingExternalTicks.length > 0) {
                 playerAction = { type: 'wait', synthetic: true };
             } else if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) {
@@ -2457,7 +2486,12 @@ export class TurnEngine implements TurnEngineContext {
                 // before the sprite commits to a step or a swing.
                 this.atStage('player-prompt');
                 this.endRoundWatch();
+                const partyStep = () =>
+                    !!this.mpRoundMode?.() && !this.extraStepTaken && this.mayTakeExtraStep(this.playerAdapter);
+                if (this.playerSpeedSlot === 'step' || partyStep()) this.sayExtraStep();
                 playerAction = await this.playerAdapter.waitForAction(this);
+                // Asked again: the board can change while the prompt is open.
+                extraStep = playerAction.type === 'move' && partyStep();
                 if (this.running && !playerAction.synthetic) this.onPlayerInput?.({ kind: 'action', action: playerAction });
                 // The round is timed from the action, not from however long
                 // the prompt stood open.
@@ -2767,6 +2801,13 @@ export class TurnEngine implements TurnEngineContext {
             const stepAges = !!this.mpRoundMode?.() && !playerAction.synthetic &&
                 playerAction.type === 'move' && !!playerAction.targetPosition &&
                 this.mpStepAges?.(playerAction.targetPosition) === true;
+            // Read by the report right below (`actionSpeed`). A step out of
+            // every foe's range is the turn's own: nothing would charge the
+            // free steps after it, and the party would wait on the action owed.
+            if (extraStep && this.bodiesNear(this.playerAdapter).some(
+                body => body.stats.hp > 0 && areHostile(this.playerAdapter, body))) {
+                this.extraStepTaken = true;
+            }
             if (!playerAction.synthetic && !mirroredAtHit) {
                 this.onPlayerActionCommitted?.(castRefused ? { ...playerAction, moveName: undefined } : playerAction);
             }
@@ -2799,6 +2840,13 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
+            // Nimble Stepper's extra action is a step and nothing else: any
+            // other action is the turn's own, and the normal round follows.
+            if (this.playerSpeedSlot === 'step' && playerAction.type !== 'move') {
+                this.playerSpeedSlot = null;
+                this.partnerStepsOwed = true;
+            }
+
             // Prankster / Triage: the leader's quick move did not use up its
             // action (`noteQuickMove`, solo only). Nobody else moves; the
             // loop prompts the leader again in the same slot, as the one
@@ -2827,6 +2875,11 @@ export class TurnEngine implements TurnEngineContext {
             // A last enemy felled off the combat path still ends the boss
             // floor, through the removal's annihilation check.
             if (!(await this.settleFaints())) break;
+            if (this.partnerStepsOwed) {
+                this.partnerStepsOwed = false;
+                await this.runExtraSteps([]);
+                if (!this.running) break;
+            }
 
             // Enemy phase
             this.store.setPhase('enemy');
@@ -2985,6 +3038,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAttackedThisTurn = playerAction.type === 'attack' || this.attackedInSpeedSlot;
             this.attackedInSpeedSlot = false;
             this.speedTurn = null;
+            this.extraStepTaken = false;
             this.quickEarned.clear();
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
@@ -4988,21 +5042,29 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async advanceSpeedTurn(): Promise<void> {
         this.playerSpeedSlot = null;
-        this.speedTurn ??= [...TurnEngine.SPEED_SUB_ROUNDS];
+        this.speedTurn ??= [...TurnEngine.SPEED_SUB_ROUNDS, 'step'];
         while (this.running && this.speedTurn.length > 0) {
-            const threshold = this.speedTurn.shift()!;
-            if (this.leaderTakesSubRound(threshold)) {
-                this.playerSpeedSlot = threshold;
+            const subRound = this.speedTurn.shift()!;
+            if (this.leaderTakesSubRound(subRound)) {
+                this.playerSpeedSlot = subRound;
                 return;
             }
-            await this.runSpeedSubRound(threshold, []);
+            await this.runLeaderlessSubRound(subRound, []);
         }
     }
 
+    /** One sub-round's other bodies, the leader's own walks in its batch. */
+    private async runLeaderlessSubRound(subRound: SubRound, walks: Promise<void>[]): Promise<void> {
+        if (subRound === 'step') await this.runExtraSteps(walks);
+        else await this.runSpeedSubRound(subRound, walks);
+    }
+
     /** Is the leader fast enough for this sub-round, and able to take it? */
-    private leaderTakesSubRound(threshold: number): boolean {
+    private leaderTakesSubRound(subRound: SubRound): boolean {
         return (
-            (this.playerAdapter.stats.travelSpeed ?? 1) >= threshold &&
+            (subRound === 'step'
+                ? this.mayTakeExtraStep(this.playerAdapter)
+                : (this.playerAdapter.stats.travelSpeed ?? 1) >= subRound) &&
             this.playerAdapter.stats.hp > 0 &&
             this.pendingExternalTicks.length === 0
         );
@@ -5013,13 +5075,13 @@ export class TurnEngine implements TurnEngineContext {
      * runs, the leader's walk (and a swapped partner's) in its batch.
      */
     private async finishSpeedSubRound(playerAction: EntityAction, swapWalk?: Promise<void>): Promise<void> {
-        const threshold = this.playerSpeedSlot!;
+        const subRound = this.playerSpeedSlot!;
         this.playerSpeedSlot = null;
         if (playerAction.type === 'attack') this.attackedInSpeedSlot = true;
         const walks: Promise<void>[] = [];
         if (playerAction.type === 'move') walks.push(this.playerAdapter.executeAction(playerAction, this));
         if (swapWalk) walks.push(swapWalk);
-        await this.runSpeedSubRound(threshold, walks);
+        await this.runLeaderlessSubRound(subRound, walks);
     }
 
     /**
@@ -5032,6 +5094,78 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running) break;
             await this.runSpeedSubRound(threshold, []);
         }
+        if (this.running) await this.runExtraSteps([]);
+    }
+
+    /** Is a foe of a stronger species near this Nimble Stepper (doc 112)? False for everybody else. */
+    private strongerFoeNear(entity: DungeonEntity): boolean {
+        return iqExtraStep(entity, () => this.bodiesNear(entity));
+    }
+
+    private bodiesNear(entity: DungeonEntity): DungeonEntity[] {
+        return this.entityGrid.getEntitiesInRange(entity.position, BALANCE.lastIqSkills.nimbleStepperTiles);
+    }
+
+    /**
+     * Nimble Stepper (doc 112): may this body take its one extra step now? It
+     * comes before the turn's own action, on a turn the body has, while no
+     * status holds its feet or may take the turn, and no charge is waiting.
+     */
+    private mayTakeExtraStep(entity: DungeonEntity): boolean {
+        return (
+            entity.stats.hp > 0 &&
+            !entity.stats.charging &&
+            this.strongerFoeNear(entity) &&
+            this.actsThisTurn(entity) &&
+            !mayLoseTurn(entity) &&
+            walkBlocker(entity) === null
+        );
+    }
+
+    /** Tell the leader of its extra step, once a floor. */
+    private sayExtraStep(): void {
+        if (this.extraStepSaid) return;
+        this.extraStepSaid = true;
+        this.addMessage('dungeon.log.iq.nimble-stepper', { name: who(this.playerAdapter) });
+    }
+
+    /**
+     * The travel speed the leader's action goes to the party with, which is
+     * how many actions the round has room for (`clampAllowance`): two from
+     * Nimble Stepper's extra step on, so every game on the floor counts it the
+     * way it counts a sped-up player's first action. A leader already at
+     * double speed gains nothing: two is the most a round takes from anybody.
+     */
+    actionSpeed(): number {
+        const level = this.playerAdapter.stats.travelSpeed ?? 1;
+        return this.extraStepTaken ? Math.max(2, level) : level;
+    }
+
+    /**
+     * The partners' extra steps (Nimble Stepper), `walks` the leader's own in
+     * the same batch. A partner that would rather do anything but step keeps
+     * it for its turn. One the leader just swapped with has had its step.
+     */
+    private async runExtraSteps(walks: Promise<void>[]): Promise<void> {
+        const squad = alliesFrontToBack(this.getAllAllies(), this.playerAdapter.position).filter(
+            ally => !ally.isRemotePeer && this.mayTakeExtraStep(ally),
+        );
+        const steppers = squad.filter(ally => !this.swappedAllies.has(ally.id));
+        for (const ally of squad) this.swappedAllies.delete(ally.id);
+        if (steppers.length === 0 && walks.length === 0) return;
+        const movement = [...walks];
+        this.store.setPhase('ally');
+        for (const ally of steppers) {
+            this.syncExclusiveGrants();
+            const action = await this.decideEntityAction(ally);
+            if (action?.type !== 'move') continue;
+            await this.carryOutEntityAction(ally, action, walk => movement.push(walk));
+        }
+        if (movement.length > 0) await this.awaitAnimation(Promise.all(movement), 'extra-step-batch');
+        await this.drainTrapSteps();
+        if (this.running && !(await this.settleFaints())) return;
+        this.settleIdle([]);
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**
@@ -11883,6 +12017,8 @@ export class TurnEngine implements TurnEngineContext {
         this.mercyEndureUsed = false;
         this.speedTurn = null;
         this.playerSpeedSlot = null;
+        this.partnerStepsOwed = false;
+        this.extraStepTaken = false;
         this.attackedInSpeedSlot = false;
         this.quickEarned.clear();
         this.quickSpent.clear();

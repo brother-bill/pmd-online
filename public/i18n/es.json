@@ -20413,7 +20413,8 @@
                 "deep-breather": "{{name}} respiró hondo. ¡{{move}} recuperó 1 PP!",
                 "rose": "¡El IQ de {{name}} subió {{amount}}!",
                 "berry-booster": "¡Berry Booster hizo más fuerte a {{name}}!",
-                "big-hit-softener": "¡{{name}} amortiguó el gran golpe!"
+                "big-hit-softener": "¡{{name}} amortiguó el gran golpe!",
+                "nimble-stepper": "Hay un rival de una especie más fuerte cerca: ¡{{name}} puede dar un paso extra antes de actuar!"
             },
             "ability": {
                 "affected": "¡{{name}} se vio afectado por {{ability}} de {{source}}!",

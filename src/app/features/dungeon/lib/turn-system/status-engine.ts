@@ -1532,6 +1532,15 @@ export function losesTurnOutright(entity: DungeonEntity, besides: readonly Statu
     });
 }
 
+/**
+ * May a status take this body's turn, by rule or by a roll? Nothing is spent
+ * and nothing is drawn. Nimble Stepper's extra step reads it, so a paralyzed
+ * body is not rolled for twice in one turn.
+ */
+export function mayLoseTurn(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(status => STATUS_ACTIONS[status.type]?.turn !== undefined);
+}
+
 /** The rows `canAct` asks, in table order. */
 const TURN_RULES = (Object.entries(STATUS_ACTIONS) as [StatusType, StatusActionRule][]).filter(
     ([, rule]) => rule.turn !== undefined,
