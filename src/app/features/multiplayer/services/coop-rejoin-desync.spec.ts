@@ -121,7 +121,7 @@ describe('a co-op link that drops mid-round and comes back (launch day 2026-12-0
         expect(seated(guest)).toEqual([HOST, GUEST]);
     }
 
-    it('a drop long enough to lose presence: both sides play on alone, and the rejoin puts them back on the host\'s floor', async () => {
+    it('a drop long enough to lose presence: both sides play on alone, and the rejoin puts them on the floor that went further', async () => {
         const { host, guest } = pair(3);
         await settle();
         expect(host.sync.round()).toBe(3);
@@ -134,9 +134,11 @@ describe('a co-op link that drops mid-round and comes back (launch day 2026-12-0
         expect(guest.sync.isHosting()).toBe(true);
         expect(host.sync.round()).not.toBe(guest.sync.round());
 
+        const furthest = Math.max(host.sync.round(), guest.sync.round());
         restore(host, guest);
         await settle(8);
         expectOneFloor(host, guest);
+        expect(host.sync.round()).toBeGreaterThanOrEqual(furthest);
 
         // …and the round goes on with both players in it: the host is not
         // left waiting on a guest whose turns no longer reach it.
