@@ -9,7 +9,7 @@ import type { PmdTab } from '../../../../../shared/components/dialog/pmd-tab-str
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { warePicture } from '../../../../../shared/config/pack-assets';
@@ -199,18 +199,16 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
         <ng-template #thumb let-row let-lazy="lazy">
             <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
                 @if (pictureOf(row); as picture) {
-                <img class="art" alt="" [src]="picture" [attr.loading]="lazy ? 'lazy' : null" (error)="iconFailed(row.recipe.output.id)" />
-                } @else if (hasIcon(iconOf(row))) {
-                <app-item-icon class="art" [itemId]="iconOf(row)" [lazy]="!!lazy" (failed)="iconFailed(iconOf(row))" />
-                } @else { ? }
+                <img class="art" alt="" [src]="picture" [attr.loading]="lazy ? 'lazy' : null" (error)="lost.add(row.recipe.output.id)" />
+                } @else {
+                <app-item-icon standIn class="art" [itemId]="iconOf(row)" [lazy]="!!lazy">?</app-item-icon>
+                }
             </span>
         </ng-template>
         <!-- A picture, or its question mark: a material's or a tool's. -->
         <ng-template #itemThumb let-itemId>
             <span class="thumb" aria-hidden="true">
-                @if (hasIcon(itemId)) {
-                <app-item-icon class="art" [itemId]="itemId" (failed)="iconFailed(itemId)" />
-                } @else { ? }
+                <app-item-icon standIn class="art" [itemId]="itemId">?</app-item-icon>
             </span>
         </ng-template>
         <!-- Where a short material or a missing tool comes from, in one running
@@ -746,7 +744,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 gap: var(--ui-space-2);
                 flex: none;
                 padding-top: var(--ui-space-3);
-                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+                border-top: 1px solid var(--pmd-hairline);
             }
 
             .make {
@@ -995,7 +993,7 @@ export class CraftingDialogComponent {
     /** Room in the bag and storage for an output; null until first read (no room limit then). */
     private readonly space = signal<GrantSpace | null>(null);
     private readonly busy = signal(false);
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+    protected readonly lost = inject(LostPictures);
     protected readonly announcement = signal('');
 
     /** Every recipe of this trade, with its category. */
@@ -1214,7 +1212,7 @@ export class CraftingDialogComponent {
 
     /** The picture of a piece of the art packs; null for all else, which an item's icon shows. */
     protected pictureOf({ recipe: { output } }: RecipeRow): string | null {
-        return output.kind === 'ware' && !this.brokenIcons().has(output.id) ? warePicture(output.id) : null;
+        return output.kind === 'ware' && !this.lost.has(output.id) ? warePicture(output.id) : null;
     }
 
     protected rowState(row: RecipeRow): string {
@@ -1345,14 +1343,6 @@ export class CraftingDialogComponent {
 
     private itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set([...set, itemId]));
     }
 
     /** Every missing tool and every short input, in one or two sentences. */

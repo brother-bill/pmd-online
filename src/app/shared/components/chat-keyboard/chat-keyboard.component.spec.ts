@@ -3,8 +3,8 @@ import { LibGamepadService } from '@singularity/ngx-ui';
 import type { LibAnalogState } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
-import { driveInputDevice } from '../../../../../testing/input-device-drive';
-import { setVirtualPadEnabled, setVirtualStick } from '../../../../shared/lib/input/virtual-pad';
+import { driveInputDevice } from '../../../../testing/input-device-drive';
+import { setVirtualPadEnabled, setVirtualStick } from '../../lib/input/virtual-pad';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 
 /**

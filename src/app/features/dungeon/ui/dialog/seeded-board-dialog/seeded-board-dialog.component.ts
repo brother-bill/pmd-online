@@ -404,7 +404,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             }
 
             .run {
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .state:empty {
@@ -464,7 +464,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             .report {
                 margin: calc(8px * var(--ui-chrome, 1)) 0 0;
                 padding: 8px 10px;
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 
@@ -495,7 +495,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
                 background: rgba(0, 0, 0, 0.45);
                 /* White at 0.5 against the frame's navy and this fill, as the
                    result screen's share field (WCAG 1.4.11). */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 
@@ -517,7 +517,7 @@ export const SEEDED_REPORT_NOTE_MAX = 500;
             .board tr.you th,
             .board tr.you td {
                 font-weight: bold;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
         `,
     ],

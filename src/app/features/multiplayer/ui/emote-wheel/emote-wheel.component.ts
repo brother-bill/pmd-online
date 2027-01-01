@@ -342,8 +342,8 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
             /* The cursor is a RING and the aria-activedescendant, never
                colour alone (1.4.1). */
             .spoke.active {
-                border-color: var(--pmd-gold-bright, #ffd54f);
-                box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold, #c8a02a);
+                border-color: var(--pmd-gold-bright);
+                box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold);
             }
             .spoke.not-theirs,
             .spoke.empty {
@@ -390,7 +390,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 margin: 0 0 0.15em;
                 font-size: 1.1em;
                 line-height: 1.25;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
                 text-align: center;
             }
             .picker-hint {
@@ -414,7 +414,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 text-align: center;
             }
             .choice.active {
-                border-color: var(--pmd-gold-bright, #ffd54f);
+                border-color: var(--pmd-gold-bright);
                 background: rgba(255, 255, 255, 0.12);
             }
             .hint {
@@ -452,7 +452,7 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
             }
             /* Armed state is a WORD change as well as a border (1.4.1). */
             .arrange.armed {
-                border-color: var(--pmd-gold-bright, #ffd54f);
+                border-color: var(--pmd-gold-bright);
             }
         `,
     ],

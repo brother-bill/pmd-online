@@ -232,7 +232,7 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
                 width: 100%;
                 color: inherit;
                 background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.35;

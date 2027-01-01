@@ -481,7 +481,7 @@ import {
                 height: 42%;
                 border-radius: 50%;
                 background: rgba(180, 180, 200, 0.8);
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 pointer-events: none;
             }
 

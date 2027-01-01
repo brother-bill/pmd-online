@@ -623,7 +623,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                draws its own, on :focus so the pad sees it too. The one
                interaction rule left here (lib-allowlist.mjs). */
             canvas.lake-canvas:focus {
-                outline: 2px solid var(--pmd-gold, #ffd54a);
+                outline: 2px solid var(--pmd-gold);
                 outline-offset: -2px;
             }
             .stage-corner {
@@ -779,7 +779,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             }
             .result-head {
                 align-self: center;
-                color: var(--pmd-gold, #ffd54a);
+                color: var(--pmd-gold);
             }
             .result-choice {
                 display: flex;
@@ -833,7 +833,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             }
             .reel-title {
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #ffd54a);
+                color: var(--pmd-gold);
             }
             .reel-state,
             .reel-prompt {

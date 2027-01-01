@@ -379,7 +379,7 @@ let nextPickerId = 0;
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .picker:not(.sheet) > * {
                 flex: none;
@@ -427,7 +427,7 @@ let nextPickerId = 0;
                 margin: 0;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.2;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .cards,
             .moves {

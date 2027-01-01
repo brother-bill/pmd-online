@@ -8,7 +8,6 @@ import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../.
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -153,7 +152,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     <p class="detail">{{ t('story.gift.moves', { moves: mon.moves.join(', ') }) }}</p>
                     }
                     @if (heldItemName(gift); as item) {
-                    <p class="detail">@if (mon.heldItem; as id) {@if (showsIcon(id)) {<app-item-icon class="item-art" [itemId]="id" (failed)="iconFailed(id)" />}}{{ t('story.gift.holding', { item: item }) }}</p>
+                    <p class="detail">@if (mon.heldItem; as id) {<app-item-icon standIn class="item-art" [itemId]="id" />}{{ t('story.gift.holding', { item: item }) }}</p>
                     }
                     } @else if (gift.money !== null) {
                     <p class="name" [id]="'gift-name-' + gift.id">
@@ -171,7 +170,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                     </p>
                     <ul class="item-rows">
                         @for (row of rows; track row.itemId) {
-                        <li class="detail">@if (showsIcon(row.itemId)) {<app-item-icon class="item-art" [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />}{{ rowText(row.itemId, row.qty) }}</li>
+                        <li class="detail"><app-item-icon standIn class="item-art" [itemId]="row.itemId" />{{ rowText(row.itemId, row.qty) }}</li>
                         }
                     </ul>
                     } @else {
@@ -328,7 +327,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 padding: 8px 10px;
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: 4px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
 
             .gift.empty {
@@ -358,7 +357,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
 
             .chip {
                 padding: 0 6px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 8px;
                 font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.5;
@@ -517,7 +516,7 @@ const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
                 resize: vertical;
                 color: inherit;
                 background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: 12px;
                 line-height: 1.35;
@@ -575,17 +574,6 @@ export class GiftsDialogComponent {
     protected readonly drafts = signal<ReadonlyMap<string, ReplyDraft>>(new Map());
     /** The gift a reply is in flight for. */
     protected readonly sending = signal<string | null>(null);
-
-    /** Items whose picture would not load: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
 
     constructor() {
         if (this.data.mode === 'mailbox') void this.load();

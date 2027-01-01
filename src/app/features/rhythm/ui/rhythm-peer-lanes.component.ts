@@ -273,7 +273,7 @@ export function peerLanePips(
             }
             /* The pad's pick (LB / RB): gold, the app's own "this one". */
             .peer[data-target='true'] {
-                --lib-game-btn-border-color: var(--pmd-gold, #ffd76a);
+                --lib-game-btn-border-color: var(--pmd-gold);
             }
             .peer[data-cooling='true'],
             .cheer[data-cooling='true'] {
@@ -313,7 +313,7 @@ export function peerLanePips(
             }
             .sent {
                 top: 8%;
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
                 animation: sent 900ms ease-out forwards;
             }
             @keyframes sent {
@@ -384,7 +384,7 @@ export function peerLanePips(
                 --rh-lane: #7fe0ff;
             }
             [data-lane='down'] {
-                --rh-lane: var(--pmd-gold, #ffd76a);
+                --rh-lane: var(--pmd-gold);
             }
             [data-lane='up'] {
                 --rh-lane: #ff9de2;

@@ -136,10 +136,10 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
                 padding: 3px 8px;
                 border-left: 3px solid transparent;
                 border-radius: 2px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
             .party-row.self {
-                border-left-color: var(--pmd-gold, #ffd76a);
+                border-left-color: var(--pmd-gold);
                 background: rgba(255, 215, 106, 0.1);
             }
             .party-line {
@@ -158,7 +158,7 @@ export type RhythmPartyPlacement = 'joining' | 'stage';
                 text-overflow: ellipsis;
             }
             .party-row.self .party-name {
-                color: var(--pmd-gold, #ffd76a);
+                color: var(--pmd-gold);
             }
             .party-state {
                 flex: 0 0 auto;

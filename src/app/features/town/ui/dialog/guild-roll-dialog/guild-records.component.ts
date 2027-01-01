@@ -48,7 +48,7 @@ const BADGE_TINTS = ['var(--pmd-emblem-sky)', 'var(--pmd-emblem-meadow)', 'var(-
                 padding: 6px 10px 6px 8px;
                 border-left: 3px solid var(--tint);
                 border-radius: 4px;
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--pmd-card-fill);
             }
 
             .fact dt {

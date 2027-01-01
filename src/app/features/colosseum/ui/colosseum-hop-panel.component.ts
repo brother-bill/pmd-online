@@ -269,7 +269,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 font-weight: normal;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             /* The heading and its lede wrap under each other when the panel
                is narrow (a phone) rather than cutting the lede to an
@@ -318,7 +318,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 padding: 2px;
             }
             .fighter.current .name {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .order {
                 grid-area: body;
@@ -427,7 +427,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                 text-align: center;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .foot {
                 grid-area: foot;

@@ -15,6 +15,7 @@ import { ONLINE_UNAVAILABLE_DIALOG, onlineOnlyMark } from './online-only';
 import type { OnlineUnavailableDialogData } from './online-only';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import { PMD_SCROLL_REGION_ATTR, pinnedInsets, visibleHeight } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { LostPictures } from '../../../shared/components/item-icon/lost-pictures';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
@@ -465,6 +466,14 @@ export class DialogService {
                 ...(options?.scaled === false ? [] : ['pmd-dialog-pane']),
                 ...(continuation ? ['pmd-dialog-continuation'] : []),
                 ...(config?.panelClass ? [config.panelClass].flat() : []),
+            ],
+            // What its pictures could not load is remembered while it is open,
+            // beside whatever the caller provides.
+            providers: (ref, dialogConfig, container) => [
+                { provide: LostPictures, useFactory: () => new LostPictures(), deps: [] },
+                ...(typeof config?.providers === 'function'
+                    ? config.providers(ref, dialogConfig, container)
+                    : (config?.providers ?? [])),
             ],
         };
         const ref = this.dialog.open(component, mergedConfig);

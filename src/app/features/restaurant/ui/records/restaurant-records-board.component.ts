@@ -116,7 +116,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                 font-size: 12px;
                 line-height: 1.3;
                 letter-spacing: 1px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .title {
                 margin: 0 0 6px;
@@ -132,7 +132,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                 margin: 0 0 4px;
                 font-size: 14px;
                 line-height: 1.3;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             p {
                 margin: 0;
@@ -159,7 +159,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                 text-align: right;
             }
             .glyphs {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 letter-spacing: 2px;
                 line-height: 1.2;
             }
@@ -182,7 +182,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
             .cup {

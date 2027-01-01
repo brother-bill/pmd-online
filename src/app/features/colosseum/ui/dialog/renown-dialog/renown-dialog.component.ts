@@ -107,7 +107,7 @@ const LOOK_TEXT_KEYS: Readonly<Record<RenownLook, string>> = {
 
             .points,
             .name {
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .warn {

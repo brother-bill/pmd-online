@@ -182,7 +182,7 @@ export interface PmdHoverDetail {
                    reads as the card painting UNDER the grid (owner,
                    2026-09-23). */
                 background: rgb(12, 18, 38);
-                border: 1px solid var(--pmd-gold, #d4af37);
+                border: 1px solid var(--pmd-gold);
                 border-radius: 0.3em;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 font-size: calc(11px * var(--ui-magnification, 3));
@@ -210,7 +210,7 @@ export interface PmdHoverDetail {
             }
 
             .name {
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
                 overflow-wrap: anywhere;
             }
 
@@ -249,7 +249,7 @@ export interface PmdHoverDetail {
                never colour alone (1.4.1), and the hint line names it. No
                bold: the pixel font has no bold face to switch to. */
             .action.primary {
-                border: 2px solid var(--pmd-gold, #d4af37);
+                border: 2px solid var(--pmd-gold);
             }
 
             .hint {

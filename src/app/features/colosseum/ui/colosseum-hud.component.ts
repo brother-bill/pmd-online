@@ -529,7 +529,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 order: 2;
             }
             .venue {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .chip {
                 padding: 6px 12px;
@@ -537,7 +537,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 border-radius: 6px;
             }
             .money.carried {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .heart-icons {
                 color: #ff6b5e;
@@ -579,7 +579,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 color: #c9d4e8;
             }
             .control[data-state='pilot'] {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .control[data-state='pending'] {
                 color: var(--pmd-info, #9fd3ff);
@@ -635,7 +635,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 font-weight: normal;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.8;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .scoreboard {
                 position: absolute;
@@ -794,7 +794,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 justify-content: center;
             }
             .centre-head .title {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .tug {
                 position: relative;
@@ -880,7 +880,7 @@ const PAD_HOLDER = 'colosseum-hud';
                 font-size: calc(24px * var(--ui-font-scale, 1));
                 line-height: 1;
                 letter-spacing: 0.12em;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .paused-hint {
                 font-size: calc(12px * var(--ui-font-scale, 1));

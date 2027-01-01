@@ -90,7 +90,9 @@ describe('ReleaseConfirmDialogComponent', () => {
 
         pikachu.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
         fixture.detectChanges();
-        expect(host.querySelector('app-item-icon')).toBeNull();
+        expect(host.querySelector('app-item-icon img')).toBeNull();
+        // And no box where it was.
+        expect(host.querySelector<HTMLElement>('app-item-icon')!.style.display).toBe('contents');
         expect(text('.member .held')[0]).toBe('Holds Oran Berry, which goes to storage');
     });
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
@@ -6,7 +6,6 @@ import type { MovedExtra } from '../../../../../core/services/save/save.service'
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameLang, itemNameText } from '../../../../../shared/lib/items/item-name';
 
 /** What left the bag for storage, a row an item. */
@@ -51,9 +50,7 @@ const WORDS: Readonly<Record<BagExtrasData['why'], { title: string; intro: strin
                 @for (row of rows; track row.itemId) {
                     <li class="extra">
                         <span class="art" aria-hidden="true">
-                            @if (showsIcon(row.itemId)) {
-                                <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         <span [attr.lang]="row.lang">{{ row.text }}</span>
                         @if (row.locked) {
@@ -142,15 +139,4 @@ export class BagExtrasDialogComponent {
         lang: itemNameLang(itemId, this.language()),
         locked: locked > 0 ? this.t('story.bag.limit.locked', { count: locked }) : '',
     }));
-
-    /** Items whose picture would not load: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
-
-    protected showsIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(ids => new Set(ids).add(itemId));
-    }
 }

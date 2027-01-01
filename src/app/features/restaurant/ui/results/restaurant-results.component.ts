@@ -217,7 +217,7 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
             .tally {
                 margin: var(--ui-space-3) 0 0;
                 padding-top: var(--ui-space-3);
-                border-top: 1px solid var(--pmd-hairline, rgb(255 255 255 / 0.18));
+                border-top: 1px solid var(--pmd-hairline);
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 gap: 2px 18px;

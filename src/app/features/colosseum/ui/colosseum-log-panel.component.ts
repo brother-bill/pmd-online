@@ -108,7 +108,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-weight: normal;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.625;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .lede,
             .empty {
@@ -196,7 +196,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 border-bottom: 1px solid rgba(255, 255, 255, 0.18);
             }
             .turn {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .line.faint .text,
@@ -210,12 +210,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .line.hopClaim .text,
             .line.hopRelease .text {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .line.endWin .text,
             .line.endDraw .text,
             .line.endLimit .text {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .chip {
                 flex: none;
@@ -239,7 +239,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 border: 1px solid currentColor;
             }
             .tag.crit {
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .tag.super {
                 color: #ff9a6b;

@@ -154,7 +154,7 @@ describe('SwapShopDialogComponent', () => {
         it('lists only the swaps the bag and storage hold an input of, and says so when there are none', async () => {
             await open();
             expect(rows()).toEqual([]);
-            expect(document.querySelector('.empty')!.textContent).toContain('You hold none of the items a swap here takes.');
+            expect(document.querySelector('app-swap-shop-dialog .empty')!.textContent).toContain('You hold none of the items a swap here takes.');
 
             TestBed.inject(DialogService).closeAll();
             storage = [{ itemId: 'scizor_card', qty: 1, lockedQty: 0 }];
@@ -252,7 +252,7 @@ describe('SwapShopDialogComponent', () => {
             await open();
             await showTab('Any five');
             expect(rows()).toEqual([]);
-            expect(document.querySelector('.empty')!.textContent).toContain('None of these items helps a Pokémon on your team.');
+            expect(document.querySelector('app-swap-shop-dialog .empty')!.textContent).toContain('None of these items helps a Pokémon on your team.');
 
             TestBed.inject(DialogService).closeAll();
             party = [...party, { id: 'r2', species: ANY_FIVE_SPECIES, partySlot: 1 }];

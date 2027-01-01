@@ -84,7 +84,7 @@ import type { SharedSeed } from '../../../lib/share-seed';
                 margin: 0 0 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .line {
@@ -99,7 +99,7 @@ import type { SharedSeed } from '../../../lib/share-seed';
                 background: rgba(0, 0, 0, 0.45);
                 /* White at 0.5 against the frame's navy and this fill, as the
                    rescue code field's edge (WCAG 1.4.11). */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 

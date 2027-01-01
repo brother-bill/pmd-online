@@ -189,7 +189,7 @@ export function openCredits(dialogs: DialogService): void {
             .artists,
             .file-credits {
                 padding-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .section-heading {

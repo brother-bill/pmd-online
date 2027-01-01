@@ -695,7 +695,7 @@ export type SetOutSection = 'requests' | 'wildlife' | 'materials' | 'rules';
                 flex-direction: column;
                 padding: var(--ui-space-3) var(--ui-space-4);
                 margin-bottom: var(--ui-space-2);
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
             }
 

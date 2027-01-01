@@ -756,6 +756,10 @@ describe('PmdIconGridDirective — external pages', () => {
         );
     });
 
+    it('brings the rows and the cells their rules, by one class on the host', () => {
+        expect(gridEl().classList).toContain('pmd-icon-grid');
+    });
+
     it('leaves a FIXED cell (no min-width) at its own size: no fill, no inset', () => {
         const box = gridEl();
         Object.defineProperty(box, 'clientWidth', { configurable: true, value: 200 });

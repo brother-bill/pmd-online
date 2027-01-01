@@ -108,9 +108,9 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 height: 1.667em;
                 flex: none;
                 overflow: hidden;
-                border: 2px solid var(--pmd-gold, #f8d030);
+                border: 2px solid var(--pmd-gold);
                 border-radius: 6px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
                 font-size: 24px;
                 line-height: 1.2;
                 text-align: center;
@@ -119,12 +119,12 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 font-size: 12px;
                 line-height: 1.3;
                 letter-spacing: 1px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .title {
                 margin: 0;
                 font-size: 20px;
-                color: var(--pmd-gold, #f8d030);
+                color: var(--pmd-gold);
             }
             .body {
                 display: grid;
@@ -136,7 +136,7 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 margin: 0;
             }
             .tip {
-                border-left: 3px solid var(--pmd-gold, #f8d030);
+                border-left: 3px solid var(--pmd-gold);
                 padding-left: 8px;
             }
             .hint {

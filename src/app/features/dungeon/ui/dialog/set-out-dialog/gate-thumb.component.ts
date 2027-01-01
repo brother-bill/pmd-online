@@ -87,7 +87,7 @@ export class GateThumbArtService {
                 width: var(--gate-thumb-w, 64px);
                 height: var(--gate-thumb-h, 48px);
                 overflow: hidden;
-                border: 1px solid rgba(255, 255, 255, 0.2);
+                border: 1px solid var(--pmd-card-edge);
                 border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
                 line-height: 1;

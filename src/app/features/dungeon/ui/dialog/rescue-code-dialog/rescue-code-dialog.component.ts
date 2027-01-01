@@ -356,7 +356,7 @@ const KEYS_PER_ROW = 8;
                 margin: 0 0 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: var(--pmd-gold-bright, #ffd86b);
+                color: var(--pmd-gold-bright);
             }
 
             .body {
@@ -392,7 +392,7 @@ const KEYS_PER_ROW = 8;
                    edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
                    frame's navy and this element's own fill (WCAG 1.4.11);
                    --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 2px solid rgba(255, 255, 255, 0.5);
+                border: 2px solid var(--pmd-control-edge);
                 border-radius: 4px;
             }
 

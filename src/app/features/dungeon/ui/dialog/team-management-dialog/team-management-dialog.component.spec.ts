@@ -1148,7 +1148,8 @@ describe('team & guild register — the party as the first cells of one box of i
         // A picture that will not load leaves the name alone.
         pictures[0].querySelector('img')!.dispatchEvent(new Event('error'));
         await settle();
-        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+        expect(pane().querySelector('.detail app-item-icon img')).toBeNull();
+        expect(pane().querySelector<HTMLElement>('.detail app-item-icon')!.style.display).toBe('contents');
         expect(detailText()).toContain('Oran Berry');
 
         cell('mon-0004').focus();

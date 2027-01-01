@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import type { Mock } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { MissingTranslationHandler, TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -13,7 +12,6 @@ import type { TradeBagStack, TradeDialogActions, TradeDialogData } from './trade
 import { ES_PACK } from '../../../../../../testing/es-pack';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
-import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../shared/components/trade-summary/trade-summary.component';
 import { WATERING_CAN_ID } from '../../../../../shared/config/item-registry';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
@@ -187,10 +185,7 @@ describe('TradeDialogComponent', () => {
     });
 
     it('falls back to a parcel glyph, never a question mark, when an icon fails', async () => {
-        const icon = fixture.debugElement
-            .queryAll(By.directive(ItemIconComponent))
-            .find(node => (node.nativeElement as HTMLElement).closest('.grid') !== null)!;
-        (icon.componentInstance as ItemIconComponent).failed.emit();
+        tiles()[0].querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
         await settle();
         const [berry] = tiles();
         expect(text(berry.querySelector('.art.glyph'))).toBe(TRADE_SUMMARY_ITEM_GLYPH);

@@ -282,7 +282,7 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
                 resize: vertical;
                 color: inherit;
                 background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
+                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 line-height: 1.35;
             }

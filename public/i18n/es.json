@@ -10467,8 +10467,6 @@
             "label": "Mote",
             "count": "{{n}} / {{max}}",
             "hint": "Hasta {{max}} caracteres. Déjalo vacío para volver a llamarlo {{species}}.",
-            "keyboard": "Teclado en pantalla",
-            "hideKeyboard": "Ocultar el teclado",
             "save": "Guardar mote",
             "clear": "Quitar mote",
             "cancel": "Cancelar",

@@ -240,12 +240,15 @@ bold in the 18 dialogs that use it, and the 24px titles would shrink.
 - none (proposed for its own ticket): step 3, the two rules-only components
   become second `styles` entries.
 - none (proposed for its own ticket): step 4, one translation helper.
-- none (proposed for its own ticket): steps 5 to 7, the item icon's stand-in,
-  the icon grid's styles and the shelf's focus moves.
-- none (proposed for its own ticket): step 8, one name field, with the
-  on-screen keyboard moved to shared.
-- none (proposed for its own ticket): steps 9 and 10, wrong spare values and
-  names for the repeated colors.
+- none (done on 2027-01-01): steps 5 to 10. The item icon's stand-in, the icon
+  grid's styles, the shelf's focus moves, one name field, the golds' wrong spare
+  values, `--pmd-hairline`, and names for the repeated colors.
+- none (needs the owner's yes first): the colors left without a name, because
+  one name would move them: white edges at 0.25, 0.28 and 0.35, white fills at
+  0.04 to 0.06, and the other error reds. `--pmd-divider` (0.2) and
+  `--pmd-hairline` (0.18) could also be one.
+- none (proposed for its own ticket): the wrong spare values of `--pmd-info`,
+  `--pmd-ok` and `--pmd-warn`.
 - none (needs the owner's yes first): step 11, one title look.
 - none (needs the owner's yes first): steps 12 to 14, the footer row, the small
   print and the quantity control.

@@ -1022,7 +1022,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             .controls-title {
                 margin-top: var(--ui-space-4);
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
             }
 
             .controls {
@@ -1059,7 +1059,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 gap: calc(10px * var(--ui-chrome, 1));
                 margin: 0 0 var(--ui-space-5);
                 padding-top: var(--ui-space-5);
-                border-top: 1px solid rgba(255, 255, 255, 0.2);
+                border-top: 1px solid var(--pmd-divider);
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 

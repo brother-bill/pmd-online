@@ -8,7 +8,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { isDepositBox } from '../../../../../shared/config/deposit-box.config';
 import { isTreasureBox, treasureBoxFoe } from '../../../../../shared/config/treasure-box.config';
 import { openDepositBox } from '../../../../../shared/lib/items/deposit-box';
-import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { LostPictures } from '../../../../../shared/components/item-icon/lost-pictures';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import {
     openFoeTreasureBox,
@@ -115,9 +115,7 @@ type Outcome = { boxId: string; prizeId: string } | 'nobag';
                         [disabled]="busy()"
                         (click)="open(row)">
                         <span class="item-art" aria-hidden="true">
-                            @if (hasIcon(row.itemId)) {
-                            <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
-                            }
+                            <app-item-icon standIn [itemId]="row.itemId" />
                         </span>
                         {{ t('story.square.appraisal.open', { item: itemName(row.itemId) }) }}
                         @if (row.foe) { <small>{{ t('story.square.appraisal.left-by', { species: row.foe }) }}</small> }
@@ -132,7 +130,7 @@ type Outcome = { boxId: string; prizeId: string } | 'nobag';
             <p class="note" role="status">
                 @if (prizeIcon(); as itemId) {
                 <span class="item-art" aria-hidden="true">
-                    <app-item-icon [itemId]="itemId" (failed)="iconFailed(itemId)" />
+                    <app-item-icon standIn [itemId]="itemId" />
                 </span>
                 }
                 {{ text }}
@@ -157,13 +155,12 @@ export class AppraisalDialogComponent {
             prize: this.itemName(outcome.prizeId),
         });
     });
+    private readonly lost = inject(LostPictures);
     /** The prize, while it has a picture to draw. */
     protected readonly prizeIcon = computed(() => {
         const outcome = this.outcome();
-        return outcome && outcome !== 'nobag' && this.hasIcon(outcome.prizeId) ? outcome.prizeId : null;
+        return outcome && outcome !== 'nobag' && this.lost.showsIcon(outcome.prizeId) ? outcome.prizeId : null;
     });
-    /** Items whose every icon link failed: the name stands alone. */
-    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     /** One appraisal at a time: the bag write and the prize write are two. */
     protected readonly busy = signal(false);
 
@@ -231,13 +228,5 @@ export class AppraisalDialogComponent {
 
     protected itemName(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
-    }
-
-    protected hasIcon(itemId: string): boolean {
-        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
-    }
-
-    protected iconFailed(itemId: string): void {
-        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 }

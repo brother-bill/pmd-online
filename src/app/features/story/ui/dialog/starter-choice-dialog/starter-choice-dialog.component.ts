@@ -282,7 +282,7 @@ interface StarterCard {
             }
 
             app-pmd-dialog-frame {
-                --starter-gap: 6px;
+                --pmd-icon-gap: 6px;
             }
 
             .cards-box {
@@ -369,16 +369,7 @@ interface StarterCard {
                 padding: 0;
                 display: flex;
                 flex-direction: column;
-                row-gap: var(--starter-gap);
-            }
-
-            /* Uniform and never wrapping, so the measured window matches
-               what it measured (doc 29 §6.1). */
-            .grid-row {
-                display: flex;
-                flex-wrap: nowrap;
-                column-gap: var(--starter-gap);
-                flex: 0 0 auto;
+                row-gap: var(--pmd-icon-gap);
             }
 
             /* The box shared out over --cols and --rows, so no strip of it
@@ -394,8 +385,8 @@ interface StarterCard {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: calc((100% - (var(--cols) - 1) * var(--starter-gap)) / var(--cols) - 1px);
-                height: max(57px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
+                width: calc((100% - (var(--cols) - 1) * var(--pmd-icon-gap)) / var(--cols) - 1px);
+                height: max(57px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--pmd-icon-gap) + 1px)) / var(--rows)));
                 padding: 0;
             }
 
@@ -489,7 +480,7 @@ interface StarterCard {
             .suggested {
                 font-size: 0.75rem;
                 line-height: 1.1;
-                color: var(--pmd-gold-bright, #ffd54f);
+                color: var(--pmd-gold-bright);
             }
 
             .hint {
@@ -716,7 +707,7 @@ interface StarterCard {
 
                 .cell {
                     --rows: 1;
-                    height: max(92px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--starter-gap) + 1px)) / var(--rows)));
+                    height: max(92px, calc((100cqh - 2px - (var(--rows) - 1) * (var(--pmd-icon-gap) + 1px)) / var(--rows)));
                 }
 
                 @container (min-height: 193px) {
