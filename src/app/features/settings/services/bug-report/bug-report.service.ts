@@ -15,6 +15,7 @@ import { merge } from 'rxjs';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { readInputHolds } from '../../../../core/scenes/base/input-holds';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { readLastSynced } from '../../../../core/services/sync/last-synced';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -258,6 +259,7 @@ export class BugReportService {
             sceneKey: this.scenes.getCurrentScene()?.scene.key ?? null,
             location: whereabouts.location,
             chat: this.summaries.chat(),
+            holds: readInputHolds(this.scenes.getCurrentScene()),
             run: runActive
                 ? {
                     dungeonId: this.run.dungeon()?.id ?? '',

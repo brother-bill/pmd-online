@@ -303,7 +303,7 @@ describe('UnlockLedgerStore queue drain', () => {
         expect(await store.hasBaseline()).toBe(false);
     });
 
-    it('treats an unreadable collection as "already stated", never as "emit another"', async () => {
+    it('says neither yes nor no to a collection it cannot read, so nothing is emitted again or sent ahead', async () => {
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -318,7 +318,7 @@ describe('UnlockLedgerStore queue drain', () => {
         });
         const store = TestBed.inject(UnlockLedgerStore);
 
-        expect(await store.hasBaseline()).toBe(true);
+        expect(await store.hasBaseline()).toBeNull();
         expect(await store.queued()).toEqual([]);
     });
 });

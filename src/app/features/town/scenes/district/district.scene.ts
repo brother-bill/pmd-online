@@ -5,6 +5,7 @@ import { TutorialSkipService } from '../../../story/services/tutorial-skip.servi
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
+import type { InputHold } from '../../../../core/scenes/base/input-holds';
 import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
 import { loadGroundSurfaceTimber } from '../../../../core/scenes/district-kit/district-ground-surfaces-renderer';
 import { readGroundSurfaces } from '../../../../core/scenes/district-kit/district-map';
@@ -1741,6 +1742,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.playerCard?.capturesInput() === true;
     }
 
+    /**
+     * What holds the walker still right now, for the bug report; none when it
+     * may walk. A dialog is not named: the report's own form is one, and no
+     * way into the form opens over another.
+     */
+    inputHolds(): readonly InputHold[] {
+        const holds: InputHold[] = [];
+        if (this.chatCapture.inputCaptured()) holds.push('chat');
+        if (this.hubMenu.open()) holds.push('menu');
+        if (this.worldMap.isOpen()) holds.push('map');
+        if (this.playerCard?.capturesInput() === true) holds.push('card');
+        if (this.cutsceneActive) holds.push('story');
+        if (this.departing || this.handingOff) holds.push('leave');
+        else if (!this.acceptsInput) holds.push('load');
+        if (this.player?.inputLocked && !this.cutsceneActive && !this.departing) holds.push('lock');
+        if (this.player?.facingInPlace) holds.push('turn');
+        if (holds.length === 0 && this.isUiCaptured() && !this.dialogService.hasOpenDialogs()) holds.push('other');
+        return holds;
+    }
+
     // ─── the stations (doc 32 §3) ───
 
     /**
@@ -3016,36 +3037,69 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * gives the map back instead of leaving it black (`giveBackDeparture`).
      */
     private depart(exit: DistrictExit): void {
+        void this.leaveFor(exit.to, () => this.departTo(exit), {
+            onStart: () => {
+                // Stopped ON the trigger, so walking on is the retry when the road is
+                // given back. A slow frame's leftover steps carried the walker over
+                // the forest camp's 8px strip onto the open bank its 3D view has
+                // behind it, where no step outward crosses the strip again.
+                this.player.halt();
+                this.onDepartureStart();
+                // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
+                // the leader, under the fade out.
+                if (exit.portal) {
+                    emitColumn(exit.portal);
+                    fadeSpriteForColumn(this, this.player.sprite, exit.portal);
+                }
+            },
+            onGivenBack: () => {
+                this.onDepartureGivenBack();
+                this.sayRoadStalled();
+            },
+        });
+    }
+
+    /**
+     * The one way this map holds its walker to hand over to another scene: a
+     * road out, a party follow, a story told elsewhere. Lock, fade, `handOff`,
+     * all of it watched (`runDeparture`), so whoever takes the walker cannot
+     * forget to give it back: a handoff refused, thrown or never made ends in
+     * `giveBackDeparture`, and any other end is the map shutting down.
+     * Resolves once it is settled. `fadeMs: 0` leaves the fade to a door's
+     * own curtain (`transitionToLazy`).
+     */
+    protected leaveFor(
+        to: string,
+        handOff: () => Promise<void> | void,
+        { fadeMs = 300, live = () => true, onStart, onGivenBack }: {
+            fadeMs?: number;
+            /** Is this still the visit that asked? */
+            live?: () => boolean;
+            /** With the walker held, before the fade. */
+            onStart?: () => void;
+            onGivenBack?: () => void;
+        } = {},
+    ): Promise<void> {
         this.departing = true;
-        this.player.inputLocked = true;
-        // Stopped ON the trigger, so walking on is the retry when the road is
-        // given back. A slow frame's leftover steps carried the walker over
-        // the forest camp's 8px strip onto the open bank its 3D view has
-        // behind it, where no step outward crosses the strip again.
-        this.player.halt();
-        this.onDepartureStart();
-        // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
-        // the leader, under the fade out.
-        if (exit.portal) {
-            emitColumn(exit.portal);
-            fadeSpriteForColumn(this, this.player.sprite, exit.portal);
-        }
+        if (this.player) this.player.inputLocked = true;
+        onStart?.();
         this.departure?.cancel();
         const departure = runDeparture({
             // The late arrival fade-in can replace this fade-out. Use the same
             // takeover-safe helper as interiors or the exit stays locked forever.
-            fade: () => this.fadeOut(300),
-            handOff: () => this.departTo(exit),
-            live: () => this.scene.isActive(),
+            fade: () => (fadeMs > 0 ? this.fadeOut(fadeMs) : Promise.resolve()),
+            handOff,
+            live: () => live() && this.scene.isActive(),
             leaving: () => this.handingOff,
             hidden: () => typeof document !== 'undefined' && document.hidden,
             giveBack: (reason, error) => {
                 if (this.departure === departure) this.departure = undefined;
-                this.giveBackDeparture(exit, reason, error);
+                this.giveBackDeparture(to, reason, error);
+                if (this.scene.isActive()) onGivenBack?.();
             },
         }, BALANCE.sceneLoading.roadOutLimitMs);
         this.departure = departure;
-        void departure.done.then(() => {
+        return departure.done.then(() => {
             if (this.departure === departure) this.departure = undefined;
         });
     }
@@ -3074,14 +3128,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected onDepartureGivenBack(): void {}
 
     /**
-     * The road did not open (`runDeparture`): refused, thrown, or not handed
-     * off in time. Fade the map back in, give the walker back, put the HUD
-     * back, and say so in one line. Walking into the road again is the retry.
+     * The way out did not open (`runDeparture`): refused, thrown, or not
+     * handed off in time. Fade the map back in and give the walker back. A
+     * road also puts the HUD back and says so in one line (`depart`): walking
+     * into it again is the retry.
      */
-    private giveBackDeparture(exit: DistrictExit, reason: DepartureFailure, error?: unknown): void {
+    private giveBackDeparture(to: string, reason: DepartureFailure, error?: unknown): void {
         this.departing = false;
         this.crashReports.captureDegradation('district/road-out', `Road out gave the map back (${reason})`, {
-            'road.from': this.scene?.key ?? '', 'road.to': exit.to, 'road.reason': reason,
+            'road.from': this.scene?.key ?? '', 'road.to': to, 'road.reason': reason,
         });
         if (error !== undefined) this.crashReports.captureException(error, { tags: { where: 'district/road-out' } });
         if (!this.scene.isActive()) return;
@@ -3092,8 +3147,6 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         }
         if (this.player) this.player.inputLocked = false;
         this.cameras.main.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
-        this.onDepartureGivenBack();
-        this.sayRoadStalled();
     }
 
     /** The latest road given back's line: an earlier one still waiting is not said. */
@@ -3139,15 +3192,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             isActive: () => this.scene.isActive() && !this.departing,
             runActive: () => this.run.isActive(),
             dungeonName: dungeonId => this.runDisplayName(dungeonId),
-            leaveToFollow: arrival => {
-                this.departing = true;
-                if (this.player) this.player.inputLocked = true;
-                // `transitionTo`, not the key: the square may not be built yet
-                // (a camp reached straight from a tutorial skip).
-                void this.fadeOut(300)
-                    .then(() => this.scene.isActive() ? this.transitionTo(Scenes.HubWorld, arrival) : undefined)
-                    .catch(this.crashReports.reportRejection('district/follow-run'));
-            },
+            // `transitionTo`, not the key: the square may not be built yet
+            // (a camp reached straight from a tutorial skip).
+            leaveToFollow: arrival =>
+                void this.leaveFor(Scenes.HubWorld, () => this.transitionTo(Scenes.HubWorld, arrival)),
         });
         void this.runFollow.offer(payload);
     }
@@ -4597,10 +4645,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const back = to.returns && sprite
             ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
             : null;
-        if (this.player) this.player.inputLocked = true;
-        await this.fadeOut(500);
-        if (!alive()) return true;
-        void this.transitionToLazy(to.scene, to.data(back));
+        await this.leaveFor(to.scene, () => this.transitionToLazy(to.scene, to.data(back)), { fadeMs: 500, live: alive });
         return true;
     }
 

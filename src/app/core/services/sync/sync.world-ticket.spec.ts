@@ -75,7 +75,7 @@ describe('SyncService — the save a world ticket names', () => {
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => localBlob().progress, recreated: () => false, dexNoRepair: () => null },
+                    useValue: { listRunStates: async () => [], getProgress: async () => localBlob().progress, recreated: () => false, dexNoRepair: () => null },
                 },
                 {
                     provide: PmdAuthService,

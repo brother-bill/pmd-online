@@ -96,7 +96,7 @@ describe('SyncService over the cookie session — a reconcile before every first
                 },
                 {
                     provide: DatabaseService,
-                    useValue: { getProgress: async () => local.progress, recreated: () => false, dexNoRepair: () => null, recreate: async () => true },
+                    useValue: { listRunStates: async () => [], getProgress: async () => local.progress, recreated: () => false, dexNoRepair: () => null, recreate: async () => true },
                 },
             ],
         });

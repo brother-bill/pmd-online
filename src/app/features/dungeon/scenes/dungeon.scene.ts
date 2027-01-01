@@ -16072,7 +16072,7 @@ export class DungeonScene extends BaseScene {
      *   (overspill to storage), its Poké to the wallet, and the row is
      *   cleared, in that order. The carry that follows brings that bag into
      *   this run. Returns what to say in the log; null when nothing came back.
-     * - `'refused'`: the save changed hands while the same run's wallet was
+     * - `'refused'`: the save changed hands, or failed, while the same run's wallet was
      *   handed back. The run is not armed and must not be entered; null would
      *   start it afresh, and its entry save would write over the row.
      *
@@ -16084,9 +16084,9 @@ export class DungeonScene extends BaseScene {
      * when the page closed, is finished first (`finishBagReturns`). One armed
      * to be resumed is over, so it is `'refused'`, and so is any entry while
      * that bag cannot be brought home: the entry save would write over it.
-     * So is an entry whose saved row cannot be read, for the same reason.
-     *
-     * Any other read or write that fails is reported and leaves the row as it was.
+     * So is an entry whose saved row cannot be read, or whose goods stopped
+     * part way home, for the same reason: the row is kept, marked as on its
+     * way, and the next try brings home what is missing of it and no more.
      */
     private async guardSavedRun(): Promise<{ count: number } | 'refused' | null> {
         if (!this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
@@ -16126,7 +16126,7 @@ export class DungeonScene extends BaseScene {
             return items > 0 ? { count: items } : null;
         } catch (error) {
             this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
-            return null;
+            return 'refused';
         }
     }
 

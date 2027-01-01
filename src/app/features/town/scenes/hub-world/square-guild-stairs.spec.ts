@@ -90,13 +90,14 @@ function square(lit: boolean) {
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         guildStairsLit: lit,
         guildStairsDarkShown: false,
+        scene: { isActive: () => true },
         player: { inputLocked: false },
         hubMenu: { open: () => false },
         roads: new Map(),
         storyText: (key: string) => key,
         sayStory: vi.fn(async (lines: string[]) => void said.push(...lines)),
-        transitionTo: vi.fn(async () => undefined),
-        transitionToLazy: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string) { this.leavingFor = key; }),
         storyState: { hasBeat: vi.fn(async (beat: string) => lit && beat === GUILD_STAIRS_BEAT) },
     });
     return { scene, said };

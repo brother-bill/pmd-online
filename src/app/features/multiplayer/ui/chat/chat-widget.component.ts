@@ -405,7 +405,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             data-lib-focus-target
             data-hud-group="log"
             (keydown)="onPanelKeydown($event)"
-            (focusin)="onPanelFocusIn()"
+            (focusin)="onPanelFocusIn($event)"
             (focusout)="onPanelFocusOut($event)"
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
@@ -3344,8 +3344,9 @@ export class ChatWidgetComponent {
      * its idle fade and stays awake, so a Tab from the head lands on a log
      * it can see rather than skipping a hidden one.
      */
-    protected onPanelFocusIn(): void {
-        this.chat.setInputFocused(true);
+    protected onPanelFocusIn(event: FocusEvent): void {
+        const panel = event.currentTarget as HTMLElement;
+        this.chat.setInputFocused(true, { holds: () => panel.contains(panel.ownerDocument.activeElement) });
         this.focusWithin.set(true);
         if (this.logIdle()) this.logIdle.set(false);
         clearTimeout(this.idleTimer);

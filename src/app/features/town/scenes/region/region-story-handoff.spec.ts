@@ -281,7 +281,10 @@ function townMap(opts: { painting: 'held' | 'arrives' | 'missing'; leave?: 'duri
             events.push('fade-out');
             if (opts.leave === 'during-fade') active = false;
         }),
-        transitionToLazy: vi.fn(async (key: string) => void events.push(`hand-off:${key}`)),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string) {
+            events.push(`hand-off:${key}`);
+            this.leavingFor = key;
+        }),
     }) as Record<string, any>;
     const handOff = (beat: RegionStoryBeat) =>
         (DistrictScene.prototype as unknown as Record<string, (story: unknown, alive: () => boolean) => Promise<boolean>>)['handOffRegionStory'].call(

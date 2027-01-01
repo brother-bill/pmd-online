@@ -1832,6 +1832,8 @@ export class KecleonShopDialogComponent extends ShopCounter {
      * morning stays bought out if the refresh rolls it again.
      */
     protected async performRefresh(): Promise<void> {
+        // Which refresh of the day this would be is not known before the shelf is.
+        if (!this.stockLoaded()) return;
         const count = this.refreshCount();
         const cost = this.nextRefreshCost();
 

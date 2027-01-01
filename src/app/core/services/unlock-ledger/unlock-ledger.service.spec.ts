@@ -61,6 +61,8 @@ function queuedRow(id: string, occurredAt: string) {
 interface Harness {
     service: UnlockLedgerService;
     store: UnlockLedgerStore;
+    /** The stand-in database, for a read of it to fail. */
+    db: ReturnType<typeof fakeDatabaseService>;
     rows: Record<string, unknown>[];
     posted: RecordUnlocksRequest[];
     setResponse(value: unknown): void;
@@ -124,6 +126,7 @@ function build(
     return {
         service: TestBed.inject(UnlockLedgerService),
         store: TestBed.inject(UnlockLedgerStore),
+        db: fake,
         rows: fake.collections.pmdUnlockLedger.rows,
         posted,
         setResponse: value => (response = value),
@@ -190,6 +193,26 @@ describe('UnlockLedgerService.flush', () => {
         const baseline = unreadable.posted[0].events.find(e => e.kind === 'baseline');
         expect(baseline).toBeDefined();
         expect(baseline && 'homeTier' in baseline.snapshot).toBe(false);
+    });
+
+    it.each(['progress', 'profile', 'ledger'] as const)('states no baseline from a failed read of the %s: nothing goes up before it, and the next flush states it whole', async what => {
+        const h = build({ seedRows: [queuedRow('ev-aaaa-0001', '2026-09-02T00:00:00.000Z')] });
+        const failed = new Error('The read failed');
+        const progress = vi.spyOn(h.db.service, 'getProgress').mockResolvedValue({
+            id: 'main', highestUnlockedIndex: 2, clearedIds: ['tiny-woods'], unlockedIds: ['tiny-woods', 'thunderwave-cave'], updatedAt: '',
+        });
+        if (what === 'progress') progress.mockRejectedValueOnce(failed);
+        if (what === 'profile') vi.spyOn(TestBed.inject(SaveService), 'getProfile').mockRejectedValueOnce(failed);
+        if (what === 'ledger') vi.spyOn(h.db.service, 'collections').mockRejectedValueOnce(failed);
+
+        await h.service.flush();
+        expect(h.posted).toEqual([]);
+        expect(h.rows.map(row => row['kind'])).toEqual(['story-beat']);
+
+        await h.service.flush();
+        const baseline = h.posted[0].events.find(e => e.kind === 'baseline');
+        expect(baseline?.snapshot).toMatchObject({ clearedIds: ['tiny-woods'], unlockedIds: ['tiny-woods', 'thunderwave-cave'] });
+        expect(h.posted[0].events.map(e => e.kind)).toContain('story-beat');
     });
 
     it('marks accepted rows sent, so the next flush carries nothing', async () => {

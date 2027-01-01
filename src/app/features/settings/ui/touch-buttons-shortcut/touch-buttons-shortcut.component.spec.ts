@@ -185,7 +185,9 @@ describe('the touch buttons shortcut (player report, owner 2026-12-23)', () => {
         offer()!.focus();
         fixture.detectChanges();
         expect(offer()!.classList).not.toContain('fading');
-        wait(10 * showMs);
+        // Past the whole fade is proof enough: every simulated frame also polls the pad.
+        wait(showMs + fadeMs);
+        expect(offer()!.classList).not.toContain('fading');
         expect(document.activeElement).toBe(offer());
         offer()!.blur();
         wait(showMs);

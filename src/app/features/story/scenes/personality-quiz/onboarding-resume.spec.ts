@@ -173,6 +173,49 @@ describe('the first run resumes where a reload left it', () => {
         expect(await f.save.onboardingOwed()).toBeNull();
     });
 
+    describe('a save whose first run cannot be read is never asked the quiz again', () => {
+        /** The scene's start and the loading card's Try again, as far as the quiz asks for them. */
+        const onCard = (stand: object) => {
+            const askRetry = vi.fn((_key: string, _options: { retry: () => void }) => undefined);
+            Object.assign(stand, {
+                sceneLoading: { begin: vi.fn(), askRetry },
+                events: { on: vi.fn(), off: vi.fn() },
+                load: { state: 0 },
+            });
+            return askRetry;
+        };
+
+        it('one failed read is read again, and the partner pick resumes', async () => {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            const s = f.scene();
+            const askRetry = onCard(s.stand);
+            vi.spyOn(f.save, 'onboardingOwed').mockRejectedValueOnce(new Error('The read failed'));
+            await s.init();
+            expect(s.stand.menuController.openMenu).not.toHaveBeenCalled();
+            expect(askRetry).not.toHaveBeenCalled();
+            expect((await f.save.getRoster()).map(r => r.species).sort()).toEqual([PARTNER, STARTER].sort());
+            expect(s.stand.transitionTo).toHaveBeenCalledWith(Scenes.BeachIntro);
+        });
+
+        it('while it goes on failing the card offers Try again, and that one resumes', async () => {
+            const f = fixture();
+            await f.save.completeQuiz(NATURE, STARTER);
+            const s = f.scene();
+            const askRetry = onCard(s.stand);
+            const owed = vi.spyOn(f.save, 'onboardingOwed').mockRejectedValue(new Error('The read failed'));
+            const started = s.init();
+            await vi.waitFor(() => expect(askRetry).toHaveBeenCalledTimes(1));
+            expect(s.stand.menuController.openMenu).not.toHaveBeenCalled();
+            expect(s.opened).toEqual([]);
+            owed.mockRestore();
+            askRetry.mock.calls[0][1].retry();
+            await started;
+            expect(s.stand.menuController.openMenu).not.toHaveBeenCalled();
+            expect(await f.save.getRoster()).toHaveLength(2);
+        });
+    });
+
     describe('the partner pick never ends in the square without a Partner (player report 2026-12-03)', () => {
         const picks = (opened: unknown[]) => opened.filter(c => c === PartnerSelectDialogComponent).length;
 

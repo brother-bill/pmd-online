@@ -9,6 +9,7 @@ import { DEFAULT_SAVE_SLOT, UNLOCK_LEDGER_CONFIG } from '@singularity/pmd-contra
 import {
     DatabaseService,
     type PmdProfile,
+    type PmdProgress,
     type PmdUnlockLedgerRow,
 } from '../database/database.service';
 import { localRows } from '../database/local-rows';
@@ -97,12 +98,14 @@ export class UnlockLedgerStore {
             /** The tier owned, or null for "no home yet" — see the contract field. */
             homeTier?: number | null;
         } = {},
+        /** The save's progress, when the caller has read it (`progress`). */
+        known?: PmdProgress,
     ): Promise<UnlockPrereqSnapshot> {
         // Guarded three ways, because a snapshot must never be the thing that
         // breaks a rank-up: a stand-in without the method throws SYNCHRONOUSLY
         // (before there is a promise to attach a handler to), a real failure
         // rejects, and an unopened database neither — see `DB_BUDGET_MS`.
-        const progress = await this.budgeted(() => this.db.getProgress(), null);
+        const progress = known ?? (await this.progress());
         const beats = Object.entries(profile.story?.beats ?? {})
             .filter(([, done]) => done === true)
             // Gates speak service-level ids (`act1.awakening`); the record
@@ -139,6 +142,15 @@ export class UnlockLedgerStore {
             // nothing, as every row before slots did.
             ...(slot === DEFAULT_SAVE_SLOT ? {} : { slot }),
         };
+    }
+
+    /**
+     * The save's progress, or null while it cannot be read. A grant goes into
+     * the ledger either way; the baseline, which is stated once and never
+     * corrected, waits for it.
+     */
+    async progress(): Promise<PmdProgress | null> {
+        return this.budgeted<PmdProgress | null>(() => this.db.getProgress(), null);
     }
 
     /**
@@ -180,11 +192,13 @@ export class UnlockLedgerStore {
         }, undefined);
     }
 
-    /** Has this device ever stated its cold-start baseline? */
-    async hasBaseline(): Promise<boolean> {
-        // Unknown reads as "yes" (the fallback) so a broken or unopened
-        // collection cannot make every session emit another baseline.
-        return this.budgeted(async () => {
+    /**
+     * Has this device ever stated its cold-start baseline? Null when that
+     * cannot be read: neither "yes", which would send rows ahead of it, nor
+     * "no", which would emit another one every session.
+     */
+    async hasBaseline(): Promise<boolean | null> {
+        return this.budgeted<boolean | null>(async () => {
             const collections = await this.db.collections();
             // `find(...).limit(1)` rather than `findOne` by selector: the
             // primary key here is the eventId, so there is no id to look a
@@ -193,7 +207,7 @@ export class UnlockLedgerStore {
             // this device has ever stated one, not whether it landed.
             const found = await localRows(collections.pmdLocal, 'unlock').find({ kind: 'baseline' }, { limit: 1 });
             return found.length > 0;
-        }, true);
+        }, null);
     }
 
     /** Everything still owed, oldest first — flush order is arrival order. */
