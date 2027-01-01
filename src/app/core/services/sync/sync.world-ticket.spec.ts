@@ -1,3 +1,4 @@
+import { NOTHING_ON_THE_MOVE } from '../../../../testing/save-at-rest';
 import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
@@ -68,7 +69,7 @@ describe('SyncService — the save a world ticket names', () => {
                         getStorage: async () => [],
                         getMissions: async () => [],
                         getSyncExtra: async () => undefined,
-                        finishBagReturns: async () => false,
+                        ...NOTHING_ON_THE_MOVE,
                         isFreshInstall: async () => false,
                         dropAwayElsewhere: async () => [],
                     },

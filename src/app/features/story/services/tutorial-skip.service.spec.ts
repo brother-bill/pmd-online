@@ -146,7 +146,8 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', { ti
         const credit = h.save.addToBag('oran_berry', 2); await entered.promise;
         const incoming = PmdSaveBlobSchema.parse({ schemaVersion: 2, savedAt: '2026-10-15T00:00:00Z', profile: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', teamName: 'New', money: 800, rankPoints: 0, storyFlags: {} },
             roster: [], bag: [{ itemId: 'reviver_seed', qty: 4 }], storage: [], missions: [], progress: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', highestUnlockedIndex: 1, clearedIds: [] } });
-        const replacing = replacement === 'import' ? h.save.importBlob(incoming) : h.save.resetSave();
+        // A restore of the account's own save: another save's would take every row with it
+        const replacing = replacement === 'import' ? h.save.importBlob(incoming, { grants: 'device' }) : h.save.resetSave();
         gate.resolve(); await credit; await replacing;
         expect(await h.db.getTutorialSkipSettlement()).toBeNull();
         expect(await h.store.get(tutorialSkipGrantId(value.id, 'oran_berry'))).toBeNull();
@@ -352,7 +353,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', { ti
         const incoming = PmdSaveBlobSchema.parse({ schemaVersion: 2, savedAt: '2026-10-15T00:00:00Z',
             profile: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', teamName: 'Incoming', money: 800, rankPoints: 0, storyFlags: {} }, roster: [], bag: [], storage: [], missions: [],
             progress: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', highestUnlockedIndex: 1, clearedIds: [] } });
-        await expect(replacement === 'import' ? h.save.importBlob(incoming) : h.save.resetSave()).rejects.toThrow('crash after');
+        await expect(replacement === 'import' ? h.save.importBlob(incoming, { grants: 'device' }) : h.save.resetSave()).rejects.toThrow('crash after');
         const next = await h.reload();
         expect(await next.core.recoverPending()).toBe(true);
         expect((await next.save.getProfile()).money).toBe(replacement === 'import' ? 800 : 0);

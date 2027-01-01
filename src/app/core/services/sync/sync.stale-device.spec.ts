@@ -409,8 +409,8 @@ describe('SyncService: an old device and a newer cloud save (user 2321)', () => 
             });
 
             /**
-             * KNOWN GAP (doc 09, "What a cloud save does not know of items on
-             * their way home"): the cloud copy has the bag at home and nothing
+             * KNOWN GAP (doc 09, "Items on their way home", "Not built"): the
+             * cloud copy has the bag at home and nothing
              * in it names the run. It reads the same as a cloud copy that never
              * heard of the run, whose bag would then be lost, so it stays.
              */

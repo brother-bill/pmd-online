@@ -53,7 +53,6 @@ const homeOf = (rows: readonly { itemId: string; qty: number; lockedQty?: number
     sum(...rows.map(({ itemId, qty, lockedQty = 0 }) => ({ [itemId]: qty + lockedQty })));
 const runBag = (runs: readonly PmdRunState[]): Bag =>
     sum(...runs.flatMap(run => [...run.inventory.map(({ itemKey, count }) => ({ [itemKey]: count })), ...ownHandItems(run).map(itemId => ({ [itemId]: 1 }))]));
-const without = (bag: Bag, other: Bag): Bag => sum(Object.fromEntries(Object.entries(bag).map(([itemId, qty]) => [itemId, qty - (other[itemId] ?? 0)])));
 
 /** One page over a device's database. */
 function open(db: FakeDatabaseService): { save: SaveService; sync: SyncService } {
@@ -197,11 +196,9 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
             let owedInTheRun = 0;
             const writes = await atEveryWrite({ way, tight }, async ({ at, first, blob, runs, all }) => {
                 if (runs.length > 0 && Object.keys(owedBy(first.db)).length > 0) owedInTheRun++;
-                // With the row gone, what had no room is on this device's grant ledger alone
-                const ledgerOnly = runs.length === 0 ? owedBy(first.db) : {};
                 const uploaded = sum(homeOf(blob.bag), homeOf(blob.storage ?? []), runBag(runs));
-                expect(uploaded, `${at}: the uploaded copy`).toEqual(without(all, ledgerOnly));
-                expect(await restoredElsewhere(blob), `${at}: restored`).toEqual(without(all, ledgerOnly));
+                expect(uploaded, `${at}: the uploaded copy`).toEqual(all);
+                expect(await restoredElsewhere(blob), `${at}: restored`).toEqual(all);
             });
             expect(writes).toBeGreaterThan(6);
             // A collapse locks what has no room in storage, and owes nothing
@@ -251,12 +248,7 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
         });
     });
 
-    /**
-     * KNOWN GAP (doc 09, "What a cloud save does not know of items on their
-     * way home"): nothing failed here. The run is over, its row is deleted,
-     * and what had no room is on this device's grant ledger alone.
-     */
-    it.fails.each<Way>(['clear', 'guard'])('what had no room at home comes with the save to another device (%s)', async way => {
+    it.each<Way>(['clear', 'guard'])('what had no room at home comes with the save to another device (%s)', async way => {
         const first = await stage({ way, tight: true });
         await bringHome(first.save, first.db, first.parked, way);
         const blob = JSON.parse(JSON.stringify(await first.sync.buildSaveBlob())) as PmdSaveBlob;
@@ -267,7 +259,7 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
         /** The save taken back, runs merged, by a device that was told of the runs in `heard`. */
         async function takenBack(db: FakeDatabaseService, blob: PmdSaveBlob, heard: readonly string[]): Promise<Bag> {
             const { save } = open(db);
-            await save.importBlob(blob, { keepSuspendedRuns: true, acceptedRuns: new Set(heard) });
+            await save.importBlob(blob, { keepSuspendedRuns: true, acceptedRuns: new Set(heard), grants: 'device' });
             expect(rows(db, 'pmdRunState')).toHaveLength((blob.suspendedRuns as PmdRunState[]).length);
             await save.finishBagReturns();
             return sum(homeOf(homeRows(db)), owedBy(db), runBag(rows(db, 'pmdRunState')));
@@ -284,7 +276,6 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
             await atEveryWrite({ way, tight: true }, async ({ at, first, blob, runs, all }) => {
                 first.page.revive();
                 await open(first.db).save.finishBagReturns();
-                // A run that was over when the save was built left what it is owed on this device alone
                 expect(await takenBack(first.db, blob, heard ? runs.map(suspendedRunKey) : []), at).toEqual(all);
             });
         });
@@ -298,7 +289,7 @@ describe.each([false, true])('the cloud save of a bag on its way home (bag limit
             first.page.revive();
             const before = { ...blob, profile: { ...blob.profile, storyFlags }, suspendedRuns: [JSON.parse(JSON.stringify(row))] };
             const { save } = open(first.db);
-            await save.importBlob(before, { keepSuspendedRuns: true });
+            await save.importBlob(before, { keepSuspendedRuns: true, grants: 'device' });
             await save.finishBagReturns();
             expect(sum(homeOf(homeRows(first.db)), owedBy(first.db)), at).toEqual(all);
         });
