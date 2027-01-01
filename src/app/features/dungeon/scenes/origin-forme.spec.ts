@@ -12,11 +12,12 @@ import { applyCombatSheet, RemotePeerEntity } from '../lib/turn-system/remote-pe
 import type { DungeonEntity, EntityStats } from '../lib/turn-system/entity-types';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { parseCombatSheet } from '../../multiplayer/lib/parse';
-import { HELD_FORMES } from '../../../shared/lib/pokemon-data';
+import { HELD_FORMES, formeFormVariant } from '../../../shared/lib/pokemon-data';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
- * Origin Dialga, Palkia and Giratina (doc 109 §2): in the forme for as long
+ * Origin Dialga, Palkia and Giratina (doc 109 §2), and Ogerpon in each of her
+ * masks (§11): in the forme for as long
  * as they hold their own item, leader and partner alike, with no turn and no
  * menu. The scene's own `followHeldItem` (what its `ITEM_GIVEN` and
  * `ITEM_TAKEN` handlers call) over a real engine.
@@ -24,7 +25,7 @@ import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 type Call = (...args: unknown[]) => unknown;
 const method = (name: string): Call => (DungeonScene.prototype as unknown as Record<string, Call>)[name];
 
-const DEX = { Dialga: 483, Palkia: 484, Giratina: 487 } as const;
+const DEX = { Dialga: 483, Palkia: 484, Giratina: 487, Ogerpon: 1017 } as const;
 const ROWS = HELD_FORMES.filter(row => row.how === 'held');
 
 function entry(species: string, heldItem: string | null, id = 'r1'): PmdRosterEntry {
@@ -92,7 +93,8 @@ function floor(leaderEntry: PmdRosterEntry, allyEntry?: PmdRosterEntry) {
     return { scene, engine, leader, ally: ally as Body, hold, lines, submitIntent, loadPokemon };
 }
 
-describe.each(ROWS.map(row => [row.species, row] as const))('Origin %s', (species, row) => {
+describe.each(ROWS.map(row => [row.forme, row] as const))('%s', (_forme, row) => {
+    const species = row.species;
     it('enters a dungeon in the forme when it holds its item, with the dex’s numbers and ability', () => {
         const holder = floor(entry(species, row.itemId)).leader;
         const origin = createEntityStats(row.forme, 50);
@@ -114,7 +116,9 @@ describe.each(ROWS.map(row => [row.species, row] as const))('Origin %s', (specie
         f.hold(f.leader, null);
         expect(f.leader.formeSpecies).toBeUndefined();
         expect(f.leader.stats).toEqual(before);
-        expect(f.lines()).toEqual(['dungeon.log.combat.forme-changed', 'dungeon.log.combat.forme-changed']);
+        expect(f.lines()).toEqual(row.mask
+            ? ['dungeon.log.combat.mask-on', 'dungeon.log.combat.mask-off']
+            : ['dungeon.log.combat.forme-changed', 'dungeon.log.combat.forme-changed']);
         // Nothing more to change: no line, no cue.
         f.hold(f.leader, 'power_band');
         expect(f.lines()).toHaveLength(2);
@@ -125,7 +129,7 @@ describe.each(ROWS.map(row => [row.species, row] as const))('Origin %s', (specie
         f.hold(f.ally, row.itemId);
         expect(f.ally.formeSpecies).toBe(row.forme);
         expect(f.leader.formeSpecies).toBeUndefined();
-        expect(spriteVariantFor(entry(species, row.itemId))).toMatchObject({ form: '0001' });
+        expect(spriteVariantFor(entry(species, row.itemId))).toMatchObject({ form: formeFormVariant(row.forme)! });
     });
 
     it('rides the stairs and a leader switch with its member, and a teammate’s copy is the same body', () => {
@@ -141,12 +145,25 @@ describe.each(ROWS.map(row => [row.species, row] as const))('Origin %s', (specie
     });
 
     it('another’s item does nothing for it', () => {
-        const other = ROWS.find(r => r !== row)!;
+        const other = ROWS.find(r => r.species !== species)!;
         const f = floor(entry(species, other.itemId));
         expect(f.leader.formeSpecies).toBeUndefined();
         f.hold(f.leader, other.itemId);
         expect(f.lines()).toEqual([]);
     });
+});
+
+it('one mask for another changes her at once, with nothing of the first left', () => {
+    const f = floor(entry('Ogerpon', 'wellspring_mask'));
+    for (const row of ROWS.filter(held => held.mask)) {
+        f.hold(f.leader, row.itemId);
+        expect(f.leader.formeSpecies).toBe(row.forme);
+        const masked = createEntityStats(row.forme, 50);
+        expect(f.leader.stats).toMatchObject({ types: masked.types, ability: masked.ability, maxHp: masked.maxHp, atk: masked.atk });
+    }
+    f.hold(f.leader, null);
+    const plain = createEntityStats('Ogerpon', 50);
+    expect(f.leader.stats).toMatchObject({ types: ['Grass'], ability: 'Defiant', maxHp: plain.maxHp, atk: plain.atk });
 });
 
 it('a Pokémon stored as its forme is always in it and changes with nothing', () => {

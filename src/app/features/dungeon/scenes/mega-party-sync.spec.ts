@@ -7,6 +7,8 @@ import { dungeonPresenceStatus, ghostLook, type GhostPresence } from './party-pr
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-stats-factory';
 import type { EntityStats } from '../lib/turn-system/entity-types';
+import { townEntryForme } from '../lib/turn-system/leader-switch';
+import { TurnEngine } from '../lib/turn-system/turn-engine';
 import type { RemotePeerEntity } from '../lib/turn-system/remote-peer-entity';
 import { strikeSpeciesOf } from '../lib/turn-system/strike-inputs';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -14,6 +16,7 @@ import { parsePresence } from '../../multiplayer/lib/parse';
 import { presenceMegaName } from '../../multiplayer/lib/party-status';
 import type { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
+import { HELD_FORMES, formeFormVariant } from '../../../shared/lib/pokemon-data';
 import { peerSpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { dungeonPresence, FakeNet, type LinkedSession } from '../../../../testing/floor-sync-net.harness';
 
@@ -87,6 +90,13 @@ function groudon(): PmdRosterEntry {
     } as PmdRosterEntry;
 }
 
+function ogerpon(heldItem: string | null): PmdRosterEntry {
+    return {
+        id: 'r-ogerpon', species: 'Ogerpon', dexNo: 1017, level: 50, xp: 900, iq: 20,
+        statBoosts: { maxHp: 7 }, moves: ['Ivy Cudgel', 'Wood Hammer'], heldItem, partySlot: 0,
+    } as PmdRosterEntry;
+}
+
 interface Leader {
     id: 'player';
     speciesName: string;
@@ -131,10 +141,13 @@ function client(net: FakeNet, id: string, name: string, entry: PmdRosterEntry, a
     wire.presence = SPAWNS.filter(s => s.peerId !== id).map(s => dungeonPresence(s.peerId, 1));
     sync.startFloor(1);
     sync.seedExpectedPeers(SPAWNS);
+    // A mask in its hands at the door is on its face from the first tile (doc 109 §11).
+    const forme = townEntryForme(entry);
     const leader: Leader = {
         id: 'player',
         speciesName: entry.species,
-        stats: createRosterStats(entry),
+        stats: createRosterStats(entry, forme),
+        ...(forme ? { formeSpecies: forme } : {}),
         moves: [...entry.moves],
         heldItem: entry.heldItem ?? null,
         position: { ...at },
@@ -151,6 +164,7 @@ function client(net: FakeNet, id: string, name: string, entry: PmdRosterEntry, a
         playerAdapter: leader,
         leaderEntry: entry,
         leaderMega: undefined,
+        leaderForme: forme,
         allyRoster: new Map(),
         currentPokemonId: String(entry.dexNo).padStart(4, '0'),
         player: { swapVisual: vi.fn() },
@@ -183,6 +197,12 @@ function client(net: FakeNet, id: string, name: string, entry: PmdRosterEntry, a
         _cutsceneActive: false,
         bossIntroActive: false,
     }) as DungeonScene;
+    const store = { inventory: () => [], addMessage, syncEntities: vi.fn(), setPhase: vi.fn() };
+    const own = new EntityGrid();
+    own.add(Object.assign(leader, { isPlayer: true }) as never);
+    const engine = new TurnEngine(store as never, own, { getTileAt: () => null } as never, leader as never, {} as never);
+    engine.onFormeChanged = body => method('redrawBattleForme').call(scene, body);
+    Object.assign(scene, { turnEngine: engine });
     sync.onPeerCue = cue => method('renderPeerCue').call(scene, cue);
     const made: Client = {
         id, name, wire, sync, scene, leader, heard, addMessage,
@@ -245,7 +265,7 @@ function hold(who: Client, itemKey: string | null): void {
         ...(who.scene as unknown as { leaderEntry: PmdRosterEntry }).leaderEntry,
         heldItem: itemKey,
     };
-    method('endMegaIfStoneGone').call(who.scene, 'player');
+    method('followHeldItem').call(who.scene, 'player');
 }
 
 /** Two players standing on floor 1, each with the other's ghost and mirror. */
@@ -506,5 +526,93 @@ describe('Primal Groudon in a party of two (doc 109 §8)', () => {
         // The press after it says why nothing happens, in the orb's words.
         await megaEvolve(host, net);
         expect(primalLines(host).at(-1)?.[0]).toBe('dungeon.log.combat.primal-failed');
+    });
+});
+
+describe.each(HELD_FORMES.filter(row => row.mask).map(row => [row.itemName, row] as const))('Ogerpon in the %s, in a party of two (doc 109 §11)', (_name, row) => {
+    const ghostForm = (on: Client) => peerSpriteVariant(ghostLook(on.ghosts().find(p => p.peerId === HOST)!), 'dungeon').form;
+    const beat = (host: Client, ...guests: Client[]): void => {
+        publish(host, ...guests);
+        for (const guest of guests) tick(guest);
+    };
+    const maskLines = (on: Client) => on.lines()
+        .map(([line]) => line as unknown as { key: string; params?: Record<string, unknown> })
+        .filter(line => line.key?.startsWith('dungeon.log.combat.mask'));
+
+    /** The same forme, types, ability and HP on both screens, and the forme's own art. */
+    function sameBody(guest: Client, host: Client, forme: string): void {
+        const mirror = guest.mirror(HOST)!;
+        const own = host.leader.stats;
+        const dex = createEntityStats(forme, 50);
+        expect(own.types).toEqual(dex.types);
+        expect(mirror.stats).toMatchObject({ hp: own.hp, maxHp: own.maxHp, types: own.types, ability: own.ability });
+        expect(strikeSpeciesOf(mirror)).toBe(forme);
+        expect(ghostForm(guest)).toBe(formeFormVariant(forme) ?? undefined);
+    }
+
+    it('put on and taken off on the floor, hurt: the same on both screens, each step said on both', () => {
+        const { net, host, guest } = party(ogerpon(null));
+        host.leader.stats.hp = 31;
+        beat(host, guest);
+        sameBody(guest, host, 'Ogerpon');
+        hold(host, row.itemId);
+        net.flush();
+        // The cue alone, before presence: the round's foes already meet the mask.
+        expect(guest.mirror(HOST)!.stats).toMatchObject({ hp: 31, types: host.leader.stats.types, ability: host.leader.stats.ability });
+        beat(host, guest);
+        sameBody(guest, host, row.forme);
+        expect(host.leader.stats.hp).toBe(31);
+        // Another mask in its place, and the first one again.
+        const other = HELD_FORMES.find(held => held.mask && held !== row)!;
+        for (const next of [other, row]) {
+            hold(host, next.itemId);
+            net.flush();
+            beat(host, guest);
+            sameBody(guest, host, next.forme);
+        }
+        hold(host, null);
+        net.flush();
+        beat(host, guest);
+        sameBody(guest, host, 'Ogerpon');
+        expect(host.leader.stats.hp).toBe(31);
+        const said = [row, other, row].map(held => held.itemName);
+        for (const on of [host, guest]) {
+            expect(maskLines(on).map(line => line.key.split('.').at(-1))).toEqual(['mask-on', 'mask-on', 'mask-on', 'mask-off']);
+            expect(maskLines(on).slice(0, 3).map(line => line.params!['item'])).toEqual(said);
+        }
+        expect(maskLines(guest)[0].params!['name']).toBe('Ash');
+    });
+
+    it('a reload on either side: the mask is on from the first sample', () => {
+        const { net, host, guest } = party(ogerpon(row.itemId));
+        sameBody(guest, host, row.forme);
+        // The teammate reloads: a fresh client hears one sample.
+        const late = client(net, LATE, 'Brock', blaziken(), { x: 7, y: 5 });
+        beat(host, late);
+        sameBody(late, host, row.forme);
+        // The holder reloads: its body is built again from its roster entry.
+        const again = ogerpon(row.itemId);
+        host.leader.stats = createRosterStats(again, townEntryForme(again));
+        beat(host, guest);
+        sameBody(guest, host, row.forme);
+        expect(maskLines(guest)).toEqual([]);
+    });
+
+    it('a leader switch: locked on a party floor, and the next floor’s other leader carries nothing of the mask', () => {
+        const { host, guest } = party(ogerpon(row.itemId));
+        method('refreshLeaderSwitchLock').call(host.scene);
+        const store = (host.scene as unknown as { dungeonTurnStore: { setLeaderSwitchLocked: ReturnType<typeof vi.fn> } }).dungeonTurnStore;
+        expect(store.setLeaderSwitchLocked).toHaveBeenLastCalledWith(true);
+        sameBody(guest, host, row.forme);
+        const lead = (entry: PmdRosterEntry): void => {
+            const forme = townEntryForme(entry);
+            Object.assign(host.leader, { speciesName: entry.species, heldItem: entry.heldItem, stats: createRosterStats(entry, forme), formeSpecies: forme });
+            beat(host, guest);
+        };
+        lead(groudon());
+        expect(guest.mirror(HOST)!.stats).toMatchObject({ types: ['Ground'], maxHp: host.leader.stats.maxHp, hp: host.leader.stats.hp });
+        expect(ghostForm(guest)).toBeUndefined();
+        lead(ogerpon(row.itemId));
+        sameBody(guest, host, row.forme);
     });
 });

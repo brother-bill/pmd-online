@@ -1,7 +1,8 @@
 /**
  * Formes a held item gives (doc 109 §4): one row a forme. Primal Kyogre and
- * Primal Groudon, and Origin Dialga, Palkia and Giratina so far; a later
- * forme (Arceus's Plates, Silvally's Memories) is another row.
+ * Primal Groudon, Origin Dialga, Palkia and Giratina, and Ogerpon in each of
+ * its three masks so far; a later forme (Arceus's Plates, Silvally's
+ * Memories) is another row. A species may have several, one an item.
  *
  * HOW the item changes its holder is the row's `how`:
  *
@@ -46,9 +47,20 @@ export interface HeldFormeRow {
      * main series' 20%. The number is the damage calculator's own rule for the
      * item (`strikeDamageContext` hands it the name); this list is for the
      * words, and `held-formes.spec.ts` measures it against the calculator.
+     * `'all'`: every move, whatever its type (Ogerpon's masks, doc 109 §11).
      */
-    readonly boosts?: readonly TypeName[];
+    readonly boosts?: readonly TypeName[] | 'all';
+    /** Moves that have another type in this forme, by move id: Ivy Cudgel has the mask's (`formeMoveType`). */
+    readonly moveTypes?: Readonly<Record<string, TypeName>>;
+    /** The item is a mask its holder puts on, and the log says so (`formeChangeLine`). */
+    readonly mask?: true;
 }
+
+/** One of Ogerpon's masks (doc 109 §11): Ivy Cudgel takes `type`, and all its moves are stronger. */
+const ogerponMask = (itemId: string, suffix: string, type: TypeName): HeldFormeRow => ({
+    itemId, itemName: `${suffix} Mask`, species: 'Ogerpon', forme: `Ogerpon-${suffix}`, how: 'held',
+    names: { base: 'Teal Mask', forme: `${suffix} Mask` }, boosts: 'all', moveTypes: { ivycudgel: type }, mask: true,
+});
 
 export const HELD_FORMES: readonly HeldFormeRow[] = [
     { itemId: 'blue_orb', itemName: 'Blue Orb', species: 'Kyogre', forme: 'Kyogre-Primal', how: 'action' },
@@ -65,6 +77,9 @@ export const HELD_FORMES: readonly HeldFormeRow[] = [
         itemId: 'griseous_core', itemName: 'Griseous Core', species: 'Giratina', forme: 'Giratina-Origin', how: 'held',
         names: { base: 'Altered Forme', forme: 'Origin Forme' }, boosts: ['Ghost', 'Dragon'],
     },
+    ogerponMask('wellspring_mask', 'Wellspring', 'Water'),
+    ogerponMask('hearthflame_mask', 'Hearthflame', 'Fire'),
+    ogerponMask('cornerstone_mask', 'Cornerstone', 'Rock'),
 ];
 
 /** The forme suffix a Primal goes by, where a Mega's is 'Mega' or 'Mega-X' (`MegaForme.forme`). */
@@ -104,9 +119,14 @@ export function formeItemBoosting(formeSpecies: string, itemId: string | null | 
     return row?.boosts && same(row.forme, formeSpecies) ? row.itemName : undefined;
 }
 
+/** The row whose forme is the dex species `formeSpecies` ('Dialga-Origin'), or undefined. */
+export function heldFormeRowOf(formeSpecies: string | null | undefined): HeldFormeRow | undefined {
+    return typeof formeSpecies === 'string' ? HELD_FORMES.find(row => same(row.forme, formeSpecies)) : undefined;
+}
+
 /**
  * The suffix a Pokémon shows in town for the item it holds ('Primal',
- * 'Origin') or the partner it is fused with ('Black', doc 113), or '' for none.
+ * 'Origin', 'Wellspring') or the partner it is fused with ('Black', doc 113), or '' for none.
  */
 export function townFormeOf(entry: FusedEntry & { readonly heldItem?: string | null }): string {
     const row = heldFormeByItem(entry.heldItem);

@@ -1652,6 +1652,18 @@ export const BALANCE = {
         seededGenerator: 24,
     },
     /**
+     * Ogerpon's three masks, from her own boss in Uproar Forest (doc 109 §11).
+     * The odds and the certain win are `formeItems`' own (the owner's rule).
+     *
+     * - `dropsEnabled`: a switch of their own, off until the owner turns it
+     *   on. It needs the server that knows the three items (pmd-contracts'
+     *   lists, and the town relay's `tf`) and their icons. Off, her boss drops
+     *   none and no public page names them.
+     */
+    ogerponMasks: {
+        dropsEnabled: false as boolean,
+    },
+    /**
      * The Mirror Ribbon, which changes a Pokémon's gender (doc 111).
      *
      * - `dropsEnabled`: the switch, on since 2026-12-29. Off,

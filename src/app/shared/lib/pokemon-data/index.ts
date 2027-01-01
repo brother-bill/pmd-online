@@ -74,6 +74,7 @@ export {
     TOWN_FORMES,
     formeItemBoosting,
     heldFormeByItem,
+    heldFormeRowOf,
     heldFormeSpecies,
     isPrimalForme,
     townFormeOf,

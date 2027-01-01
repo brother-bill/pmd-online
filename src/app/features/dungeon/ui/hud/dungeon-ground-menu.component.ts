@@ -63,7 +63,7 @@ import type {
     PartyTargetMember,
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
-import { isPrimalForme, megaEligibility, plainMoves } from '../../../../shared/lib/pokemon-data';
+import { formeMoveType, isPrimalForme, megaEligibility, plainMoves } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -2989,7 +2989,11 @@ export class DungeonGroundMenuComponent {
               : isDryMove(slot)
                 ? this.t('dungeon.hud.moves.no_pp')
                 : '';
-        return this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
+        const row = this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
+        // The type its forme gives the move, as its card shows it (`liveDetails`).
+        const leader = this.store.playerEntity();
+        const type = leader && formeMoveType(leader.speciesName, leader.formeSpecies, slot.name);
+        return type ? { ...row, type } : row;
     }
 
     /** A move row's accessible name (`moveRowAriaLabel`), with this page's states. */

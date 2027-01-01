@@ -8,8 +8,9 @@
  * miss, and goes back to Aria when the battle ends.
  *
  * A third kind changes with what the Pokémon holds (doc 109: Origin Dialga,
- * Palkia and Giratina): the `held` rows of `HELD_FORMES`, listed among the
- * pairs here, so everything that reads, draws or validates a forme knows them.
+ * Palkia and Giratina, and Ogerpon's masks): the `held` rows of `HELD_FORMES`,
+ * listed among the pairs here, so everything that reads, draws or validates a
+ * forme knows them. A species has one pair an item, so Ogerpon has three.
  *
  * A fourth kind is two Pokémon in one (doc 113: Black and White Kyurem, Dusk
  * Mane and Dawn Wings Necrozma): `FUSIONS`, one pair a base species here, with
@@ -36,7 +37,7 @@
 import type { TypeName } from '@pkmn/data';
 import { FUSIONS, fusedFormeSpecies, type FusionNote } from './fusions';
 import type { LogParamValue } from '../log-line/log-line-model';
-import { HELD_FORMES, heldFormeSpecies } from './held-formes';
+import { HELD_FORMES, heldFormeRowOf, heldFormeSpecies } from './held-formes';
 
 /** One forme a toggle switches between. */
 export interface BattleForme {
@@ -213,11 +214,10 @@ function toggleForSpecies(species: string): BattleFormeToggle | undefined {
     return Object.values(BATTLE_FORME_TOGGLES).find(toggle => toId(toggle.base.species) === id);
 }
 
-/** The pair, a move's, an ability's, a held item's or a fusion's, whose base forme is `species`. */
-function pairForSpecies(species: string): BattleFormePair | undefined {
+/** Every pair, a move's, an ability's, a held item's or a fusion's, whose base forme is `species`. */
+function pairsForSpecies(species: string): readonly BattleFormePair[] {
     const id = toId(species);
-    if (!id) return undefined;
-    return ALL_PAIRS.find(pair => toId(pair.base.species) === id);
+    return id ? ALL_PAIRS.filter(pair => toId(pair.base.species) === id) : [];
 }
 
 /** The ability pair whose base forme is `species`. */
@@ -307,10 +307,8 @@ export function currentFormeSpecies(species: string, formeSpecies?: string | nul
  * A species with no pair: false.
  */
 export function isBattleFormeOf(species: string, formeSpecies: string): boolean {
-    const toggle = pairForSpecies(species);
-    if (!toggle) return false;
     const id = toId(formeSpecies);
-    return formesOf(toggle).some(forme => toId(forme.species) === id);
+    return pairsForSpecies(species).some(pair => formesOf(pair).some(forme => toId(forme.species) === id));
 }
 
 /**
@@ -459,11 +457,15 @@ export function abilityFormeTo(
 
 /**
  * The type `moveId` has for a body in `formeSpecies` when the forme decides
- * it (Aura Wheel: Electric in Full Belly Mode, Dark in Hangry Mode), or
- * undefined for every other move and body. `species` is the body's
- * identity; `formeSpecies` its forme now (absent = the base).
+ * it (Aura Wheel: Electric in Full Belly Mode, Dark in Hangry Mode; Ivy
+ * Cudgel: its mask's, doc 109 §11), or undefined for every other move and
+ * body. `species` is the body's identity; `formeSpecies` its forme now
+ * (absent = the base). An Ogerpon stored as a mask's forme, from another
+ * game, is always in it.
  */
 export function formeMoveType(species: string, formeSpecies: string | undefined, moveId: string): TypeName | undefined {
+    const held = heldFormeRowOf(formeSpecies ?? species)?.moveTypes?.[toId(moveId)];
+    if (held) return held;
     const pair = abilityPairForSpecies(species);
     const types = pair?.moveTypes?.[toId(moveId)];
     if (!pair || !types) return undefined;
@@ -474,7 +476,7 @@ export function formeMoveType(species: string, formeSpecies: string | undefined,
 /**
  * The forme species the item in `body`'s hands puts it in now, `alternate` or
  * base, or null when nothing changes (doc 109): it holds its item and is not
- * in the forme, or it is in the forme and holds something else. `species` is
+ * in that item's forme, or it is in one and holds something else. `species` is
  * the body's identity, `formeSpecies` its forme now (absent = the base).
  */
 export function heldFormeTarget(body: {
@@ -485,6 +487,6 @@ export function heldFormeTarget(body: {
     const wanted = heldFormeSpecies(body.species, body.heldItem);
     const now = body.formeSpecies ?? body.species;
     if (wanted) return toId(now) === toId(wanted) ? null : wanted;
-    const from = HELD_PAIRS.find(pair => toId(pair.base.species) === toId(body.species));
-    return from && toId(now) === toId(from.alternate.species) ? from.base.species : null;
+    const from = HELD_PAIRS.find(pair => toId(pair.base.species) === toId(body.species) && toId(pair.alternate.species) === toId(now));
+    return from ? from.base.species : null;
 }

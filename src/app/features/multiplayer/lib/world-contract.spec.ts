@@ -674,7 +674,9 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             for (const tf of ['', ...TOWN_FORMES]) expect(parsePresence({ ...town, tf })?.tf).toBe(tf);
             expect(parsePresence({ ...town, tf: 'Eternamax' })?.tf).toBe('');
             // The last four are fusions (doc 113).
-            expect(TOWN_FORMES).toEqual(['Primal', 'Origin', 'Black', 'White', 'Dusk-Mane', 'Dawn-Wings']);
+            expect(TOWN_FORMES).toEqual([
+                'Primal', 'Origin', 'Wellspring', 'Hearthflame', 'Cornerstone', 'Black', 'White', 'Dusk-Mane', 'Dawn-Wings',
+            ]);
             for (const suffix of TOWN_FORMES) expect(isWorldPresenceValue('tm', suffix)).toBe(false);
         });
 
