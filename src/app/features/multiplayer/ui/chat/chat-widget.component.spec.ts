@@ -5359,6 +5359,37 @@ describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12
         expect(ui.chat.inputCaptured(), 'the same B is not the leader\'s').toBe(true);
     });
 
+    /**
+     * In-game report 2027-01-01 (an iPhone held upright, the Guild Grounds):
+     * "I Cant move in town". The log read on the floor had focus when the
+     * run ended, and the panel went with it. jsdom takes focus off a removed
+     * element in silence, as the HTML standard has it (Chromium alone sends
+     * a focusout), so nothing ever told the gate the chat had let go, and
+     * the map came up with a walker no stick could move.
+     */
+    it('a log taken away with focus in it does not hold the walker in the next place', async () => {
+        for (const away of ['the run ends', 'a dialog opens over the floor'] as const) {
+            const ui = await floor();
+            ui.toggle();
+            ui.sheet()!.focus();
+            ui.detect();
+            expect(ui.chat.inputCaptured(), 'reading it holds the leader').toBe(true);
+
+            if (away === 'a dialog opens over the floor') {
+                ui.modalOpen.set(true);
+                ui.detect();
+                ui.modalOpen.set(false);
+            }
+            ui.store.endDungeon();
+            ui.sceneNow.set({ scene: { key: Scenes.DistrictNorth } });
+            ui.detect();
+            expect(ui.sheet()).toBeNull();
+            expect(document.activeElement).toBe(document.body);
+            expect(ui.chat.inputCaptured(), away).toBe(false);
+            TestBed.resetTestingModule();
+        }
+    });
+
     it('a press away from the field ends the writing, not the reading', async () => {
         const ui = await floor();
         ui.toggle();

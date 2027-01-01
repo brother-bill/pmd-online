@@ -81,7 +81,7 @@ export class SaveDatabaseFailureHostService {
                 note: t('save_closed.note', { time }),
                 confirmLabel: t('save_closed.reload'),
                 notice: true,
-            });
+            }, undefined, { saveQuestion: true });
         let reload = false;
         while (!reload) reload = await prompt();
         this.reloadPage();
@@ -99,6 +99,7 @@ export class SaveDatabaseFailureHostService {
                 ariaDescribedBy: 'save-db-failure-body',
                 data: failure,
             },
+            { saveQuestion: true },
         );
     }
 }

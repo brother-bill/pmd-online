@@ -131,7 +131,10 @@ function square(opts: { painting: 'held' | 'arrives' | 'missing'; leave?: 'durin
             events.push('fade-out');
             if (opts.leave === 'during-fade') active = false;
         }),
-        transitionToLazy: vi.fn(async (key: string) => void events.push(`hand-off:${key}`)),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string) {
+            events.push(`hand-off:${key}`);
+            this.leavingFor = key;
+        }),
     }) as Record<string, any>;
     const handOff = () =>
         (DistrictScene.prototype as unknown as Record<string, (story: unknown, alive: () => boolean) => Promise<boolean>>)['handOffGuildHallStory'].call(
@@ -411,7 +414,10 @@ function hallStandIn(options: { held?: boolean; fail?: boolean; leave?: boolean 
             }
             return true;
         }),
-        transitionTo: vi.fn(async () => void order.push('back')),
+        transitionTo: vi.fn(async function (this: { leavingFor?: string }, key: string) {
+            order.push('back');
+            this.leavingFor = key;
+        }),
     });
     return { scene, crashReports, due, order, camera };
 }

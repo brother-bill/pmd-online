@@ -466,7 +466,10 @@ function square(opts: { leaveDuringFade?: boolean; ember?: string | null; now?: 
             events.push('fade-out');
             if (opts.leaveDuringFade) active = false;
         }),
-        transitionToLazy: vi.fn(async () => void events.push('hand-off')),
+        transitionToLazy: vi.fn(async function (this: { leavingFor?: string }, key: string, _data: object) {
+            events.push('hand-off');
+            this.leavingFor = key;
+        }),
         transitionTo: vi.fn(async () => undefined),
     }) as unknown as HubWorldScene & Record<string, ReturnType<typeof vi.fn> & { inputLocked?: boolean }>;
     const enter = () => (HubWorldScene.prototype as unknown as Record<string, () => Promise<string | null>>)['maybePlayStoryCutscenes'].call(scene);

@@ -230,6 +230,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                     // Progress lives outside SaveService but inside the same
                     // save, so it reads back from the same fixture state.
                     useValue: {
+                        listRunStates: async () => [],
                         getProgress: () => Promise.resolve(save.state.progress),
                         // The save-database recovery screen's half.
                         recreated: () => recreated, dexNoRepair: () => null,

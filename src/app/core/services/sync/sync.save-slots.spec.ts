@@ -100,6 +100,7 @@ describe('SyncService save slots', () => {
                 {
                     provide: DatabaseService,
                     useValue: {
+                        listRunStates: async () => [],
                         getProgress: () => Promise.resolve(state.progress),
                         recreated: () => false, dexNoRepair: () => null,
                         recreate,

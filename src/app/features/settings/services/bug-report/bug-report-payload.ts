@@ -31,6 +31,7 @@ import {
     type BugReportRequest,
 } from '@singularity/pmd-contracts';
 import { browserLabel } from '../../../../core/services/app-update/app-update.service';
+import type { InputHold } from '../../../../core/scenes/base/input-holds';
 import type { RecentClientError } from '../../../../core/services/crash-report/recent-errors';
 import type { IssueReportChat } from '../../../multiplayer/lib/issue-report';
 
@@ -102,6 +103,8 @@ export interface BugReportInput {
     readonly location: string;
     /** `IssueSummaryService.chat()`. */
     readonly chat: IssueReportChat;
+    /** `readInputHolds` of that scene: what keeps the walker still, null for a scene that cannot say. */
+    readonly holds: readonly InputHold[] | null;
     /** Null outside a dungeon run. */
     readonly run: BugReportRunInput | null;
     readonly signedIn: boolean;
@@ -190,14 +193,17 @@ function deviceDiagnostics(device: BugReportDeviceInput): BugReportDiagnostics['
 }
 
 /**
- * The scene's key, then what the player could see of the chat and the log:
- * `HubWorldScene (chat locked, chat and log show)`. In the scene's string
+ * The scene's key, then what the player could see of the chat and the log
+ * (one setting, `log`) and, on a map, what holds the walker still:
+ * `HubWorldScene (chat locked, log show, input free)`, or `input chat+lock`
+ * with the first two holds. In the scene's string
  * because api-time refuses a whole report over a key its contract does not
  * name, and the connection section, which has the room, is null for a player
  * alone. The key is what is cut when both do not fit.
  */
-function sceneDiagnostics(sceneKey: string | null, chat: IssueReportChat): string {
-    const facts = ` (chat ${chat.unlocked ? 'unlocked' : 'locked'}, chat and log ${chat.ui})`;
+function sceneDiagnostics(sceneKey: string | null, chat: IssueReportChat, holds: readonly InputHold[] | null): string {
+    const input = holds === null ? '' : `, input ${holds.slice(0, 2).join('+') || 'free'}`;
+    const facts = ` (chat ${chat.unlocked ? 'unlocked' : 'locked'}, log ${chat.ui}${input})`;
     return bounded(sceneKey ?? BUG_REPORT_NO_SCENE, MAX.scene - facts.length) + facts;
 }
 
@@ -239,7 +245,7 @@ export function buildBugReportDiagnostics(input: BugReportInput): BugReportDiagn
             revision: input.revision === null ? null : bounded(input.revision, MAX.revision),
         },
         screen: {
-            scene: sceneDiagnostics(input.sceneKey, input.chat),
+            scene: sceneDiagnostics(input.sceneKey, input.chat, input.holds),
             location: bounded(input.location, MAX.location),
         },
         run: runDiagnostics(input.run),

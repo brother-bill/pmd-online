@@ -1,7 +1,10 @@
 import { DOCUMENT, DestroyRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
-import { firstValueFrom } from 'rxjs';
+import { defer, firstValueFrom } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { retryFailedRead } from '../../../../../core/services/database/failed-save-read';
+import type { PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import {
@@ -466,15 +469,10 @@ export abstract class ShopCounter {
         const kind = this.kind;
         if (kind === 'wares') return this.reloadWares();
         const { dayKey } = await this.daily.resolve();
-        let refreshRec = undefined;
-        let salesRec = undefined;
-        try {
-            const townRec = await this.save.getTownRecords();
-            refreshRec = townRec?.shopRefreshes;
-            salesRec = shopSalesRecordOf(townRec?.shopSales);
-        } catch {
-            // getTownRecords might not be available in test context; use defaults
-        }
+        const townRec = await this.bookedToday();
+        if (!townRec) return;
+        const refreshRec = townRec.shopRefreshes;
+        const salesRec = shopSalesRecordOf(townRec.shopSales);
         const count = this.shopRefresh.getRefreshCountToday(refreshRec, kind, dayKey);
         this.day = dayKey;
         this.refreshCount.set(count);
@@ -483,6 +481,27 @@ export abstract class ShopCounter {
         this.stock.set(withSalesApplied(dayStock, soldThrough(salesRec, dayKey, kind, count)));
         if (kind === 'items') this.loadFoodDelivery(refreshRec, dayKey);
         this.stockLoaded.set(true);
+    }
+
+    /**
+     * The town records, which say what this counter sold and refreshed today.
+     * A read that failed is no "nothing sold": the shelf stays empty, with the
+     * keeper still stocking it, while it is read again. Null once the window
+     * has closed.
+     */
+    private async bookedToday(): Promise<PmdTownRecords | null> {
+        const read = () => this.save.getTownRecords();
+        try {
+            const records = await read();
+            return this.destroyRef.destroyed ? null : records;
+        } catch (error) {
+            this.crashReports.reportRejection('KecleonShop.booked')(error);
+        }
+        if (this.destroyRef.destroyed) return null;
+        this.stockLoaded.set(false);
+        this.stock.set([]);
+        this.freshStock.set([]);
+        return firstValueFrom(defer(read).pipe(retryFailedRead(), takeUntilDestroyed(this.destroyRef)), { defaultValue: null });
     }
 
     /**
@@ -545,13 +564,9 @@ export abstract class ShopCounter {
             return;
         }
         const { stock } = answer;
-        let salesRec = undefined;
-        try {
-            salesRec = shopSalesRecordOf((await this.save.getTownRecords())?.shopSales);
-        } catch {
-            // getTownRecords might not be available in test context; use defaults
-        }
-        if (this.destroyRef.destroyed) return;
+        const townRec = await this.bookedToday();
+        if (!townRec) return;
+        const salesRec = shopSalesRecordOf(townRec.shopSales);
         const { furniture } = waresStockShelves(stock.rows, {
             ownedAccessories: new Set(),
             knownRecipes: new Set(),
@@ -1302,6 +1317,6 @@ export abstract class ShopCounter {
                 }
             }
         }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
-        void this.refresh();
+        this.refresh().catch(this.crashReports.reportRejection('KecleonShop.refresh'));
     }
 }

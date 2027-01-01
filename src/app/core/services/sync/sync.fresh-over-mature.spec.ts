@@ -239,6 +239,7 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                 {
                     provide: DatabaseService,
                     useValue: {
+                        listRunStates: async () => [],
                         getProgress: () => Promise.resolve(state.progress),
                         recreated: () => false, dexNoRepair: () => null,
                         recreate: () => Promise.resolve(true),

@@ -72,8 +72,8 @@ export class PersonalityQuizScene extends BaseScene {
     private questionIds: string[] = [];
     /** Who opened the quiz, and where they want the player put back. */
     private returnTo: QuizReturn | null = null;
-    /** This visit's wait for a language pack, when there was none to read. The curtain stays down for it. */
-    private textWait?: Promise<void>;
+    /** What this visit reads before its first screen. The curtain stays down for it. */
+    private opening?: Promise<OnboardingOwed | null>;
 
     constructor() {
         super(Scenes.PersonalityQuiz);
@@ -90,33 +90,17 @@ export class PersonalityQuizScene extends BaseScene {
         this.selectedQuestionIds = [];
         this.currentQuestionIndex = 0;
 
-        // Get all available questions, once there is a pack to read them (and
-        // everything else the quiz says) from.
-        this.textWait = undefined;
-        if (!this.readQuestions()) {
-            this.textWait = this.waitForText();
-            try {
-                await this.textWait;
-            } catch (error) {
-                if (error instanceof SceneLoadCancelled) return;
-                throw error;
-            }
+        this.opening = this.readOpening();
+        let owed: OnboardingOwed | null;
+        try {
+            owed = await this.opening;
+        } catch (error) {
+            if (error instanceof SceneLoadCancelled) return;
+            throw error;
         }
-
-        // The first run past its result: a reload on the reveal or the
-        // partner pick, or a save the old order left with no Partner, picks
-        // up there rather than asking the quiz again (`onboarding-owed.ts`).
-        if (!this.returnTo) {
-            let owed: OnboardingOwed | null = null;
-            try {
-                owed = await this.saveService.onboardingOwed();
-            } catch (error) {
-                this.logger.error('Could not read what the first run still owes', error);
-            }
-            if (owed) {
-                await this.resumeOnboarding(owed);
-                return;
-            }
+        if (owed) {
+            await this.resumeOnboarding(owed);
+            return;
         }
 
         // A reload in the middle of the first-run quiz comes back at the
@@ -129,6 +113,26 @@ export class PersonalityQuizScene extends BaseScene {
         this.askLength();
     }
 
+    /**
+     * The questions, once there is a pack to read them (and everything else
+     * the quiz says) from, and what the first run still owes past its
+     * result: a reload on the reveal or the partner pick, or a save the old
+     * order left with no Partner, picks up there rather than asking the quiz
+     * again (`onboarding-owed.ts`). A save that cannot be read is not one that
+     * owes nothing: the quiz asked again there could bring a second starter.
+     */
+    private async readOpening(): Promise<OnboardingOwed | null> {
+        if (!this.readQuestions()) await this.waitForText();
+        if (this.returnTo) return null;
+        const owed = () => this.saveService.onboardingOwed();
+        try {
+            return await owed();
+        } catch (error) {
+            this.logger.error('Could not read what the first run still owes', error);
+            return this.behindCurtain(owed);
+        }
+    }
+
     /** Read the pool's ids from the pack; false when there is no question to ask in it. */
     private readQuestions(): boolean {
         this.questionIds = askableQuestionIds(this.trans.instant('personality_quiz.questions'));
@@ -136,11 +140,20 @@ export class PersonalityQuizScene extends BaseScene {
     }
 
     /**
-     * No language pack came at boot (PMD-ONLINE-HZ): ask again, behind the
-     * loading curtain, and when it still does not come let the card offer
-     * Try again, for as long as the player stays.
+     * No language pack came at boot (PMD-ONLINE-HZ): ask again.
      */
-    private async waitForText(): Promise<void> {
+    private waitForText(): Promise<void> {
+        return this.behindCurtain(async () => {
+            await this.languagePack.ready();
+            if (!this.readQuestions()) throw new Error('Questions translations not found');
+        });
+    }
+
+    /**
+     * `read` again behind the loading curtain, and when it still fails let
+     * the card offer Try again, for as long as the player stays.
+     */
+    private async behindCurtain<T>(read: () => Promise<T>): Promise<T> {
         // The main menu's rows are still up until the quiz opens its own menu.
         this.menuController.clear();
         // At its time limit the card offers Try again rather than lifting:
@@ -152,9 +165,12 @@ export class PersonalityQuizScene extends BaseScene {
         const visit = new SceneLoadVisit(this);
         try {
             for (;;) {
-                await visit.wait(this.languagePack.ready());
-                if (this.readQuestions()) return;
-                this.logger.error('Questions translations not found');
+                try {
+                    return await visit.wait(read());
+                } catch (error) {
+                    if (error instanceof SceneLoadCancelled) throw error;
+                    this.logger.error('The quiz could not open', error);
+                }
                 await visit.wait(new Promise<void>(retry => this.sceneLoading?.askRetry(this.scene.key, { retry })));
             }
         } finally {
@@ -473,7 +489,7 @@ export class PersonalityQuizScene extends BaseScene {
         // MusicService, not Phaser sound: the quiz theme follows the master
         // sliders and crossfades from the menu theme
         this.music.play(QUIZ_BGM, { fadeInMs: 400, crossfadeMs: 300 });
-        return this.textWait;
+        return this.opening?.then(() => undefined);
     }
 
     override onShutdown(): void {
