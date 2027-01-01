@@ -22,6 +22,39 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
             @use './dungeon-hud-chrome' as chrome;
             @use './dungeon-hud-frame' as *;
 
+            /* What of the screen's edge a tablet's notch and home bar take,
+               for a layout of the player's own (hud-arranger.ts) */
+            app-dungeon-hud-overlay {
+                --dhud-notch-left: env(safe-area-inset-left, 0px);
+                --dhud-notch-top: env(safe-area-inset-top, 0px);
+                --dhud-notch-right: env(safe-area-inset-right, 0px);
+                --dhud-notch-bottom: env(safe-area-inset-bottom, 0px);
+            }
+
+            /* Out of a scripted scene's way, as the bar is */
+            .hud-frame [data-hud-away] {
+                visibility: hidden;
+            }
+
+            /* The party panel on the right half: its tab and the queued
+               move's ring are on the side that faces the middle */
+            .hud-frame .side-wrap.side-wrap.on-right {
+                flex-direction: row-reverse;
+
+                .side-collapse {
+                    margin-left: 0;
+                    margin-right: -1px;
+                    border-left: chrome.$frame-width solid var(--dhud-frame-soft);
+                    border-right: 0;
+                    border-radius: 10px 0 0 10px;
+                }
+
+                .queued-ring {
+                    left: auto;
+                    right: calc(100% + 2px);
+                }
+            }
+
             /* The centered counter's half of the row is not the map's
                (hudTopRow): half the box, less half a counter and the gaps. */
             app-dungeon-hud-overlay.centered:not(.phone) {

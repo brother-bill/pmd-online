@@ -90,7 +90,10 @@ test('the community build plays a new game to the first floor with no request le
                     (await api(page, () => (window as any).__pmdTestApi.isQuizCompleted())), { timeout: 5_000 })
                 .toBeTruthy();
         }
-        await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), undefined, { timeout: 15_000 });
+        // A Promise, so `expect.poll`: `waitForFunction` would pass on any answer.
+        await expect
+            .poll(() => api(page, () => (window as any).__pmdTestApi.isQuizCompleted()), { timeout: 15_000 })
+            .toBe(true);
 
         // The nature, the starter choice (all three of its Pokémon, owner
         // 2026-12-02), who the player now is, then the one-time partner pick.

@@ -13,7 +13,9 @@
  * largest size). Every box also goes to `<out>/<prefix>-boxes.json`.
  * `PMD_PROBE_SIZES="1024x768 960x540"` swaps the windows, `PMD_PROBE_PREFS="1 2"`
  * the text sizes, `PMD_PROBE_LANG=es` the HUD's words, and `PMD_PROBE_OPEN=1`
- * opens every panel a big text size starts folded. No assertions:
+ * opens every panel a big text size starts folded, and
+ * `PMD_PROBE_PIECES='{"minimap":{"place":{"x":"left","dxEm":0,"y":"bottom","dyEm":5}}}'`
+ * stands pieces where a player put them (doc 116). No assertions:
  * `e2e/tests/hud-text-size.spec.ts` holds the rule.
  */
 const fs = require('node:fs');
@@ -119,6 +121,7 @@ function report(hud, width, height) {
             .forEach((peer, i) => api.stagePeer({ ...peer, location: 'dungeon', x: (p.position.x + 2 + i) * 24, y: p.position.y * 24 }));
     });
     await takeTurn(page, () => page.keyboard.press('Space')).catch(e => console.warn('[turn]', e.message));
+    if (process.env.PMD_PROBE_PIECES) await page.evaluate(pieces => window.__pmdTestApi.hudPieces(pieces), JSON.parse(process.env.PMD_PROBE_PIECES));
     const all = [];
     // Off every control, so no tooltip is in the pictures.
     await page.mouse.move(700, 420);

@@ -79,6 +79,28 @@ describe('PhoneLayoutService', () => {
         expect([730, 743, 744, 730, 719].map(shape)).toEqual(['row', 'row', 'roomy', 'roomy', 'row']);
     });
 
+    it('takes the player\'s layout of the HUD on a computer at normal text only (doc 116 §5)', () => {
+        const settings = () => TestBed.inject(UiSettingsService);
+        const computer = drawnAt({ width: 1920 });
+        expect(computer.hudArrangeable()).toBe(true);
+        settings().setScale(1.5);
+        expect(computer.hudArrangeable(), 'text over normal').toBe(false);
+        settings().setScale(0.75);
+        expect(computer.hudArrangeable(), 'smaller text').toBe(true);
+        settings().setScale(1);
+        expect(drawnAt({ width: 700, box: [1615, 909] }).hudArrangeable(), 'the slim bar').toBe(false);
+        expect(drawnAt({ width: 393, box: [1000, 562], queries: UPRIGHT, touch: true }).hudArrangeable(), 'a phone').toBe(false);
+        expect(drawnAt({ width: 844, queries: { [UI_PHONE_LAYOUT_QUERY]: true }, touch: true }).hudArrangeable(), 'a phone on its side').toBe(false);
+        // A tablet: with its touch buttons up, and with them hidden.
+        const tablet = drawnAt({ width: 1180, touch: true });
+        settings().setOnScreenControls('always');
+        expect(tablet.hudArrangeable(), 'touch buttons up').toBe(false);
+        settings().setTouchButtonsHidden(true);
+        expect(tablet.hudArrangeable(), 'touch buttons hidden').toBe(true);
+        settings().setTouchButtonsHidden(false);
+        settings().setOnScreenControls('auto');
+    });
+
     it('is a phone held upright until the HUD has measured itself', () => {
         expect(drawnAt({ width: 0, queries: UPRIGHT, touch: true }).barShape()).toBe('row');
         expect(drawnAt({ width: 0 }).barShape()).toBe('roomy');
