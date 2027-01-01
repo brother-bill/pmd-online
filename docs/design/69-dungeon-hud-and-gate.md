@@ -1157,7 +1157,10 @@ while the gate is open. The detail is still one scroller with the
 - **No Back button** (**Owner**). On wide there is nothing to step back
   from. On a phone the way back is the detail page's pinned back bar ([P],
   §6.2).
-- On a phone the footer stays on the first screen (`fillBody="rest"`), and
+- On a phone held upright the footer stays on the first screen
+  (`fillBody="rest"`). Held sideways (**Owner**, 2027-01-01) the title, the
+  filters, a screenful of the list, the whole detail and the footer are one
+  scrolling column (`../ui-accessibility.md`). Either way
   a long place name in Enter! is cut with an ellipsis, while its accessible
   name keeps the whole name.
 

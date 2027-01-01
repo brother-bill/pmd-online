@@ -144,7 +144,6 @@ interface TerrainRow {
 
             .title {
                 margin: 0 0 4px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .intro {

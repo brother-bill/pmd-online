@@ -293,7 +293,6 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
 
             .title {
                 margin: 0 0 8px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .lines-body {

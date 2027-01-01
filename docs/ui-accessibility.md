@@ -61,7 +61,7 @@ scrolling in the dense dialogs.
   and fails on a control under 44px either way or visible text under 12px
   (`e2e/helpers/phone-floors.ts`). It is a cold boot; its header says why.
 
-## Dialogs on a phone: a fixed title and footer
+## Dialogs on a phone: a fixed title and footer, or one column
 
 _Since 2026-12-29 (owner: "header and footer span the full width; when the
 dialog fills the screen the footer is at the bottom of the screen and the body
@@ -75,10 +75,18 @@ lays it out. A dialog does nothing for it:
   between them, not beside them.
 - **The footer is at the foot of the screen**, under a short body too, and
   stays there while the body scrolls.
-- **Except on a screen too short for it.** Where the title and the footer
-  would take over half the height (`PINNED_MAX_SHARE`: Set Out and the
-  Register on a phone held sideways), the footer comes after the content and
-  scrolls with it. `pinFooter` keeps it fixed even there, for a dialog whose
+- **Except on a short screen**, 500px of height or less, a phone held
+  sideways (`UI_SHORT_SCREEN_QUERY`; owner, 2027-01-01). The title row, the
+  filters, the content and the footer are one scrolling column there, and only
+  the X stays put. No dialog opts in or out: until then it hung on how much the
+  title and the footer took, and slimmer footers had quietly fixed them again.
+  A windowed list keeps a screenful of rows and its pager. An editor or a
+  place that is the whole screen (`size="screen"`, `size="place"`) keeps its
+  rows, and so does a reader that is one scroller already (the handbook, the
+  credits roll).
+- **Held upright, where the title and the footer would take over half the
+  height** (`PINNED_MAX_SHARE`, the largest text), the footer scrolls with the
+  content too. `pinFooter` keeps it fixed even there, for a dialog whose
   footer is its next step (Spinda's Café).
 - **Focus stops clear of both.** The scroll region's `scroll-padding` is their
   two measured heights; whatever scrolls by hand reads it with `pinnedInsets`

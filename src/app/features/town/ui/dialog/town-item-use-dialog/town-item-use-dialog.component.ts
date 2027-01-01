@@ -128,7 +128,6 @@ export interface TownItemUseData {
 
             .title {
                 margin: 0 0 2px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             /* Its margins keep the heading's line as tall as its text. */

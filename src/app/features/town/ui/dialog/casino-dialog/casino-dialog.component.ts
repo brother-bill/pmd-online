@@ -141,7 +141,6 @@ type CasinoGame = (typeof GAMES)[number];
             }
 
             .title {
-                font-size: calc(18px * var(--ui-font-scale, 1));
                 margin: 0 0 2px;
             }
 

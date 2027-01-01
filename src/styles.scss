@@ -743,6 +743,17 @@ app-full-view {
     line-height: 1.2;
 }
 
+// Every window title is 18px, bold (owner, 2027-01-01): the frame's own, a
+// heading projected into its header row, and a heading that opens the body
+// (the save dialogs', the defeat's). The one place the size and weight are
+// stated; a dialog sets only its title's margin and color. A heading deeper
+// in the body (Settings' sections) is a section's, and keeps its own size.
+app-pmd-dialog-frame .frame-head :is(.frame-title, h2.title),
+app-pmd-dialog-frame .frame-body > h2.title {
+    font-size: calc(18px * var(--ui-font-scale, 1));
+    font-weight: bold;
+}
+
 // The game controls are @singularity/ngx-ui's: `<button libGameBtn>` (variant
 // "secondary" for the everyday action, the default "primary" for the filled
 // CTA, "card" for a choice tile), `<input type="range" libGameRange>`, and the
