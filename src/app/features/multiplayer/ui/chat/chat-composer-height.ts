@@ -31,7 +31,7 @@ import {
     HUD_PARTY_INLINE_END_VAR,
 } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { clearSpan } from '../../../../shared/lib/hud-obstacle/floating-panel-placement';
-import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import { HUD_OBSTACLES_MOVED, HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 export interface ComposerHeightInput {
@@ -275,6 +275,7 @@ export class ComposerHeightSizer {
     private watch(panel: HTMLElement): void {
         if (!this.obstacleObserver) {
             window.addEventListener('resize', this.onResize);
+            window.addEventListener(HUD_OBSTACLES_MOVED, this.onResize);
             if (typeof ResizeObserver !== 'undefined') this.obstacleObserver = new ResizeObserver(() => this.schedule());
         }
         // A piece whose box is its children's (display: contents) reports
@@ -299,7 +300,10 @@ export class ComposerHeightSizer {
     }
 
     private unwatch(): void {
-        if (this.obstacleObserver) window.removeEventListener('resize', this.onResize);
+        if (this.obstacleObserver) {
+            window.removeEventListener('resize', this.onResize);
+            window.removeEventListener(HUD_OBSTACLES_MOVED, this.onResize);
+        }
         this.obstacleObserver?.disconnect();
         this.obstacleObserver = null;
         this.observedObstacles = [];

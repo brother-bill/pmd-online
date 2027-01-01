@@ -96,7 +96,7 @@ describe.each(ROOMS)('the HUD\'s layout at $name', where => {
 
     it('is today\'s with nothing chosen, whatever the content asks for', () => {
         const asks = HUD_LAYOUT_ORDER.reduce((all, id) => change(all, id, { fullHeight: 5000 }), pieces);
-        const layout = layoutHud({ ...where, pieces: asks, story: where.middle });
+        const layout = layoutHud({ ...where, pieces: asks, story: [where.middle] });
         expect(layout).toEqual({ arranged: false, away: [], boxes: Object.fromEntries(HUD_LAYOUT_ORDER.map(id => [id, pieces[id]!.usual])) });
     });
 
@@ -209,6 +209,17 @@ describe('the HUD\'s layout rules', () => {
         expect(drop(DESKTOP, pieces, 'move-bar', at(0, 900, bar)).shown.boxes['move-bar']!.left).toBeCloseTo(bar.left, 0);
     });
 
+    it('leaves a piece something else draws where it is, and lands the others clear of it', () => {
+        const log = usual.log!;
+        const made = change(change(pieces, 'log', { fixed: true }), 'minimap', { place: hudPlaceOf(log, DESKTOP) });
+        const layout = layoutHud({ ...DESKTOP, pieces: made });
+        expect(layout.arranged).toBe(true);
+        expect(layout.boxes.log).toEqual(log);
+        expect(wrong(DESKTOP, layout, pieces)).toEqual([]);
+        // Not fixed, it gives way to the map (rule 6).
+        expect(layoutHud({ ...DESKTOP, pieces: change(made, 'log', { fixed: false }) }).boxes.log).not.toEqual(log);
+    });
+
     it('grows upward from the bottom edge, and keeps clear of a notch (rules 3, 4)', () => {
         const where = { ...DESKTOP, edges: { ...DESKTOP.edges, left: 60, bottom: 40 } };
         const place = { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } as const;
@@ -227,7 +238,7 @@ describe('the HUD\'s layout rules', () => {
     it('folds away only what stands in a scene\'s story box (rule 8)', () => {
         const story = { left: 300, top: 720, right: 1620, bottom: 1060 };
         const made = drop(DESKTOP, pieces, 'vitals', at(700, 760, usual.vitals!)).pieces;
-        const during = layoutHud({ ...DESKTOP, pieces: made, story });
+        const during = layoutHud({ ...DESKTOP, pieces: made, story: [story] });
         expect(during.away).toEqual(['move-bar', 'vitals', 'log']);
         expect(during.boxes).toEqual(layoutHud({ ...DESKTOP, pieces: made }).boxes);
     });
