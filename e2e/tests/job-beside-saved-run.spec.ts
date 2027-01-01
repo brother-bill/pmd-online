@@ -1,9 +1,8 @@
 import { dailyJobsFor, type Mission } from '@singularity/pmd-contracts';
-import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { waitForFloor } from '../helpers/boot';
+import { clientOnStage } from '../helpers/client-on-stage';
 import { advanceReadyLine } from '../helpers/tutorial-story';
-import { waitBudget } from '../helpers/test-clock';
 import { RELEASED_PIT_ROW } from '../../src/testing/parked-rows.fixture';
 
 /**
@@ -36,25 +35,6 @@ function dayWithTheJob(): { at: number; job: Mission } {
         }
     }
     throw new Error('no day has the job');
-}
-
-/**
- * The turn-in's own signals (`__pmdTestApi.sceneReplay`), waited on before
- * anything looks for what follows them. The job's client comes on stage once
- * the square is up and its sheets have arrived, then walks up on the game's
- * clock, and walks off again after the last line. A busy computer stretches
- * each of those, and none of them is the box's or the summary's to answer
- * for. Bounded by what the test has left.
- */
-async function clientOnStage(page: Page, want: 'arrived' | 'gone'): Promise<void> {
-    await page.waitForFunction(
-        on => {
-            const { scene, actors, moving } = (window as any).__pmdTestApi.sceneReplay();
-            return scene === 'HubWorldScene' && !moving && (actors.length > 0) === on;
-        },
-        want === 'arrived',
-        { timeout: waitBudget() },
-    );
 }
 
 test('a daily job is taken, played and turned in beside a saved Pit run, which then resumes as it was left', async ({ game }) => {

@@ -79,21 +79,24 @@ test.describe('act 1 beach cold open', () => {
             for (const beat of ['act1.tutorial', 'home.arrival', 'square.plot']) expect(record.beats[`spine.${beat}`]).not.toBe(true);
 
             // The structured record has the beat and its flat mirror
-            await page.waitForFunction(
-                async () => {
-                    const api = (window as any).__pmdTestApi;
-                    const [record, flags] = await Promise.all([
-                        api.getStoryRecord(),
-                        api.getStoryFlags(),
-                    ]);
-                    return (
-                        record?.beats?.['spine.act1.awakening'] === true &&
-                        flags?.['act1-awakening'] === true
-                    );
-                },
-                undefined,
-                { timeout: 30_000 },
-            );
+            // (`expect.poll`, because the reads are Promises and
+            // `waitForFunction` would pass on any answer).
+            await expect
+                .poll(
+                    () => page.evaluate(async () => {
+                        const api = (window as any).__pmdTestApi;
+                        const [record, flags] = await Promise.all([
+                            api.getStoryRecord(),
+                            api.getStoryFlags(),
+                        ]);
+                        return {
+                            beat: record?.beats?.['spine.act1.awakening'] === true,
+                            flag: flags?.['act1-awakening'] === true,
+                        };
+                    }),
+                    { timeout: 30_000 },
+                )
+                .toEqual({ beat: true, flag: true });
         });
 
         // Closed on the plea: `freshSave` has reloaded onto the main menu
@@ -165,20 +168,23 @@ test.describe('f3 debug menu', () => {
             await panel.getByRole('tab', { name: /^player$/i }).click();
             await page.getByRole('button', { name: /reset dungeon progression/i }).click();
 
-            await page.waitForFunction(
-                async () => {
-                    const api = (window as any).__pmdTestApi;
-                    const [record, flags] = await Promise.all([
-                        api.getStoryRecord(),
-                        api.getStoryFlags(),
-                    ]);
-                    const beatsGone = !record || Object.keys(record.beats ?? {}).length === 0;
-                    const flagsGone = Object.keys(flags ?? {}).length === 0;
-                    return beatsGone && flagsGone && api.highestUnlockedIndex() === 1;
-                },
-                undefined,
-                { timeout: 15_000 },
-            );
+            await expect
+                .poll(
+                    () => page.evaluate(async () => {
+                        const api = (window as any).__pmdTestApi;
+                        const [record, flags] = await Promise.all([
+                            api.getStoryRecord(),
+                            api.getStoryFlags(),
+                        ]);
+                        return {
+                            beats: Object.keys(record?.beats ?? {}),
+                            flags: Object.keys(flags ?? {}),
+                            unlocked: api.highestUnlockedIndex(),
+                        };
+                    }),
+                    { timeout: 15_000 },
+                )
+                .toEqual({ beats: [], flags: [], unlocked: 1 });
             // F3 closes it again
             await page.keyboard.press('F3');
             await expect(panel).toBeHidden();

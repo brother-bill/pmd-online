@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { clientOnStage } from '../helpers/client-on-stage';
 import { closeDialog } from '../helpers/close-dialog';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 
@@ -386,8 +387,10 @@ test.describe('hub stations (doc 08)', () => {
         // and the summary follows. The scene's beats are unit-pinned
         // (`reward-scene.spec.ts`, `story-scene-skip.spec.ts`).
         const skip = page.getByRole('button', { name: 'Skip the thank-yous' });
+        await clientOnStage(page, 'arrived');
         await expect(skip).toBeVisible();
         await skip.click();
+        await clientOnStage(page, 'gone');
 
         const summary = page.getByRole('dialog', { name: 'Jobs turned in' });
         await expect(summary).toBeVisible();
