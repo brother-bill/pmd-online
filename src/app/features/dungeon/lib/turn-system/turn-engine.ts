@@ -229,7 +229,7 @@ import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, toLogLine, type AddMessage, type LogEntityRef, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
-import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
+import { staysInBag, staysOffFloor } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { KeeperKind } from '../../config/secret-bazaar.config';
@@ -1588,9 +1588,10 @@ export class TurnEngine implements TurnEngineContext {
         const index = (await asked?.(itemKey, source)) ?? null;
         if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
         // The Egg is never the stack left on the tile (doc 91 §8): an Egg
-        // not carried out of the dungeon is lost. Nor is a client's box.
+        // not carried out of the dungeon is lost. Nor is a client's box, nor
+        // an item that gives a form (docs 109 and 113).
         const offered = index === null ? undefined : this.store.inventory()[index];
-        if (offered && this.staysInBag(offered.itemKey)) {
+        if (offered && staysOffFloor(offered.itemKey, this.store.inventory(), this.store.clientBoxes?.())) {
             this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
             this.sayLeftForFullBag(itemName, source);
             return;
@@ -3170,8 +3171,9 @@ export class TurnEngine implements TurnEngineContext {
         const def = getItemDef(itemKey);
         if (!target || !def) return;
         // The Egg is walked in the bag, never held (doc 91 §2.2, §8), and a
-        // client's box is not the player's to hand over.
-        if (this.staysInBag(itemKey)) {
+        // client's box is not the player's to hand over. A fusion tool is used
+        // in town and does nothing in a hand (doc 113 §3).
+        if (this.staysInBag(itemKey) || def.formeFusion) {
             this.addMessage('dungeon.log.egg.kept', { item: def.name });
             return;
         }

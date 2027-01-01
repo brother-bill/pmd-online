@@ -1,4 +1,4 @@
-import { isEggItem } from '../../config/item-registry';
+import { isEggItem, isFormeItem } from '../../config/item-registry';
 
 /**
  * What never leaves the run bag by the player's own hand: the Egg (doc 91
@@ -10,6 +10,9 @@ import { isEggItem } from '../../config/item-registry';
  * tell them apart, so the rule counts: a box may go while enough of its kind
  * stay behind for every client. With one of the player's own beside the
  * client's, one may go, and the one left is the client's.
+ *
+ * An item that gives a Pokémon another form never touches a floor either
+ * (`staysOffFloor`): it cannot be lost by accident (doc 109 §3, doc 113 §3).
  */
 
 interface BagSlot {
@@ -39,4 +42,18 @@ export function staysInBag(
     clientBoxes?: readonly string[],
 ): boolean {
     return isEggItem(itemKey) || isHeldForClient(itemKey, inventory, clientBoxes);
+}
+
+/**
+ * Whether the player's hand never lets go of `itemKey` on a floor: what
+ * `staysInBag` keeps, and an item that gives a form (`isFormeItem`), which no
+ * foe takes and a fallen team keeps. Place, Throw and the full-bag swap ask
+ * this one. Give does not: an orb works from a Pokémon's hands.
+ */
+export function staysOffFloor(
+    itemKey: string,
+    inventory: readonly BagSlot[],
+    clientBoxes?: readonly string[],
+): boolean {
+    return isFormeItem(itemKey) || staysInBag(itemKey, inventory, clientBoxes);
 }

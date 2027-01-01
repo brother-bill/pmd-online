@@ -38,6 +38,8 @@ export interface FusionRow {
     readonly displayName: string;
     /** The registry id of the item that fuses them in town, and separates them. */
     readonly itemId: string;
+    /** The species whose boss drops that item (doc 113 §3, `forme-item-drop.ts`). */
+    readonly boss: string;
     /**
      * The moves that read as another while the two are one, in the same slot
      * (doc 113 §2): the save's name to the form's.
@@ -47,19 +49,19 @@ export interface FusionRow {
 
 export const FUSIONS: readonly FusionRow[] = [
     {
-        base: 'Kyurem', partner: 'Zekrom', forme: 'Kyurem-Black', displayName: 'Black Kyurem', itemId: 'dna_splicers',
+        base: 'Kyurem', partner: 'Zekrom', forme: 'Kyurem-Black', displayName: 'Black Kyurem', itemId: 'dna_splicers', boss: 'Kyurem',
         moves: { 'Scary Face': 'Fusion Bolt', 'Glaciate': 'Freeze Shock' },
     },
     {
-        base: 'Kyurem', partner: 'Reshiram', forme: 'Kyurem-White', displayName: 'White Kyurem', itemId: 'dna_splicers',
+        base: 'Kyurem', partner: 'Reshiram', forme: 'Kyurem-White', displayName: 'White Kyurem', itemId: 'dna_splicers', boss: 'Kyurem',
         moves: { 'Scary Face': 'Fusion Flare', 'Glaciate': 'Ice Burn' },
     },
     {
-        base: 'Necrozma', partner: 'Solgaleo', forme: 'Necrozma-Dusk-Mane', displayName: 'Dusk Mane Necrozma', itemId: 'n_solarizer',
+        base: 'Necrozma', partner: 'Solgaleo', forme: 'Necrozma-Dusk-Mane', displayName: 'Dusk Mane Necrozma', itemId: 'n_solarizer', boss: 'Solgaleo',
         moves: { 'Photon Geyser': 'Sunsteel Strike' },
     },
     {
-        base: 'Necrozma', partner: 'Lunala', forme: 'Necrozma-Dawn-Wings', displayName: 'Dawn Wings Necrozma', itemId: 'n_lunarizer',
+        base: 'Necrozma', partner: 'Lunala', forme: 'Necrozma-Dawn-Wings', displayName: 'Dawn Wings Necrozma', itemId: 'n_lunarizer', boss: 'Lunala',
         moves: { 'Photon Geyser': 'Moongeist Beam' },
     },
 ];

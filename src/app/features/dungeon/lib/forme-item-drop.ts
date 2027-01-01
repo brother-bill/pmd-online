@@ -1,6 +1,7 @@
 /**
  * The item that gives a legendary its other forme, from that legendary's own
- * boss and nowhere else (doc 109 §3, owner 2026-12-29).
+ * boss and nowhere else (doc 109 §3, owner 2026-12-29). The three fusion tools
+ * come the same way, each from the boss its `FUSIONS` row names (doc 113 §3).
  *
  * - Not on a dungeon's first clear: a plain boss cannot join then, so the
  *   item would have nobody to hold it. Each win after it drops the item at
@@ -25,20 +26,23 @@ import { hashString } from '@singularity/pmd-contracts';
 import type { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import type { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { HELD_FORMES, type HeldFormeRow } from '../../../shared/lib/pokemon-data';
+import { FUSIONS, HELD_FORMES, type FusionRow, type HeldFormeRow } from '../../../shared/lib/pokemon-data';
 import { unitHash } from '../../../shared/lib/util/rng';
 
 const MISS_FLAG_PREFIX = 'forme-item.miss.';
 
-/** Is the switch on that lets a boss drop this row's item? The masks have one of their own, and so has the Zygardite (doc 114). */
-export function formeItemDropsOn(row: HeldFormeRow): boolean {
+/** Is the switch on that lets a boss drop this row's item? The masks, the Zygardite (doc 114) and the fusion tools (doc 113) each have one of their own. */
+export function formeItemDropsOn(row: HeldFormeRow | FusionRow): boolean {
+    if ('partner' in row) return BALANCE.fusions.dropsEnabled;
     if (row.mask) return BALANCE.ogerponMasks.dropsEnabled;
     return row.from ? BALANCE.zygardeMega.dropsEnabled : BALANCE.formeItems.dropsEnabled;
 }
 
 /** The items `species`' boss drops while their switch is on, one at a time; none for most bosses. */
 export function formeItemsOfBoss(species: string): readonly string[] {
-    return HELD_FORMES.filter(row => row.species === species && formeItemDropsOn(row)).map(row => row.itemId);
+    const rows = [...HELD_FORMES.filter(row => row.species === species), ...FUSIONS.filter(row => row.boss === species)];
+    // Both of Kyurem's fusions are one item
+    return [...new Set(rows.filter(formeItemDropsOn).map(row => row.itemId))];
 }
 
 /** The profile flag of one win that dropped nothing. */

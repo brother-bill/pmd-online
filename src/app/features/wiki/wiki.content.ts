@@ -44,6 +44,7 @@ import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-gene
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { ownStat } from '../../shared/lib/permanent-boosts/boost-limits';
+import { FUSIONS } from '../../shared/lib/pokemon-data/fusions';
 import { HELD_FORMES, type HeldFormeRow } from '../../shared/lib/pokemon-data/held-formes';
 import { bossMegaFormes, megaFormes, primalFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
@@ -593,7 +594,8 @@ export const ABILITY_TABLE: WikiTable = {
  * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
  * every species, never a hidden ability), over every species in the dex,
  * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
- * leader takes), with the Primals and Mega Zygarde once they can be had.
+ * leader takes), with the Primals, Mega Zygarde and the fusions once they
+ * can be had.
  * Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
@@ -610,6 +612,10 @@ function abilityHolders(): Map<string, string[]> {
     ];
     for (const mega of [...megaFormes(), ...fromBosses]) {
         holders.push({ ability: mega.ability, name: mega.displayName, num: gen.species.get(mega.baseSpecies)?.num ?? 0 });
+    }
+    for (const { base, forme, displayName } of BALANCE.fusions.dropsEnabled ? FUSIONS : []) {
+        const dex = gen.species.get(forme);
+        holders.push({ ability: dex?.abilities[0] ?? '', name: displayName, num: gen.species.get(base)?.num ?? 0 });
     }
     holders.sort((a, b) => a.num - b.num || a.name.localeCompare(b.name));
     const out = new Map<string, string[]>();
@@ -1179,7 +1185,7 @@ export const FORME_ITEM_TEXT: readonly string[] = [
     'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
     `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
-    'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+    'Foes cannot steal it or knock it off, you cannot throw it or put it down in a dungeon, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
 /** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
 export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
@@ -1249,6 +1255,49 @@ function megaZygardeTopic(): WikiTopic {
             `The Zygardite comes from Zygarde’s own boss in ${DUNGEON_REGISTRY.find(def => def.boss.species === 'Zygarde')?.displayName ?? ''} and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without it always gives it. You get one, and another only if it is gone. Foes cannot take it, it is not lost when the team falls, and it cannot be sold or traded.`,
         ],
     };
+}
+
+/**
+ * Fusions (doc 113), once a boss drops the tools
+ * (`BALANCE.fusions.dropsEnabled`; off, nothing here is on the page). The
+ * rows are `FUSIONS`, the odds `BALANCE.formeItems`, the rules `FusionService`'s.
+ */
+export function fusionTopics(enabled: boolean = BALANCE.fusions.dropsEnabled): readonly WikiTopic[] {
+    if (!enabled) return [];
+    const bases = [...new Set(FUSIONS.map(row => row.base))];
+    const pairs = bases.map(base => `${base} with ${listOr(FUSIONS.filter(row => row.base === base).map(row => row.partner))}`);
+    const swaps = FUSIONS.map(({ displayName, moves }) =>
+        `for ${displayName}, ${listAnd(Object.entries(moves).map(([plain, read]) => `${plain} becomes ${read}`))}`);
+    return [{
+        title: 'Fusing two Pokémon',
+        paragraphs: [
+            `Two Pokémon on your team can become one: ${listAnd(pairs)}. In town, open the item in your bag or in Kangaskhan’s storage, choose Use, pick ${listOr(bases)}, then pick its partner. The partner has to be resting in the box, not in your party. It is free, and the item is never used up.`,
+            'The fused Pokémon has the stats, types and ability of its new form, in town and in dungeons. Its maximum HP does not change. Its level, EXP, vitamins, IQ, nickname, shiny color and held item stay as they were.',
+            `Its signature moves change too, in the same slots: ${swaps.join('; ')}. They change back when you separate the two.`,
+            'The partner stays in the box with everything it has. While the two are fused, it cannot join your party, and neither of them can leave your team.',
+            'To separate them, use the same item on the fused Pokémon, or choose Separate on its page at Chansey’s desk, which needs no item. Neither fusing nor separating works in a dungeon, or while one of the two is out on a saved run.',
+            'In a Daily Descent, and in a Dojo spar against another player, they fight apart: your fused Pokémon goes in as its plain self.',
+            `Each item comes from one boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one of each, and another only if it is gone. In a party everyone shares the roll, and the count to the certain win is each player’s own.`,
+            'Foes cannot take it, it cannot be thrown, put down or held, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+        ],
+        table: {
+            caption: 'Fusions',
+            headings: ['Item', 'Pokémon', 'Partner', 'Its form', 'Types', 'Ability', 'Boss of'],
+            rows: FUSIONS.map(row => {
+                const dex = gen.species.get(row.forme);
+                return [
+                    getItemDef(row.itemId)?.name ?? row.itemId,
+                    row.base,
+                    row.partner,
+                    row.displayName,
+                    (dex?.types ?? []).join(' and '),
+                    dex?.abilities[0] ?? '',
+                    DUNGEON_REGISTRY.find(def => def.boss.species === row.boss)?.displayName ?? '',
+                ];
+            }),
+        },
+        difference: 'In the main series Necrozma learns its new move beside the ones it knows. Here the move takes the place of Photon Geyser for as long as the two are fused.',
+    }];
 }
 
 /**
@@ -3271,6 +3320,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             ...formeItemTopics(),
             ...zygardeTopics(),
+            ...fusionTopics(),
             ...genderItemTopics(),
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',

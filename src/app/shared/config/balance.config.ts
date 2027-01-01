@@ -1677,11 +1677,13 @@ export const BALANCE = {
     },
     /**
      * The fusion tools: the DNA Splicers, the N-Solarizer and the N-Lunarizer
-     * (doc 113 §3).
+     * (doc 113 §3), each from one boss (`FUSIONS`). Their odds and the
+     * certain win are `formeItems`' own.
      *
-     * - `dropsEnabled`: the switch, off until the owner has seen the Pit's
-     *   numbers (§7). Off, nothing hands a tool out and no public page names
-     *   one. Separating never asks it.
+     * - `dropsEnabled`: a switch of its own, off until the owner has seen the
+     *   Pit's numbers (§7). Off, no boss drops a tool and no public page names
+     *   one. Separating never asks it. The server has to know the items
+     *   (pmd-contracts' lists) before a game with it on is released.
      */
     fusions: {
         dropsEnabled: false as boolean,

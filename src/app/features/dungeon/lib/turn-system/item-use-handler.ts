@@ -10,7 +10,7 @@ import { EventBus, AppEvents } from '../../../../shared/events';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { itemNeedsPartyTarget } from '../../../../shared/lib/items/item-target';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
-import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
+import { staysOffFloor } from '../../../../shared/lib/items/stays-in-bag';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now (inside `teachMoveFromTm`,
 // which the town's item use asks too), so the bag menu's "can't learn it"
@@ -776,9 +776,10 @@ export class ItemUseHandler {
         if (!def) return false;
         // The Egg stays in the bag (doc 91 §8): thrown, it lands on a floor
         // the run leaves behind, and an Egg not carried out is lost. So does
-        // a client's box, which whoever picked it up would keep. Both are
-        // held on to, as a refused throw (Embargo's) holds on to its item.
-        if (staysInBag(itemKey, this.store.inventory(), this.store.clientBoxes?.())) {
+        // a client's box, which whoever picked it up would keep, and an item
+        // that gives a form (docs 109 and 113), spent on whoever it hits. All
+        // are held on to, as a refused throw (Embargo's) holds on to its item.
+        if (staysOffFloor(itemKey, this.store.inventory(), this.store.clientBoxes?.())) {
             context.addMessage('dungeon.log.egg.kept', { item: def.name });
             return false;
         }

@@ -28,13 +28,14 @@ useRecruitReceipts(false);
  */
 
 const DEF = getDungeonById('magma-cavern')!;
-/** A run whose roll drops the orb, and whose boss does not ask to join. */
-const HIT = (() => {
+/** A run whose roll drops the item, and whose boss does not ask to join. */
+function hitFor({ id }: DungeonDef): number {
     for (let seed = 1; ; seed++) {
-        if (formeItemRoll(seed, DEF.id) < BALANCE.formeItems.dropChance
-            && bossRecruitRoll(seed, DEF.id) >= bossRecruitChance({ rankBonus: 1, itemBonus: 1 })) return seed;
+        if (formeItemRoll(seed, id) < BALANCE.formeItems.dropChance
+            && bossRecruitRoll(seed, id) >= bossRecruitChance({ rankBonus: 1, itemBonus: 1 })) return seed;
     }
-})();
+}
+const HIT = hitFor(DEF);
 
 const switches = BALANCE.formeItems as { dropsEnabled: boolean };
 const shipped = switches.dropsEnabled;
@@ -44,9 +45,10 @@ beforeEach(() => {
 });
 afterEach(() => void (switches.dropsEnabled = shipped));
 
-async function win(options: { cleared?: boolean; mode?: 'isRaid' | 'isPit' | 'isStoryRun'; passed?: boolean; bag?: string[]; end?: string } = {}) {
+async function win(options: { def?: DungeonDef; cleared?: boolean; mode?: 'isRaid' | 'isPit' | 'isStoryRun'; passed?: boolean; bag?: string[]; end?: string } = {}) {
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
-    run.startRun(DEF, HIT);
+    const def = options.def ?? DEF;
+    run.startRun(def, hitFor(def));
     if (options.mode) vi.spyOn(run, options.mode).mockReturnValue(true);
     const granted: { id: string; itemId: string }[] = [];
     let shown: ExpeditionResultsData | undefined;
@@ -94,7 +96,7 @@ async function win(options: { cleared?: boolean; mode?: 'isRaid' | 'isPit' | 'is
     boss.bossPassedWithoutFight = options.passed === true;
     vi.spyOn(boss, 'maybeClaimRaidReward').mockResolvedValue(undefined);
     await (scene as unknown as { returnToHub(): Promise<void> }).returnToHub();
-    return { orbs: granted.filter(g => g.itemId === 'red_orb'), shown };
+    return { granted, orbs: granted.filter(g => g.itemId === 'red_orb'), shown };
 }
 
 describe('a win over Groudon in Magma Cavern', () => {
@@ -115,6 +117,22 @@ describe('a win over Groudon in Magma Cavern', () => {
         const { orbs, shown } = await win(options);
         expect(orbs).toEqual([]);
         expect(shown?.formeItem).toBeUndefined();
+    });
+
+    it('a fusion tool comes the same way, from the boss its fusion names (doc 113 §3)', async () => {
+        const fusions = BALANCE.fusions as { dropsEnabled: boolean };
+        const fusionsShipped = fusions.dropsEnabled;
+        const def = getDungeonById('solar-cave')!;
+        try {
+            fusions.dropsEnabled = true;
+            const { granted, shown } = await win({ def });
+            expect(granted).toContainEqual({ id: `forme-item:solar-cave:${hitFor(def)}`, itemId: 'n_solarizer', qty: 1, source: 'boss' });
+            expect(shown?.formeItem).toEqual({ itemId: 'n_solarizer', species: 'Solgaleo' });
+            fusions.dropsEnabled = false;
+            expect((await win({ def })).shown?.formeItem).toBeUndefined();
+        } finally {
+            fusions.dropsEnabled = fusionsShipped;
+        }
     });
 
     it('drops nothing while the switch is off', async () => {
