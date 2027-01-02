@@ -28,12 +28,6 @@ const SURFACES = [
         controls: /\.action,\s*\.status/,
     },
     {
-        name: 'the update prompt',
-        css: read('src/app/shared/components/overlays/app-update/app-update-prompt.component.ts'),
-        box: /\.toast/,
-        controls: /\.action/,
-    },
-    {
         name: "index.html's inline boot notice",
         css: read('src/index.html'),
         box: /#pmd-boot-notice/,

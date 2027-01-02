@@ -30,6 +30,7 @@
         "app_update.description": ["7f422f294afa2f6b","7f422f294afa2f6b"],
         "app_update.later": ["73b6e48a1b552d11","73b6e48a1b552d11"],
         "app_update.reload": ["401ed5e6c7b026d9","401ed5e6c7b026d9"],
+        "app_update.save_failed": ["9212efe1fb75b89d","9212efe1fb75b89d"],
         "app_update.title": ["13189ecd3a3bbab6","13189ecd3a3bbab6"],
         "authSignIn.cancel": ["19766ed6ccb2f4a3","19766ed6ccb2f4a3"],
         "authSignIn.checkingSaves": ["71897c5090e2bf8f","71897c5090e2bf8f"],

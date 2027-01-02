@@ -3324,6 +3324,22 @@ export const BALANCE = {
          * waits longer than this for the save: the reload goes ahead.
          */
         chunkReloadSaveMs: 3_000,
+        /**
+         * Reload now pressed in the update window waits this long at most for
+         * the save. Past it the player is told it could not be stored, and
+         * nothing reloads (`AppUpdateWindowService`).
+         */
+        windowSaveMs: 10_000,
+        /**
+         * A waiting update looks this often for a moment a reload would spoil
+         * nothing, and puts its window up at the second one in a row, so it
+         * never lands between two of the town's own dialogs.
+         */
+        quietCheckMs: 2_000,
+        /** With no connection to reload over, the window waits this long before it looks again. */
+        offlineRetryMs: 30_000,
+        /** An update put off with Later asks again after this long. */
+        askAgainMs: 30 * 60_000,
     },
 
     /**

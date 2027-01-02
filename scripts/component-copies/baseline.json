@@ -200,7 +200,6 @@
         "src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss": {"rawColors":3},
         "src/app/shared/components/menu/pmd-row-menu/pmd-row-menu.component.ts": {"rawColors":1},
         "src/app/shared/components/move-details/move-preview.component.ts": {"rawColors":4},
-        "src/app/shared/components/overlays/app-update/app-update-prompt.component.ts": {"rawColors":1},
         "src/app/shared/components/overlays/boot-notice/boot-notice.component.ts": {"rawColors":2},
         "src/app/shared/components/overlays/full-view/full-view.component.ts": {"rawColors":2},
         "src/app/shared/components/overlays/hud-dock/hud-dock-lane.component.ts": {"rawColors":1},

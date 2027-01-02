@@ -311,22 +311,22 @@ describe('PlaytimeService', () => {
         expect(written()).toBe(8);
     });
 
-    it('saveNow writes the counted seconds and resolves once they are written, a failed write included (PMD-ONLINE-7)', async () => {
+    it('saveNow writes the counted seconds and says whether they are in the save (PMD-ONLINE-7)', async () => {
         const counter = TestBed.inject(PlaytimeService);
         counter.start();
         input();
         await play(9);
-        await counter.saveNow();
+        await expect(counter.saveNow()).resolves.toBe(true);
         expect(mutate).toHaveBeenCalledTimes(1);
         expect(written()).toBe(9);
         // Nothing unsaved: resolves with no write.
-        await counter.saveNow();
+        await expect(counter.saveNow()).resolves.toBe(true);
         expect(mutate).toHaveBeenCalledTimes(1);
 
         mutate.mockRejectedValueOnce(new Error('save closed'));
         input();
         await play(3);
-        await expect(counter.saveNow()).resolves.toBeUndefined();
+        await expect(counter.saveNow()).resolves.toBe(false);
         expect(reported).toHaveBeenCalledTimes(1);
     });
 

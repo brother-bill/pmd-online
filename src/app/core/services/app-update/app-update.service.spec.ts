@@ -92,7 +92,26 @@ describe('AppUpdateService', () => {
         expect(checkForUpdate).toHaveBeenCalledTimes(3);
     });
 
-    it('offers a ready version, reloads only when asked, and Later puts the prompt away', async () => {
+    it('goes on asking in a tab that stays in view for hours, with no return to it', async () => {
+        const { service, checkForUpdate } = setup();
+        service.start();
+        await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+        expect(document.visibilityState).toBe('visible');
+        expect(checkForUpdate).toHaveBeenCalledTimes(1 + Math.floor((4 * 60 * 60_000) / BALANCE.appUpdate.checkIntervalMs));
+    });
+
+    it('a ready version is offered with no chunk failed, and nothing reloads by itself however long it waits', async () => {
+        const { service, versionUpdates, reload } = setup();
+        const chunkFailed = vi.spyOn(service, 'chunkFailed');
+        service.start();
+        versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'def' } });
+        await vi.advanceTimersByTimeAsync(4 * 60 * 60_000);
+        expect(service.prompting()).toBe(true);
+        expect(chunkFailed).not.toHaveBeenCalled();
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('offers a ready version, reloads only when asked, and Later puts it away until later or the next deploy', async () => {
         const { service, versionUpdates, reload } = setup();
         service.start();
         expect(service.prompting()).toBe(false);
@@ -104,6 +123,12 @@ describe('AppUpdateService', () => {
 
         service.later();
         expect(service.prompting()).toBe(false);
+        await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.askAgainMs - 1);
+        expect(service.prompting()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(service.prompting()).toBe(true);
+
+        service.later();
         // A newer deploy asks again.
         versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'ghi' } });
         await settle();
@@ -306,11 +331,111 @@ describe('AppUpdateService', () => {
         });
     });
 
-    it('does nothing where there is no worker (dev, e2e, an old browser)', () => {
-        const { service, checkForUpdate } = setup(false);
-        service.start();
-        expect(checkForUpdate).not.toHaveBeenCalled();
-        expect(service.prompting()).toBe(false);
+    describe('a tab no worker tells of a deploy', () => {
+        /** A tab on `a`, its server serving `served()`. */
+        function onServer(enabled: boolean, served: () => BuildIdentity | null) {
+            const made = setup(enabled);
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue('a');
+            vi.spyOn(build, 'load').mockResolvedValue();
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockImplementation(async () => served());
+            return { ...made, servedBuild };
+        }
+
+        it('with none registered, compares itself with the server on the interval and on a return, not at start', async () => {
+            let served = byVersion('a');
+            const { service, checkForUpdate, servedBuild, reload } = onServer(false, () => served);
+            service.start();
+            await settle();
+            expect(servedBuild).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+            expect(servedBuild).toHaveBeenCalledTimes(1);
+            expect(service.prompting()).toBe(false);
+
+            served = byVersion('b');
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            expect(service.prompting()).toBe(true);
+            expect(checkForUpdate).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+
+            // Known: the server is not asked again, and an offer put off is not raised by the next look.
+            service.later();
+            const asked = servedBuild.mock.calls.length;
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+            expect(servedBuild).toHaveBeenCalledTimes(asked);
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('with a worker that has nothing new, or cannot check, the server still answers', async () => {
+            const nothingNew = onServer(true, () => byVersion('b'));
+            nothingNew.service.start();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+            expect(nothingNew.service.prompting()).toBe(true);
+
+            TestBed.resetTestingModule();
+            const broken = onServer(true, () => byVersion('b'));
+            broken.checkForUpdate.mockRejectedValue(new Error('Manifest fetch failed! (status: 500)'));
+            broken.service.start();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+            expect(broken.service.prompting()).toBe(true);
+        });
+
+        it('a dev build with no stamp never asks the server', async () => {
+            const { service, servedBuild } = setupDev();
+            service.start();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+            expect(servedBuild).not.toHaveBeenCalled();
+            expect(service.prompting()).toBe(false);
+        });
+
+        function setupDev() {
+            const made = setup(false);
+            return { ...made, servedBuild: vi.mocked(TestBed.inject(BuildVersionService).servedBuild) };
+        }
+    });
+
+    describe('worthReloading: asked before the window goes up, and as Reload is pressed', () => {
+        function waiting(served: BuildIdentity | null) {
+            const made = setup();
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue('a');
+            vi.spyOn(build, 'runningMain').mockReturnValue('main-OLD00000.js');
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockResolvedValue({ version: 'b', main: 'main-NEW11111.js' });
+            return { ...made, servedBuild, async offer() {
+                await made.service.offerIfStale();
+                servedBuild.mockClear().mockResolvedValue(served);
+            } };
+        }
+
+        it('yes while the server serves another build', async () => {
+            const { service, offer } = waiting({ version: 'b', main: 'main-NEW11111.js' });
+            await offer();
+            await expect(service.worthReloading()).resolves.toBe(true);
+        });
+
+        it('no offline, asking nothing; no when the server cannot say, or never answers. The offer stands', async () => {
+            const { service, servedBuild, offer } = waiting(null);
+            await offer();
+            const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            await expect(service.worthReloading()).resolves.toBe(false);
+            expect(servedBuild).not.toHaveBeenCalled();
+            onLine.mockRestore();
+            await expect(service.worthReloading()).resolves.toBe(false);
+
+            servedBuild.mockReturnValue(new Promise(() => undefined));
+            const hung = service.worthReloading();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.reloadWaitMs);
+            await expect(hung).resolves.toBe(false);
+            expect(service.prompting()).toBe(true);
+        });
+
+        it('no once the server serves this very bundle again, and the offer goes', async () => {
+            const { service, offer } = waiting({ version: 'c', main: 'main-OLD00000.js' });
+            await offer();
+            await expect(service.worthReloading()).resolves.toBe(false);
+            expect(service.prompting()).toBe(false);
+        });
     });
 
     describe('activateLatestVersion (the static page handoff, #5123)', () => {
@@ -562,14 +687,15 @@ describe('AppUpdateService', () => {
             expect(service.prompting()).toBe(false);
         });
 
-        it('a page a pressed Reload did not move off its bundle takes the worker away instead', async () => {
+        it('a page a pressed Reload did not move off its bundle takes the worker away, and asks', async () => {
             sessionStorage.setItem(RELOADED_FROM_KEY, OLD_MAIN);
             const { service, reload } = armed();
             await service.chunkFailed();
             await settle();
             expect(reload).not.toHaveBeenCalled();
             expect(unregister).toHaveBeenCalledOnce();
-            expect(service.prompting()).toBe(false);
+            expect(service.prompting()).toBe(true);
+            expect(service.mayPutOff()).toBe(true);
         });
 
         describe('any other sign of a stale build takes the same path (#7062: a Register catalog mismatch)', () => {
@@ -756,26 +882,29 @@ describe('AppUpdateService', () => {
                 expect(reload).toHaveBeenCalledOnce();
             });
 
-            it('a page that comes back on that bundle never asks again, and the worker that served it goes', async () => {
+            it('a page that comes back on that bundle may put it off, is asked again later, and the worker that served it goes', async () => {
                 sessionStorage.setItem(RELOADED_FROM_KEY, OLD_MAIN);
                 const { service, versionUpdates, checkForUpdate } = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN }, { controlled: true });
                 service.start();
                 versionUpdates.next(ready);
                 await settle();
-                expect(service.prompting()).toBe(false);
+                expect(service.prompting()).toBe(true);
+                expect(service.mayPutOff()).toBe(true);
                 expect(unregister).toHaveBeenCalledTimes(1);
                 expect(deleteCache.mock.calls.map(([name]) => name)).toEqual(['ngsw:/:db:control', 'ngsw:/:1:assets:app:cache']);
 
-                // Nor from a missing chunk, nor a second ready version; and no more checks on a worker that is gone.
-                await service.chunkFailed();
+                service.later();
+                expect(service.prompting()).toBe(false);
+                await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.askAgainMs);
+                expect(service.prompting()).toBe(true);
+                // The worker goes once, and a worker that is gone is not checked.
                 versionUpdates.next(ready);
                 await settle();
-                expect(service.prompting()).toBe(false);
                 expect(unregister).toHaveBeenCalledTimes(1);
                 const checks = checkForUpdate.mock.calls.length;
                 await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
                 expect(checkForUpdate).toHaveBeenCalledTimes(checks);
-                // Still noted, so a further reload onto it stays quiet too.
+                // Still noted, so after a further reload onto it the window can be put off too.
                 expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBe(OLD_MAIN);
             });
 
@@ -786,11 +915,21 @@ describe('AppUpdateService', () => {
                 versionUpdates.next(ready);
                 await settle();
                 expect(service.prompting()).toBe(true);
+                expect(service.mayPutOff()).toBe(false);
                 expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBeNull();
                 expect(unregister).not.toHaveBeenCalled();
             });
 
-            it('a page that cannot name its bundle notes nothing and is never held back', async () => {
+            it('with no session storage to note the reload in, it may be put off from the first', async () => {
+                const { service } = onBundles(OLD_MAIN, { version: NEWEST, main: NEW_MAIN });
+                expect(service.mayPutOff()).toBe(false);
+                vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                    throw new DOMException('denied', 'SecurityError');
+                });
+                expect(service.mayPutOff()).toBe(true);
+            });
+
+            it('a page that cannot name its bundle notes nothing, so it may always put it off', async () => {
                 const { service, versionUpdates } = onBundles(null, { version: NEWEST, main: NEW_MAIN });
                 service.start();
                 versionUpdates.next(ready);
@@ -798,6 +937,7 @@ describe('AppUpdateService', () => {
                 await service.reload();
                 expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBeNull();
                 expect(service.prompting()).toBe(true);
+                expect(service.mayPutOff()).toBe(true);
             });
         });
     });

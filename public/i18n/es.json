@@ -166,7 +166,8 @@
         "title": "Hay una nueva versión de PMD Online lista",
         "description": "Recarga para jugarla. Tu progreso está guardado.",
         "reload": "Recargar ahora",
-        "later": "Más tarde"
+        "later": "Más tarde",
+        "save_failed": "No se pudo guardar tu progreso, así que el juego no se ha recargado. Inténtalo de nuevo en un momento."
     },
     "static_page": {
         "not_found": {
