@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { IDBDatabase as FakeIDBDatabase, IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBDatabase as FakeIDBDatabase, IDBFactory, IDBKeyRange, IDBObjectStore as FakeIDBObjectStore, IDBTransaction as FakeIDBTransaction } from 'fake-indexeddb';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { OPEN_COLLECTIONS, type RxCollectionCreator } from 'rxdb';
@@ -20,7 +20,7 @@ import { DatabaseService, saveCollections } from './database.service';
 import { OTHER_TAB_CODES, SAVE_MIGRATION_TIMEOUT_MS } from './open-save-database';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 import { uniqueDbName } from './save-database.testing';
-import { SAVE_STORAGE_UNAVAILABLE_REPORT, isStorageDiskError } from './save-storage-unavailable';
+import { SAVE_STORAGE_UNAVAILABLE_REPORT, isQuotaExceededError, isStorageDiskError } from './save-storage-unavailable';
 import { TEST_SCHEMA_BUMP_GLOBAL } from './test-schema-bump';
 
 /**
@@ -43,6 +43,8 @@ const POKEMON = 12;
 const TRIES_PER_OPEN = 4;
 
 const diskError = () => new DOMException('Unable to open database file on disk', 'UnknownError');
+/** Not a `DOMException`: jsdom's is no `Error` here, as every browser's is, and the open's code is read off an `Error`. */
+const fullError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' });
 
 function playedSave(): PmdSaveBlob {
     return {
@@ -84,6 +86,8 @@ class DeviceStorage {
     refuses: (collection: string, nth: number, version: number) => boolean = () => false;
     /** Whether a request for that file is never answered at all. */
     ignores: (collection: string, version: number) => boolean = () => false;
+    /** What a refused file is refused with. */
+    refusal: () => Error = diskError;
 
     private pages = 0;
 
@@ -112,7 +116,7 @@ class DeviceStorage {
                     const nth = (this.asked.get(`${version}--${collection}`) ?? 0) + 1;
                     this.asked.set(`${version}--${collection}`, nth);
                     if (this.ignores(collection, version)) return {};
-                    if (this.refuses(collection, nth, version)) return refusedRequest();
+                    if (this.refuses(collection, nth, version)) return refusedRequest(this.refusal());
                 }
                 return (value as (...given: unknown[]) => unknown).apply(disk, args);
             };
@@ -120,8 +124,8 @@ class DeviceStorage {
     });
 }
 
-function refusedRequest(): object {
-    const request: { error: DOMException; onerror?: (event: unknown) => void } = { error: diskError() };
+function refusedRequest(error: Error): object {
+    const request: { error: Error; onerror?: (event: unknown) => void } = { error };
     setImmediate(() => request.onerror?.({ target: request, preventDefault: () => undefined, stopPropagation: () => undefined }));
     return request;
 }
@@ -301,6 +305,55 @@ describe('a save that opens and cannot be read', () => {
         return () => spy.mockRestore();
     }
 
+    /**
+     * No room left on the device: from its nth writing transaction on, what
+     * goes into `file` is refused. Firefox and Safari fail the request,
+     * Chrome often only the commit, once every request has succeeded. Reads
+     * and deletes go on. Returns what frees the space again.
+     */
+    function fillStorage(file: (collection: string, version: number) => boolean, when: 'request' | 'commit', from = 1): () => void {
+        const saveName = name;
+        /** What the fake keeps to itself. */
+        interface Running {
+            _requests: { operation: () => unknown; request: { readyState: string } }[];
+            _state: string;
+            error: unknown;
+            _abort(name: string): void;
+            _start(): void;
+        }
+        const nth = new Map<unknown, number>();
+        const writes = new Map<string, number>();
+        const spies = (['put', 'add'] as const).map(name => {
+            const write = FakeIDBObjectStore.prototype[name];
+            return vi.spyOn(FakeIDBObjectStore.prototype, name).mockImplementation(function (this: InstanceType<typeof FakeIDBObjectStore>, ...args) {
+                const transaction = this.transaction;
+                const [database, version, collection] = transaction.db.name.split('--');
+                const request = write.apply(this, args);
+                if (database !== `rxdb-dexie-${saveName}` || !file(collection, Number(version))) return request;
+                if (!nth.has(transaction)) {
+                    const count = (writes.get(transaction.db.name) ?? 0) + 1;
+                    writes.set(transaction.db.name, count);
+                    nth.set(transaction, count);
+                }
+                if (when === 'request' && nth.get(transaction)! >= from) {
+                    (transaction as unknown as Running)._requests.at(-1)!.operation = () => {
+                        throw fullError();
+                    };
+                }
+                return request;
+            });
+        });
+        const running = FakeIDBTransaction.prototype as unknown as Running;
+        const start = running._start;
+        const commits = vi.spyOn(running, '_start').mockImplementation(function (this: Running) {
+            const done = this._state !== 'finished' && this._requests.every(({ request }) => request.readyState === 'done');
+            if (when !== 'commit' || !done || (nth.get(this) ?? 0) < from) return start.call(this);
+            this._abort('QuotaExceededError');
+            this.error = fullError();
+        });
+        return () => [...spies, commits].forEach(spy => spy.mockRestore());
+    }
+
     const breakRosterTransactions = (breaks: (connection: number, transaction: number) => boolean) =>
         breakTransactions(collection => collection === 'pmdRoster', breaks);
 
@@ -325,6 +378,55 @@ describe('a save that opens and cannot be read', () => {
         expect(page.isReady()).toBe(true);
         await page.save.mutateProfile(({ money }) => ({ patch: { money: money + 1 }, result: null }));
         expect((await page.save.getProfile()).money).toBe(121);
+    });
+
+    it('RxDB\'s own store refused as the open starts is opened on the second try: the player sees nothing', async () => {
+        device.refuses = (collection, nth) => collection === '_rxdb_internal' && nth <= TRIES_PER_OPEN;
+        const page = loadPage();
+        await page.opened();
+
+        expect(page.db.openFailure()).toBeNull();
+        expect(page.isReady()).toBe(true);
+        expect((await page.save.getRoster()).length).toBe(POKEMON);
+        await page.save.mutateProfile(({ money }) => ({ patch: { money: money + 1 }, result: null }));
+        expect((await page.save.getProfile()).money).toBe(121);
+        expect(degradations).not.toHaveBeenCalled();
+        expect(errors).not.toHaveBeenCalled();
+    });
+
+    it('RxDB\'s own store refused for good: the failed open it always was, nothing uploaded, and the save whole once it opens', async () => {
+        device.refuses = collection => collection === '_rxdb_internal';
+        const page = loadPage();
+        page.signIn();
+        await page.opened();
+
+        expect(page.db.openFailure()).toMatchObject({ code: 'UnknownError', storageFailed: true, storageDeleted: false });
+        expect(page.isReady()).toBe(false);
+        expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
+            [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'disk' })],
+        ]);
+        expect(puts()).toEqual([]);
+
+        device.refuses = () => false;
+        const next = loadPage();
+        await next.opened();
+        expect(next.db.openFailure()).toBeNull();
+        expect((await next.save.getRoster()).length).toBe(POKEMON);
+    });
+
+    it('RxDB\'s own store opens by the time the player restores: the cloud save is on the device, and still in the cloud', async () => {
+        device.refuses = collection => collection === '_rxdb_internal';
+        const page = loadPage();
+        page.signIn();
+        await page.opened();
+        expect(page.db.openFailure()).not.toBeNull();
+
+        device.refuses = () => false;
+        expect(await page.sync.restoreIntoRecreatedDatabase(playedSave())).toBe(true);
+        expect(page.db.openFailure()).toBeNull();
+        expect((await page.save.getProfile()).teamName).toBe('Team Played');
+        expect((await page.save.getRoster()).length).toBe(POKEMON);
+        expect(cloud?.roster.length).toBe(POKEMON);
     });
 
     it('a cloud restore that cannot delete the unreadable file never leaves half a save to push over the cloud', async () => {
@@ -385,13 +487,14 @@ describe('a save that opens and cannot be read', () => {
             vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number, ...args: unknown[]) =>
                 real(run, bound !== null && waits.includes(ms) ? bound : ms, ...args)) as typeof setTimeout);
             sent.length = 0;
-            // RxDB's replication leaves the disk's error on promises of its own
-            // that nobody awaits. The app's reporter knows them
-            // (`CrashReportService.absorbDiskError`); anything else still fails the run.
+            // RxDB's replication leaves the device's errors on promises of its own
+            // that nobody awaits. The app's reporter knows both (`CrashReportService`);
+            // anything else still fails the run.
             rejectionListeners = process.listeners('unhandledRejection');
             process.removeAllListeners('unhandledRejection');
             process.on('unhandledRejection', (reason, promise) => {
-                if (!isStorageDiskError(reason)) for (const listener of rejectionListeners) listener(reason, promise);
+                if (isStorageDiskError(reason) || isQuotaExceededError(reason)) return;
+                for (const listener of rejectionListeners) listener(reason, promise);
             });
         });
 
@@ -516,6 +619,80 @@ describe('a save that opens and cannot be read', () => {
             expectDiskFailure(page);
             mend();
             await expectSaveWhole();
+        });
+
+        /** The open failed as full storage, and the cloud has what it had. */
+        function expectStorageFull(page: ReturnType<typeof loadPage>): void {
+            const failure = page.db.openFailure()!;
+            expect(failure).toMatchObject({ code: 'QuotaExceededError', storageFailed: false, storageDeleted: false });
+            expect(OTHER_TAB_CODES).not.toContain(failure.code);
+            expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
+                [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'quota' })],
+            ]);
+            expect(errors).not.toHaveBeenCalled();
+            expect(page.isReady()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(cloud).toEqual(playedSave());
+        }
+
+        const anyFile: File = () => true;
+        for (const when of ['request', 'commit'] as const) {
+            for (const [what, file, from] of [
+                ['the version it migrates to', newFile, 1],
+                ['the migration\'s own progress', progressFile, 1],
+                ['the migration\'s own progress, once begun', progressFile, 2],
+                // Five in all: the new version's own entry, then the migration's.
+                ...[1, 2, 3, 4, 5].map(nth => [`RxDB's own store, from write ${nth}`, internalStore, nth] as const),
+                ['any file', anyFile, 1],
+            ] as const) {
+                it(`no room for ${what} (the ${when} fails): full storage at once, nothing uploaded and nothing lost`, async () => {
+                    const makeRoom = fillStorage(file, when, from);
+                    const page = loadPage();
+                    page.signIn();
+                    await page.opened();
+
+                    expectStorageFull(page);
+                    makeRoom();
+                    await expectSaveWhole();
+                });
+            }
+        }
+
+        for (const [what, file] of [
+            ['the version it migrates to', newFile],
+            ['the migration\'s own progress', progressFile],
+        ] as [string, File][]) {
+            it(`no room to make the file of ${what}: full storage at once, nothing uploaded and nothing lost`, async () => {
+                device.refusal = fullError;
+                device.refuses = (collection, _, version) => file(collection, version);
+                const page = loadPage();
+                page.signIn();
+                await page.opened();
+
+                expectStorageFull(page);
+                await expectSaveWhole();
+            });
+        }
+
+        it('a cloud restore with the storage still full never leaves half a save to push over the cloud', async () => {
+            const makeRoom = fillStorage(anyFile, 'request');
+            const page = loadPage();
+            page.signIn();
+            await page.opened();
+            expectStorageFull(page);
+            // The dialog's "Replace this device's save".
+            expect(await page.sync.restoreIntoRecreatedDatabase(playedSave()).catch(() => false)).toBe(false);
+
+            makeRoom();
+            const next = loadPage();
+            next.signIn();
+            await next.opened();
+            await next.sync.readyForPlay();
+
+            expect(puts()).toEqual([]);
+            expect(cloud).toEqual(playedSave());
+            expect((await next.save.getProfile()).teamName).toBe('Team Played');
+            expect((await next.save.getRoster()).length).toBe(POKEMON);
         });
 
         it('a cloud restore over a migration the disk stopped never leaves half a save to push over the cloud', async () => {
