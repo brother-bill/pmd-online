@@ -419,6 +419,6 @@ with players before step 5 turns it on.
 - #8416 done: step 4, `hud-arrange-all-pieces`: every piece in the mode, the bar's three places, the log, and an arrangement for text over normal (§8).
 - #8417 done: step 5, `hud-arrange-release`: the menu row and the one reset button behind `BALANCE.hudPieces.offered`, the log sized on the bar, and the open chat box kept to its room (§8).
 - none (the owner's: the test round with players, then `BALANCE.hudPieces.offered` to `true`).
-- none (done 2027-01-02 by fleet job 12806, found in #8417; its own ticket number was not in the brief): with pieces moved and the log in its dock on the bar, opening the chat moves no piece, and the chat takes the room there is (§8).
-- none (to be filed: Quick Chat, the on-screen keyboard and the friends list still cover a piece that stands in their place, from a log on the bar as from a moved one).
+- #8450 done (2027-01-02): with pieces moved and the log in its dock on the bar, opening the chat moves no piece, and the chat takes the room there is (§8).
+- #8451: Quick Chat, the on-screen keyboard and the friends list still cover a piece that stands in their place, from a log on the bar as from a moved one.
 - #8418 done: Step 6, `touch-buttons-size-and-side`: four sizes and Swap sides in Settings, Controls (§6).
