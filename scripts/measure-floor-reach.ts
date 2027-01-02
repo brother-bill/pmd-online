@@ -8,7 +8,7 @@
  * from. Two walks: `foot` is the generator's own (cardinal steps), `step` the
  * game's (diagonals too, never past a wall corner).
  *
- *   node -e "const r=require('node:module').createRequire(require.resolve('@angular/build/package.json')); r('esbuild').buildSync({entryPoints:['scripts/measure-floor-reach.ts'],bundle:true,platform:'node',outfile:'/tmp/pmd-floor-reach.cjs'});"
+ *   node -e "const r=require('node:module').createRequire(require.resolve('@angular/build/package.json')); r('esbuild').buildSync({entryPoints:['scripts/measure-floor-reach.ts'],bundle:true,platform:'node',outfile:'/tmp/pmd-floor-reach.cjs',alias:{'@singularity/http-contract':process.cwd()+'/libs/kit/http-contract/src/index.ts'}});"
  *   node /tmp/pmd-floor-reach.cjs <dungeon id | all> <first floor> <last floor> <seeds> [first seed]
  */
 import {
