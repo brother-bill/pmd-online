@@ -22,6 +22,11 @@
  *   so a full party leaves the composer the old limit, which squeezes the
  *   cards the way it always has, and never more than that.
  *
+ * - A panel the player moved on a floor (`ownRoom`) is over pieces they moved
+ *   too, which keep their places, so there the limit does not stand: with no
+ *   room either way it is as tall as the column over its foot is clear, and
+ *   never under the height it was placed at (its `min-height`).
+ *
  * Desktop only (the dock's `corner` placement). The touch layouts, the side
  * panel and the portrait band keep their own rules.
  */
@@ -52,6 +57,8 @@ export interface ComposerHeightInput {
     readonly bounds: NoticeRect;
     /** The gap kept from every obstacle and from the bounds (`BALANCE.chatComposerObstacleGapPx`). */
     readonly margin: number;
+    /** No more than the room there is, whatever the limit. */
+    readonly ownRoom?: boolean;
 }
 
 export interface ComposerHeight {
@@ -80,9 +87,10 @@ export function composerHeight(input: ComposerHeightInput): ComposerHeight {
     const rect: NoticeRect = { left, right, bottom: foot, top: foot - resting };
     const span = clearSpan(rect, input.obstacles, bounds, margin);
     const up = Math.max(0, span.above - Math.max(0, input.headroom));
-    if (up >= resting) return { maxHeight: Math.max(limit, up), grows: 'up', drop: 0 };
+    if (up >= resting) return { maxHeight: input.ownRoom ? up : Math.max(limit, up), grows: 'up', drop: 0 };
     const down = span.below;
     if (down > limit) return { maxHeight: down, grows: 'down', drop: Math.max(0, down - resting) };
+    if (input.ownRoom) return { maxHeight: up, grows: 'up', drop: 0 };
     return { maxHeight: limit, grows: 'down', drop: 0 };
 }
 
@@ -93,6 +101,7 @@ export interface ComposerMeasure {
     readonly shift: number;
     readonly limit: number;
     readonly margin: number;
+    readonly ownRoom?: boolean;
 }
 
 const px = (value: string): number | null => {
@@ -155,6 +164,7 @@ export function measureComposerHeight(panel: HTMLElement, measure: ComposerMeasu
         obstacles,
         bounds,
         margin: measure.margin,
+        ownRoom: measure.ownRoom ?? false,
     });
 }
 
@@ -176,6 +186,7 @@ export type ComposerState = 'composing' | 'resting' | 'off';
 export class ComposerHeightSizer {
     private panel: HTMLElement | null = null;
     private state: ComposerState = 'off';
+    private ownRoom = false;
     private restingHeight = 0;
     private shift = 0;
     private applied: ComposerHeight | null = null;
@@ -192,7 +203,8 @@ export class ComposerHeightSizer {
     }
 
     /** The panel now and what it is doing; measures on the next frame. */
-    track(panel: HTMLElement | null, state: ComposerState): void {
+    track(panel: HTMLElement | null, state: ComposerState, ownRoom = false): void {
+        this.ownRoom = ownRoom;
         if (panel !== this.panel) {
             if (this.panel) {
                 this.panelObserver?.unobserve(this.panel);
@@ -238,7 +250,7 @@ export class ComposerHeightSizer {
         this.watch(panel);
         const limit = this.readLimit(panel);
         const resting = this.restingHeight > 0 ? this.restingHeight : (px(getComputedStyle(panel).minHeight) ?? 0);
-        const next = measureComposerHeight(panel, { restingHeight: resting, shift: this.shift, limit, margin: this.margin });
+        const next = measureComposerHeight(panel, { restingHeight: resting, shift: this.shift, limit, margin: this.margin, ownRoom: this.ownRoom });
         if (!next) {
             this.clear(panel);
             return;

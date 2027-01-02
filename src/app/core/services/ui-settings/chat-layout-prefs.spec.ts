@@ -39,6 +39,11 @@ describe('chat layout prefs (#6128)', () => {
             expect(parseChatLayout({ ...MOVED, docked: true, px: 400 })).toEqual(MOVED);
         });
 
+        it('keeps that it was sized on the bar with the corner alone', () => {
+            expect(parseChatLayout({ ...MOVED, corner: true, overBar: true })).toEqual({ ...MOVED, corner: true, overBar: true });
+            expect(parseChatLayout({ ...MOVED, overBar: true })).toEqual(MOVED);
+        });
+
         it('refuses garbage', () => {
             for (const raw of [undefined, null, 'chat', 3, true, [], [0.5, 0.5, 30, 12], {}]) {
                 expect(parseChatLayout(raw), JSON.stringify(raw)).toBeUndefined();

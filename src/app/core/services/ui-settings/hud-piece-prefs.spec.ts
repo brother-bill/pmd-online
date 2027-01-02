@@ -117,6 +117,29 @@ describe('HUD piece preferences', () => {
         expect(fresh().hudPieces()).toEqual({ minimap: { place: CORNER }, 'move-bar': { place: CORNER } });
     });
 
+    it('puts the chat and every piece back at every text size, and takes that back (doc 116 §7)', () => {
+        const chat = { x: 0.2, y: 0.4, widthEm: 12, heightEm: 9 };
+        let settings = fresh();
+        expect(settings.hudLayoutChosen()).toBe(false);
+        settings.setHudPiece('minimap', { place: CORNER });
+        settings.setScale(1.5);
+        settings.setHudPiece('party', { widthEm: 9 });
+        settings.setChatLayout(chat);
+        settings.setScale(1);
+
+        const was = settings.resetHudLayout();
+        settings = fresh();
+        expect([settings.hudLayoutChosen(), settings.hudPieces(), settings.chatLayout()]).toEqual([false, {}, undefined]);
+        settings.setScale(1.5);
+        expect(settings.hudPieces()).toEqual({});
+
+        settings.restoreHudLayout(was);
+        settings = fresh();
+        expect([settings.hudLayoutChosen(), settings.chatLayout(), settings.hudPieces()]).toEqual([true, chat, { party: { widthEm: 9 } }]);
+        settings.setScale(1);
+        expect(settings.hudPieces()).toEqual({ minimap: { place: CORNER } });
+    });
+
     it('starts from the usual HUD when what is stored is broken', () => {
         localStorage.setItem(PIECES, '{no');
         expect(fresh().hudPiece('move-bar')).toBeUndefined();

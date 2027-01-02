@@ -13,6 +13,7 @@ import {
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService, type InputDevice } from '../../../../core/services/input/input-device.service';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -63,6 +64,11 @@ const PLACE_KEYS: Readonly<Record<HudNine, string>> = {
 };
 /** The map has the one size, so it is only that. */
 const SIZE_KEYS: Readonly<Record<HudSizeAxis, string>> = { width: 'dungeon.hud.arrange.width', height: 'dungeon.hud.arrange.height' };
+
+/** How the piece in the frame is moved, by what the player has in hand. */
+const MOVE_KEYS: Readonly<Record<InputDevice, string>> = {
+    keyboard: 'dungeon.hud.arrange.move.keyboard', gamepad: 'dungeon.hud.arrange.move.gamepad', touch: 'dungeon.hud.arrange.move.touch',
+};
 
 const PAD = {
     PREV: 'hudArrangePrev', NEXT: 'hudArrangeNext', UP: 'hudArrangeUp', DOWN: 'hudArrangeDown', LEFT: 'hudArrangeLeft', RIGHT: 'hudArrangeRight',
@@ -176,6 +182,8 @@ interface Held {
                         <lib-game-glyph decorative [keys]="nextKeys()" [buttons]="nextButtons()" /><span aria-hidden="true">›</span>
                     </button>
                 </div>
+                <!-- A screen reader has it with each frame. One line for every device, so a tap moves no button. -->
+                <p class="how" aria-hidden="true">{{ t(moveKeys[device.device()]) }}</p>
                 <div class="middle-row">
                     <div class="nine" role="group" [attr.aria-label]="t('dungeon.hud.arrange.places')">
                         @for (nine of nines; track nine) {
@@ -367,9 +375,14 @@ interface Held {
                 color: var(--dhud-header-text);
             }
 
-            .no-room {
+            .no-room,
+            .how {
                 margin: 0;
                 max-width: 340px;
+            }
+
+            .how {
+                align-self: center;
             }
 
             .row,
@@ -464,7 +477,10 @@ export class HudArrangeModeComponent {
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+    protected readonly device = inject(InputDeviceService);
+
     protected readonly nines = HUD_NINE;
+    protected readonly moveKeys = MOVE_KEYS;
     protected readonly pieceKeys = PIECE_KEYS;
     protected readonly placeKeys = PLACE_KEYS;
     protected readonly stepPx = BALANCE.chatFloat.stepPx;

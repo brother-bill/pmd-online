@@ -298,6 +298,27 @@ describe('ComposerHeightSizer', () => {
         sizes.destroy();
     });
 
+    it('over pieces the player moved, takes the room there is and not the limit (doc 116)', () => {
+        // Face stands 300 over the panel's foot, in its columns.
+        const face = { left: 300, top: 700, right: 480, bottom: 764 };
+        const panel = build({ window: { width: 1920, height: 1080 }, panelHeight: 240, obstacles: [face] });
+        const sizes = sizer(panel);
+        sizes.track(panel, 'resting');
+        flush();
+        sizes.track(panel, 'composing');
+        flush();
+        expect(panel.style.maxHeight, 'in its dock').toBe('518px');
+        sizes.track(panel, 'composing', true);
+        flush();
+        expect(panel.style.maxHeight).toBe(`${1064 - face.bottom - GAP - HEAD}px`);
+        // With no room over its foot it grows by nothing.
+        place(panel.parentElement!.firstElementChild!, { ...face, bottom: 900 });
+        window.dispatchEvent(new Event('resize'));
+        flush();
+        expect(panel.style.maxHeight).toBe(`${1064 - 900 - GAP - HEAD}px`);
+        sizes.destroy();
+    });
+
     it('leaves a touch layout alone', () => {
         const panel = build({ window: { width: 1920, height: 1080 }, panelHeight: 240 });
         const sizes = sizer(panel);
