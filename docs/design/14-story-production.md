@@ -335,11 +335,11 @@ sprint, each independently shippable (doc 13 §16):
    quests). That split already gives data-driven variation where it pays.
    Revisit only if mood-template variation outgrows config.
 5. **Story cast anchoring.** Leader switching and party edits never bend
-   the story: the hero and Partner are recorded on the profile at creation
-   (`heroRosterId`/`partnerRosterId`), story scenes stage that cast as
-   cutscene actors regardless of the active party, the Partner attends
-   story beats even when benched, and boss/mood dialog stays party-agnostic
-   so the live leader is always valid on camera. Full rules in doc 13 §13;
+   the story: whoever leads plays the protagonist under the story's own name
+   (changed 2027-01-02), the original pair stays recorded on the profile
+   (`heroRosterId`/`partnerRosterId`), the Partner attends story beats even
+   when benched, and boss/mood dialog stays party-agnostic so the live
+   leader is always valid on camera. Full rules in doc 13 §13;
    scene-level application in [doc 15](15-act-1-playout.md).
 
 ## §8 Longevity: stories as modules

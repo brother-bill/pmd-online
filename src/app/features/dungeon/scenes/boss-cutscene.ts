@@ -238,7 +238,8 @@ export interface WitnessedSceneSkip {
 /**
  * Who a dungeon cutscene casts: the party in THIS run (`StoryCast.current`
  * — leader as the hero, slot 1 as the Partner), never the recorded quiz
- * pair, so the portrait that speaks is the body `playerDexNo` walks in.
+ * pair, so the portrait that speaks is the body `playerDexNo` walks in. The
+ * names are the story's own, whoever leads (`story-names.ts`).
  * Pre-cast saves (no recorded Partner) degrade to the leader standing in
  * for both slots — boss templates only read the hero (doc 13 §13 rule 4).
  */

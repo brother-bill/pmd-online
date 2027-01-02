@@ -23,6 +23,7 @@ import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { UnstuckRowComponent } from '../../../../dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
+import { StorySettingsSectionComponent } from './story-settings-section.component';
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -80,8 +81,8 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
  * Main menu → Settings. Its rows are in tabs (owner 2026-12-06: "easier to
  * navigate than scrolling one long list"), `SETTINGS_TABS`: Account, Video,
  * Audio, Interface (size, motion, language, full screen, read aloud, chat),
- * Controls and Help (Unstuck, Report an issue, Credits, the build). The tabs
- * are the shared `PmdTabStripComponent`: a rail beside the panel where the
+ * Controls, Story (the story's two names) and Help (Unstuck, Report an
+ * issue, Credits, the build). The tabs are the shared `PmdTabStripComponent`: a rail beside the panel where the
  * dialog has the room, a sideways-scrolling strip over it on a phone
  * (`settingsLayoutFor`), LB/RB and Q/E from anywhere in the dialog. Only the
  * selected tab's panel is built, and Settings opens on the tab the player
@@ -97,7 +98,9 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
  * localStorage — audio via AudioSettingsService, UI size via
  * UiSettingsService, Video via GraphicsSettingsService
  * (`VideoSettingsSectionComponent`). The one exception is Language: it persists at once but
- * applies on the next boot, which "Restart now" starts.
+ * applies on the next boot, which "Restart now" starts. The story's names are
+ * the save's, not the device's, and typed, so they have a Save of their own
+ * (`StorySettingsSectionComponent`).
  *
  * The rows are a grid, driven by DialogService's roving walk for every
  * input world (owner, 2026-11-04): Up/Down (arrows, W/S, d-pad) move between
@@ -127,6 +130,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
         AccountSettingsSectionComponent,
+        StorySettingsSectionComponent,
     ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
@@ -945,6 +949,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             </button>
                         </div>
                         }
+                        @case ('story') {
+                        <!-- The story's own two names (owner 2027-01-02), this save's. -->
+                        <app-story-settings-section />
+                        }
                         @case ('help') {
                         <!-- No developer rows anywhere in Settings (owner
                              2026-11-14): every developer tool is in the Dev
@@ -1338,7 +1346,7 @@ export class SettingsDialogComponent {
     /**
      * The strip's tabs. Every tab has rows that always show (the account
      * card, the quality picker, the volumes, the UI size, the control
-     * reference, Report an issue), so none is ever empty and none is
+     * reference, the story's names or why it has none yet, Report an issue), so none is ever empty and none is
      * dropped; a tab that could be emptied by the rules of the rows hidden
      * in it would be filtered out here. Labels are read once: the language
      * is fixed for the dialog's life (a pick applies on the next boot).
@@ -1369,7 +1377,7 @@ export class SettingsDialogComponent {
     /**
      * The layout follows the frame's own width (a phone held upright caps
      * it) and the window's height (a phone held sideways has no room for a
-     * rail of six). The frame's width does not depend on the layout, so the
+     * rail of tabs). The frame's width does not depend on the layout, so the
      * observer cannot flip it back and forth. A ResizeObserver callback, not
      * a render hook, for set-out-dialog's reason: a signal written from a
      * render hook the render depends on is a change-detection loop.

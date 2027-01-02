@@ -38,7 +38,7 @@ function step(kind: 'hub' | 'boss'): StoryStep {
     } as unknown as StoryStep;
 }
 
-function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean; boss?: boolean; played?: () => boolean } = {}) {
+function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean; boss?: boolean; storyNames?: unknown; played?: () => boolean } = {}) {
     const calls: string[] = [];
     const reset = vi.fn();
     const scene = {
@@ -100,7 +100,7 @@ function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean
             { provide: ProgressService, useValue: { whenLoaded: async () => undefined } },
             { provide: ProgressionService, useValue: { refresh: async () => ({ dungeons: new Set() }) } },
             { provide: FeatureGateService, useValue: { refresh: async () => ({}) } },
-            { provide: StoryStateService, useValue: { hasBeat: async () => played() } },
+            { provide: StoryStateService, useValue: { hasBeat: async () => played(), storyNames: async () => opts.storyNames ?? null } },
             { provide: DialogService, useValue: { closeAll: vi.fn(), hasOpenDialogs: () => false } },
             { provide: PartySessionService, useValue: { hasCompany: signal(opts.company ?? false) } },
             { provide: DungeonRunService, useValue: { isActive: () => opts.runActive ?? false } },
@@ -124,6 +124,15 @@ function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean
 
 describe('SceneLedgerStageService', () => {
     afterEach(() => TestBed.resetTestingModule());
+
+    it("calls the replay's two leads what this save's story calls them (owner 2027-01-02)", async () => {
+        const reading = (name: string) => ({ name, own: null, byDefault: name });
+        const t = setup({ storyNames: { player: reading('Ash'), partner: reading('Fletchinder') } });
+        t.setControl(true);
+        await t.service.replay('act1.alakazam-sighting', 'story.ledger.scene.act1-alakazam-sighting');
+        // Eleven letters is a species, never a name: the throwaway's own default says it.
+        expect(t.stage.writeState.mock.calls[0]?.[1]).toMatchObject({ storyNames: { player: 'Ash', partner: null } });
+    });
 
     it('puts back the quiz natures the parked blob does not carry', async () => {
         const t = setup();

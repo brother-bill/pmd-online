@@ -6,12 +6,12 @@
  */
 
 /** One Settings tab, in the order the strip shows them. */
-export const SETTINGS_TABS = ['account', 'video', 'audio', 'interface', 'controls', 'help'] as const;
+export const SETTINGS_TABS = ['account', 'video', 'audio', 'interface', 'controls', 'story', 'help'] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 /**
- * Each tab's name. The four that name a section the dialog already had
+ * Each tab's name. The five that name a section the dialog already had
  * reuse that section's heading, so the tab and the heading under it can
  * never disagree. Literal keys, for `i18n-keys.spec.ts`.
  */
@@ -21,6 +21,7 @@ export const SETTINGS_TAB_LABEL_KEYS: Readonly<Record<SettingsTab, string>> = {
     audio: 'story.settings.audio.title',
     interface: 'story.settings.interface.title',
     controls: 'story.settings.controls.title',
+    story: 'story.settings.storyNames.title',
     help: 'story.settings.tabs.help',
 };
 
@@ -33,7 +34,7 @@ export type SettingsLayout = 'wide' | 'narrow';
 
 /**
  * The rail needs the dialog's width (the frame asks for 560 px and a phone
- * held upright caps it near 360) and enough height for six tabs stacked,
+ * held upright caps it near 360) and enough height for the tabs stacked,
  * which a phone held sideways (~390 px tall) does not have. Below either,
  * the tabs are one sideways-scrolling strip over the panel.
  *

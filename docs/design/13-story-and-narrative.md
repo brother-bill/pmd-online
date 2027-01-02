@@ -729,38 +729,65 @@ not the team's leader) are not haiku.
   (`features/story/lib/story-script.ts`) injects `{{player}}` and `{{partner}}`
   from the cast into every keyed line and names both speakers' nameplates
   and portraits from it, so the hero no longer renders as "You" (corrected
-  2026-11-03).
+  2026-11-03). Since 2027-01-02 those two names are the story's own, below.
 
-**The story cast vs. the active party (decided, 2026-07-11).** Players can
-recruit, re-order the party, bench the Partner, and promote any roster
-member to leader — and none of that may bend the story. The rules:
+**The leader plays the lead, under the story's own name (owner, 2027-01-02).**
+Players recruit, re-order the party, bench the Partner and promote any roster
+member to leader. The first rule (2026-07-11) kept every scene on the recorded
+pair and made the live leader a witness. The owner replaced half of it on
+2026-09-23 (scenes show who is leading) and settled the other half on
+2027-01-02, after a player was surprised to see a Pokémon other than their
+quiz one in the story: "It should always be who the existing leader is, BUT
+the nickname will be the story nickname decided for the partner/protagonist."
+The rules now:
 
-1. **The story cast is recorded, not inferred.** The profile permanently
-   records which roster entry is the **hero** (the quiz starter — the body
-   the human woke up in) and which is the **Partner** (the post-quiz pick).
-   Roster ids survive evolution, so the record does too. Scenes ask
-   `StoryStateService.cast()` — never "who is the current leader."
-2. **Story scenes star the story cast.** Spine and arc cutscenes stage the
-   hero and Partner as actors (CutsceneStage spawns cutscene-only sprites —
-   the Team Alakazam scene already proves the pattern), with portraits and
-   `{{player}}`/`{{partner}}` names resolved from the cast record. If the
-   player walked in leading a recruit, the scene still belongs to the hero;
-   the live leader stands as a witness. The camera goes home for story.
-3. **The Partner is always present in story scenes — even when benched.**
-   Benching the Partner never skips, swaps, or degrades a beat; they simply
-   show up ("You think I'd miss this? I count our days, remember.") This is
-   the clinging arc (§2) load-bearing a mechanic: of *course* they came.
+1. **Who is on stage is the party.** `StoryStateService.cast().current`: slot
+   0 plays the protagonist and slot 1 the Partner, with their own body,
+   portrait and coat.
+2. **What they are called is the story's.** The story has two names of its
+   own, the protagonist's and the Partner's (`features/story/lib/story-names.ts`).
+   In every story scene `{{player}}`, `{{partner}}` and the nameplates say
+   them, whoever leads. Outside the story a Pokémon keeps its own nickname.
+3. **The Partner is always present in story scenes, even when benched.** A
+   beat is never skipped or degraded: in a party of one the Partner is
+   whichever of the recorded pair is not leading, and it is always the
+   Partner's name on the plate.
 4. **Keepers address the team; the Wish speaks to the Answer.** Boss
-   cutscenes talk to whoever stands in the arena — template and mood
-   dialog stays second-person and party-agnostic, so the live leader is
-   fine on camera. But spine-critical lines inside boss scenes (Mewtwo's
-   hook, the vows, Calyrex) address the hero by name, and the Partner
-   actor steps into those beats regardless of party composition.
-5. **One garnish, not a system:** when a story scene opens and the live
-   leader isn't the hero, the Partner may get one species-agnostic aside —
-   "You look different today. Still you, though. I'd know you anywhere." —
-   keyed once (`story.common.castswap`), fired at most once per act.
-   Recognition-as-memory is the theme; the mechanic gets to say it.
+   templates and mood dialog stay second-person and party-agnostic.
+   Spine-critical lines inside boss scenes (Mewtwo's hook, the vows,
+   Calyrex) address the protagonist by the story's name.
+5. **One garnish, not a system:** the first time a scene opens and the live
+   leader is not the quiz starter, the Partner says one species-agnostic
+   aside, "You look different today. Still you, though. I'd know you
+   anywhere." (`story.common.castswap`, once per save).
+6. **The recorded pair is still recorded, never inferred.** `heroRosterId`
+   (the quiz starter) and `partnerRosterId` (the post-quiz pick) survive
+   evolution and cannot be released. `cast().original` resolves them, for
+   the scenes that are about that body (the beach). They also supply the
+   default names: the original member's nickname, else its species. The
+   default is read live and never written, so a save from before 2027-01-02
+   needed no migration and was asked nothing. The opening does not ask for
+   names, so a new game follows the same rule.
+7. **Settings → Story changes them:** two fields under the nickname rule
+   (`checkNickname`), and an empty field goes back to the default. They are
+   stored as `profile.story.names`, which holds only names the player typed.
+   The contract's story record is a loose object, so the field needed no
+   schema version and no api-time deploy (`save-blob-round-trip.spec.ts`).
+8. **They are this player's alone.** No party, town or friend message carries
+   them, and in a shared boss scene each client says its own
+   (`story-names-stay-home.spec.ts`, `boss-scene-story-names.spec.ts`).
+
+**What counts as a story scene** (every caller, 2027-01-02):
+
+| Says the story's names | Says the Pokémon's own name |
+|---|---|
+| Map and square scenes (`DistrictScene.buildStoryScript`), and the same with the leader standing in for both on a save with no Partner (`buildLeaderStandInScript`) | A camp resident's talk (`ZoneScene.talkToResident`) |
+| Boss and dungeon scenes (`DungeonScene.buildDungeonStoryScript`) | A recruit asking for a home (`HubWorldScene.maybeAskForHome`): it speaks to its leader |
+| The beach (`BeachIntroScene`) | The dojo's level brief (`GuildGroundsScene.confirmLevelSync`) |
+| A client's thanks for a mission (`RewardSceneService`) | Every menu, the dungeon log, the HUD and the player card (`pokemonName`) |
+| Replays from the scene ledger, staged or read, and the Lines list | |
+| Player stories (`ScenePackPlayerService`) | |
+| The story's words outside a scene: the townsfolk's lines, story quests, the journal, the lantern dialog, the gate's banner | |
 
 ## §14 Localization rules (non-negotiable for new content)
 

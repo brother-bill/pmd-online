@@ -4148,7 +4148,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async buildLeaderStandInScript(): Promise<StoryScript | null> {
         const leader = await this.save.getLeader();
         if (!leader) return null;
-        const stand = leaderStandIn(leader, this.storyState.memberName(leader));
+        const stand = leaderStandIn(leader, (await this.storyState.protagonistName()) ?? this.storyState.memberName(leader));
         return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
     }
 

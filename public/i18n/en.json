@@ -8351,6 +8351,18 @@
             "tabs": {
                 "label": "Settings sections",
                 "help": "Help"
+            },
+            "storyNames": {
+                "title": "Story",
+                "hint": "These are the names the story uses, whichever Pokémon leads your team.",
+                "player": "Your name in the story",
+                "partner": "Your Partner's name in the story",
+                "empty": "Leave it empty to use {{name}}.",
+                "save": "Save names",
+                "useDefault": "Use the default names",
+                "saved": "Saved. The story calls you {{player}} and your Partner {{partner}}.",
+                "saveFailed": "The names couldn't be saved. Try again.",
+                "none": "The story has no names yet. You can change them here once you have a Partner."
             }
         },
         "issueReport": {
@@ -12355,7 +12367,7 @@
         "nickname": {
             "action": "Nickname",
             "title": "Nickname {{species}}",
-            "body": "Give {{species}} a name of its own. Your team will call it that everywhere: on the team screen, in the dungeon and in the story.",
+            "body": "Give {{species}} a name of its own. Your team will call it that on the team screen and in the dungeon. The story has its own two names: change them in Settings, under Story.",
             "label": "Nickname",
             "count": "{{n}} / {{max}}",
             "hint": "Up to {{max}} characters. Leave it empty to call it {{species}} again.",

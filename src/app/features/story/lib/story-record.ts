@@ -15,6 +15,7 @@
 import type { StorySnapshot } from './campaign';
 import type { StoryCampaign } from './campaign';
 import { isCampaignComplete, isCampaignStarted } from './campaign';
+import type { StoryNamesRecord } from './story-names';
 
 /** Bumped for shape changes or explicit legacy-save migrations. */
 export const STORY_RECORD_VERSION = 3;
@@ -50,6 +51,8 @@ export interface StoryRecordV2 {
     choices: Record<string, string>;
     witnessed: Record<string, boolean>;
     campaigns: StoryCampaignsRecord;
+    /** The story's own two names, those the player gave (`story-names.ts`). Absent: both are the default. */
+    names?: StoryNamesRecord;
 }
 
 export function emptyCampaignsRecord(): StoryCampaignsRecord {

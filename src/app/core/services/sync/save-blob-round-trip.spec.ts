@@ -1,4 +1,4 @@
-import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { PmdSaveBlobSchema, PmdStoryRecordSchema, PutSaveRequestSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import { emptyDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import type { PmdTownRecords } from '../database/database.service';
 
@@ -111,6 +111,15 @@ describe('save blob round trip', () => {
         expect(parsed.profile.heroRosterId).toBe('hero-1');
         // …and the dojo still came along for the ride
         expect(parsed.townRecords).toBeDefined();
+    });
+
+    it("keeps the story's own two names, a story key the contract does not declare (owner 2027-01-02)", () => {
+        const story = { v: 3, beats: {}, choices: {}, witnessed: {}, names: { player: 'Ash', partner: 'Misty' } };
+        const blob = baseBlob({ profile: { ...baseBlob().profile, story } });
+        expect(Object.keys(PmdStoryRecordSchema.shape)).not.toContain('names');
+        // The push this build validates, and the body api-time validates with the same schemas.
+        expect(PmdSaveBlobSchema.parse(blob).profile.story).toEqual(story);
+        expect(PutSaveRequestSchema.parse(blob).profile.story).toEqual(story);
     });
 
     it('accepts a v1 blob, which simply has no town records yet', () => {

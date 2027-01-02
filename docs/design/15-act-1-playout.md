@@ -29,9 +29,9 @@ looking. Doc 35 §4 is the table of exactly which, and by how much._
 
 ## §0 Conventions used below
 
-- **Cast** always means `StoryStateService.cast()` — `{ hero, partner }`
-  resolved from the profile's `heroRosterId`/`partnerRosterId` (doc 13 §13,
-  doc 14 §2 P0.3). Scenes never read the current leader for story purposes.
+- **Cast** always means `StoryStateService.cast()`: the party's leader and
+  second member on stage, under the story's own two names (doc 13 §13,
+  changed 2026-09-23 and 2027-01-02; the recorded pair before that).
 - **State**: each scene lists `reads:` (gates) and `writes:`. Writes go
   through `StoryStateService` as structured beats (`spine.act1.<scene>`),
   mirrored to a flat `storyFlags` boolean of the same kebab name for legacy

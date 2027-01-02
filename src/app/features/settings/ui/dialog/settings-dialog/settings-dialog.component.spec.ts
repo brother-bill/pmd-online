@@ -44,6 +44,8 @@ import { InputBindingsService } from '../../../../../core/services/input/input-b
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { SettingsTabMemory } from '../../../services/settings-tab-memory';
+import { StoryStateService } from '../../../../story/services/story-state.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { SETTINGS_TABS, settingsLayoutFor, type SettingsTab } from '../../../lib/settings-tabs';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
@@ -120,6 +122,9 @@ function configureSettings(
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
             { provide: SaveFileService, useValue: saveFileStub() },
+            // The Story tab reads the save (its own spec covers it).
+            { provide: StoryStateService, useValue: { storyNames: async () => null } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
@@ -2045,16 +2050,16 @@ describe('Settings tabs', () => {
         vi.restoreAllMocks();
     });
 
-    it('is one labelled tablist of six, Account first, and opens on it', () => {
+    it('is one labelled tablist of seven, Account first, and opens on it', () => {
         const list = document.querySelector('app-settings-dialog [role="tablist"]')!;
         expect(list.getAttribute('aria-label')).toBe('story.settings.tabs.label');
         const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         expect(tabs.map(tab => tab.id.replace(/^.*-tab-/, ''))).toEqual([...SETTINGS_TABS]);
         expect(tabs.map(tab => tab.textContent?.trim())).toEqual([
-            'story.settings.account.title', 'story.settings.video.title', 'Audio', 'Interface', 'Controls', 'story.settings.tabs.help',
+            'story.settings.account.title', 'story.settings.video.title', 'Audio', 'Interface', 'Controls', 'story.settings.storyNames.title', 'story.settings.tabs.help',
         ]);
         // One tab stop: the selected tab.
-        expect(tabs.map(tab => tab.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+        expect(tabs.map(tab => tab.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1]);
         expect(selected()).toBe('account');
         expect(panel().getAttribute('aria-labelledby')).toBe(tabs[0].id);
         expect(tabs[0].getAttribute('aria-controls')).toBe(panel().id);
@@ -2069,6 +2074,7 @@ describe('Settings tabs', () => {
             audio: '#vol-master',
             interface: '#ui-scale',
             controls: 'ul.controls',
+            story: 'app-story-settings-section',
             help: 'button.issue-report',
         };
         for (const tab of SETTINGS_TABS) {

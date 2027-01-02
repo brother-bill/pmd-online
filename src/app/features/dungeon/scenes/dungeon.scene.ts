@@ -19369,8 +19369,9 @@ export class DungeonScene extends BaseScene {
     /**
      * Keyed say-pipeline for dungeon cutscenes, cast by `bossCutsceneCast`
      * from the party in this run — a swapped leader is who the boss cutscene
-     * shows. Read from this client's own save, so in a shared boss room each
-     * client casts its own leader.
+     * shows, under the story's own two names. Read from this client's own
+     * save, so in a shared boss room each client casts its own leader and
+     * says its own names.
      */
     private async buildDungeonStoryScript(): Promise<StoryScript> {
         const cast = await this.storyState.cast();
@@ -19379,7 +19380,7 @@ export class DungeonScene extends BaseScene {
             rosterId: this.leaderEntry?.id ?? 'leader',
             species: this.leaderEntry?.species ?? 'Pokémon',
             dexNo,
-            name: this.leaderEntry?.species ?? 'You',
+            name: (await this.storyState.protagonistName()) ?? this.leaderEntry?.species ?? 'You',
         };
         return new StoryScript(this.trans, bossCutsceneCast(cast, stand), await this.storyState.storyParams());
     }

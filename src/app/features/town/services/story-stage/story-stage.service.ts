@@ -25,6 +25,7 @@ import { ProgressService } from '../../../../core/services/progress/progress.ser
 import { ProgressionService } from '../../../story/services/progression.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
+import type { StoryNameRole } from '../../../story/lib/story-names';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
 
@@ -63,6 +64,8 @@ export interface StageTeam {
     leader: string;
     partner: string;
     teamName: string;
+    /** What the story calls the two (`StoryStateService.storyNames`); absent or null: by their species. */
+    storyNames?: Readonly<Record<StoryNameRole, string | null>>;
 }
 
 export const DEFAULT_STAGE_TEAM: StageTeam = { nature: 'Docile', leader: 'Charmander', partner: 'Pikachu', teamName: 'Dev Team' };
@@ -251,6 +254,7 @@ export class StoryStageService {
             rankPoints: RANK_TIERS[Math.max(1, Math.min(rankTier, RANK_TIERS.length)) - 1].rpNeeded,
         });
         await this.save.setStoryFlag(TEAM_NAMED_FLAG);
+        if (team.storyNames) await this.storyState.setStoryNames(team.storyNames);
         const levelOf = (id: string) => (id === hero.id ? levels.hero.level : id === partner.id ? levels.partner.level : levels.hero.recommended);
         for (const member of await this.save.getRoster()) {
             const level = levelOf(member.id);
