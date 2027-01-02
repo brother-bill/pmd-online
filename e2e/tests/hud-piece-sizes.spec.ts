@@ -112,8 +112,8 @@ const PAD = { A: 0, B: 1, R3: 11, DOWN: 13, RIGHT: 15 } as const;
  * grabs it and the d-pad steps it; B puts it back, a second A keeps it.
  */
 async function sizeByPad(page: Page, keep: boolean): Promise<void> {
-    // Two frames: seen by the poller, and short of the handle's repeat.
-    const press = (button: number) => pressPadButton(page, button, 2);
+    // One frame: seen by the poller, and the furthest from the handle's repeat on a slow machine.
+    const press = (button: number) => pressPadButton(page, button, 1);
     const focusOn = (selector: string) => page.evaluate(s => !!document.activeElement?.matches(s), selector);
     for (let i = 0; i < 8 && !(await focusOn('.bottom-bar .card')); i++) await press(PAD.R3);
     await press(PAD.DOWN);

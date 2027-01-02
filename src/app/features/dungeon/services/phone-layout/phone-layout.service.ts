@@ -7,7 +7,6 @@ import { PictureLogService } from '../../../../core/services/touch-device/pictur
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FloorWaitService } from '../floor-wait/floor-wait.service';
-import { HudArrangeService } from '../hud-arrange/hud-arrange.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { fitsCorner } from '../../../../shared/lib/floating-panel/panel-corner';
 import type { PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
@@ -201,7 +200,18 @@ export class PhoneLayoutService {
     });
 
     /** The HUD's arrange mode is up (`HudArrangeService`): the log is shown open, as the other pieces are, and is out of reach. */
-    readonly hudArranging = inject(HudArrangeService).on;
+    readonly hudArranging = computed(() => this.arrangeAsked() && this.canArrange());
+    private readonly arrangeAsked = signal(false);
+
+    /** `HudArrangeService.open` and `close`. A floor going down or a scripted scene takes the mode off the screen. */
+    askHudArranging(asked: boolean): void {
+        this.arrangeAsked.set(asked && this.canArrange());
+    }
+
+    private canArrange(): boolean {
+        return this.store.dungeonActive() && !this.store.cutsceneActive();
+    }
+
     /** The HUD stands by the player's own layout: its pieces are clear of a log in the corner, and the log of them. */
     readonly hudArranged = signal(false);
     /** The log's side of that, while it is on a floor and may be moved. Set by the chat widget. */
