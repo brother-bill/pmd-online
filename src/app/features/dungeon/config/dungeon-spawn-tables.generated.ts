@@ -26026,6 +26026,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Gholdengo",
             "weight": 1
+        },
+        {
+            "species": "Brute Bonnet",
+            "weight": 4,
+            "floors": [
+                26,
+                50
+            ]
         }
     ],
     "barren-valley": [
@@ -26242,6 +26250,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Golem",
             "weight": 1
+        },
+        {
+            "species": "Sandy Shocks",
+            "weight": 13,
+            "floors": [
+                27,
+                52
+            ]
         }
     ],
     "mt-travail": [
@@ -27655,6 +27671,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Cramorant",
             "weight": 1
+        },
+        {
+            "species": "Great Tusk",
+            "weight": 4,
+            "floors": [
+                21,
+                40
+            ]
         }
     ],
     "mt-horn": [
@@ -28298,6 +28322,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Passimian",
             "weight": 1
+        },
+        {
+            "species": "Slither Wing",
+            "weight": 4,
+            "floors": [
+                27,
+                52
+            ]
         }
     ],
     "sealed-ruin": [
@@ -28487,6 +28519,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Malamar",
             "weight": 1
+        },
+        {
+            "species": "Iron Hands",
+            "weight": 9,
+            "floors": [
+                28,
+                54
+            ]
         }
     ],
     "southern-cavern-pit": [
@@ -28533,6 +28573,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Tyrantrum",
             "weight": 1
+        },
+        {
+            "species": "Roaring Moon",
+            "weight": 4,
+            "floors": [
+                29,
+                56
+            ]
         }
     ],
     "snow-path": [
@@ -28842,6 +28890,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Altaria",
             "weight": 1
+        },
+        {
+            "species": "Iron Jugulis",
+            "weight": 8,
+            "floors": [
+                29,
+                56
+            ]
         }
     ],
     "apple-woods": [
@@ -29347,6 +29403,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Dachsbun",
             "weight": 12
+        },
+        {
+            "species": "Scream Tail",
+            "weight": 7,
+            "floors": [
+                28,
+                55
+            ]
         }
     ],
     "deep-dusk-forest": [
@@ -29544,6 +29608,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Noivern",
             "weight": 12
+        },
+        {
+            "species": "Flutter Mane",
+            "weight": 7,
+            "floors": [
+                31,
+                60
+            ]
         }
     ],
     "ice-maze": [
@@ -29602,6 +29674,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Eiscue",
             "weight": 1
+        },
+        {
+            "species": "Iron Bundle",
+            "weight": 4,
+            "floors": [
+                31,
+                60
+            ]
         }
     ],
     "desert-region": [
@@ -29652,6 +29732,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Stonjourner",
             "weight": 1
+        },
+        {
+            "species": "Iron Treads",
+            "weight": 4,
+            "floors": [
+                32,
+                62
+            ]
         }
     ],
     "golden-chamber": [
@@ -29726,6 +29814,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
                 33,
                 64
             ]
+        },
+        {
+            "species": "Iron Moth",
+            "weight": 4,
+            "floors": [
+                33,
+                64
+            ]
         }
     ],
     "deep-limestone-cavern": [
@@ -29780,6 +29876,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Slurpuff",
             "weight": 1
+        },
+        {
+            "species": "Walking Wake",
+            "weight": 4,
+            "floors": [
+                35,
+                68
+            ]
         }
     ],
     "future-temporal-tower": [
@@ -29838,6 +29942,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Kommo-o",
             "weight": 1
+        },
+        {
+            "species": "Iron Leaves",
+            "weight": 4,
+            "floors": [
+                37,
+                72
+            ]
         }
     ],
     "rock-path": [
@@ -29903,6 +30015,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Vivillon",
             "weight": 1
+        },
+        {
+            "species": "Iron Thorns",
+            "weight": 8,
+            "floors": [
+                38,
+                74
+            ]
         }
     ],
     "side-path": [
@@ -30168,6 +30288,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Comfey",
             "weight": 1
+        },
+        {
+            "species": "Iron Valiant",
+            "weight": 4,
+            "floors": [
+                46,
+                90
+            ]
         }
     ],
     "silent-chasm": [

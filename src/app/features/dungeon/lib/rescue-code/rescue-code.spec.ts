@@ -300,13 +300,23 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
 
     it('refuses a v22 code on v23 by name: its floor may hold another wild Pokémon', () => {
         // v23 (doc 109): 26 dungeons' wild tables gained a row each.
-        expect(GENERATOR_VERSION).toBe(23);
-        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 22 }));
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 22 }), 23);
         expect(result.ok).toBe(false);
         if (result.ok) return;
         expect(result.error).toBe('generator');
         expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
         expect(result.message).toMatch(/\b22\b/);
+    });
+
+    it('refuses a v23 code on v24 by name: its floor may hold another wild Pokémon', () => {
+        // v24 (doc 115): 16 late dungeons' wild tables gained a Paradox Pokémon each.
+        expect(GENERATOR_VERSION).toBe(24);
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 23 }));
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b23\b/);
     });
 
     it('accepts the stale code when asked to read that generation', () => {

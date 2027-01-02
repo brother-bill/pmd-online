@@ -15,8 +15,8 @@ import { hasItemIcon, itemIconChain } from './item-icon';
  * icon is its own `objects/` art, and the generic `item/` sprite it used to
  * share with thirty other pieces is only the fallback behind it.
  */
-/** Waiting for their own icons (`PENDING_UPLOAD`). */
-const UNDRAWN = ['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask', 'dna_splicers', 'n_solarizer', 'n_lunarizer'];
+/** Drawn by their own icon alone: nothing else looks like them (doc 109 §11, doc 113 §10). */
+const OWN_ICON_ONLY = ['wellspring_mask', 'hearthflame_mask', 'cornerstone_mask', 'dna_splicers', 'n_solarizer', 'n_lunarizer'];
 
 describe('itemIconChain', () => {
     const FURNITURE = Object.values(FURNITURE_REGISTRY);
@@ -90,21 +90,21 @@ describe('itemIconChain', () => {
         expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
-    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the undrawn masks, Zygardite and fusion tools another `icon`", () => {
+    it("draws the Life Seed's own picture, with the blue seed behind it, and gives only the masks, the Zygardite and the fusion tools another `icon`", () => {
         expect(itemIconChain('life_seed')).toEqual([
             { path: 'item/Seed_Life.None.png', strip: false },
             { path: 'item/Seed_Blue.None.png', strip: false },
         ]);
         // Registry order: the Zygardite stands between the masks and the fusion tools.
         expect(Object.values(ITEM_REGISTRY).filter(def => def.icon).map(def => def.id))
-            .toEqual(['life_seed', ...UNDRAWN.slice(0, 3), 'zygardite', ...UNDRAWN.slice(3)]);
-        // Its icon waits on `PENDING_UPLOAD` (doc 114 §10); the green stone stands in.
+            .toEqual(['life_seed', ...OWN_ICON_ONLY.slice(0, 3), 'zygardite', ...OWN_ICON_ONLY.slice(3)]);
+        // The green stone stands behind its own icon (doc 114 §10).
         expect(itemIconChain('zygardite').map(icon => icon.path)).toEqual(['item/Mega_Zygardite.None.png', 'item/Stone_Green.None.png']);
     });
 
-    it('asks for a mask’s or a fusion tool’s own icon and for no stand-in, so a bag shows its "?" until it is drawn (doc 109 §11, doc 113 §10)', () => {
+    it('asks for a mask’s or a fusion tool’s own icon and for no stand-in (doc 109 §11, doc 113 §10)', () => {
         const bare = Object.values(ITEM_REGISTRY).filter(def => !def.texture);
-        expect(bare.map(def => def.id)).toEqual(UNDRAWN);
+        expect(bare.map(def => def.id)).toEqual(OWN_ICON_ONLY);
         for (const def of bare) {
             const path = `item/${def.name.replace(' ', '_')}.None.png`;
             expect(itemIconChain(def.id)).toEqual([{ path, strip: false }]);

@@ -23,6 +23,15 @@ export const SPRITELESS_FORMS: Readonly<Record<string, { readonly sprite: string
     'Necrozma-Dawn-Wings': { sprite: '0800', form: '0002' },
 };
 
+/**
+ * Species with no sprite at all that live in a dungeon anyway, as the doll
+ * under their own name, portrait, stats, types and ability (doc 115 §4, owner
+ * 2026-12-31). Every other species without a sprite stays off the floors
+ * (`canLiveWild`), so this is a list somebody chose, not a rule. When the art
+ * lands, `sprite-sets.spec.ts` fails until the row goes.
+ */
+export const SPRITELESS_WILD: ReadonlySet<string> = new Set(['Brute Bonnet', 'Iron Jugulis']);
+
 /** Is this a form drawn as the Substitute doll because it has no sprite of its own? */
 export function isSpritelessForm(species: string): boolean {
     return Object.hasOwn(SPRITELESS_FORMS, species);

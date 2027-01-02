@@ -51,11 +51,11 @@ describe('the fusion tools', () => {
         expect(describeItem('n_solarizer')).toContain('fuses Necrozma with a Solgaleo from the box');
     });
 
-    it('wait for their own icons, and ask for no other picture', () => {
-        const pending = readFileSync(join(process.cwd(), 'scripts/assets/asset-refs.ts'), 'utf8');
+    it('have their own icons on the CDN, and ask for no other picture', () => {
+        const uploaded = readFileSync(join(process.cwd(), 'scripts/assets/cdn-keys.json'), 'utf8');
         for (const { icon, texture } of TOOLS) {
             expect(texture).toBe('');
-            expect(pending).toContain(`'${icon}': 'not drawn yet (doc 113 §10)'`);
+            expect(uploaded).toContain(`"${icon}"`);
         }
     });
 });
