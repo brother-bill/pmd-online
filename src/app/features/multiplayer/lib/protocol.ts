@@ -834,13 +834,19 @@ export type FloorIntent =
      *  the same round it orders the mutual swap, spending both turns
      *  (`FloorHost`, doc 10 §3.1). An older host reads it as a plain step
      *  into an occupied tile and refuses it, which is the same bump.
+     *  `ashore`: Unstuck's last step (owner 2027-01-02) — nobody on this floor
+     *  has any way to the stairs, by our count of ourselves and everybody's
+     *  presence (`PeerPresence.cof`), so set us down on `to`, our nearest
+     *  ground with a way there. Not a step: our body waits for the order,
+     *  and it spends our action wherever we stand (`FloorHost.comeAshore`).
+     *  Sent only while every teammate here advertises `cof`.
      *  `via`: the free steps this move stands for, in order, before `to`
      *  (doc 39 §2.5.1, at most `MOVE_VIA_MAX`). An unacknowledged free step
      *  in the sender's outbox is rewritten to land where the newest one
      *  does, carrying its own tile and every later one here, so a resend
      *  delivers the whole walk as one move. Its seq stands for the next
      *  `via.length` seqs too: the host advances its watermark over them. */
-    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean; swapOffer?: boolean; via?: GridPos[] }
+    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean; swapOffer?: boolean; ashore?: boolean; via?: GridPos[] }
     /**
      * One of our strikes, sent at its hit frame with the geometry it just
      * resolved (doc 51 §1). The first strike of a turn IS the turn: it spends
@@ -1231,11 +1237,14 @@ export type FloorEventBody =
      * `swap`: one half of a MUTUAL swap the host matched (doc 10 §3.1):
      * neither client moved on its own, so the mover's client walks this
      * step when it arrives, and it spends that player's turn like any step.
+     * `ashore`: the host set this player down by Unstuck's last step. It is
+     * `free` too, and the `peerWaited` behind it spends the action, so a
+     * build that does not know the word still moves the same body.
      * `via`: the free steps a collapsed `move` intent carried, in order,
      * before `to` (doc 39 §2.5.1). Every client fires its per-step tile
      * triggers on each of them, then on `to`, as if each were its own event.
      */
-    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean; swap?: boolean; via?: GridPos[] }
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean; swap?: boolean; ashore?: boolean; via?: GridPos[] }
     /** `followUp`: a later strike of a turn already spent (see the `attack` intent). */
     | ({
           kind: 'peerActed';

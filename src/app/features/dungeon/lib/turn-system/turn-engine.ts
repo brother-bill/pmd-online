@@ -31,6 +31,7 @@ import { tileRefusesFloorItem, type DungeonStateManager, type LyingItem } from '
 import { nearestStandableTile } from '../../../multiplayer/lib/mp-spawn';
 import { groundRegion, stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import { cutOffFromStairs } from '../party-tiles';
+import { nearestWayAshore } from '../way-to-stairs';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -228,7 +229,8 @@ import { takesMoveSwitches } from './ally-move-switch';
 import { extendLeaderRoute } from './leader-route';
 import { EnemyAI } from './enemy-ai';
 import { genderOf } from './gender';
-import { shieldedBlast } from './explosion-blast';
+import { explosionFizzles, shieldedBlast } from './explosion-blast';
+import { lastingTraversal, teamWay, wayFloor, type TeamWay, type TeamWayInput } from './team-way';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
 import { entityRef, logLine, toLogLine, type AddMessage, type LogEntityRef, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -2668,6 +2670,21 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 this.store.syncEntities(this.snapshotEntities());
                 // A cast consumes the turn, whatever it caught
+            } else if (playerAction.type === 'comeAshore') {
+                // Unstuck's last step. Asked again here, on the board as it
+                // stands now: with a way after all it is refused for free.
+                const at = this.ashoreTile();
+                if (!at) {
+                    this.addMessage('dungeon.log.unstuck.ashore-off');
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+                playerAction = { ...playerAction, targetPosition: at };
+                // In a party the floor host orders it: the tile goes out with
+                // the action, and every screen moves us on the one event.
+                if (!this.mpRoundMode?.()) this.bringAshore(at);
+                // Being set down consumes the turn
             } else if (playerAction.type === 'move' && playerAction.targetPosition) {
                 // === Movement branch: simultaneous movement ===
 
@@ -10657,6 +10674,65 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
+    /** What `teamWay` is asked of: the leader, its own partners, and all they know and carry. */
+    private teamWayInput(): TeamWayInput {
+        return {
+            leader: this.playerAdapter,
+            // Never a mission's client or a story's guest: neither can lead
+            // the team down, and a teammate player answers for itself.
+            mates: this.entityGrid.getAllAllies().filter(ally =>
+                ally.isRosterMember === true && !ally.isDecoy && !ally.isRemotePeer && ally.stats.hp > 0),
+            matesMayLead: !this.store.leaderSwitchLocked(),
+            bag: this.store.inventory().filter(stack => !stack.sticky),
+            stairs: this.dungeonState.getStairLocations(),
+            seenTraps: this.dungeonState.getTrapLocations().filter(trap => trap.revealed),
+            secondary: this.secondaryTerrain,
+            tileAt: (x, y) => this.dataManager.getTileAt(x, y),
+            ppOf: (body, move) =>
+                this.ppTracker.getMoveSlotsForEntity(body.id)?.find(slot => slot.name === move)?.currentPp ?? 0,
+            fizzles: (body, move) => explosionFizzles(body, move, this),
+        };
+    }
+
+    /** What can still get this team to the stairs, or `none` (Unstuck's last step, `team-way.ts`). */
+    teamWay(): TeamWay {
+        return teamWay(this.teamWayInput());
+    }
+
+    /**
+     * Where Unstuck sets the leader down: the nearest free ground it can walk
+     * to the stairs from as it is. Null while anything gives the team a way,
+     * and on a floor with no stairs. Never on the stairs themselves or on an
+     * item, so it hands out neither. No draws.
+     */
+    ashoreTile(): GridPosition | null {
+        const leader = this.playerAdapter;
+        const input = this.teamWayInput();
+        if (leader.stats.hp <= 0 || teamWay(input).kind !== 'none') return null;
+        return nearestWayAshore(
+            wayFloor(input, lastingTraversal(leader)),
+            leader.position,
+            input.stairs,
+            (x, y) => {
+                const state = this.dungeonState.getTileStateAt(x, y);
+                return this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR && !this.getEntityAt({ x, y }) &&
+                    !state?.hasBazaarStall && !tileRefusesFloorItem(state);
+            },
+            FLOOR_WIDTH,
+        );
+    }
+
+    /**
+     * Unstuck sets the leader down on `at`, by its own turn in a solo run and
+     * by the floor host's order in a party. Like `setDownIfCutOff` it is no
+     * warp anybody cast, so no anchor holds against it.
+     */
+    bringAshore(at: GridPosition): void {
+        this.relocateEntity(this.playerAdapter, at, false);
+        this.noteArrivals([this.playerAdapter]);
+        this.addMessage('dungeon.log.unstuck.ashore', { name: who(this.playerAdapter) });
+    }
+
     /**
      * TurnEngineContext: Volt Switch's trade (`CombatResolver`'s
      * `switchWithTeammateBehind`, which has judged the pair). Solo, the two
@@ -10875,7 +10951,9 @@ export class TurnEngine implements TurnEngineContext {
         } else {
             entity.position = pos;
         }
-        this.entityGrid.moveEntity(entity, oldPos, pos);
+        // `claimStep`: a teammate's mirror a sample behind yields the tile
+        // (only a tile the floor host picked can have one on it).
+        this.entityGrid.claimStep(entity, oldPos, pos);
         this.announceEscortMove(entity, pos, entity.direction);
         // Warped enemies leave the enemy phase's replication path — announce
         // the displacement so puppet clients don't keep a stale position

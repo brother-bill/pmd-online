@@ -512,6 +512,7 @@ describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
                 resync: () => client.sync.resync(),
                 names: ids => ids.join(', '),
             },
+            shore: { way: () => ({ kind: 'unasked' }), come: () => false },
             settle: () => new Promise(resolve => setTimeout(resolve, BALANCE.unstuckSettleMs)),
         });
         for (let pass = 0; pass < 6; pass++) {
@@ -540,7 +541,7 @@ describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
 
         const report = await unstuck(guest);
         expect(report.outcome).toBe('waiting');
-        expect(report.line.key).toBe('dungeon.log.unstuck.with-cleared');
+        expect(report.line!.key).toBe('dungeon.log.unstuck.with-cleared');
         expect(report.detail).toContain('buf=attack:Tackle');
         expect(report.detail).toContain('gate=closed');
         expect(guest.actions.buffered()).toBeNull();

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { FloorRoundDiagnostics } from '../../../multiplayer/lib/connection-diagnostics';
 import type { EntityAction } from './entity-types';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
-import { runUnstuck, type UnstuckTargets } from './unstuck';
+import { runUnstuck, type UnstuckTargets, type UnstuckWay } from './unstuck';
 
 /**
  * Unstuck's three steps (co-op ticket 2026-10-06), each against the state
@@ -44,6 +44,8 @@ interface Rig {
     resync: Mock<() => Promise<boolean>>;
     reopen: Mock<() => void>;
     nudge: Mock<() => void>;
+    way: UnstuckWay;
+    come: Mock<() => boolean>;
 }
 
 function rig(coop: boolean): Rig {
@@ -57,6 +59,8 @@ function rig(coop: boolean): Rig {
         resync: vi.fn<() => Promise<boolean>>(() => Promise.resolve(true)),
         reopen: vi.fn<() => void>(),
         nudge: vi.fn<() => void>(),
+        way: { kind: 'unasked' },
+        come: vi.fn<() => boolean>(() => true),
     } as Rig;
     let settles = 0;
     r.targets = {
@@ -82,6 +86,7 @@ function rig(coop: boolean): Rig {
                   names: ids => ids.map(id => id.toUpperCase()).join(', '),
               }
             : null,
+        shore: { way: () => r.way, come: r.come },
         settle: () => {
             if (r.opensAfter[settles++]) r.prompt = true;
             return Promise.resolve();
@@ -204,5 +209,53 @@ describe('runUnstuck', () => {
         const report = await runUnstuck(r.targets);
         expect(report.detail).not.toContain('SECRET');
         expect(report.detail).toContain('waiting=1');
+    });
+});
+
+describe('the last step: nothing was stuck, so is the team?', () => {
+    it.each<[UnstuckWay, string, Record<string, unknown> | undefined]>([
+        [{ kind: 'unasked' }, 'nothing', undefined],
+        [{ kind: 'leader' }, 'way-leader', undefined],
+        [{ kind: 'member', name: 'Pidgey' }, 'way-member', { name: 'Pidgey' }],
+        [{ kind: 'trap', name: 'Machop' }, 'way-trap', { name: 'Machop' }],
+        [{ kind: 'mega', name: 'Pinsir' }, 'way-mega', { name: 'Pinsir' }],
+        [{ kind: 'move', name: 'Machop', move: 'Rock Smash' }, 'way-move', { name: 'Machop', move: 'Rock Smash' }],
+        [{ kind: 'item', item: 'Warp Seed' }, 'way-item', { item: 'Warp Seed' }],
+        [{ kind: 'item' }, 'way-bag', undefined],
+    ])('%o: nobody is moved, and the line says why', async (way, key, params) => {
+        const r = rig(false);
+        r.prompt = true;
+        r.way = way;
+        const report = await runUnstuck(r.targets);
+        expect(report.outcome).toBe(way.kind === 'unasked' ? 'nothing' : 'way');
+        expect(report.line).toEqual({ key: `dungeon.log.unstuck.${key}`, ...(params ? { params } : {}) });
+        expect(r.come).not.toHaveBeenCalled();
+    });
+
+    it('no way at all: the action goes in, and its own line says what happened', async () => {
+        for (const coop of [false, true]) {
+            const r = rig(coop);
+            r.prompt = true;
+            r.way = { kind: 'none' };
+            const report = await runUnstuck(r.targets);
+            expect([report.outcome, report.line]).toEqual(['ashore', null]);
+            expect(r.come).toHaveBeenCalledOnce();
+            expect(r.resync).not.toHaveBeenCalled();
+        }
+    });
+
+    it('not while the prompt is closed, nor when a lock or a waiting pick was the trouble', async () => {
+        const closed = rig(false);
+        const locked = rig(false);
+        locked.prompt = true;
+        locked.locks = { walker: true, turnLock: false };
+        const queued = rig(false);
+        queued.prompt = true;
+        queued.buffered = { type: 'wait' };
+        for (const r of [closed, locked, queued]) {
+            r.way = { kind: 'none' };
+            await runUnstuck(r.targets);
+            expect(r.come).not.toHaveBeenCalled();
+        }
     });
 });

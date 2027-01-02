@@ -1444,6 +1444,14 @@ export class FloorSyncService {
      * host's one-sided walk-through).
      */
     onSwapped?: (at: GridPos, mutual: boolean) => void;
+    /** Unstuck's last step: the host set this player down on `to`, ourselves or a teammate. */
+    onAshore?: (peerId: string, to: GridPos) => void;
+    /** The host would not set us down after all: the floor had changed by the time it heard. Nothing was spent. */
+    onAshoreRefused?: () => void;
+    /** Whether we ourselves are cut off right now (`PeerPresence.cof`), live: presence has no entry for us. */
+    selfCutOff?: () => boolean;
+    /** Our `ashore` intent, until it is ordered or answered with nothing. */
+    private ashoreAsk: number | null = null;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
     /**
@@ -2453,6 +2461,10 @@ export class FloorSyncService {
         this.onMatchEnded = undefined;
         this.onMatchRestarted = undefined;
         this.selfVitals = undefined;
+        this.onAshore = undefined;
+        this.onAshoreRefused = undefined;
+        this.selfCutOff = undefined;
+        this.ashoreAsk = null;
         this.onDesync = undefined;
         this.onReplayPending = undefined;
         this.onFloorAdopted = undefined;
@@ -2800,6 +2812,8 @@ export class FloorSyncService {
                 // not hold the gate. A swap offer is a bump, not a step: if
                 // the host turns it into a swap, the ordered events spend.
                 if (intent.swapOffer) return false;
+                // Set down by Unstuck: a turn wherever we stand.
+                if (intent.ashore) return true;
                 if (!this.state || !stepSpendsAction(this.state, this.session.selfId)) {
                     return false;
                 }
@@ -3428,6 +3442,44 @@ export class FloorSyncService {
      */
     offerSwap(to: GridPos, roomIndex?: number, spd?: number): void {
         this.submitIntent({ kind: 'move', to, roomIndex, spd, swapOffer: true });
+    }
+
+    /**
+     * Unstuck's last step: ask the host to set us down on `to`. Our body moves
+     * on the order (`onAshore`), like every other screen's copy of it.
+     */
+    comeAshore(to: GridPos, roomIndex?: number, spd?: number): void {
+        let asked = false;
+        this.submitNumbered({ kind: 'move', to, roomIndex, spd, ashore: true }, seq => {
+            asked = true;
+            this.ashoreAsk = seq;
+        });
+        // A floor catching up drops every action of ours (`submitNumbered`).
+        if (!asked) this.onAshoreRefused?.();
+    }
+
+    /**
+     * The first player on this floor but `except` who may still have a way to
+     * the stairs, or null when everybody standing has said they have none
+     * (`PeerPresence.cof`). Anything short of a plain yes is a way: no sample,
+     * another floor's, an older build's, or one that speaks of another tile
+     * than the one the floor has them on, which is how a player set down a
+     * moment ago keeps the next one where they are.
+     */
+    playerWithWay(except: string): string | null {
+        const state = this.state;
+        if (!state) return null;
+        for (const [peerId, seat] of Object.entries(state.peers)) {
+            if (peerId === except || isDowned(state, peerId)) continue;
+            if (isAtStairs(state, peerId)) return peerId;
+            if (peerId === this.session.selfId) {
+                if (this.selfCutOff?.() !== true) return peerId;
+                continue;
+            }
+            const seen = this.peersHere(state.floor).find(peer => peer.peerId === peerId);
+            if (seen?.cof !== 1 || seen.x !== seat.pos.x || seen.y !== seat.pos.y) return peerId;
+        }
+        return null;
     }
 
     /** One of our allies traded places with the calm shopkeeper (`shopkeeperSwap`). */
@@ -4156,6 +4208,14 @@ export class FloorSyncService {
             this.broadcastDepartures(this.host.peerDeparture(this.state, from, 'leftRun'));
             return;
         }
+        // Unstuck's last step: only while nobody else on the floor has a way.
+        if (intent.kind === 'move' && intent.ashore) {
+            const other = this.playerWithWay(from);
+            const events = other === null ? this.host.comeAshore(this.state, from, intent) : [];
+            mplog('host-validate', `ashore from ${sid(from)} →`, other === null ? events.length : `${sid(other)} has a way`);
+            if (events.length > 0) this.broadcastAndApply(events);
+            return;
+        }
         // Make sure the peer exists in shared state before validating moves
         // (never off a swap offer: its `to` is the TEAMMATE's tile)
         if (intent.kind === 'move' && !intent.swapOffer && !this.state.peers[from]) {
@@ -4318,6 +4378,11 @@ export class FloorSyncService {
             if (through !== undefined) {
                 this.intentOutbox = retireThrough(this.intentOutbox, through);
                 this.pendingSpends = this.pendingSpends.filter(seq => seq > through);
+                // Heard, and no order came ahead of this: it was refused.
+                if (this.ashoreAsk !== null && this.ashoreAsk <= through) {
+                    this.ashoreAsk = null;
+                    this.onAshoreRefused?.();
+                }
             }
         }
         if (event.body.kind === 'peerLeftFloor') this.floorArrivals.delete(event.body.peerId);
@@ -4368,7 +4433,10 @@ export class FloorSyncService {
         // client moved on its own. Free: Volt Switch's trade behind its
         // strike (or an older host's one-sided trade).
         // Walk it now (the drift back-stop would catch it late and silently).
-        if (
+        if (event.body.kind === 'peerMoved' && event.body.ashore) {
+            if (event.body.peerId === this.session.selfId) this.ashoreAsk = null;
+            this.onAshore?.(event.body.peerId, { ...event.body.to });
+        } else if (
             event.body.kind === 'peerMoved' &&
             event.body.peerId === this.session.selfId &&
             (event.body.free || event.body.swap)

@@ -390,6 +390,40 @@ export class FloorHost {
         ]);
     }
 
+    /**
+     * Unstuck's last step (owner 2027-01-02): nobody on this floor has any way
+     * to the stairs, so `from`, the one who asked, is set down on the ground
+     * nearest it that has one. Why the asker: the turn it costs is theirs, and
+     * it is their own screen that says yes, so nobody else's Pokémon is ever
+     * carried off in the middle of what they were doing.
+     *
+     * The caller has checked that everybody is cut off (`FloorSyncService`
+     * reads it off presence; the host knows no terrain). Here: they stand,
+     * they still have an action, and the tile is free. Refused, nothing is
+     * ordered and nothing is spent.
+     *
+     * The move is ordered `free`, with a wait behind it: a step out of every
+     * foe's range costs nothing (`stepSpendsAction`), and this always does.
+     */
+    comeAshore(state: FloorSimState, from: string, intent: Extract<FloorIntent, { kind: 'move' }>): FloorEvent[] {
+        const peer = state.peers[from];
+        if (!peer || isSparring(state) || isDowned(state, from) || isAtStairs(state, from)) return [];
+        if (this.allowanceSpent(state, from, intent.spd)) return [];
+        if (peerAt(state, intent.to) || enemyAt(state, intent.to) || escortAt(state, intent.to)) return [];
+        this.swapOffers.delete(from);
+        return this.spendAndMaybeAdvance(state, [
+            this.emit({
+                kind: 'peerMoved',
+                peerId: from,
+                to: { ...intent.to },
+                roomIndex: intent.roomIndex,
+                free: true,
+                ashore: true,
+            }),
+            this.emit({ kind: 'peerWaited', peerId: from, spd: intent.spd }),
+        ]);
+    }
+
     /** Spend an action; append roundAdvanced when it was the last one owed. */
     private spendAndMaybeAdvance(
         state: FloorSimState,

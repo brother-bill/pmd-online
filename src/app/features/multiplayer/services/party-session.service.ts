@@ -685,6 +685,16 @@ export interface PeerPresence {
      */
     md?: number;
     /**
+     * 1 = on this floor, from the tile in this same sample, nothing this
+     * player can do gets it to the stairs: not its walk, its moves, or
+     * anything in its bag (`TurnEngine.teamWay`). Unstuck sets somebody down
+     * only while everybody on the floor says so, since a bag is known to its
+     * owner alone. 0 or absent (an older build, which could not follow the
+     * order) is "there is a way", so nobody is moved. A claim like the rest:
+     * a false one gets a teammate one walk to the stairs. Party-only.
+     */
+    cof?: number;
+    /**
      * The picker's word to a party waiting at the gate (`MoveWaitNote` in
      * `protocol.ts`), and its number: a new `mn` is a new note, whatever
      * `ml` says. 0 and 0 before any. Party-only.
@@ -862,6 +872,8 @@ interface PresencePayload {
     lnv: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
+    /** 1 = no way to the stairs from our tile (see PeerPresence.cof). */
+    cof: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
     mn: number;
     ml: number;
@@ -1293,6 +1305,7 @@ export class PartySessionService {
         pov: PIT_ORDER_VERSION,
         lnv: 1,
         md: 0,
+        cof: 0,
         mn: 0,
         ml: 0,
         fs: 0,
@@ -4015,6 +4028,7 @@ export class PartySessionService {
                 | 'fcs'
                 | 'cs'
                 | 'md'
+                | 'cof'
                 | 'mn'
                 | 'ml'
             >
