@@ -1178,6 +1178,56 @@ describe('ChatWidgetComponent — the log as a piece of the dungeon HUD (doc 116
         expect(style(), 'measured without it, and given back').toBe(before);
     });
 
+    it('open in its dock, keeps to the room the player\'s pieces leave it, and to the dock\'s rule over the usual layout (#8417)', async () => {
+        const { ui, hud } = await onFloor();
+        const piece = document.createElement('div');
+        piece.setAttribute(HUD_OBSTACLE_ATTR, '');
+        // Over the left of the docked panel, down to its foot.
+        piece.setAttribute('data-test-rect', [0, 300, 60, DOCKED.bottom].join());
+        document.body.append(piece);
+        expect(hud.logPiece()!.composing()).toBe(false);
+        ui.chat.panelOpen.set(true);
+        await ui.detect();
+        await ui.flushFrames();
+        expect(hud.logPiece()!.composing()).toBe(true);
+        const { style } = ui.panel()!;
+        expect([style.maxWidth, style.translate]).toEqual(['', '']);
+        hud.hudArranged.set(true);
+        await ui.detect();
+        await ui.flushFrames();
+        expect(ui.panel()!.classList, 'still the dock\'s').not.toContain('floating');
+        expect(px(style.translate)).toBeCloseTo(60 + BALANCE.chatComposerObstacleGapPx - DOCKED.left, -1);
+        expect(px(style.maxWidth)).toBeCloseTo(DOCKED.right - 60 - BALANCE.chatComposerObstacleGapPx, -1);
+        ui.chat.panelOpen.set(false);
+        await ui.detect();
+        await ui.flushFrames();
+        expect([style.maxWidth, style.translate, style.maxHeight]).toEqual(['', '', '']);
+        piece.remove();
+    });
+
+    it('open in the corner, keeps off a piece in its box, and is not cut for one beside it (#8417)', async () => {
+        const { ui, hud } = await onFloor({ ...SAVED, widthEm: 25, corner: true });
+        hud.hudArranged.set(true);
+        ui.chat.panelOpen.set(true);
+        await ui.detect();
+        await ui.flushFrames();
+        const free = ui.drawn();
+        const piece = document.createElement('div');
+        piece.setAttribute(HUD_OBSTACLE_ATTR, '');
+        const stands = async (rect: readonly number[]) => {
+            piece.setAttribute('data-test-rect', rect.join());
+            document.body.append(piece);
+            window.dispatchEvent(new Event('resize'));
+            await ui.flushFrames();
+            await ui.detect();
+            return ui.drawn();
+        };
+        expect(await stands([free.right + 5, free.top, free.right + 200, free.bottom])).toEqual(free);
+        const cut = await stands([free.left, free.top - 100, free.right, free.top + 20]);
+        expect(cut.top).toBeCloseTo(free.top + 20 + BALANCE.chatFloat.marginPx, 0);
+        piece.remove();
+    });
+
     it('made narrow and folded, is no taller than the whole log', async () => {
         const { ui, hud } = await onFloor(SAVED);
         ui.settings.setDungeonHud('log', 'collapsed');

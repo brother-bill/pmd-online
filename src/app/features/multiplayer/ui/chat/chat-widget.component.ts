@@ -110,7 +110,7 @@ import { chatFooterWidth, chatMinWidth, cornerRect, entersCorner, type PanelCorn
 import { clampPanelRect, layoutToRect, rectToLayout, type PanelFrame, type PanelSize } from '../../../../shared/lib/floating-panel/panel-geometry';
 import { PanelDrag, type PanelDragKind } from '../../../../shared/lib/floating-panel/panel-drag';
 import { FloatingPanelPlacement, type PlacedRect } from '../../../../shared/lib/floating-panel/panel-placement';
-import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import { noticeRectsIntersect, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -2882,8 +2882,11 @@ export class ChatWidgetComponent {
             this.store.dungeonActive();
             this.sceneKey();
             // Moved by the player on a floor, it keeps to the room its place has: nothing gives way to it there.
-            const ownRoom = this.store.dungeonActive() && this.floating() && !this.tallContent();
-            untracked(() => this.composerSizer.track(panel, state, ownRoom));
+            const own = this.store.dungeonActive() && !this.tallContent();
+            // Nor in its dock, where the other pieces are the player's.
+            const docked = own && !this.floating() && this.phoneLayout.hudArranged();
+            const leader = this.phoneLayout.hudMiddle();
+            untracked(() => this.composerSizer.track(panel, state, own && this.floating(), docked ? this.leastComposer() : null, leader));
         });
 
         // A floor's composer on a touch screen on its side runs the width of
@@ -4012,6 +4015,10 @@ export class ChatWidgetComponent {
             // On a floor the party panel stops over it, and the bar is past
             // its room. An open composer wider than that room keeps off the bar.
             const fits = rect.right - rect.left <= corner.maxWidth + 1;
+            // Open, it moves none of the player's pieces, and keeps off those in its box. The ones beside it may be nearer than its own gap.
+            if (this.chat.panelOpen() && this.store.dungeonActive() && this.phoneLayout.hudArranged() && !this.tallContent()) {
+                return { rect, yields: piece => fits && !noticeRectsIntersect(piece.getBoundingClientRect(), rect) };
+            }
             return {
                 rect,
                 yields: piece =>
@@ -4029,6 +4036,7 @@ export class ChatWidgetComponent {
     /** The log as the dungeon HUD's arranger asks for it (`LogPiece`). An open composer leaves the pieces where they were. */
     private readonly logPiece: LogPiece = {
         folded: this.restsFolded,
+        composing: this.chat.panelOpen,
         opensTo: () => {
             const panel = this.panelBox()?.nativeElement;
             return panel && this.logFolded() ? this.expandedHeight(panel, this.logPiece.frame()) : null;
@@ -4058,6 +4066,12 @@ export class ChatWidgetComponent {
             return this.restsFolded() && this.foldedHeight > 0 ? { ...rect, top: Math.max(rect.top, rect.bottom - this.foldedHeight) } : rect;
         },
     };
+
+    /** A whole footer, and a line over it. */
+    private leastComposer(): PanelSize {
+        const { emPx } = this.logPiece.frame();
+        return { width: chatFooterWidth(emPx, this.touch.isTouchDevice()), height: BALANCE.chatFloat.composerTightEm * emPx };
+    }
 
     /** Measured with the player's size off for that one read. */
     private usualOnBar(panel: HTMLElement): PanelSize {
