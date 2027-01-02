@@ -4,7 +4,7 @@ import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
 import { BALANCE } from '../../config/balance.config';
 import { hasSprite } from '../../config/sprite-coverage';
-import { isSpritelessForm } from '../../config/substitute-art';
+import { SPRITELESS_WILD, isSpritelessForm } from '../../config/substitute-art';
 import { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
 
 /** Max sprite ID available in local-assets/sprites/ */
@@ -62,13 +62,14 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
 
 /**
  * May a row of the spawn tables stand on a floor? A species with no sprite at
- * all is left out, so floors do not fill with dolls; a form with none
- * (`isSpritelessForm`) is in its table on purpose, and stands as the doll
- * under its name (owner 2026-12-29). The floor's pool, the Dungeon Gate's
+ * all is left out, so floors do not fill with dolls, but for the two of
+ * `SPRITELESS_WILD`. They and a form with no sprite (`isSpritelessForm`) are
+ * in their tables on purpose, and stand as the doll under their own name
+ * (owner 2026-12-29 and 2026-12-31). The floor's pool, the Dungeon Gate's
  * wildlife and the wiki's spawn finder all ask here, so they agree.
  */
 export function canLiveWild(speciesName: string): boolean {
-    return isSpritelessForm(speciesName) || getPMDSpriteInfo(speciesName).hasSprite;
+    return isSpritelessForm(speciesName) || SPRITELESS_WILD.has(speciesName) || getPMDSpriteInfo(speciesName).hasSprite;
 }
 
 /**

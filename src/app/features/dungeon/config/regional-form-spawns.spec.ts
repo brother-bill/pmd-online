@@ -87,7 +87,8 @@ const WAVE_2: readonly WaveRow[] = [
     { form: 'Slowbro-Galar', base: 'Slowbro', dungeon: 'chasm-cave', index: 74, band: 'back half', tier: 'rare', share: 2.2 },
     { form: 'Stunfisk-Galar', base: 'Stunfisk', dungeon: 'deep-boulder-quarry', index: 80, band: 'back half', tier: 'rare', share: 2.1, lacks: 'sprite' },
     { form: 'Darmanitan-Galar', base: 'Darmanitan', dungeon: 'snow-path', index: 89, band: 'back half', tier: 'rare', share: 2.0 },
-    { form: 'Arcanine-Hisui', base: 'Arcanine', dungeon: 'golden-chamber', index: 96, band: 'back half', tier: 'rare', share: 2.0 },
+    // 2.0 until Iron Moth joined it (doc 115).
+    { form: 'Arcanine-Hisui', base: 'Arcanine', dungeon: 'golden-chamber', index: 96, band: 'back half', tier: 'rare', share: 1.9 },
 ];
 
 /**

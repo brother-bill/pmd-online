@@ -504,5 +504,13 @@
  *     stall's wares can differ; no tile, item or spawn tile moved for it.
  *     A v22 code's floor may hold another Pokémon than a v23 floor, so it is
  *     refused by name.
+ * 24 — 16 Paradox Pokémon in the wild (doc 115, owner 2027-01-01).
+ *     16 of the last 23 dungeons gained one row each on their back half
+ *     (`dungeon-spawn-overrides.ts`). It moves what 23's rows moved and no
+ *     more: which wild Pokémon a body is on a floor where the new row is
+ *     live. No tile, item, trap or spawn tile moved, so no floor-purity
+ *     fingerprint did.
+ *     A v23 code's floor may hold another Pokémon than a v24 floor, so it is
+ *     refused by name.
  */
-export const GENERATOR_VERSION = 23;
+export const GENERATOR_VERSION = 24;

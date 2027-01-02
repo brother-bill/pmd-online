@@ -18,7 +18,7 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **273** abilities are held by **1124** species and Mega formes.
-- Works: **215** abilities, held by 1291 bodies (1137 in game).
+- Works: **215** abilities, held by 1291 bodies (1153 in game).
 - Works (damage roll): **49** abilities, held by 363 bodies (342 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **2** abilities, held by 2 bodies (2 in game).
@@ -152,6 +152,8 @@ Every ability they hold does nothing or is declined.
 | Volt Absorb | Works | 9 | 10 |
 | Infiltrator | Works | 9 | 9 |
 | Sniper | Works (damage roll) | 9 | 9 |
+| Protosynthesis | Works | 8 | 10 |
+| Quark Drive | Works | 8 | 10 |
 | Serene Grace | Works | 8 | 10 |
 | Strong Jaw | Works (damage roll) | 8 | 10 |
 | Battle Armor | Works | 8 | 9 |
@@ -317,8 +319,6 @@ Every ability they hold does nothing or is declined.
 | Wonder Skin | Works | 1 | 1 |
 | Zero to Hero | Works | 1 | 1 |
 | Beast Boost | Works | 0 | 11 |
-| Protosynthesis | Works | 0 | 10 |
-| Quark Drive | Works | 0 | 10 |
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
 | Toxic Chain | Works | 0 | 3 |

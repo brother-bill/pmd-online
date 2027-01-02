@@ -191,15 +191,15 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dungeon/config/dungeon-spawn-overrides.ts": {
-            "count": 9,
-            "reason": "internal 6: why each hand edit exists; data-known 2: species names (registry)"
+            "count": 26,
+            "reason": "internal 8: why each hand edit exists; data-known 18: species names (registry)"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.base.generated.ts": {
             "count": 6,
             "reason": "data-known: generated registry data, never shipped"
         },
         "src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts": {
-            "count": 4,
+            "count": 20,
             "reason": "data-known: generated registry data"
         },
         "src/app/features/dungeon/config/secret-bazaar.config.ts": {
@@ -793,6 +793,10 @@
         "src/app/shared/config/shops/shop.config.ts": {
             "count": 2,
             "reason": "internal 3: groundShelf() entry name is never shown: kecleon rowName() renders story.home.terrain.ware.name"
+        },
+        "src/app/shared/config/substitute-art.ts": {
+            "count": 2,
+            "reason": "data-known: species names (registry)"
         },
         "src/app/shared/config/swatch-registry.ts": {
             "count": 8,

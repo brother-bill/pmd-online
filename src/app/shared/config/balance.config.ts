@@ -1649,7 +1649,7 @@ export const BALANCE = {
      */
     zygardeComplete: {
         enabled: false as boolean,
-        seededGenerator: 24,
+        seededGenerator: 25,
     },
     /**
      * Ogerpon's three masks, from her own boss in Uproar Forest (doc 109 §11).
