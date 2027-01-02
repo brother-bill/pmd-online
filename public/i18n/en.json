@@ -166,7 +166,8 @@
         "title": "A new version of PMD Online is ready",
         "description": "Reload to play it. Your progress is saved.",
         "reload": "Reload now",
-        "later": "Later"
+        "later": "Later",
+        "save_failed": "Your progress could not be saved just now, so the game did not reload. Try again in a moment."
     },
     "static_page": {
         "not_found": {

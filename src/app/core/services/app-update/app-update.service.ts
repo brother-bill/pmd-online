@@ -4,6 +4,7 @@ import { SwUpdate } from '@angular/service-worker';
 import type { NavigationError } from '@angular/router';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { isCodeDownloadMessage } from '../../../shared/lib/util/code-download-failure';
+import { within } from '../../../shared/lib/util/within';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { compareBuilds, type BuildIdentity, type BuildVerdict } from '../build-version/build-identity';
 import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration';
@@ -77,7 +78,8 @@ export function browserLabel(userAgent: string): string {
  * Where a tab notes, as Reload is pressed, the main bundle it was running
  * (sessionStorage: a reload keeps it, a new tab does not). If the page that
  * comes back runs that same bundle, the reload did not reach the newer build,
- * and asking again would be the loop players met on 2026-12-02.
+ * and a window only another reload could close would be a trap: from then on
+ * it can be put away ({@link AppUpdateService.mayPutOff}).
  */
 export const RELOADED_FROM_KEY = 'pmd-update-reloaded-from';
 
@@ -103,7 +105,7 @@ export interface StaleChunkReloadHooks {
     /**
      * True while a reload would take something from the player that the
      * save does not hold yet (a dungeon floor in play: the run's quicksave
-     * is at the floor's start). The update prompt goes up instead.
+     * is at the floor's start). The update is offered instead.
      */
     held(): boolean;
     /**
@@ -140,11 +142,18 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *
  * - **Versioned updates.** The worker serves the build it cached until a new
  *   one is fully downloaded (Angular's hash-checked manifest, `ngsw.json`).
- *   This asks for one at start, every `BALANCE.appUpdate.checkIntervalMs`,
- *   and whenever the tab comes back into view.
- * - **"A new version is ready".** `VERSION_READY` raises the prompt
- *   (`AppUpdatePromptComponent`): Reload now, or Later, and the next load is
- *   the new build either way (a navigation always gets the latest version).
+ *   This asks for one at start, every `BALANCE.appUpdate.checkIntervalMs`
+ *   (in view or not: a game stays in the foreground for hours), and whenever
+ *   the tab comes back into view.
+ * - **Nothing has to fail first** (#8125). The site keeps the files of the
+ *   releases before this one, so an old tab's chunks go on loading. Where no
+ *   worker can say a deploy is out (none registered, one taken away, or one
+ *   with nothing new to this tab), the same interval compares this tab's
+ *   build with the one the server serves.
+ * - **"A new version is ready".** `VERSION_READY`, or that comparison, makes
+ *   {@link prompting} true. `AppUpdateWindowService` (the shell's) puts the
+ *   window up at a moment a reload spoils nothing, with Reload now as the one
+ *   way out of it (owner 2027-01-02).
  * - **Never stranded.** A version the worker could not install
  *   (`VERSION_INSTALLATION_FAILED`: a file that would not download or did not
  *   match its hash) would otherwise leave the tab on the old build forever,
@@ -171,11 +180,12 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   bundle is no prompt: the worker's manifest changes with every build,
  *   even one whose code did not, and `version()` is only what the server
  *   said at boot, not what this tab runs.
- * - **One reload clears it.** Reload notes the bundle it leaves
- *   ({@link RELOADED_FROM_KEY}); a page that comes back on that same bundle
- *   was not brought onto the new build by the reload, so it never asks again
- *   for that bundle. Whatever served the old one (the worker and its caches)
- *   is taken away instead, so the next load comes from the network.
+ * - **A reload that changed nothing is no trap** (owner 2027-01-02). Reload
+ *   notes the bundle it leaves ({@link RELOADED_FROM_KEY}). On a page that
+ *   comes back on that same bundle, whatever served the old one (the worker
+ *   and its caches) is taken away, so the next load comes from the network,
+ *   and the window can be put away ({@link mayPutOff}, {@link later}). It
+ *   asks again after `BALANCE.appUpdate.askAgainMs`.
  * - **A static page the worker answered** (#5123): a worker from before
  *   `ngsw-config.json` excluded `/about/`, `/guide/`, `/wiki/<page>/` and the
  *   language trees answers them with the cached game.
@@ -224,40 +234,53 @@ export class AppUpdateService {
     /** Reload was pressed on this bundle and the page came back on it ({@link RELOADED_FROM_KEY}); read on first use. */
     private reloadStuck: boolean | null = null;
     private clearingStuckWorker: Promise<void> | null = null;
+    private askAgain: ReturnType<typeof setTimeout> | undefined;
 
     private readonly ready = signal(false);
     private readonly dismissed = signal(false);
     private started = false;
 
-    /** A newer build is waiting for a reload, and the player has not said Later. */
+    /** A newer build is waiting for a reload, and the player has not put it off ({@link later}). */
     readonly prompting = computed(() => this.ready() && !this.dismissed());
 
     start(): void {
-        const updates = this.updates;
-        if (this.started || !updates?.isEnabled) return;
+        if (this.started) return;
         this.started = true;
+        const updates = this.updates?.isEnabled ? this.updates : null;
 
-        const versions = updates.versionUpdates.subscribe(event => {
+        const versions = updates?.versionUpdates.subscribe(event => {
             if (event.type === 'VERSION_READY') void this.versionReady();
             else if (event.type === 'VERSION_INSTALLATION_FAILED') void this.workerFailed(event.type, event.error);
         });
-        const broken = updates.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
+        const broken = updates?.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
 
         const check = () => {
-            if (!this.workerRetired) void updates.checkForUpdate().catch(() => undefined);
+            if (!updates || this.workerRetired) {
+                void this.offerIfServed();
+                return;
+            }
+            updates.checkForUpdate().then(
+                // True: `VERSION_READY` says so itself.
+                found => (found ? undefined : this.offerIfServed()),
+                () => this.offerIfServed(),
+            );
         };
         const timer = setInterval(check, BALANCE.appUpdate.checkIntervalMs);
         const onVisible = () => {
             if (this.document.visibilityState === 'visible') check();
         };
         this.document.addEventListener('visibilitychange', onVisible);
-        check();
-        void this.retireIfFailedHere();
+        if (updates) {
+            // At start the worker alone is asked, so the boot's downloads are not joined by another.
+            void updates.checkForUpdate().catch(() => undefined);
+            void this.retireIfFailedHere();
+        }
 
         this.destroyRef.onDestroy(() => {
-            versions.unsubscribe();
-            broken.unsubscribe();
+            versions?.unsubscribe();
+            broken?.unsubscribe();
             clearInterval(timer);
+            clearTimeout(this.askAgain);
             this.document.removeEventListener('visibilitychange', onVisible);
         });
     }
@@ -268,16 +291,9 @@ export class AppUpdateService {
      * a press during that cannot be answered from the old worker's cache.
      */
     async reload(): Promise<void> {
-        const dropping = this.dropping;
-        if (dropping) {
-            // Bounded: a browser whose unregister never answers still reloads.
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const bound = new Promise<void>(resolve => {
-                timer = setTimeout(resolve, BALANCE.appUpdate.reloadWaitMs);
-            });
-            await Promise.race([dropping.catch(() => undefined), bound]);
-            clearTimeout(timer);
-        }
+        const dropping = this.dropping ?? this.clearingStuckWorker;
+        // Bounded: a browser whose unregister never answers still reloads.
+        if (dropping) await within(dropping.catch(() => undefined), BALANCE.appUpdate.reloadWaitMs, undefined);
         this.noteReloadFrom();
         this.reloadPage();
     }
@@ -351,6 +367,28 @@ export class AppUpdateService {
         if ((await this.compareServedBuild()).verdict === 'other') this.offer();
     }
 
+    /** The interval's own look at the server. An offer already made, or put off, stands as it is. */
+    private async offerIfServed(): Promise<void> {
+        if (!this.ready()) await this.offerIfStale();
+    }
+
+    /**
+     * Is there still something to reload for, and a connection to load it
+     * over? Asked as the window is about to go up, and again as Reload is
+     * pressed. False offline, or when the server does not answer within
+     * `BALANCE.appUpdate.reloadWaitMs`; the offer stands. False for good when
+     * the server serves this tab's own bundle again (a deploy rolled back).
+     */
+    async worthReloading(): Promise<boolean> {
+        if (this.document.defaultView?.navigator.onLine === false) return false;
+        const served = await within(this.build.servedBuild(), BALANCE.appUpdate.reloadWaitMs, null);
+        if (served === null) return false;
+        const { verdict, byBundle } = compareBuilds(this.build.running(), served);
+        if (!byBundle || verdict !== 'same') return true;
+        this.ready.set(false);
+        return false;
+    }
+
     /**
      * This tab's build against the one the server serves now. The server is
      * not asked when this page cannot name its own build (no bundle and no
@@ -374,9 +412,9 @@ export class AppUpdateService {
      * safe to do by itself:
      *
      * - a reload pressed on this bundle already came back on it (the worker
-     *   still serves it): {@link offer} takes the worker away instead;
-     * - the app never armed it, or a dungeon floor is in play
-     *   ({@link StaleChunkReloadHooks.held}): the prompt;
+     *   still serves it): {@link offer} takes the worker away and asks;
+     * - the app never armed it, or a reload would spoil what the player is
+     *   doing ({@link StaleChunkReloadHooks.held}): the prompt;
      * - this tab already reloaded itself away from this build, or cannot
      *   note that it did ({@link claimStaleChunkReload}): the prompt, so it
      *   can never loop.
@@ -461,16 +499,24 @@ export class AppUpdateService {
         return true;
     }
 
-    /** Not now. The next load is the new build anyway; a newer deploy asks again. */
+    /**
+     * Whether the player may put the update off: only once a reload came back
+     * on this same build, or on a page that could not tell if one did (no
+     * bundle name, or no session storage to note it in).
+     */
+    mayPutOff(): boolean {
+        return this.reloadDidNotHelp() || !this.canNoteReload();
+    }
+
+    /** Not now: asked again after `BALANCE.appUpdate.askAgainMs`, or by the next deploy. */
     later(): void {
         this.dismissed.set(true);
+        clearTimeout(this.askAgain);
+        this.askAgain = setTimeout(() => this.dismissed.set(false), BALANCE.appUpdate.askAgainMs);
     }
 
     private offer(): void {
-        if (this.reloadDidNotHelp()) {
-            void this.clearStuckWorker();
-            return;
-        }
+        if (this.reloadDidNotHelp()) void this.clearStuckWorker();
         this.dismissed.set(false);
         this.ready.set(true);
     }
@@ -478,8 +524,8 @@ export class AppUpdateService {
     /**
      * True when this page runs the very bundle Reload was pressed on: the
      * reload was answered by the old build (a worker still serving its cache,
-     * a stale copy on the way), so the prompt would only come back. A page on
-     * another bundle clears the note: that reload worked.
+     * a stale copy on the way). A page on another bundle clears the note: that
+     * reload worked.
      */
     private reloadDidNotHelp(): boolean {
         if (this.reloadStuck !== null) return this.reloadStuck;
@@ -504,6 +550,22 @@ export class AppUpdateService {
             this.session()?.setItem(RELOADED_FROM_KEY, running);
         } catch {
             /* no session storage: the guard is off, the reload still happens */
+        }
+    }
+
+    /** Would {@link noteReloadFrom} leave a note the next page can read? */
+    private canNoteReload(): boolean {
+        if (!this.build.runningMain()) return false;
+        const probe = `${RELOADED_FROM_KEY}.probe`;
+        try {
+            const session = this.session();
+            if (!session) return false;
+            session.setItem(probe, '1');
+            const kept = session.getItem(probe) === '1';
+            session.removeItem(probe);
+            return kept;
+        } catch {
+            return false;
         }
     }
 

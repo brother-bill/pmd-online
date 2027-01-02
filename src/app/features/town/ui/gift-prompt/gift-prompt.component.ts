@@ -35,7 +35,7 @@ export const GIFT_PROMPT_PAD_BUTTONS = { open: LibGamepadButton.X, dismiss: LibG
  * third panel in it would take that row away. So it sits where the app's
  * other notices do, as a sibling of the canvas, and is up only while the
  * main menu is. Top right: the menu is top left, the connection banner top
- * centre, the update prompt bottom left.
+ * centre.
  *
  * Every control is a real button, so Tab, Enter and Space and touch reach
  * them as they reach anything. A pad cannot Tab: X opens and B dismisses,

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { SparArenaEntryService } from '../../features/multiplayer/services/spar-arena-entry.service';
+import { AppUpdateWindowService } from '../app-update/app-update-window.service';
 import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
 import { PartyStoryListener } from '../../features/player-stories/services/party-story-listener';
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
@@ -412,6 +413,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // A scene ledger replay's parked save, left by a reload mid-replay,
         // goes back before the player plays on (`SceneLedgerStageService`).
         inject(SceneLedgerStageService).start();
+        // And for a new version that waits: its window goes up in town, at
+        // home or on the main menu, never over something a reload would spoil.
+        inject(AppUpdateWindowService).start();
         // The dungeon is a lazy chunk: fetch it at idle once the player is
         // past the main menu, so the first door into it (the tutorial) never
         // waits (`warmDungeonAtIdle`).

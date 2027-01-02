@@ -294,23 +294,23 @@ export class PlaytimeService {
     }
 
     /**
-     * Write the counted seconds now, for a page about to reload itself
-     * (`AppUpdateService`'s reload over a missing chunk): `pagehide` starts
-     * the same write, but the page may be gone before it lands. Resolves
-     * once it is written, or failed (reported as any flush is); at once when
-     * there is nothing to write.
+     * Write the counted seconds now, for a page about to reload (an update,
+     * or `AppUpdateService`'s reload over a missing chunk): `pagehide` starts
+     * the same write, but the page may be gone before it lands. Resolves true
+     * once it is written, at once when there is nothing to write, and false
+     * when the write failed (reported as any flush is).
      */
-    saveNow(): Promise<void> {
+    saveNow(): Promise<boolean> {
         return this.flush();
     }
 
-    /** Write the whole unsaved seconds. Does nothing when there are none. */
-    private flush(): Promise<void> {
+    /** Write the whole unsaved seconds: false when the write failed. Does nothing when there are none. */
+    private flush(): Promise<boolean> {
         if (this.flushTimer !== null) clearTimeout(this.flushTimer);
         this.flushTimer = null;
         this.adoptGeneration();
         const seconds = Math.floor(this.unsavedMs / 1000);
-        if (seconds <= 0) return Promise.resolve();
+        if (seconds <= 0) return Promise.resolve(true);
         const generation = this.generation;
         const writing: PlaytimeWrite = { ms: seconds * 1000, generation, noted: false };
         this.unsavedMs -= writing.ms;
@@ -336,7 +336,10 @@ export class PlaytimeService {
             }
             this.publish();
             throw error;
-        }).then(() => undefined, this.crashReports.reportRejection('playtime'));
+        }).then(() => true, (error: unknown) => {
+            this.crashReports.reportRejection('playtime')(error);
+            return false;
+        });
     }
 
     /**

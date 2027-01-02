@@ -19,7 +19,6 @@ import { ConnectionBannerComponent } from './features/multiplayer/ui/connection-
 import { ServerNoticeBannerComponent } from './features/multiplayer/ui/server-notice-banner/server-notice-banner.component';
 import { BootNoticeComponent } from './shared/components/overlays/boot-notice/boot-notice.component';
 import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
-import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';
 import { AppUpdateService } from './core/services/app-update/app-update.service';
 import { RUN_IN_PLAY } from './core/services/sync/run-in-play';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
@@ -32,7 +31,7 @@ import { PlayerNoticesHostService } from './features/player-notices/services/pla
 import { StoragePersistenceService } from './core/services/storage-persistence/storage-persistence.service';
 
 @Component({
-    imports: [RouterModule, ConnectionBannerComponent, ServerNoticeBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
+    imports: [RouterModule, ConnectionBannerComponent, ServerNoticeBannerComponent, BootNoticeComponent],
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
@@ -65,7 +64,9 @@ export class AppComponent {
         playtime.start();
         // An old tab that meets a chunk the deploy removed reloads itself
         // once (PMD-ONLINE-7), after writing the play time it counted, but
-        // never in the middle of a dungeon floor: that gets the prompt.
+        // never in the middle of a dungeon floor: that gets the update
+        // window, back in town. The game arms this again with everything
+        // else a reload would spoil (`AppUpdateWindowService`).
         const runInPlay = inject(RUN_IN_PLAY);
         appUpdate.reloadForStaleChunksWith({
             held: () => runInPlay.inPlay(),
@@ -130,8 +131,8 @@ export class AppComponent {
     /**
      * The magnification model's numbers for the surfaces that are up before
      * the HUD overlay measures its container: the boot notice above all,
-     * which shows exactly while the boot is slow, and the update prompt.
-     * Both read `--ui-magnification` (screen space), and without this they
+     * which shows exactly while the boot is slow. It
+     * reads `--ui-magnification` (screen space), and without this it
      * would read styles.scss's 1080p default of 3 on a phone. The viewport
      * stands in for the canvas container, through the same
      * `computeUiScaleVars`, and the overlay overwrites it with the measured
