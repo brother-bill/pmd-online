@@ -7,6 +7,7 @@ import { OPEN_COLLECTIONS, type RxCollectionCreator } from 'rxdb';
 import { environment } from '../../../../environments/environment';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -19,7 +20,7 @@ import { DatabaseService, saveCollections } from './database.service';
 import { OTHER_TAB_CODES, SAVE_MIGRATION_TIMEOUT_MS } from './open-save-database';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 import { uniqueDbName } from './save-database.testing';
-import { SAVE_STORAGE_UNAVAILABLE_REPORT } from './save-storage-unavailable';
+import { SAVE_STORAGE_UNAVAILABLE_REPORT, isStorageDiskError } from './save-storage-unavailable';
 import { TEST_SCHEMA_BUMP_GLOBAL } from './test-schema-bump';
 
 /**
@@ -79,7 +80,7 @@ function playedSave(): PmdSaveBlob {
 class DeviceStorage {
     private readonly disk = new IDBFactory();
     private readonly asked = new Map<string, number>();
-    /** Whether to refuse the `nth` try this page makes at the file of `collection`, at that schema `version`. */
+    /** Whether to refuse the `nth` try this page makes at the file of `collection` at that schema `version`. */
     refuses: (collection: string, nth: number, version: number) => boolean = () => false;
     /** Whether a request for that file is never answered at all. */
     ignores: (collection: string, version: number) => boolean = () => false;
@@ -108,8 +109,8 @@ class DeviceStorage {
                     const file = String(args[0]).split('--');
                     const collection = file.at(-1)!;
                     const version = Number(file.at(-2));
-                    const nth = (this.asked.get(collection) ?? 0) + 1;
-                    this.asked.set(collection, nth);
+                    const nth = (this.asked.get(`${version}--${collection}`) ?? 0) + 1;
+                    this.asked.set(`${version}--${collection}`, nth);
                     if (this.ignores(collection, version)) return {};
                     if (this.refuses(collection, nth, version)) return refusedRequest();
                 }
@@ -276,12 +277,20 @@ describe('a save that opens and cannot be read', () => {
         expect(errors).not.toHaveBeenCalled();
     });
 
-    /** Make the roster's transactions fail where `breaks` says: on its nth connection, at that connection's nth one. */
-    function breakRosterTransactions(breaks: (connection: number, transaction: number) => boolean): void {
+    /**
+     * Make one file's transactions fail where `breaks` says: on its nth
+     * connection, at that connection's nth one. Returns what makes the disk
+     * answer again.
+     */
+    function breakTransactions(
+        file: (collection: string, version: number) => boolean,
+        breaks: (connection: number, transaction: number) => boolean,
+    ): () => void {
         const seen = new Map<unknown, { connection: number; transactions: number }>();
         const transaction = FakeIDBDatabase.prototype.transaction;
-        vi.spyOn(FakeIDBDatabase.prototype, 'transaction').mockImplementation(function (this: InstanceType<typeof FakeIDBDatabase>, ...args) {
-            if (this.name.startsWith(`rxdb-dexie-${name}--`) && this.name.endsWith('--pmdRoster')) {
+        const spy = vi.spyOn(FakeIDBDatabase.prototype, 'transaction').mockImplementation(function (this: InstanceType<typeof FakeIDBDatabase>, ...args) {
+            const [database, version, collection] = this.name.split('--');
+            if (database === `rxdb-dexie-${name}` && file(collection, Number(version))) {
                 const at = seen.get(this) ?? { connection: seen.size + 1, transactions: 0 };
                 seen.set(this, at);
                 at.transactions += 1;
@@ -289,7 +298,11 @@ describe('a save that opens and cannot be read', () => {
             }
             return transaction.apply(this, args);
         });
+        return () => spy.mockRestore();
     }
+
+    const breakRosterTransactions = (breaks: (connection: number, transaction: number) => boolean) =>
+        breakTransactions(collection => collection === 'pmdRoster', breaks);
 
     it('a file that opened and whose transactions fail is opened again too', async () => {
         // The first is Dexie's own, as it opens.
@@ -338,16 +351,24 @@ describe('a save that opens and cannot be read', () => {
     /**
      * PMD-ONLINE-HF: the same disk, met by a build that raised a collection's
      * schema version. The migration comes before the read above, and RxDB
-     * tells nobody when it fails on a file it could not open
+     * tells nobody when it fails on a file it could not open or read
      * (`migratePromise` drops the error and waits for a status that is never
-     * written), so the open waited out its bound and blamed another tab.
+     * written), so the open waited out its 45 seconds and blamed another tab.
      */
     describe('by a build that has to migrate it first', () => {
         const MIGRATED = 'pmdProfile';
         const stored = (saveCollections({ info: () => undefined }) as unknown as Record<string, RxCollectionCreator>)[MIGRATED].schema.version;
-        const oldFile = (collection: string, version: number) => collection === MIGRATED && version === stored;
+        type File = (collection: string, version: number) => boolean;
+        const oldFile: File = (collection, version) => collection === MIGRATED && version === stored;
+        const newFile: File = (collection, version) => collection === MIGRATED && version === stored + 1;
+        /** Where RxDB keeps how far the migration is. */
+        const progressFile: File = collection => collection === `rx-migration-state-meta-${MIGRATED}-${stored}`;
+        const internalStore: File = collection => collection === '_rxdb_internal';
         /** Played on this device and never uploaded. */
         const UNSENT = 121;
+        /** What the 45 seconds are, in a test about the wait itself. Null, the real ones, in every other. */
+        let bound: number | null;
+        let rejectionListeners: NodeJS.UnhandledRejectionListener[];
 
         beforeEach(async () => {
             const page = loadPage();
@@ -357,80 +378,197 @@ describe('a save that opens and cannot be read', () => {
             // The next deploy, as the e2e build plays it (`test-schema-bump.ts`).
             environment.debugHooks = true;
             (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL] = MIGRATED;
-            // The 45 seconds, in a moment. Nothing else is shortened.
+            bound = null;
+            // A file that never answers also holds the close for its own bound.
+            const waits: (number | undefined)[] = [SAVE_MIGRATION_TIMEOUT_MS, BALANCE.saveDeletedMidOpen.closeTimeoutMs];
             const real = globalThis.setTimeout;
             vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number, ...args: unknown[]) =>
-                real(run, ms === SAVE_MIGRATION_TIMEOUT_MS ? 500 : ms, ...args)) as typeof setTimeout);
+                real(run, bound !== null && waits.includes(ms) ? bound : ms, ...args)) as typeof setTimeout);
             sent.length = 0;
+            // RxDB's replication leaves the disk's error on promises of its own
+            // that nobody awaits. The app's reporter knows them
+            // (`CrashReportService.absorbDiskError`); anything else still fails the run.
+            rejectionListeners = process.listeners('unhandledRejection');
+            process.removeAllListeners('unhandledRejection');
+            process.on('unhandledRejection', (reason, promise) => {
+                if (!isStorageDiskError(reason)) for (const listener of rejectionListeners) listener(reason, promise);
+            });
         });
 
         afterEach(() => {
+            process.removeAllListeners('unhandledRejection');
+            for (const listener of rejectionListeners) process.on('unhandledRejection', listener);
             environment.debugHooks = false;
             delete (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL];
         });
 
-        /** The disk answers again: the save is all there, what was never uploaded too. */
+        /** The save `page` opened is all there, what was never uploaded too, and goes up whole. */
+        async function expectWholeOn(page: ReturnType<typeof loadPage>): Promise<void> {
+            expect(page.db.openFailure()).toBeNull();
+            expect((await page.save.getRoster()).length).toBe(POKEMON);
+            expect(await page.save.getProfile()).toMatchObject({ teamName: 'Team Played', money: UNSENT });
+            await page.sync.readyForPlay();
+            await page.sync.pushSnapshot();
+            expect(cloud?.profile.money).toBe(UNSENT);
+            expect(cloud?.roster.length).toBe(POKEMON);
+        }
+
+        /** The disk answers again, and the player reloads. */
         async function expectSaveWhole(): Promise<void> {
             device.refuses = () => false;
             device.ignores = () => false;
             const next = loadPage();
             next.signIn();
             await next.opened();
-            expect(next.db.openFailure()).toBeNull();
-            expect((await next.save.getRoster()).length).toBe(POKEMON);
-            expect(await next.save.getProfile()).toMatchObject({ teamName: 'Team Played', money: UNSENT });
-            await next.sync.readyForPlay();
-            await next.sync.pushSnapshot();
-            expect(cloud?.profile.money).toBe(UNSENT);
-            expect(cloud?.roster.length).toBe(POKEMON);
+            await expectWholeOn(next);
         }
 
-        for (const [what, arrange] of [
-            ['the version it migrates from', () => (device.refuses = (collection, _, version) => oldFile(collection, version))],
-            ['any of it', () => (device.refuses = everyCollection)],
-            ['the other collections, and the migration is never answered', () => {
-                device.refuses = collection => everyCollection(collection) && collection !== MIGRATED;
-                device.ignores = oldFile;
-            }],
-        ] as [string, () => void][]) {
-            it(`the browser cannot open ${what}: the disk's failure, not another tab's, nothing uploaded and nothing lost`, async () => {
-                arrange();
+        /** The open failed as the disk's, and the cloud has what it had. */
+        function expectDiskFailure(page: ReturnType<typeof loadPage>): void {
+            const failure = page.db.openFailure()!;
+            expect(failure).toMatchObject({
+                code: 'UnknownError',
+                collection: MIGRATED,
+                detail: expect.stringContaining('Unable to open database file on disk') as string,
+                storageFailed: false,
+                storageDeleted: false,
+            });
+            expect(OTHER_TAB_CODES).not.toContain(failure.code);
+            expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
+                [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'disk', 'save_db.collection': MIGRATED })],
+            ]);
+            expect(errors).not.toHaveBeenCalled();
+            expect(page.isReady()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(cloud).toEqual(playedSave());
+        }
+
+        const MIGRATION_FILES: [string, File][] = [
+            ['the version it migrates from', oldFile],
+            ['the version it migrates to', newFile],
+            ['the migration\'s own progress', progressFile],
+        ];
+
+        for (const [what, file] of MIGRATION_FILES) {
+            it(`the browser opens ${what} on the second try: the migration goes on, and the player sees nothing`, async () => {
+                device.refuses = (collection, nth, version) => file(collection, version) && nth <= TRIES_PER_OPEN;
                 const page = loadPage();
                 page.signIn();
-                await page.opened(15_000);
+                await page.opened();
 
-                const failure = page.db.openFailure()!;
-                expect(failure).toMatchObject({
-                    code: 'UnknownError',
-                    collection: MIGRATED,
-                    detail: expect.stringContaining('Unable to open database file on disk') as string,
-                    storageFailed: false,
-                    storageDeleted: false,
-                });
-                expect(OTHER_TAB_CODES).not.toContain(failure.code);
-                expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
-                    [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'disk', 'save_db.collection': MIGRATED })],
-                ]);
+                await expectWholeOn(page);
+                expect(degradations).not.toHaveBeenCalled();
                 expect(errors).not.toHaveBeenCalled();
-                expect(page.isReady()).toBe(false);
-                expect(puts()).toEqual([]);
-                expect(cloud).toEqual(playedSave());
-
-                await expectSaveWhole();
-            }, 30_000);
+            });
         }
 
-        it('held before the fix: with no disk error, a migration that is never answered is still another tab\'s', async () => {
+        for (const [what, file] of [...MIGRATION_FILES, ['any of it', everyCollection]] as [string, File][]) {
+            it(`the browser cannot open ${what}: the disk's failure at once, nothing uploaded and nothing lost`, async () => {
+                device.refuses = (collection, _, version) => file(collection, version);
+                const page = loadPage();
+                page.signIn();
+                await page.opened();
+
+                expectDiskFailure(page);
+                await expectSaveWhole();
+            });
+        }
+
+        // Every transaction after Dexie's own on a connection; the second
+        // number is one more, so a migration that has begun.
+        for (const [what, file, from] of [
+            ...MIGRATION_FILES.map(([what, file]) => [what, file, 2] as const),
+            ['the version it migrates from, once counted,', oldFile, 3] as const,
+        ]) {
+            it(`${what} opens and cannot be read at first: it is opened again, and the migration goes on`, async () => {
+                breakTransactions(file, (connection, nth) => connection === 1 && nth >= from);
+                const page = loadPage();
+                page.signIn();
+                await page.opened();
+
+                await expectWholeOn(page);
+                expect(degradations).not.toHaveBeenCalled();
+                expect(errors).not.toHaveBeenCalled();
+            });
+
+            it(`${what} opens and cannot be read: the disk's failure at once, nothing uploaded and nothing lost`, async () => {
+                const mend = breakTransactions(file, (_, nth) => nth >= from);
+                const page = loadPage();
+                page.signIn();
+                await page.opened();
+
+                expectDiskFailure(page);
+                mend();
+                await expectSaveWhole();
+            });
+        }
+
+        it('RxDB\'s own store stops being readable once the migration runs: the disk\'s failure at once', async () => {
+            let migrating = false;
+            const mend = breakTransactions((collection, version) => {
+                migrating ||= oldFile(collection, version);
+                return internalStore(collection, version);
+            }, () => migrating);
+            const page = loadPage();
+            page.signIn();
+            await page.opened();
+
+            expectDiskFailure(page);
+            mend();
+            await expectSaveWhole();
+        });
+
+        it('a cloud restore over a migration the disk stopped never leaves half a save to push over the cloud', async () => {
+            device.refuses = (collection, _, version) => oldFile(collection, version);
+            const page = loadPage();
+            page.signIn();
+            await page.opened();
+            // The dialog's "Replace this device's save", on a file that is still bad.
+            expect(await page.sync.restoreIntoRecreatedDatabase(playedSave())).toBe(false);
+
+            device.refuses = () => false;
+            const next = loadPage();
+            next.signIn();
+            await next.opened();
+            await next.sync.readyForPlay();
+
+            expect(puts()).toEqual([]);
+            expect(cloud).toEqual(playedSave());
+            expect((await next.save.getProfile()).teamName).toBe('Team Played');
+            expect((await next.save.getRoster()).length).toBe(POKEMON);
+        });
+
+        it('the browser cannot open the other collections, and the migration is never answered: the disk\'s failure, not another tab\'s', async () => {
+            bound = 500;
+            device.refuses = collection => everyCollection(collection) && collection !== MIGRATED;
             device.ignores = oldFile;
             const page = loadPage();
             page.signIn();
-            await page.opened(15_000);
+            await page.opened();
 
-            expect(page.db.openFailure()).toMatchObject({ code: 'MIGRATION_TIMEOUT', collection: MIGRATED });
-            expect(OTHER_TAB_CODES).toContain(page.db.openFailure()!.code);
-            expect(puts()).toEqual([]);
-
+            expectDiskFailure(page);
             await expectSaveWhole();
-        }, 30_000);
+        }, 15_000);
+
+        for (const [what, arrange] of [
+            ['with no disk error', () => undefined],
+            // Refused once, then opened: no longer what holds the migration.
+            ['with a file that opened on the second try', () => (device.refuses = (collection, nth, version) => oldFile(collection, version) && nth <= TRIES_PER_OPEN)],
+        ] as [string, () => unknown][]) {
+            it(`${what}, a migration that is never answered is still another tab's`, async () => {
+                bound = 1_000;
+                arrange();
+                device.ignores = progressFile;
+                const page = loadPage();
+                page.signIn();
+                await page.opened();
+
+                expect(page.db.openFailure()).toMatchObject({ code: 'MIGRATION_TIMEOUT', collection: MIGRATED });
+                expect(OTHER_TAB_CODES).toContain(page.db.openFailure()!.code);
+                expect(puts()).toEqual([]);
+
+                await expectSaveWhole();
+            }, 15_000);
+        }
     });
 });
