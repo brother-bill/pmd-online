@@ -1756,7 +1756,8 @@ export class DungeonHudOverlayComponent {
                     const side = this.host.querySelector('.side-panel');
                     const pill = this.host.querySelector('.pill-slot');
                     const map = this.host.querySelector('.map-slot');
-                    const requests = this.host.querySelector('.tracker');
+                    // What the map gives its height for on a phone on its side (publishSideRoom).
+                    const requests = this.layout.sideways() ? this.host.querySelector('.tracker') : null;
                     // Its room, its head and list, and what is in the list.
                     const region = this.host.querySelector('.party-region');
                     const inside = side?.querySelectorAll('.side-head > *, .team-scroll > *') ?? [];

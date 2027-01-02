@@ -383,6 +383,10 @@ any text size, with the sides swapped, or with the buttons at 130%:
 `PMD_PROBE_TOUCH=1` makes `probe-hud-fit.cjs` measure this, and the phone test of
 `hud-text-size.spec.ts` holds it.
 
+Steps 3 to 5 and this do not meet: a phone takes no arrangement (§5), and the rules here
+are for a phone on its side alone. Measured again with both in (2027-01-02): on a computer
+every piece is on the same pixel as without this, with pieces moved too.
+
 **What a place is.** The edge or corner a piece is nearest to, and its distance
 from it in the HUD's own unit, so a place at the right edge stays there in a wider
 window. The center line across counts as an edge, so a centered
