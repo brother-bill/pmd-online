@@ -162,9 +162,9 @@ export type Settlement =
  * Per Pokémon the server's row wins (doc 96 §4.1).
  *
  * One answer is not followed to the letter: `roster.foreign`, another
- * account's Pokémon (or another slot's), says to drop the entry. A PUT meets
- * the same Pokémon and leaves the roster alone, telling the player how to
- * reach support (owner, 2026-12-19, `SyncService.tellRegisteredElsewhere`),
+ * account's Pokémon (or another slot's), says to drop the entry. A whole PUT
+ * that meets the same Pokémon leaves the roster alone and tells the player
+ * how to reach support (owner, 2026-12-19, `SyncService.tellRegisteredElsewhere`),
  * and a push that runs beside it must not do otherwise. It stays, unbacked.
  */
 export function settle(result: RosterChangeResult): Settlement {

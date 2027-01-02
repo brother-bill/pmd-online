@@ -1,5 +1,6 @@
 import { InjectionToken } from '@angular/core';
-import type { PmdSaveBlob, SaveRosterRows, SaveRosterRowsMarker } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, SaveRosterRows } from '@singularity/pmd-contracts';
+import type { SaveCorrectionEntry } from '../save-correction';
 
 /** A save's roster as the wire carries it. */
 export type WireRoster = PmdSaveBlob['roster'];
@@ -52,6 +53,8 @@ export interface RosterRowsListener {
      * save as it is now, and answers what to call once they are in.
      */
     pulling(): Promise<(merge: RosterMerge) => void>;
+    /** The server pulled values of these Pokémon back into range, and this device took them over. */
+    corrected(entries: readonly SaveCorrectionEntry[]): void;
     /**
      * `RosterRowsSync.foreign` answers something else now. Not said while a
      * start is still weighing the roster, whose batches each know a part.
@@ -61,7 +64,7 @@ export interface RosterRowsListener {
 
 /**
  * What `SyncService` tells the roster's rows, and asks them (doc 96 §6.1,
- * §9 steps 6 and 7). A seam, so the sync service neither carries RxDB's replication
+ * §9 steps 6 to 8). A seam, so the sync service neither carries RxDB's replication
  * plugin into the boot chunk nor needs it in a spec: without
  * `provideRosterRows()` nothing is ever pushed or read as rows and no PUT is
  * marked, which is also what a guest, an old server and the community build get.
@@ -84,18 +87,20 @@ export interface RosterRowsSync {
     /** Device and server agree on the save: the push may start, or go on. */
     agreed(agreement: RosterAgreement): void;
     /**
-     * A PUT is about to be built. Sends what is waiting and answers the
-     * marker the PUT carries: `push` when every change is up, nothing when it
-     * is not (or `whole`, a fork), and the server then makes the rows from
-     * the PUT's roster as it does for an old client. Null at once when there
-     * is nothing to ask, so a PUT without rows goes out exactly as before.
+     * A PUT is about to be built. Sends what is waiting and answers whether
+     * the server's rows are this roster now, so the PUT need not carry it.
+     * False when they are not (or `whole`, a fork): the PUT then carries the
+     * roster, unmarked, and the server makes the rows from it as it does for
+     * an old client. Null at once when there is nothing to ask, so a PUT
+     * without rows goes out exactly as before.
      */
-    beforePut(account: number, whole: boolean): Promise<SaveRosterRowsMarker | undefined> | null;
+    beforePut(account: number, whole: boolean): Promise<boolean> | null;
     /**
      * The Pokémon here that the server keeps no row for though they were
-     * sent (another account's, another save slot's, over the cap). A PUT
-     * marked `push` leaves them out: a roster that is not the rows' is not
-     * stored as sent, and the save the client then names is not the stored one.
+     * sent (another account's, another save slot's, over the cap). A PUT that
+     * lists the roster beside the rows leaves them out: a roster that is not
+     * the rows' is not stored as sent, and the save the client then names is
+     * not the stored one.
      */
     unbacked(): ReadonlySet<string>;
     /**

@@ -16,4 +16,19 @@ describe('SavePushedEvents', () => {
         expect(error).toHaveBeenCalledTimes(1);
         error.mockRestore();
     });
+
+    it('tells the mirror of a landed PUT and of a row push, and what waits on the save only of the PUT', () => {
+        const events = new SavePushedEvents();
+        const save = vi.fn();
+        const mirror = vi.fn();
+        events.listen(save);
+        const stop = events.listenMirror(mirror);
+        events.emitMirror();
+        expect([save.mock.calls.length, mirror.mock.calls.length]).toEqual([0, 1]);
+        events.emit();
+        expect([save.mock.calls.length, mirror.mock.calls.length]).toEqual([1, 2]);
+        stop();
+        events.emitMirror();
+        expect(mirror).toHaveBeenCalledTimes(2);
+    });
 });

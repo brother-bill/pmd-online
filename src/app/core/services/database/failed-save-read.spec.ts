@@ -327,11 +327,12 @@ describe('a read of the save that failed once', () => {
         sent = [];
         const runs = (await page.db.collections()).pmdRunState;
         (runs as unknown as { _queryCache: { _map: Map<string, unknown> } })._queryCache._map.clear();
-        // Every read of them this upload makes: the bag returns', and the two around the profile.
-        failNextRead('pmdRunState', { times: 3 });
+        // Every read of them this upload makes: the bag returns', before the roster's rows go up and
+        // again before the save is read, and the two around the profile.
+        failNextRead('pmdRunState', { times: 4 });
 
         expect(await page.sync.pushSnapshot()).toBe(false);
-        expect(refused).toBe(3);
+        expect(refused).toBe(4);
         expect(sent.filter(({ method }) => method === 'PUT')).toEqual([]);
         expect(cloud!.suspendedRuns).toHaveLength(1);
         expect(page.sync['pushTimer']).not.toBeNull();

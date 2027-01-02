@@ -17,6 +17,7 @@ import { pmdRoute } from '../../../../shared/lib/http/pmd-route';
 import { retryAfterDelayMs } from '../../../../shared/lib/http/retry-after';
 import type { PmdRosterEntry } from '../../database/database.service';
 import { isAccountMismatch } from '../save-account';
+import type { SaveCorrectionEntry } from '../save-correction';
 import { isSuperseded } from '../save-revision';
 import { rosterEntryDoc, withRosterLocal } from '../../save/roster-entry-doc';
 import {
@@ -77,6 +78,10 @@ export interface RosterRowsHost {
     unbackedChanged(ids: ReadonlySet<string>, foreign: ReadonlySet<string>): void;
     /** The server's roster is full: these were not backed up. */
     full(count: number): void;
+    /** The server stored these values otherwise than sent, and the rows it answered are adopted. */
+    corrected(entries: readonly SaveCorrectionEntry[]): void;
+    /** The server took a change to a sealed Pokémon: its register's copy of it (the mirror) moved. */
+    sealedPushed(): void;
     /** These left the slot elsewhere: take them off the roster. Answers the ids the save keeps all the same. */
     drop(rows: readonly RosterRow[]): Promise<readonly string[]>;
     /** The server's rows were written into the roster: over `before`, or as a new Pokémon (null). */
@@ -406,7 +411,11 @@ export class RosterRowsReplication {
         for (const batch of batchChanges(changes, BALANCE.rosterRows.batchSize)) {
             results.push(...(await this.send(batch, kept)));
         }
-        return this.apply(rows, await this.fill(rows, results, kept), kept);
+        // Told off what the server first said: a row filled in after it carries no clamps.
+        const corrections = correctionsOf(rows, results);
+        const winners = await this.apply(rows, await this.fill(rows, results, kept), kept);
+        if (corrections.length > 0) this.run.host.corrected(corrections);
+        return winners;
     }
 
     /**
@@ -529,6 +538,7 @@ export class RosterRowsReplication {
         const winners: WithDeleted<PmdRosterEntry>[] = [];
         const gone: RosterRow[] = [];
         let full = 0;
+        let sealed = false;
         for (const id of kept) this.unbacked.add(id);
         for (const result of results) {
             const { id } = result;
@@ -538,6 +548,7 @@ export class RosterRowsReplication {
                 if (settled.why === 'full') full++;
                 continue;
             }
+            sealed ||= movedMirror(result, sent.get(id));
             this.backedAgain(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
@@ -557,6 +568,7 @@ export class RosterRowsReplication {
         if (gone.length > 0) for (const id of await this.run.host.drop(gone)) this.leaveUnbacked(id, false);
         if (this.unbackedNow() !== before) this.run.host.unbackedChanged(this.unbacked, this.foreign);
         if (full > 0) this.run.host.full(full);
+        if (sealed) this.run.host.sealedPushed();
         return winners;
     }
 
@@ -753,6 +765,30 @@ export class RosterRowsReplication {
         const pairs = this.adoptions.splice(0);
         this.adopting = this.adopting.then(() => this.run.host.adopted(pairs));
     }
+}
+
+/**
+ * Did `result` leave the register's mirror of a sealed Pokémon as this device
+ * sent it? `unchanged` too: a first try whose answer was lost had moved it. A
+ * delete never does (the register row stays until it is released).
+ */
+function movedMirror(result: RosterChangeResult, sent: RosterDoc | undefined): boolean {
+    return result.outcome !== 'conflict' && result.outcome !== 'refused' && sent?._deleted !== true && sent?.registered === true;
+}
+
+/**
+ * The values the server clamped in these Pokémon, as a save's own clamps are
+ * told (`save-correction.ts`): a row's paths start at the entry, a save's at
+ * its place in the roster, which names nothing here.
+ */
+function correctionsOf(rows: readonly RosterWrite[], results: readonly RosterChangeResult[]): SaveCorrectionEntry[] {
+    const sent = new Map(rows.map(row => [row.newDocumentState.id, row.newDocumentState]));
+    return results.flatMap(result => {
+        if (result.outcome !== 'adjusted') return [];
+        const entry = sent.get(result.id);
+        const subject = entry ? entry.nickname || entry.species : null;
+        return (result.clamps ?? []).map(clamp => ({ ...clamp, path: `roster.0.${clamp.path}`, subject }));
+    });
 }
 
 /** RxDB's own fields off a stored document. */
