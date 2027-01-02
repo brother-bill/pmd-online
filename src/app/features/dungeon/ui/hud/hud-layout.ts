@@ -30,8 +30,10 @@ export interface HudLayoutPiece {
     readonly least?: Size | undefined;
     /** It shrinks without changing its shape: the map. */
     readonly keepsShape?: boolean;
-    /** Something else draws it (the log, until doc 116's step 4): it stands where it is, before every other piece. */
+    /** It stands where it is, before every other piece: the log in its corner or its dock, which the party panel stops over. */
     readonly fixed?: boolean;
+    /** What it keeps from every other piece, even where it is put: the log's own, which is more than the HUD's. */
+    readonly gap?: number;
     /** The height its content asks for. Over its own height it gets what is free, and scrolls the rest (rule 4). */
     readonly fullHeight?: number | undefined;
 }
@@ -109,7 +111,7 @@ export function hudPlaceOf(box: NoticeRect, room: Room): HudPlace {
 }
 
 /** A piece of this size at that place, wholly on the screen. */
-function boxAt({ x, dxEm, y, dyEm }: HudPlace, size: Size, bounds: NoticeRect): NoticeRect {
+export function boxAt({ x, dxEm, y, dyEm }: HudPlace, size: Size, bounds: NoticeRect): NoticeRect {
     const [dx, dy] = [dxEm * HUD_EM_DESIGN_PX, dyEm * HUD_EM_DESIGN_PX];
     const left = { left: bounds.left + dx, middle: (bounds.left + bounds.right - size.width) / 2, right: bounds.right - dx - size.width }[x];
     return inside(bounds, at(left, y === 'top' ? bounds.top + dy : bounds.bottom - dy - size.height, size));
@@ -130,7 +132,8 @@ function fit(room: NoticeRect, size: Size, { least = size, keepsShape }: Pick<Hu
 function stand(id: HudLayoutId, piece: HudLayoutPiece, usual: NoticeRect, taken: readonly NoticeRect[], input: HudLayoutInput): NoticeRect | null {
     const bounds = boundsOf(input);
     const held = id === input.held;
-    const free = (box: NoticeRect) => !taken.some(other => covers(box, other));
+    const { gap = 0 } = piece;
+    const free = (box: NoticeRect) => !taken.some(other => covers(box, growRect(other, gap)));
     // Not chosen: where it always was, whatever else moved (rule 5).
     const untouched = !piece.place && !piece.size;
     if (untouched && free(usual)) return usual;
@@ -146,7 +149,7 @@ function stand(id: HudLayoutId, piece: HudLayoutPiece, usual: NoticeRect, taken:
     }
     if (free(wanted) && !covers(wanted, input.middle)) return wanted;
 
-    const stops = [...taken, input.middle].map(box => growRect(box, HUD_LAYOUT_GAP));
+    const stops = [...taken.map(box => growRect(box, Math.max(HUD_LAYOUT_GAP, gap))), growRect(input.middle, HUD_LAYOUT_GAP)];
     const spots = (region: NoticeRect, gives: Pick<HudLayoutPiece, 'least' | 'keepsShape'>) =>
         clearBoxes(region, stops).flatMap(room => {
             const fitted = fit(room, size, gives);

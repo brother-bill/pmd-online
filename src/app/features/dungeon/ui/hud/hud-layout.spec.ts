@@ -220,6 +220,14 @@ describe('the HUD\'s layout rules', () => {
         expect(layoutHud({ ...DESKTOP, pieces: change(made, 'log', { fixed: false }) }).boxes.log).not.toEqual(log);
     });
 
+    it('keeps a piece\'s own gap from the others, in place and moved aside', () => {
+        const at = { left: 400, top: usual.vitals!.bottom + 5, right: 700, bottom: usual.vitals!.bottom + 105 };
+        const log = (gap: number): HudLayoutPiece => ({ usual: at, place: hudPlaceOf(at, DESKTOP), size: size(at), least: size(at), gap });
+        const top = (gap: number) => layoutHud({ ...DESKTOP, pieces: { vitals: { ...pieces.vitals!, fixed: true }, log: log(gap) } }).boxes.log!.top;
+        expect(top(0)).toBeCloseTo(at.top, 1);
+        expect(top(16)).toBeCloseTo(usual.vitals!.bottom + 16, 1);
+    });
+
     it('grows upward from the bottom edge, and keeps clear of a notch (rules 3, 4)', () => {
         const where = { ...DESKTOP, edges: { ...DESKTOP.edges, left: 60, bottom: 40 } };
         const place = { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } as const;

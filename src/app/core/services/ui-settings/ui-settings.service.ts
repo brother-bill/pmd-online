@@ -21,6 +21,7 @@ import {
 import { type ChatLayout, parseChatLayout } from './chat-layout-prefs';
 import {
     HUD_PIECES,
+    type HudArrangementId,
     type HudPieceId,
     type HudPiecePrefs,
     type HudPiecePrefsMap,
@@ -226,7 +227,7 @@ export class UiSettingsService {
     private readonly _chatLogFilter = signal<ChatLogFilter>(CHAT_LOG_FILTER_DEFAULT);
     private readonly _chatLayout = signal<ChatLayout | undefined>(undefined);
     private readonly _panels = signal<PanelPrefsMap>({});
-    private readonly _hudPieces = signal<HudPiecePrefsMap>({});
+    private readonly _hudPieces = signal<Readonly<Record<HudArrangementId, HudPiecePrefsMap>>>({ normal: {}, large: {} });
     private readonly _touchFaceLayout = signal<TouchFaceLayout>(TOUCH_FACE_LAYOUT_DEFAULT);
     private readonly _touchPad = signal<TouchPad>(TOUCH_PAD_DEFAULT);
     private readonly _touchButtonSize = signal<TouchButtonSize>(TOUCH_BUTTON_SIZE_DEFAULT);
@@ -451,7 +452,7 @@ export class UiSettingsService {
         } catch {
             /* corrupted storage — keep defaults */
         }
-        this._hudPieces.set(loadHudPieces(hudPiecesCopy));
+        this._hudPieces.set({ normal: loadHudPieces('normal', hudPiecesCopy), large: loadHudPieces('large') });
         setReducedMotionOverride(this.motionChosen ? this._reduceMotion() : undefined);
     }
 
@@ -575,8 +576,16 @@ export class UiSettingsService {
         this.persist();
     }
 
-    /** Everything the player chose for the HUD's pieces. */
-    readonly hudPieces = this._hudPieces.asReadonly();
+    /** Which of the two arrangements this text size has (doc 116 §5). */
+    private readonly hudArrangement = computed((): HudArrangementId => (this._scale() > 1 ? 'large' : 'normal'));
+
+    /** Everything the player chose for the HUD's pieces at this text size, the moves bar's width at any. */
+    readonly hudPieces = computed((): HudPiecePrefsMap => {
+        const { normal, large } = this._hudPieces();
+        if (this.hudArrangement() === 'normal') return normal;
+        const widthEm = normal['move-bar']?.widthEm;
+        return widthEm === undefined ? large : { ...large, 'move-bar': { ...large['move-bar'], widthEm } };
+    });
 
     /** Every HUD piece as `pieces` has it: an undo of the arrange mode, and its reset with none (doc 116 §7). */
     setHudPieces(pieces: HudPiecePrefsMap): void {
@@ -585,7 +594,7 @@ export class UiSettingsService {
 
     /** What the player chose for a HUD piece; undefined for its own size in its usual place. */
     hudPiece(id: HudPieceId): HudPiecePrefs | undefined {
-        return this._hudPieces()[id];
+        return this.hudPieces()[id];
     }
 
     /**
@@ -607,10 +616,23 @@ export class UiSettingsService {
     }
 
     private keepHudPiece(id: HudPieceId, prefs: HudPiecePrefs | undefined): void {
-        const { [id]: _old, ...others } = this._hudPieces();
-        this._hudPieces.set(prefs ? { ...others, [id]: prefs } : others);
-        storeHudPiece(id, this._hudPieces());
+        const which = this.hudArrangement();
+        if (which === 'large' && id === 'move-bar') {
+            const { widthEm, ...own } = prefs ?? {};
+            this.keepHudPieceIn('normal', id, { ...this._hudPieces().normal[id], widthEm });
+            this.keepHudPieceIn('large', id, own);
+        } else {
+            this.keepHudPieceIn(which, id, prefs);
+        }
         this.persist();
+    }
+
+    private keepHudPieceIn(which: HudArrangementId, id: HudPieceId, prefs: { readonly [K in keyof HudPiecePrefs]: HudPiecePrefs[K] | undefined } | undefined): void {
+        const all = this._hudPieces();
+        const { [id]: _old, ...others } = all[which];
+        const pieces = { ...others, ...parseHudPiecePrefs({ [id]: prefs }) };
+        this._hudPieces.set({ ...all, [which]: pieces });
+        storeHudPiece(which, id, pieces);
     }
 
     /** The resting log over the dungeon's bar back to its one line. */
@@ -707,7 +729,7 @@ export class UiSettingsService {
                     ...(this._chatLogFilter() === CHAT_LOG_FILTER_DEFAULT ? {} : { chatLogFilter: this._chatLogFilter() }),
                     ...(this._chatLayout() ? { chatLayout: this._chatLayout() } : {}),
                     ...(this.panelsChosen() ? { panels: this._panels() } : {}),
-                    ...(Object.keys(this._hudPieces()).length > 0 ? { hudPieces: this._hudPieces() } : {}),
+                    ...(Object.keys(this._hudPieces().normal).length > 0 ? { hudPieces: this._hudPieces().normal } : {}),
                     ...(this._touchFaceLayout() === TOUCH_FACE_LAYOUT_DEFAULT
                         ? {}
                         : { touchFaceLayout: this._touchFaceLayout() }),

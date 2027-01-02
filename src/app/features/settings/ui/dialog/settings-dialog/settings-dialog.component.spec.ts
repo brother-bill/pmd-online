@@ -705,12 +705,14 @@ describe('Settings Reset chat position and size', () => {
         const said = () => document.querySelector('.move-bar-reset-status[role="status"]')?.textContent?.trim();
         expect([bar().disabled, said()]).toEqual([true, '']);
         settings.setChatUi('hide');
-        settings.setHudPiece('move-bar', { widthEm: 9 });
+        const place = { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } as const;
+        settings.setHudPiece('move-bar', { widthEm: 9, place });
         settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
         await stable();
         bar().click();
         await stable();
-        expect(settings.hudPiece('move-bar')).toBeUndefined();
+        expect(settings.hudPiece('move-bar'), 'its width, as the button says').toEqual({ place });
+        settings.resetHudPiece('move-bar');
         expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
         expect(bar().disabled).toBe(true);
         expect(said()).toBeTruthy();

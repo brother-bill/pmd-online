@@ -1140,7 +1140,8 @@ export class DungeonHudOverlayComponent {
 
     /** The party panel is collapsed to its column of faces (P, or its tab). */
     protected readonly sideCompact = computed(
-        () => this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).partyCards === 'collapsed',
+        // Open while the HUD is being arranged, where there is the room for it.
+        () => !(this.arrange.on() && !this.layout.snug()) && this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.snug()).partyCards === 'collapsed',
     );
 
     /** A dojo bout or a spar pays its level-synced copies no EXP, so no portrait shows any. */
@@ -1239,7 +1240,9 @@ export class DungeonHudOverlayComponent {
         room: computed(() => (this.low() ? Math.max(0, this.barRoom() - this.barRest()) : 0)),
     });
     /** Stands the pieces where the player put them (doc 116). With nothing chosen the grid has them. */
-    protected readonly arranger = new HudArranger({ host: this.host, settings: this.ui, allowed: this.layout.hudArrangeable, arranging: this.arrange.on });
+    protected readonly arranger = new HudArranger({
+        host: this.host, settings: this.ui, allowed: this.layout.hudArrangeable, arranging: this.arrange.on, log: this.layout.logPiece,
+    });
     /** How far up the log in the bar's corner reaches, design px: the party panel stops over it, as over a docked one. */
     protected readonly cornerLog = computed(() => this.layout.cornerLogPx() * this.realPx() || null);
     protected readonly barFolded = computed(() => this.layout.hudFolded() || this.store.cutsceneActive());
@@ -1595,7 +1598,10 @@ export class DungeonHudOverlayComponent {
                 partyFolded: this.sideCompact(),
                 smallMap: this.minimapSize() === 'small',
                 scene: this.store.cutsceneActive(),
+                moves: this.bar.size(),
             });
+            this.layout.hudArranged.set(arranged);
+            this.layout.logStand.set(this.arranger.logStand);
             if (arranged) {
                 cover = barCover();
                 this.publishBarStart(cover > 0 ? bar : null);
@@ -1647,7 +1653,12 @@ export class DungeonHudOverlayComponent {
                 this.bar.width();
                 this.minimapSize();
                 this.store.cutsceneActive();
+                // With something chosen already, opening the mode changes nothing else here.
+                this.arrange.on();
                 const chosen = this.arranger.active() && HUD_PIECES.map(id => this.ui.hudPiece(id));
+                // The log is a piece too, wherever it is drawn.
+                this.layout.logPiece();
+                this.ui.chatLayout();
                 const log = this.layout.logOnPicture();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
@@ -1687,6 +1698,8 @@ export class DungeonHudOverlayComponent {
                 this.store.setHudBarCover(0);
                 this.store.setHudLogCover(0);
                 this.store.setHudTop(0, 0);
+                this.layout.hudArranged.set(false);
+                this.layout.logStand.set(null);
                 for (const edge of [
                     HUD_BAR_INLINE_START_VAR,
                     HUD_BAR_BLOCK_SIZE_VAR,

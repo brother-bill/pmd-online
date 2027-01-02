@@ -200,6 +200,8 @@ whether anything was changed.
 | After the press | The chat is back in its corner. | The HUD is back to its usual layout. |
 | On the panel, added in step 3 | (new) | Width · Height · the two pieces' names · the nine places, for a screen reader · Smaller · Larger · Previous piece · Next piece |
 | Said aloud, added in step 3 | (new) | Minimap: Top left. · Minimap: 107%. · Minimap is back in its usual place. · Every piece is back in its usual place. · Change undone. |
+| The pieces' names, added in step 4 | (new) | Party panel · HP and Belly · Floor counter · Face button · Moves and items bar · Log |
+| Said aloud, added in step 4 | (new) | There isn't enough room there: Minimap. |
 | Settings button | Reset moves bar width | (gone: it is part of the one above) |
 
 "Reset the café's order slips" stays as it is.
@@ -243,10 +245,10 @@ place or a size. Nothing in the game sets one yet.
 - With something chosen, each measure first takes the styles off, reads where the grid
   puts the pieces, asks `layoutHud`, and stands every piece there out of the grid. So no
   piece slides into a gap (trap 3).
-- **Text over normal shows the usual layout** until step 4 gives it an arrangement of
+- **Text over normal showed the usual layout** until step 4 gave it an arrangement of
   its own (`PhoneLayoutService.hudArrangeable`).
-- **The log is not moved by it yet** (step 4). It stands first, where it is, and the
-  pieces land clear of it. A log the player floats keeps off the pieces by itself.
+- **The log stands first, where it is**, and the pieces land clear of it. A log the
+  player floats kept off the pieces by itself until step 4.
 - A piece in its usual place stays up through a scripted scene, as today. Rule 8's fold
   is for a piece that stands somewhere else.
 - The party panel is placed by the height its full cards ask for, and its cards get
@@ -277,6 +279,38 @@ and what it does to a piece is `hud-arrange.ts`, over `layoutHud`.
 - The panel is over the leader's tiles and inside them at normal text. A window where the
   arrangement has no room shows the usual layout with the "not enough room" line over the
   controls; where no arrangement is taken at all (§5) there is only that line and Done.
+
+**Step 4 as built** (2027-01-01; [pictures](../reference/movable-hud/index.md)).
+The mode has every piece of §3, in the order round the screen from the top left. It is
+still only in the Dev tools hub. With nothing chosen, and with a log moved or a bar
+narrowed by their own handles, every piece is on the same pixel as in the build before
+it (nine windows and text sizes, and three of them with each of those).
+
+- **The bar takes one arrow from place to place.** Of the nine places it offers the
+  bottom three, and of those the ones with nothing in the way. With the log in its
+  corner at 1920x1080 that is only its usual one (§8, step 1).
+- **Face goes back on the bar** when it is let go where it rides, wherever the bar is.
+- **The log's place is still the chat's own** (`ChatLayout`, one for the town too). The
+  chat widget says where it wants to stand, `layoutHud` gives it its turn after the
+  party panel (rule 6), and the widget draws it there (`PhoneLayoutService.logPiece`,
+  `logStand`). In its dock or its corner it stands first as before, and the party panel
+  stops over it. Moved to the bottom left it goes back into that corner, cut to what
+  the bar leaves. With nothing else chosen it finds its own room, as it always has, so
+  the mode lands it with the chat's gap.
+- **Put back, Undo and Reset all count the log** and the bar's width.
+- **Text over normal has its arrangement** under a key of its own
+  (`pmd:hud-pieces-large`), empty at first. Two things are one for both, since players
+  have them already: the bar's width and the log's place. Reset all puts back the
+  arrangement on the screen and those two, and leaves the other arrangement.
+- **Where the text leaves the HUD short of room** (`PhoneLayoutService.snug`), the mode
+  shows the party panel, the requests and the log folded, as they start there. All
+  three open left no free place for anything at 2 times text. Everywhere else they are
+  shown open, as §7 says.
+- **A place that would push a piece which has its turn later is not free.** Nothing is
+  stored, and a screen reader hears that there is no room there.
+- A folded log takes two lines and a footer of room, whatever its lines wrap to, and
+  scrolls the rest.
+- Settings' "Reset moves bar width" resets the width alone now, as it says.
 
 **The touch buttons and large text** (measured 2027-01-01, buttons at their usual
 size). This is today's layout, which step 2 leaves as it is. The moves bar and the log
@@ -339,6 +373,7 @@ with players before step 5 turns it on.
 - #8414 done: step 2, `hud-pieces-stand-freely` (the HUD draws from `layoutHud`, traps 1 to 5, §8).
 - none (to be filed: on a phone on its side the map runs under R at the largest text, and on 568×320 at 1.5 times too, where the party panel also touches a button at normal text; measured in §8, there before step 2).
 - #8415 done: step 3, `hud-arrange-mode`: the arrange mode for the map and the requests, from the Dev tools hub (§8).
-- #8416 Step 4, `hud-arrange-all-pieces`.
+- #8416 done: step 4, `hud-arrange-all-pieces`: every piece in the mode, the bar's three places, the log, and an arrangement for text over normal (§8).
+- none (to be filed: at 1.5 times text and over, where the bar is as wide as the screen, the log over it has no Width or Height in the mode until it is dragged somewhere else, since the party panel would take its room).
 - #8417 Step 5, `hud-arrange-release`.
 - #8418 done: Step 6, `touch-buttons-size-and-side`: four sizes and Swap sides in Settings, Controls (§6).

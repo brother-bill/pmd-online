@@ -67,13 +67,13 @@ function read(page: Page) {
         }));
         const footer = controls('.chat-panel .input-row :is(button, input)').map(({ r }) => r.height);
         if (Math.max(...footer) - Math.min(...footer) > 0.5) wrong.push(`the log's footer is uneven: ${footer.join(', ')}`);
-        const { left, right, bottom, width } = boxes[7]!;
+        const { left, top, right, bottom, width } = boxes[7]!;
         const round = (r: DOMRect) => ({ left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) });
         return {
             wrong,
             slots: controls('.bottom-bar .card[data-slot]').map(({ el }) => el.dataset['slot']).join(''),
             bar: { left: boxes[6]!.left, right: boxes[6]!.right, bottom: boxes[6]!.bottom },
-            log: { left, right, bottom, width },
+            log: { left, top, right, bottom, width },
             party: boxes[0]!.left,
             map: round(boxes[3]!),
             requests: round(boxes[4]!),
@@ -112,8 +112,8 @@ const PAD = { A: 0, B: 1, R3: 11, DOWN: 13, RIGHT: 15 } as const;
  * grabs it and the d-pad steps it; B puts it back, a second A keeps it.
  */
 async function sizeByPad(page: Page, keep: boolean): Promise<void> {
-    // Two frames: seen by the poller, and short of the handle's repeat.
-    const press = (button: number) => pressPadButton(page, button, 2);
+    // One frame: seen by the poller, and the furthest from the handle's repeat on a slow machine.
+    const press = (button: number) => pressPadButton(page, button, 1);
     const focusOn = (selector: string) => page.evaluate(s => !!document.activeElement?.matches(s), selector);
     for (let i = 0; i < 8 && !(await focusOn('.bottom-bar .card')); i++) await press(PAD.R3);
     await press(PAD.DOWN);
@@ -259,7 +259,7 @@ test.describe('the log and the move bar made narrow', () => {
         expect(await left(), 'the 4 key used the fourth move').toBe(full - 1);
     });
 
-    test('the map moved in the arrange mode by the keyboard and the mouse, kept through a reload, and reset (doc 116 §7)', async ({ game }) => {
+    test('the pieces moved in the arrange mode by the keyboard and the mouse, kept through a reload and apart from larger text, and reset (doc 116 §7)', async ({ game }) => {
         const { page } = game;
         await page.setViewportSize(DESKTOP);
         await floorUp(page);
@@ -296,6 +296,22 @@ test.describe('the log and the move bar made narrow', () => {
         await mode.getByRole('button', { name: 'Undo' }).click();
         expect((await read(page)).requests).toEqual(own.requests);
 
+        // The bar has its one place until the log, which the chat draws, is out of the corner.
+        await mode.getByRole('button', { name: 'Moves and items bar' }).click();
+        await expect(mode.getByRole('button', { name: 'Bottom left' })).toHaveAttribute('aria-disabled', 'true');
+        await mode.getByRole('button', { name: 'Log', exact: true }).click();
+        await mode.getByRole('button', { name: 'Top', exact: true }).press('Enter');
+        await expect(status).toHaveText(/^Log: Top/);
+        await mode.getByRole('button', { name: 'Moves and items bar' }).click();
+        await mode.getByRole('button', { name: 'Bottom left' }).press('Enter');
+        await expect(status).toHaveText('Moves and items bar: Bottom left.');
+        const all = await read(page);
+        // Not the bar's width: the leader of a page loaded anew has three moves.
+        const stands = ({ map, requests, log, bar, wrong }: typeof all) => [map, requests, log, bar.left, wrong];
+        expect(all.wrong).toEqual([]);
+        expect([all.bar.left, all.bar.bottom]).toEqual([expect.closeTo(own.party, 0), expect.closeTo(own.bar.bottom, 0)]);
+        expect(all.log.bottom).toBeLessThan(own.log.top);
+
         // The keys are the game's again after Done.
         await page.keyboard.press('Escape');
         await expect(mode).toHaveCount(0);
@@ -307,14 +323,24 @@ test.describe('the log and the move bar made narrow', () => {
         await openApp(page);
         await playFromMenu(page);
         await floorUp(page);
-        expect((await read(page)).map).toEqual(keyed.map);
+        expect(stands(await read(page))).toEqual(stands(all));
+
+        // Larger text has an arrangement of its own, with nothing in it yet.
+        const textSize = (size: number) => page.evaluate(to => (window as any).__pmdTestApi.uiScale(to), size);
+        await textSize(1.5);
+        const large = await read(page);
+        expect(large.wrong).toEqual([]);
+        expect(large.map.top).toBeLessThan(40);
+        expect(large.bar.right).toBeGreaterThan(DESKTOP.width - 40);
+        await textSize(1);
+        expect(stands(await read(page))).toEqual(stands(all));
 
         await openArrange(page);
         await mode.getByRole('button', { name: 'Reset all' }).press('Enter');
         await mode.getByRole('button', { name: 'Done' }).press('Enter');
         await expect(mode).toHaveCount(0);
         const again = await read(page);
-        expect([again.map, again.requests, again.wrong]).toEqual([own.map, own.requests, []]);
+        expect([again.map, again.requests, again.bar.right, again.log.left, again.wrong]).toEqual([own.map, own.requests, own.bar.right, own.log.left, []]);
     });
 
     test('by the mouse at 1366x768: the log goes beside the bar and back over it, a reload keeps both, and Settings puts them back', async ({ game }) => {

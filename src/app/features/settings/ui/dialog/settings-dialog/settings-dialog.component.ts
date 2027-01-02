@@ -592,12 +592,12 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 type="button"
                                 libGameBtn variant="secondary"
                                 class="move-bar-reset"
-                                [disabled]="uiSettings.hudPiece('move-bar') === undefined"
+                                [disabled]="!uiSettings.hudPiece('move-bar')?.widthEm"
                                 (click)="onResetMoveBar()">
                                 {{ t('dungeon.hud.bar.reset.label') }}
                             </button>
                         </div>
-                        <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && uiSettings.hudPiece('move-bar') === undefined ? t('dungeon.hud.bar.reset.done') : '' }}</p>
+                        <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && !uiSettings.hudPiece('move-bar')?.widthEm ? t('dungeon.hud.bar.reset.done') : '' }}</p>
 
                         <!-- The café's order slips, moved and sized the same way
                              (owner 2026-12-25), so their way back is beside the chat's. -->
@@ -1877,7 +1877,7 @@ export class SettingsDialogComponent {
     }
 
     protected onResetMoveBar(): void {
-        this.uiSettings.resetHudPiece('move-bar');
+        this.uiSettings.setHudPiece('move-bar', { widthEm: undefined });
         this.moveBarResetAnnounced.set(true);
         this.afterPanelReset();
     }

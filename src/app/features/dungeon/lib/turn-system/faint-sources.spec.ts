@@ -108,7 +108,7 @@ function harness(opts: { seeds?: number; weather?: string | null } = {}) {
         grid,
         { getTileAt: () => ({ type: 1, roomIndex: 0 }) } as never,
         leader as never,
-        {} as never,
+        { getStairLocations: () => [] } as never,
     );
     vi.spyOn(engine, 'isWalkable').mockImplementation(
         pos => pos.x >= 0 && pos.x < 8 && pos.y >= 0 && pos.y < 5,

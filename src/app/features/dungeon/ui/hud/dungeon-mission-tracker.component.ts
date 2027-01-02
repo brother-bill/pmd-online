@@ -272,7 +272,7 @@ export class DungeonMissionTrackerComponent {
 
     protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
     protected readonly collapsed = computed(
-        () => !this.arrange.on() && this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
+        () => !(this.arrange.on() && !this.layout.requestsSnug()) && this.ui.dungeonHudPrefs(this.layout.phone(), this.layout.requestsSnug()).requests === 'collapsed',
     );
 
     /** The bound fold key, as the Controls dialog names it ("J"). */

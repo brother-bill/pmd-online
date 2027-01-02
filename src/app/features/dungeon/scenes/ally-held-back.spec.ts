@@ -374,11 +374,13 @@ describe('a leader switch asked for while another is under way', () => {
         await h.party(true);
         let finish: () => void = () => undefined;
         const rebuildLeaderSprite = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        const setDownIfCutOff = vi.fn(() => false);
         Object.assign(h.scene, {
             leaderEntry: member('r-lead', 0),
             rebuildLeaderSprite,
             refreshLeaderSwitchLock: () => undefined,
             turnEngine: {
+                setDownIfCutOff,
                 playerPromptOpen: () => promptOpen,
                 getPpSnapshot: () => [], getMoveLinks: () => undefined, regenerateOnLeaving: () => undefined,
             },
@@ -390,11 +392,11 @@ describe('a leader switch asked for while another is under way', () => {
         Object.assign(saveService, { setLeader: async () => undefined, getLeader: async () => BULU });
         Object.assign(session, { reannounceIdentity: async () => undefined });
         const ask = (id: string) => call(h.scene, 'switchLeader', id) as Promise<string | null>;
-        return { h, ask, rebuildLeaderSprite, finish: () => finish() };
+        return { h, ask, rebuildLeaderSprite, setDownIfCutOff, finish: () => finish() };
     }
 
     it('waits its turn, and is taken once the team stands', async () => {
-        const { h, ask, rebuildLeaderSprite, finish } = await switching();
+        const { h, ask, rebuildLeaderSprite, setDownIfCutOff, finish } = await switching();
         const first = ask(BULU.id);
         await vi.waitFor(() => expect(rebuildLeaderSprite).toHaveBeenCalledOnce());
         const carried = [...h.state.allyCarry.keys()];
@@ -404,8 +406,11 @@ describe('a leader switch asked for while another is under way', () => {
         expect([...h.state.allyCarry.keys()]).toEqual(carried);
         expect(rebuildLeaderSprite).toHaveBeenCalledOnce();
 
+        expect(setDownIfCutOff).not.toHaveBeenCalled();
         finish();
         expect(await first).toBeNull();
+        // Whoever leads now may stand where only the others can leave from.
+        expect(setDownIfCutOff).toHaveBeenCalledOnce();
         const second = ask(PIKA.id);
         await vi.waitFor(() => expect(rebuildLeaderSprite).toHaveBeenCalledTimes(2));
         finish();
