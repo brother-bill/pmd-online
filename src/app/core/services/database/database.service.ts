@@ -71,7 +71,7 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
-import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
+import { SAVE_STORAGE_UNAVAILABLE_REPORT, isQuotaExceededError, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
@@ -1590,9 +1590,9 @@ export class DatabaseService {
             const failure = deleted
                 ? new SaveDatabaseOpenError(opened.code, opened.collection, opened.detail, opened.source, opened.storageFailed, true)
                 : opened;
-            this.deletedSave.endOpen('failed');
-            this.logger.error('Failed to initialize database:', failure);
             const unavailable = deleted ? null : saveStorageUnavailable(failure.source);
+            this.deletedSave.endOpen('failed', unavailable === 'quota');
+            this.logger.error('Failed to initialize database:', failure);
             if (deleted) this.reportDeletedWhileOpening(failure);
             else if (unavailable) this.reportStorageUnavailable(failure, unavailable);
             else
@@ -1623,7 +1623,12 @@ export class DatabaseService {
      * opened once more (`openFilesAgain`). Still unreadable: the open fails,
      * and the save-failed dialog goes up.
      *
-     * Only that failure counts. Anything else a read meets here is left to
+     * A file there was no room to make (`QuotaExceededError`: a collection
+     * this build adds, with the storage full) fails it at once: opening it
+     * again makes no room. Played on, the first call on that collection
+     * closed the whole save, and the prompt's Reload led back to the same.
+     *
+     * Only those failures count. Anything else a read meets here is left to
      * whoever reads next, as before: a repair that fails for a reason of its
      * own does not keep a save that reads and writes from being played.
      */
@@ -1632,6 +1637,8 @@ export class DatabaseService {
             const failed = await this.reopen.unreadable(BALANCE.saveReopen.firstReadMs);
             const deleted = failed.find(({ error }) => isSaveStorageDeletedError(error));
             if (deleted) throw deleted.error;
+            const full = failed.find(({ error }) => isQuotaExceededError(error));
+            if (full) throw unreadableOpenError(full);
             return failed.filter(({ error }) => isUnreadableError(error));
         };
         const first = await unreadable();
