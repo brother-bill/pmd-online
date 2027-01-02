@@ -652,6 +652,53 @@ same turns for every player, and it runs a little slower than base regen
 just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
 `weather-regen-balance.spec.ts`.
 
+### §3.3 Unstuck brings one of the team ashore (owner, 2027-01-02)
+
+The owner: "i don't want to give players a free warp. but perhaps unstuck can
+check if there is no path for any pokemon in the party to reach the stairs
+(blocked by whatever means we have in the game). If that's the case, then we
+can warp one of them". It is Unstuck's last step, solo and co-op, and it runs
+only when the prompt is open and nothing was stuck.
+
+**What counts as a way** (`features/dungeon/lib/turn-system/team-way.ts`). The
+first one found is named in the log and nobody is moved:
+
+- any living member walks there as it walks: swimming, flying, a Ghost's
+  walls, an Absolute Mover's digging, a Slip that is on;
+- for the leader, and for a partner where the lead can change hands: Teleport
+  or an item that warps its eater (a warp lands only on ground with a way to
+  the stairs, so it is no gamble), Rock Smash or an explosion with the PP for
+  the rock in the way, a Tunnel Wand, a Slip Seed, a Mega Evolution that
+  flies, and a Warp or Pitfall Trap in plain sight that it can walk to.
+
+Bodies are not looked at: a foe or a shopkeeper in a doorway is never "no
+way". Nor is anything that wears off (sleep, a hold, a Ghost's Exposed). What
+takes luck or a wild Pokémon does not count as a way. A floor with no stairs
+never moves anybody. The search takes the game's own diagonal steps, which
+`cutOffFromStairs` leaves out on purpose: here a way missed would be a free
+warp (`lib/way-to-stairs.ts`).
+
+**What it does.** The leader goes to the nearest free plain ground, by rings
+from where it stands, that it can walk to the stairs from. Never the stairs or
+an item's tile. It is an action (`comeAshore`), asked again by the engine as
+it resolves, and the enemies act after it. An enemy beside the leader does not
+stop it, since the floor is cut off with or without that enemy.
+
+**In a party the one who asks is the one who is moved.** The turn it costs is
+theirs and so is the yes, so nobody else's Pokémon is carried off in the middle
+of something. One is enough: whoever reaches the stairs opens the party's vote.
+
+- A bag is known to its owner alone, so every client says in presence whether
+  its own leader is cut off (`cof`, beside the tile it says it of).
+- The asker sends a `move` intent with `ashore`. The host orders it only while
+  every other player standing says `cof` 1 from the very tile the floor has
+  them on; no word, an older build, or a player set down a moment ago is "has
+  a way" (`FloorSyncService.playerWithWay`).
+- The order is a `peerMoved` marked `free` and `ashore`, and a `peerWaited`
+  that spends the action, so it costs a turn even where a step is free. The
+  asker's own body moves on that event, like every other screen's copy.
+- Refused, nothing is ordered or spent, and the asker's log says so.
+
 ## §4 Failure handling
 
 - **Peer drop mid-combat (corrected 2026-09-21 — the old text described a
@@ -935,6 +982,12 @@ server (CLAUDE.md), so it no longer needs the public relays.
 
 ## Open items
 
+- none (owner's call, §3.3) In the Pit and on a seeded run the lead cannot
+  change hands, so a partner that can reach the stairs does not get the leader
+  there, and Unstuck still moves nobody: the rule is "no path for any pokemon
+  in the party". Counting only the leader there would be one condition.
+- none (waits on a `@singularity/pmd-contracts` op, §3.3) A seeded attempt's
+  input log has no entry for `comeAshore`, as it has none for `placeItem`.
 - #6483 The lossy-channel scenario as a deploy-gate check (doc 39 §4 step
   9, the Sim tests box above): both halves are built and had their first
   run on 2026-12-19 (both scenarios passed, doc 39 §9), but no workflow

@@ -322,6 +322,7 @@ import {
     type UnstuckFloor,
     type UnstuckLeader,
     type UnstuckReport,
+    type UnstuckWay,
 } from '../lib/turn-system/unstuck';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { RunResume } from '../services/dungeon-run.service';
@@ -948,7 +949,7 @@ export class DungeonScene extends BaseScene {
     /** Takes this scene's Unstuck runner back down (`onShutdown`). */
     private unregisterUnstuck?: () => void;
     /**
-     * An Unstuck resync is adopting the host's floor. Unstuck never moves
+     * An Unstuck resync is adopting the host's floor. A resync never moves
      * the character, so the cold-join step off a shared tile is skipped
      * for it (`adoptSharedFloor`).
      */
@@ -2790,6 +2791,10 @@ export class DungeonScene extends BaseScene {
             // goes out beside it as the `megaEvolve` cue (`megaEvolveLeader`),
             // which spends nothing: without this a peer got a free turn.
             this.floorSync.submitIntent({ kind: 'wait', spd });
+        } else if (action.type === 'comeAshore' && action.targetPosition) {
+            // Unstuck's last step: the host sets us down, or does not.
+            const to = { x: action.targetPosition.x, y: action.targetPosition.y };
+            this.floorSync.comeAshore(to, this.roomIndexAt(to), spd);
         } else if (action.type === 'fish') {
             // A cast spends the turn as a plain wait too. The catch is this
             // player's own roster, so there is nothing for peers to replay
@@ -3327,6 +3332,9 @@ export class DungeonScene extends BaseScene {
                 // Our team's weather abilities: the floor host settles the
                 // sky from every team's (floor-weather.ts).
                 wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
+                // No way to the stairs, by anything we can do or carry: only
+                // we know our bag (Unstuck's last step).
+                cof: this.cutOffNow() ? 1 : 0,
             });
             this.checkStrandedDown();
             if (BALANCE.rescueShortcuts.enabled) this.shareJobsForShortcuts();
@@ -5700,6 +5708,11 @@ export class DungeonScene extends BaseScene {
                 this.displacePlayerTo({ ...at }, mutual ? logLine('dungeon.log.party.swapped') : undefined);
                 if (mutual) this.playerAdapter?.tickIdleWait();
             };
+            // Unstuck's last step, ordered: our own body moves now, and a
+            // teammate's follows its shared tile like any warp of theirs.
+            this.floorSync.onAshore = (peerId, to) => this.setDownAshore(engine, peerId, to);
+            this.floorSync.onAshoreRefused = () => this.dungeonTurnStore.addMessage('dungeon.log.unstuck.ashore-off');
+            this.floorSync.selfCutOff = () => engine.teamWay().kind === 'none';
             adapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
             engine.externalTurnGate = () =>
                 this.floorSync.myTurn() && !this.bossFloor.bossReadersActive();
@@ -6322,12 +6335,71 @@ export class DungeonScene extends BaseScene {
         this.offerDesyncRejoin();
     }
 
+    /** `cutOffNow`'s last answer, and the board it was given on. */
+    private cutOffAnswer?: { on: readonly unknown[]; cutOff: boolean };
+
+    /**
+     * Is our leader without any way to the stairs (`PeerPresence.cof`)? Asked
+     * ten times a second and worked out once per turn, tile and bag: what it
+     * depends on moves with one of the three.
+     */
+    private cutOffNow(): boolean {
+        const engine = this.turnEngine;
+        const adapter = this.playerAdapter;
+        if (!engine || !adapter || adapter.stats.hp <= 0 || this.waitingAtStairs) return false;
+        const store = this.dungeonTurnStore;
+        const on = [engine, store.turnNumber(), this.floorSync.round(), adapter.position.x, adapter.position.y, store.inventory()];
+        if (!this.cutOffAnswer || on.some((value, i) => value !== this.cutOffAnswer?.on[i])) {
+            this.cutOffAnswer = { on, cutOff: engine.teamWay().kind === 'none' };
+        }
+        return this.cutOffAnswer.cutOff;
+    }
+
+    /** Unstuck's last step as the floor host ordered it, for whoever it was. */
+    private setDownAshore(engine: TurnEngine, peerId: string, to: GridPosition): void {
+        if (peerId === this.session.selfId) {
+            this.lastReportedPos = { ...to };
+            engine.bringAshore({ ...to });
+            return;
+        }
+        const name = this.session.peers().find(peer => peer.peerId === peerId)?.name || A_TEAMMATE;
+        this.dungeonTurnStore.addMessage('dungeon.log.unstuck.ashore', { name });
+    }
+
+    /** What still gets this team to the stairs, in Unstuck's words. */
+    private unstuckWay(coop: boolean): UnstuckWay {
+        const engine = this.turnEngine;
+        // In a party whose floor is not up there is nobody to order a move.
+        if (!engine || (this.session.isActive() && !coop)) return { kind: 'unasked' };
+        const way = engine.teamWay();
+        switch (way.kind) {
+            case 'no-stairs':
+                return { kind: 'unasked' };
+            case 'leader':
+                return way;
+            case 'member':
+            case 'trap':
+            case 'mega':
+                return { kind: way.kind, name: who(way.body) };
+            case 'move':
+                return { kind: 'move', name: who(way.body), move: way.move };
+            case 'item':
+                return { kind: 'item', item: way.itemKey === null ? undefined : getItemDef(way.itemKey)?.name };
+            case 'none':
+                break;
+        }
+        const mate = coop ? this.floorSync.playerWithWay(this.session.selfId) : null;
+        if (mate === null) return { kind: 'none' };
+        return { kind: 'member', name: this.session.peers().find(peer => peer.peerId === mate)?.name || A_TEAMMATE };
+    }
+
     /**
      * The tab menu's Unstuck (co-op ticket 2026-10-06): `runUnstuck`'s
-     * three steps against this floor — the buffer and the input locks, the
+     * steps against this floor — the buffer and the input locks, the
      * turn gate, the resync — then one line in the combat log, one entry in
      * the multiplayer event log with the state it found, and the same entry
-     * as the co-op report's "last Unstuck". Solo play gets the first step.
+     * as the co-op report's "last Unstuck". Solo play gets the first step
+     * and the last, which brings a team with no way to the stairs ashore.
      */
     private async runUnstuck(): Promise<UnstuckReport> {
         const adapter = this.playerAdapter;
@@ -6367,11 +6439,15 @@ export class DungeonScene extends BaseScene {
             leader,
             engine: this.turnEngine ?? null,
             floor,
+            shore: {
+                way: () => this.unstuckWay(coop),
+                come: () => actions.submitAction({ type: 'comeAshore' }),
+            },
             // A released gate wakes the loop in a microtask; a resumed prompt
             // can sit behind one animation frame (`yieldFrame`).
             settle: () => new Promise(resolve => setTimeout(resolve, BALANCE.unstuckSettleMs)),
         });
-        this.dungeonTurnStore.addMessage(report.line);
+        if (report.line) this.dungeonTurnStore.addMessage(report.line);
         this.eventLog.system('party', 'unstuck', { detail: report.detail });
         if (coop) this.floorSync.noteUnstuck(report.detail);
         return report;

@@ -22028,6 +22028,15 @@
                 "busy-here": "Unstuck: your turn is open, but this screen is still busy. Finish any open prompt.",
                 "resynced": "Unstuck: resynced the floor from the host.",
                 "resync-failed": "Unstuck: the host’s floor didn’t arrive. If this stays stuck, reload to rejoin.",
+                "way-leader": "Unstuck: nothing was stuck, and there is a way to the stairs from here. It’s your move.",
+                "way-member": "Unstuck: nobody was moved, because {{name}} can still get to the stairs.",
+                "way-move": "Unstuck: nobody was moved, because {{name}} can still open a way with {{move}}.",
+                "way-mega": "Unstuck: nobody was moved, because {{name}} can still get to the stairs by Mega Evolving.",
+                "way-trap": "Unstuck: nobody was moved, because a trap {{name}} can walk to leads away from here.",
+                "way-item": "Unstuck: nobody was moved, because the {{item}} you carry can still open a way.",
+                "way-bag": "Unstuck: nobody was moved, because something you carry can still open a way.",
+                "ashore": "Unstuck: nobody had any way to the stairs, so {{name}} was set down on the nearest ground that has one. It took the turn.",
+                "ashore-off": "Unstuck: the floor has changed since you asked, so nobody was moved.",
                 "with-cleared": "{{line}} The queued {{action}} was cleared."
             },
             "cafeMeal": {
@@ -22240,7 +22249,7 @@
                 "announce-cancelled": "{{action}} canceled. Your turn is not spent."
             },
             "unstuck": {
-                "hint": "Controls frozen or the floor stalled? Unstuck frees your input and asks for the floor again. It never moves you or skips a turn.",
+                "hint": "Controls frozen or the floor stalled? Unstuck frees your input and asks for the floor again. If nobody on the team has any way to the stairs, it also sets one of you down on the nearest ground that has one, and that takes the turn.",
                 "button_wait": "Unstuck (ready in {{seconds}}s)"
             },
             "pill": {

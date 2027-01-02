@@ -604,6 +604,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 'pov',
                 'lnv',
                 'md',
+                'cof',
                 'mn',
                 'ml',
             ]) {

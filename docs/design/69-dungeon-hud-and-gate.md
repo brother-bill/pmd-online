@@ -677,6 +677,9 @@ they apply):
 - **Co-op Status** reads **Co-op**.
 - **Unstuck** (the softlock rescue) moved to **Options**, shown only while a
   floor is live (`app-unstuck-row`): same run, same cooldown, same log line.
+  Since 2027-01-02 it has a last step: when nobody on the team has any way to
+  the stairs, it sets one of them down where there is one, for a turn
+  (doc 10 §3.3).
 
 ### 3.1 Fold and size state
 

@@ -155,6 +155,13 @@ export type EntityActionType =
      * scene's `onFish` turns the cast away.
      */
     | 'fish'
+    /**
+     * Unstuck's last step (owner 2027-01-02): nobody on the team has any way
+     * to the stairs, so the leader is set down on the nearest ground that has
+     * one. One turn; refused for free when there is a way after all. The
+     * engine fills `targetPosition` in (`TurnEngine.ashoreTile`).
+     */
+    | 'comeAshore'
     | 'useMove'
     /**
      * Break the wall at `targetPosition` without stepping onto it: an

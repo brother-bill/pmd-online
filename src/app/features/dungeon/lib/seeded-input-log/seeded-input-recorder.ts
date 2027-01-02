@@ -84,7 +84,8 @@ function parseKept(kept: unknown): SeededInputLog | null {
  * The engine's action types are the log's, one for one (a new one fails to
  * compile here). Null for one the log has no op for, which is dropped:
  * `placeItem` (Discord 2026-12-17) waits on an op in `SEEDED_LOG_ACTION_OPS`,
- * a `@singularity/pmd-contracts` change. `fish` needs none: a seeded run
+ * a `@singularity/pmd-contracts` change, and so does `comeAshore` (Unstuck,
+ * 2027-01-02). `fish` needs none: a seeded run
  * never offers Fish (doc 27 §2.3).
  */
 const ACTION_TYPES: Readonly<Record<EntityActionType, SeededLogActionType | null>> = {
@@ -100,6 +101,8 @@ const ACTION_TYPES: Readonly<Record<EntityActionType, SeededLogActionType | null
     megaEvolve: 'megaEvolve',
     // Seeded runs never offer Fish (doc 27 §2.3), so the log has no op for it.
     fish: null,
+    // Unstuck's last step waits on an op too, as `placeItem` does.
+    comeAshore: null,
     useMove: 'useMove',
     breakWall: 'breakWall',
 };
@@ -169,6 +172,7 @@ function seededLogActionOf(action: EntityAction): SeededLogAction | null {
             return { kind: 'action', type };
         case 'placeItem':
         case 'fish':
+        case 'comeAshore':
             // No op (`ACTION_TYPES`): never reached, `type` is null.
             return null;
     }

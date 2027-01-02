@@ -887,8 +887,9 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const spd = optional(raw['spd'], num);
             const swap = optional(raw['swap'], flag);
             const swapOffer = optional(raw['swapOffer'], flag);
+            const ashore = optional(raw['ashore'], flag);
             const via = optional(raw['via'], movePath);
-            if (!to || bad(roomIndex) || bad(spd) || bad(swap) || bad(swapOffer) || bad(via)) return null;
+            if (!to || bad(roomIndex) || bad(spd) || bad(swap) || bad(swapOffer) || bad(ashore) || bad(via)) return null;
             return {
                 kind: 'move',
                 to,
@@ -896,6 +897,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 spd: spd ?? undefined,
                 swap: swap ?? undefined,
                 swapOffer: swapOffer ?? undefined,
+                ashore: ashore ?? undefined,
                 via: via && via.length > 0 ? via : undefined,
             };
         }
@@ -1406,8 +1408,11 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const spd = optional(raw['spd'], num);
             const free = optional(raw['free'], flag);
             const swap = optional(raw['swap'], flag);
+            const ashore = optional(raw['ashore'], flag);
             const via = optional(raw['via'], movePath);
-            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free) || bad(swap) || bad(via)) return null;
+            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free) || bad(swap) || bad(ashore) || bad(via)) {
+                return null;
+            }
             return {
                 kind: 'peerMoved',
                 peerId,
@@ -1416,6 +1421,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 spd: spd ?? undefined,
                 free: free ?? undefined,
                 swap: swap ?? undefined,
+                ashore: ashore ?? undefined,
                 via: via && via.length > 0 ? via : undefined,
             };
         }
@@ -3233,6 +3239,8 @@ const PRESENCE_OPTIONAL: {
     lnv: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
+    // Cut off from the stairs (`PeerPresence.cof`).
+    cof: bit,
     mn: v => int(v, 0, 0xffff),
     ml: moveWaitNote,
     fs: v => int(v, 0, 2),

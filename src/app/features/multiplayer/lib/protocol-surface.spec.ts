@@ -17,7 +17,7 @@ import { join } from 'node:path';
  *    are pinned separately, never merged.
  * 3. The presence payload carries its flat numeric flags — the `fs` pose
  *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) with a
- *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1, the `scv` shortcut capability (doc 105 §7) at 0 until the dungeon scene can land a party, the `pov` Pit-order version (doc 106 §5.3) at `PIT_ORDER_VERSION`, and the `md` Pit-gate flag (0/1/2, doc 97 §5.4) at 0 — and the public PeerPresence mirrors each as optional so an
+ *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1, the `scv` shortcut capability (doc 105 §7) at 0 until the dungeon scene can land a party, the `pov` Pit-order version (doc 106 §5.3) at `PIT_ORDER_VERSION`, and the `md` Pit-gate flag (0/1/2, doc 97 §5.4) at 0, and the `cof` cut-off flag (0/1) at 0 — and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
  * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
@@ -197,7 +197,7 @@ const TRADE_KINDS = [
  * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
  * (see `PeerPresence`). `md` is 0/1/2, and its presence is the capability. Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = [['fs', 0], ['fl', 0], ['fcs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 1], ['pov', 'PIT_ORDER_VERSION'], ['lnv', 1], ['md', 0], ['mn', 0], ['ml', 0]] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['fl', 0], ['fcs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 1], ['pov', 'PIT_ORDER_VERSION'], ['lnv', 1], ['md', 0], ['cof', 0], ['mn', 0], ['ml', 0]] as const;
 /** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
 const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv', 'hsv', 'scv', 'pov', 'lnv']);
 

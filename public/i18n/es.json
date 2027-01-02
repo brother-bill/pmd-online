@@ -21412,6 +21412,15 @@
                 "busy-here": "Desatascar: tu turno está abierto, pero esta pantalla sigue ocupada. Termina cualquier aviso abierto.",
                 "resynced": "Desatascar: se resincronizó el piso desde el anfitrión.",
                 "resync-failed": "Desatascar: no llegó el piso del anfitrión. Si sigue atascado, recarga para volver.",
+                "way-leader": "Desatascar: no había nada atascado, y desde aquí hay camino a las escaleras. Te toca.",
+                "way-member": "Desatascar: no se movió a nadie, porque {{name}} aún puede llegar a las escaleras.",
+                "way-move": "Desatascar: no se movió a nadie, porque {{name}} aún puede abrir camino con {{move}}.",
+                "way-mega": "Desatascar: no se movió a nadie, porque {{name}} aún puede llegar a las escaleras si megaevoluciona.",
+                "way-trap": "Desatascar: no se movió a nadie, porque {{name}} puede llegar a una trampa que lleva fuera de aquí.",
+                "way-item": "Desatascar: no se movió a nadie, porque aún puedes abrir camino con un objeto que llevas: {{item}}.",
+                "way-bag": "Desatascar: no se movió a nadie, porque algo que llevas aún puede abrir camino.",
+                "ashore": "Desatascar: nadie tenía forma de llegar a las escaleras, así que {{name}} pasó al suelo más cercano con camino hasta ellas. Gastó el turno.",
+                "ashore-off": "Desatascar: el piso cambió desde que lo pediste, así que no se movió a nadie.",
                 "with-cleared": "{{line}} Se quitó {{action}} de la cola."
             },
             "cafeMeal": {
@@ -21789,7 +21798,7 @@
             },
             "unstuck": {
                 "button_wait": "Desatascar (listo en {{seconds}} s)",
-                "hint": "¿Controles congelados o el piso parado? Desatascar libera tus controles y vuelve a pedir el piso. Nunca te mueve ni te salta un turno."
+                "hint": "¿Controles congelados o el piso parado? Desatascar libera tus controles y vuelve a pedir el piso. Si nadie del equipo tiene forma de llegar a las escaleras, también pasa a uno de vosotros al suelo más cercano con camino hasta ellas, y eso gasta el turno."
             },
             "friendlyFire": {
                 "title": "¡Cuidado con la onda!",

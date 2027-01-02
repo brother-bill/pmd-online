@@ -1,7 +1,7 @@
 import type { FloorRoundDiagnostics } from '../../../multiplayer/lib/connection-diagnostics';
 import { bufferedActionLabel, bufferedActionTag } from './buffered-action';
 import type { EntityAction } from './entity-types';
-import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { logLine, type LogLine, type LogParamValue } from '../../../../shared/lib/log-line/log-line';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 
 /**
@@ -16,11 +16,23 @@ import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-rou
  *  3. run the resync — the cold-join heal #1568 wired to desyncs (co-op),
  *     but ONLY where the game would run that heal itself (below).
  *
+ * And when none of that was needed, because the prompt is open and nothing
+ * was stuck, one more (owner, 2027-01-02): if NOBODY on the team has any way
+ * to the stairs (`team-way.ts`), the one who asked is set down on the nearest
+ * ground that has one. While anybody has a way, nobody is moved and the line
+ * says what the way is.
+ *
  * What it can never do, and why:
  *
- *  - Spend a turn or move the character. Nothing here resolves a prompt,
- *    submits an action or touches a position. Dropping the buffered action
- *    is a cancel, not a use.
+ *  - Move the character while there is a way, or move it for free. Steps 1 to
+ *    3 resolve no prompt, submit no action and touch no position (dropping
+ *    the buffered action is a cancel, not a use). The last step is an action
+ *    like any other (`comeAshore`): the turn engine asks again before it
+ *    moves anybody, it costs the turn, and the enemies act after it. In a
+ *    party the floor host orders it (`FloorHost.comeAshore`).
+ *  - Be a shortcut. A foe or a shopkeeper in the road is not "no way", so it
+ *    gets nobody past a fight; it lands on the tile nearest the body, never
+ *    one nearer the stairs, and never on an item or the stairs.
  *  - Skip an enemy turn. Steps 1 and 2 never touch a round ledger: the world
  *    ticks still run once per round, in order (`requestExternalTick`). Step
  *    2 only retires actions the host has ALREADY ordered, so it cannot open
@@ -50,7 +62,22 @@ export type UnstuckOutcome =
     | 'playing-out'
     | 'busy-here'
     | 'resynced'
-    | 'resync-failed';
+    | 'resync-failed'
+    /** Nobody was moved: something still gets the team to the stairs. */
+    | 'way'
+    /** Nobody had a way: the one who asked is being set down where there is one. */
+    | 'ashore';
+
+/** What still gets the team to the stairs (`TeamWay`), by the names the player reads. */
+export type UnstuckWay =
+    /** Nothing to say: no stairs here, or no telling in this party. */
+    | { kind: 'unasked' }
+    | { kind: 'leader' }
+    | { kind: 'member' | 'trap' | 'mega'; name: LogParamValue }
+    | { kind: 'move'; name: LogParamValue; move: string }
+    /** No `item` when it must not be named. */
+    | { kind: 'item'; item?: string }
+    | { kind: 'none' };
 
 export interface UnstuckLeader {
     dropBufferedAction(): EntityAction | null;
@@ -81,14 +108,20 @@ export interface UnstuckTargets {
     engine: UnstuckEngine | null;
     /** The co-op floor; null in solo play. */
     floor: UnstuckFloor | null;
+    /** The last step: is there any way to the stairs, and the action that comes ashore. */
+    shore: {
+        way(): UnstuckWay;
+        /** Submit it. False when the floor is not taking actions, which says so itself. */
+        come(): boolean;
+    };
     /** Let the turn loop run, so a released prompt has opened by the next read. */
     settle(): Promise<void>;
 }
 
 export interface UnstuckReport {
     outcome: UnstuckOutcome;
-    /** The one line the player reads. */
-    line: LogLine;
+    /** The one line the player reads. Null for `ashore`, whose line comes with the landing. */
+    line: LogLine | null;
     /** What it found and did, id-free, for the event log and the co-op report. */
     detail: string;
 }
@@ -133,16 +166,36 @@ function roundInFlight(floor: FloorRoundDiagnostics, engine: EngineRoundDiagnost
     );
 }
 
+/** Why nobody was moved, in one line. */
+function wayLine(way: Exclude<UnstuckWay, { kind: 'none' | 'unasked' }>): LogLine {
+    switch (way.kind) {
+        case 'leader':
+            return logLine('dungeon.log.unstuck.way-leader');
+        case 'member':
+            return logLine('dungeon.log.unstuck.way-member', { name: way.name });
+        case 'trap':
+            return logLine('dungeon.log.unstuck.way-trap', { name: way.name });
+        case 'mega':
+            return logLine('dungeon.log.unstuck.way-mega', { name: way.name });
+        case 'move':
+            return logLine('dungeon.log.unstuck.way-move', { name: way.name, move: way.move });
+        case 'item':
+            return way.item
+                ? logLine('dungeon.log.unstuck.way-item', { item: way.item })
+                : logLine('dungeon.log.unstuck.way-bag');
+    }
+}
+
 /**
- * Run the three steps. Never throws for a state it does not understand: it
+ * Run the steps. Never throws for a state it does not understand: it
  * reports what it found, which is what the next connection report needs.
  */
 export async function runUnstuck(targets: UnstuckTargets): Promise<UnstuckReport> {
     const found = describeUnstuckState(targets);
     const { leader, engine, floor } = targets;
-    const report = (outcome: UnstuckOutcome, line: LogLine, cleared: EntityAction | null): UnstuckReport => ({
+    const report = (outcome: UnstuckOutcome, line: LogLine | null, cleared: EntityAction | null): UnstuckReport => ({
         outcome,
-        line: cleared
+        line: cleared && line
             ? logLine('dungeon.log.unstuck.with-cleared', { line, action: bufferedActionLabel(cleared) })
             : line,
         detail: `${found} -> ${outcome}${cleared ? ' (cleared buffer)' : ''}`,
@@ -156,7 +209,15 @@ export async function runUnstuck(targets: UnstuckTargets): Promise<UnstuckReport
     if (leader.promptOpen) {
         // A clear on its own already says what happened in its own words.
         if (released) return report('released', logLine('dungeon.log.unstuck.released'), cleared);
-        return report('nothing', logLine('dungeon.log.unstuck.nothing'), cleared);
+        // So does a pick that was waiting: taking it back was the help.
+        if (cleared) return report('nothing', logLine('dungeon.log.unstuck.nothing'), cleared);
+        // ── The last step: nothing was stuck. Is the team? ──
+        const way = targets.shore.way();
+        if (way.kind === 'unasked') return report('nothing', logLine('dungeon.log.unstuck.nothing'), null);
+        if (way.kind !== 'none') return report('way', wayLine(way), null);
+        return targets.shore.come()
+            ? report('ashore', null, null)
+            : report('busy-here', null, null);
     }
     if (!floor || !engine || engine.isHalted()) {
         return report(released ? 'released' : 'idle', logLine(

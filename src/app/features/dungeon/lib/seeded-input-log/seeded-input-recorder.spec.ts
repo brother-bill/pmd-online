@@ -44,6 +44,7 @@ const ACTIONS: Readonly<Record<EntityActionType, EntityAction>> = {
     wait: { type: 'wait' },
     megaEvolve: { type: 'megaEvolve' },
     fish: { type: 'fish' },
+    comeAshore: { type: 'comeAshore' },
     useMove: { type: 'useMove', direction: 'right', moveName: 'Teleport' },
     breakWall: { type: 'breakWall', targetPosition: { x: 9, y: 9 } },
 };
@@ -66,6 +67,8 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
             megaEvolve: { kind: 'action', type: 'megaEvolve' },
             // A seeded run never offers Fish: not kept.
             fish: null,
+            // No op for Unstuck's last step in the contracts' table yet: not kept.
+            comeAshore: null,
             useMove: { kind: 'action', type: 'useMove', direction: 'right', name: 'Teleport' },
             breakWall: { kind: 'action', type: 'breakWall', at: { x: 9, y: 9 } },
         });
@@ -129,7 +132,7 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         // `@singularity/pmd-contracts` change, and the recorder drops it
         // until then. Fish needs none, because a seeded run never offers it
         // (doc 27 §2.3). Nothing else may join them.
-        const unlogged: readonly EntityActionType[] = ['placeItem', 'fish'];
+        const unlogged: readonly EntityActionType[] = ['placeItem', 'fish', 'comeAshore'];
         expect(Object.keys(ACTIONS).filter(type => !unlogged.includes(type as EntityActionType)).sort())
             .toEqual(Object.keys(SEEDED_LOG_ACTION_OPS).sort());
         expect([...DIR_ORDER].sort()).toEqual([...SEEDED_LOG_DIRECTIONS].sort());
