@@ -15,6 +15,7 @@ import { defer, filter, from, map, switchMap, type Observable } from 'rxjs';
 import { tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, tutorialSkipGrantId, tutorialSkipGrantOwner, type TutorialSkipSettlement, DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import type {
+    CollapseTaken,
     PmdFurnitureTransferDirection,
     PmdHome,
     PmdMissionDoc,
@@ -113,6 +114,7 @@ import {
     endedFusions,
     fusedWithWhom,
     fusionLinks,
+    fusionOf,
     plainMoves,
     withTrueFusions,
     withoutFusion,
@@ -188,10 +190,11 @@ import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { filledIn, rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
 import { withRunMemberIds } from './member-ids';
+import { handIsLost, isDrawn, teamThatFell, toolsLost, withDraw, type CollapseLosses, type FusionLost, type HandLost } from './collapse-hands';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
-import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
+import { checkNickname, pokemonName, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import {
     bossWasTaken,
     shiniesTakenOn,
@@ -432,6 +435,8 @@ interface RunCost {
     moneyLost: number;
     /** The rank points a theft cost. */
     rpLost: number;
+    /** What a collapse took from the team's hands (`collapse-hands.ts`). Absent = nothing. */
+    taken?: CollapseLosses;
 }
 
 /** The settings of a profile write, when there is something to write. */
@@ -4273,8 +4278,13 @@ export class SaveService {
     /** A frozen collapse is recoverable: each debit/credit carries its receipt
      * in the SAME document write. UI visits never own financial completion.
      * The money it takes is the wallet the run holds (`sos-wallet.ts`), never
-     * the wallet at home. */
-    async settleFrozenCollapse(state: PmdRunState, accountActive: () => boolean): Promise<boolean> {
+     * the wallet at home. With `BALANCE.collapseTakesHeldItems`, what the team
+     * holds is drawn now and not before; `onTaken` hears what went. */
+    async settleFrozenCollapse(
+        state: PmdRunState,
+        accountActive: () => boolean,
+        onTaken?: (losses: CollapseLosses) => void,
+    ): Promise<boolean> {
         const generation = this.db.saveGeneration;
         // An SOS offer a crash left between its writes is finished first, in
         // the same mutation, so the run's `rescueRewardItem` read here is the
@@ -4309,11 +4319,21 @@ export class SaveService {
         // limits a stack holds few copies, and each would round down alone.
         for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
         for (const [itemId, held] of goods) {
-            const kept = isFormeItem(itemId) ? held : Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            const kept = !BALANCE.collapseTakesHeldItems && isFormeItem(itemId) ? held : Math.floor(held * (1 - BALANCE.collapseItemLossPct));
             if (kept > 0) goods.set(itemId, kept);
             else goods.delete(itemId);
         }
         if (frozen.rescueRewardItem) goods.set(frozen.rescueRewardItem, (goods.get(frozen.rescueRewardItem) ?? 0) + 1);
+        if (BALANCE.collapseTakesHeldItems) {
+            const tools = toolsLost(frozen.inventory.map(({ itemKey }) => ({ itemId: itemKey })), [...goods.keys()].map(itemId => ({ itemId })));
+            const settled = await this.db.withSaveMutation(generation, accountActive, async owned => {
+                if (!owned()) return null;
+                const row = await this.drawnFrozenRow(frozen, receipt, tools);
+                return { taken: row && (await this.takeDrawn(row)) };
+            });
+            if (!settled) return false;
+            if (settled.taken) onTaken?.(settled.taken);
+        }
         if (!done) {
             for (const [itemId, qty] of goods) {
                 const credited = await this.db.withSaveMutation(generation, accountActive, async owned => {
@@ -4365,6 +4385,18 @@ export class SaveService {
             }
             return true;
         })) === true;
+    }
+
+    /** The frozen row with its draw on it, made the first time it is asked for. Null when a sibling has cleared it. */
+    private async drawnFrozenRow(frozen: PmdRunState, settlement: string, tools: readonly string[]): Promise<PmdRunState | null> {
+        const { pmdRunState } = await this.db.collections();
+        const doc = await pmdRunState.findOne(frozen.id).exec();
+        if (!doc || doc.collapseSettlementId !== settlement) return null;
+        const row = doc.toJSON() as PmdRunState;
+        if (isDrawn(row)) return row;
+        const drawn = await this.drawCollapse(settlement, { team: teamThatFell(row), tools }, row.dungeonId);
+        const written = await doc.incrementalModify(current => ({ ...current, party: withDraw(current.party ?? [], drawn) }));
+        return written.toJSON() as PmdRunState;
     }
 
     /**
@@ -4602,25 +4634,35 @@ export class SaveService {
      * of what it stole, which costs rank points. It rides in the same row, so
      * it is settled once too (`payFinishedRun`). `run.pitParty` is the Pit's
      * team as it ended, for what its copies held of their own
-     * (`parked-hands.ts`). Answers where every copy went, and what the run
-     * cost.
+     * (`parked-hands.ts`). `fell` is a collapse that takes held items too
+     * (`collapse-hands.ts`): its name, the team, and the fusion tools the bag's
+     * cut took. What is drawn rides in the same row, so it is drawn once. Answers
+     * where every copy went, and what the run cost.
      */
     async settleRunBag(
         run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly' | 'pitParty'>,
         inventory: readonly BagRowInput[],
-        way: { to: 'bag' | 'storage'; round: number; pay?: { money: number; stolenValue: number } },
+        way: {
+            to: 'bag' | 'storage';
+            round: number;
+            pay?: { money: number; stolenValue: number };
+            fell?: { settlement: string; team: readonly string[]; tools: readonly string[] };
+        },
     ): Promise<ReturnedLoot & RunCost> {
         const split = await this.storageMutation(async () => {
             // An earlier run's return, still waiting under this id, is not written over
             for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
             const parked = await this.db.getRunState(run.dungeonId);
             const { dungeonId, runSeed, floorNumber, belly, pitParty } = run;
+            const drawn = way.fell && way.to === 'storage'
+                ? await this.drawCollapse(way.fell.settlement, way.fell, dungeonId) : null;
             const row: PmdRunState = {
                 ...(parked?.runSeed === runSeed ? parked : {}),
                 ...(parked?.walletAtCollapse
                     ? { walletAtCollapse: parked.walletAtCollapse, collapseSettlementId: parked.collapseSettlementId } : {}),
                 id: dungeonId, dungeonId, runSeed, floorNumber, belly,
                 ...(pitParty?.length ? { pitParty } : {}),
+                ...(drawn ? { party: withDraw([], drawn) } : {}),
                 inventory: inventory.flatMap(({ itemId, qty, stickyQty }) => {
                     const stuck = Math.max(0, Math.min(stickyQty ?? 0, qty));
                     return [
@@ -4783,13 +4825,117 @@ export class SaveService {
     private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot & RunCost> {
         const way = bagWayHome((await this.getProfile()).storyFlags, row) ?? { to: 'bag', round: null };
         const cost = way.round === null ? { moneyLost: 0, rpLost: 0 } : await this.payFinishedRun(row, way.to === 'storage');
+        const taken = await this.takeDrawn(row);
         const split = await this.bringBagHome(row, way);
         await this.creditParkedRunMoney(row);
         await this.db.clearRunState(row.dungeonId);
         if (way.round !== null) {
             await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withoutBagReturn(storyFlags, row) }, result: null }));
         }
-        return { ...split, ...cost };
+        return { ...split, ...cost, ...(taken ? { taken } : {}) };
+    }
+
+    /**
+     * What a collapse takes from each of `team`, by roster id
+     * (`collapse-hands.ts`): what it holds, or nothing. Reads and writes
+     * nothing but the save as it is; the caller writes the answer on the run's
+     * row and then asks `takeDrawn`. A fusion tool lost from the bag ends its
+     * fusions only when the player has no other copy.
+     */
+    private async drawCollapse(
+        settlement: string,
+        { team, tools }: { team: readonly string[]; tools: readonly string[] },
+        dungeonId: string,
+    ): Promise<Map<string, CollapseTaken>> {
+        const roster = await this.getRoster();
+        const heldBy = new Map(roster.map(({ id, heldItem }) => [id, heldItem]));
+        const drawn = new Map<string, CollapseTaken>();
+        for (const id of new Set(team.map(member => this.rosterIdentity.currentId(member)))) {
+            const heldItem = heldBy.get(id);
+            drawn.set(id, heldItem && handIsLost(settlement, id) ? { heldItem } : {});
+        }
+        for (const tool of tools) {
+            if (await this.hasOutside(tool, dungeonId)) continue;
+            for (const entry of roster) {
+                if (entry.fusedWith && fusionOf(entry)?.itemId === tool) {
+                    drawn.set(entry.id, { ...drawn.get(entry.id), fusedWith: entry.fusedWith.id });
+                }
+            }
+        }
+        return drawn;
+    }
+
+    /** Is a copy of `itemId` in the bag, in storage or in a saved run other than `dungeonId`'s? */
+    private async hasOutside(itemId: string, dungeonId: string): Promise<boolean> {
+        const [bag, storage, runs] = await Promise.all([this.getBag(), this.getStorage(), this.db.listRunStates()]);
+        return bag.some(row => row.itemId === itemId)
+            || storage.some(row => row.itemId === itemId)
+            || runs.some(run => run.dungeonId !== dungeonId && run.inventory.some(slot => slot.itemKey === itemId && slot.count > 0));
+    }
+
+    /**
+     * Take what is drawn on this row, and say on it that it is taken. The
+     * caller holds the save queue. The hands go first and the row after, so a
+     * page that dies in between does the same again, and finds the slots empty.
+     * A slot that holds another item by now keeps it.
+     */
+    private async takeDrawn(row: PmdRunState): Promise<CollapseLosses | undefined> {
+        const drawn = (row.party ?? []).filter(({ taken }) => taken?.heldItem || taken?.fusedWith);
+        if (drawn.length === 0) return undefined;
+        const hands: HandLost[] = [];
+        const fusions: FusionLost[] = [];
+        for (const { rosterId, taken } of drawn) {
+            if (taken?.heldItem) {
+                const holder = await this.loseHeldItem(rosterId, taken.heldItem);
+                if (holder) hands.push({ itemId: taken.heldItem, name: pokemonName(holder), rosterId: holder.id });
+            }
+            if (taken?.fusedWith) {
+                const ended = await this.loseFusion(rosterId, taken.fusedWith);
+                if (ended) fusions.push(ended);
+            }
+        }
+        const { pmdRunState } = await this.db.collections();
+        const doc = await pmdRunState.findOne(row.id).exec();
+        await doc?.incrementalModify(current => (current.runSeed === row.runSeed && current.party
+            ? { ...current, party: current.party.map(member => (member.taken ? { ...member, taken: {} } : member)) }
+            : current));
+        return { hands, fusions };
+    }
+
+    /** Empty a slot that still holds `itemId`, and announce it: the form the item gave is how it looks in town. */
+    private async loseHeldItem(id: string, itemId: string): Promise<PmdRosterEntry | null> {
+        return this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            const before = doc?.toJSON() as PmdRosterEntry | undefined;
+            if (!doc || before?.heldItem !== itemId) return null;
+            const written = await doc.incrementalModify(current =>
+                current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
+            const after = written.toJSON() as PmdRosterEntry;
+            this.rosterIdentity.publish({ before, after });
+            return after;
+        });
+    }
+
+    /** Separate `id` from `partnerId`, when they are still the two. */
+    private async loseFusion(id: string, partnerId: string): Promise<FusionLost | null> {
+        const roster = await this.getRoster();
+        const base = roster.find(entry => entry.id === this.rosterIdentity.currentId(id));
+        const note = base?.fusedWith;
+        const tool = base && fusionOf(base)?.itemId;
+        if (!base || !note || !tool || note.id !== this.rosterIdentity.currentId(partnerId)) return null;
+        if (!(await this.setFusedWith(base.id, null))) return null;
+        const partner = roster.find(entry => entry.id === note.id);
+        return { itemId: tool, name: pokemonName(base), partner: partner ? pokemonName(partner) : note.species };
+    }
+
+    /**
+     * Did this member go down with a team that waits for a rescue? What it
+     * holds is then at stake with the team's bag (`collapse-hands.ts`), and
+     * stays where it is.
+     */
+    async waitsForRescue(id: string): Promise<boolean> {
+        return (await this.db.listRunStates()).some(run => run.status === 'awaiting-rescue' && teamThatFell(run).includes(id));
     }
 
     /**

@@ -3,6 +3,7 @@ import { SaveService, type ItemSpendStep } from '../../../../core/services/save/
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { fusionLinks } from '../../../../shared/lib/pokemon-data/fusions';
 import { pokemonName } from '../../../../shared/lib/team/pokemon-nickname';
@@ -25,6 +26,8 @@ export type HeldItemRefusal =
     | 'no-room'
     /** It is the partner inside a fusion (doc 113 §3): what it holds stays in its hands. */
     | 'fused'
+    /** Its team fell and waits for a rescue: what it holds is at stake with the bag (`collapse-hands.ts`). */
+    | 'awaiting-rescue'
     /** A take from a Pokémon holding nothing. */
     | 'nothing';
 
@@ -70,6 +73,9 @@ export function isHoldable(itemId: string): boolean {
  * - **Stuck items** (doc 30 §1.4) never come off, by a give or a take.
  * - **The partner inside a fusion** (doc 113 §3) keeps what it holds, and is
  *   given nothing, until the two are separated.
+ * - **A team that waits for a rescue** keeps what it holds, while a collapse
+ *   takes held items (`BALANCE.collapseTakesHeldItems`): an item taken off
+ *   here first would dodge what giving up the SOS costs.
  * - **The leader**: a stone given or taken changes the forme teammates see
  *   (`PeerPresence.tm`), so presence is re-derived after the leader's item
  *   changes.
@@ -96,6 +102,7 @@ export class HeldItemService {
         // Refused BEFORE anything moves: a swap is a removal of what is
         // already held, and a stuck item does not come off.
         if (this.isStuck(member)) return refused('stuck', member);
+        if (await this.isDown(member)) return refused('awaiting-rescue', member);
         const old = member.heldItem ?? null;
 
         if (source === 'bag') {
@@ -128,6 +135,7 @@ export class HeldItemService {
         const into = await this.fusedInto(member);
         if (into) return { ...refused('fused', member), into };
         if (this.isStuck(member)) return refused('stuck', member);
+        if (await this.isDown(member)) return refused('awaiting-rescue', member);
         // Cap-checked rather than cap-bypassing: refusing is honest and
         // recoverable (the item stays held), where overfilling was neither.
         // Not a ledger grant: unequipping repeats, so it has no once-ever
@@ -142,6 +150,11 @@ export class HeldItemService {
     private async fusedInto(member: PmdRosterEntry): Promise<string | null> {
         const base = fusionLinks(await this.save.getRoster()).insideOf.get(member.id);
         return base ? pokemonName(base) : null;
+    }
+
+    /** Is it where its team fell, with what it holds at stake? */
+    private async isDown(member: PmdRosterEntry): Promise<boolean> {
+        return BALANCE.collapseTakesHeldItems && this.save.waitsForRescue(member.id);
     }
 
     /** Into the bag under its cap, offering the make-room panel once. */

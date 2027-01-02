@@ -487,6 +487,26 @@ export interface PmdRunPartyMember {
      * roster does.
      */
     handLive?: boolean;
+    /**
+     * On the leader's row: the partners that fainted on the way, who are in no
+     * row of their own, by roster id. A collapse takes from their hands too
+     * (`save/collapse-hands.ts`). Absent = none.
+     */
+    fallen?: string[];
+    /**
+     * What the collapse of this run takes from this member. Drawn once and
+     * written here before anything is taken; empty once it is, or when nothing
+     * was drawn. Absent = not drawn.
+     */
+    taken?: CollapseTaken;
+}
+
+/** What a collapse takes from one member (`save/collapse-hands.ts`). */
+export interface CollapseTaken {
+    /** The item out of its hands. */
+    heldItem?: string;
+    /** Its fusion, by the partner's roster id: the tool that made it was lost with the bag (doc 113). */
+    fusedWith?: string;
 }
 
 /** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */

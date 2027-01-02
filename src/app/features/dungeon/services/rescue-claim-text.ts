@@ -1,6 +1,7 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { sosPokeAtStake } from '../../../core/services/save/sos-wallet';
+import { withHeldAtRisk } from './collapse-text';
 import { rescueShortTime } from './rescue-claim-time';
 
 type Translate = (key: string, params?: Record<string, string | null | undefined>) => string;
@@ -52,8 +53,8 @@ export function withdrawSosText(
 ): string {
     const poke = sosPokeAtStake(run);
     if (poke > 0) {
-        return t(claimedBy ? 'story.rescue.withdraw-claimed-held' : 'story.rescue.withdraw-body-held',
-            { name: claimedBy, money: String(poke) });
+        return withHeldAtRisk(t(claimedBy ? 'story.rescue.withdraw-claimed-held' : 'story.rescue.withdraw-body-held',
+            { name: claimedBy, money: String(poke) }), t);
     }
-    return t(claimedBy ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: claimedBy });
+    return withHeldAtRisk(t(claimedBy ? 'story.rescue.withdraw-claimed' : 'story.rescue.withdraw-body', { name: claimedBy }), t);
 }

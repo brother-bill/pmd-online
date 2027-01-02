@@ -41,6 +41,8 @@ export type TownUseRefusal =
     | 'stuck'
     /** A give: no bag slot for the item it was holding. */
     | 'no-room'
+    /** Its team waits for a rescue, and keeps what it holds (`HeldItemService`). */
+    | 'awaiting-rescue'
     /** A give: it already holds one of these. */
     | 'same'
     /** A give: it is the partner inside a fusion (doc 113 §3). */

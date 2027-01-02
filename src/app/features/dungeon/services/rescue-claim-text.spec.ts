@@ -1,3 +1,5 @@
+import { heldLostText, withHeldAtRisk } from './collapse-text';
+import { useCollapseHeldItems } from '../../../../testing/collapse-held-items-switch';
 import { posterClaimText, rescuerClaimText, withdrawSosText } from './rescue-claim-text';
 
 /** Renders the key and its params, so a test reads which line was chosen. */
@@ -44,5 +46,34 @@ describe('what withdrawing an SOS costs (owner 2026-12-24)', () => {
             expect(withdrawSosText(null, run, t)).toBe('story.rescue.withdraw-body{}');
             expect(withdrawSosText('Bree', run, t)).toBe('story.rescue.withdraw-claimed{"name":"Bree"}');
         }
+    });
+});
+
+describe('held items at stake (owner, 2027-01-02)', () => {
+    const RISK = ' story.rescue.held-at-risk{"pct":"50"}';
+
+    describe('switched on', () => {
+        useCollapseHeldItems(true);
+
+        it('every question about the cost ends with the one sentence', () => {
+            expect(withdrawSosText(null, { walletAtCollapse: 200, money: 30 }, t)).toBe(`story.rescue.withdraw-body-held{"money":"230"}${RISK}`);
+            expect(withdrawSosText('Bree', undefined, t)).toBe(`story.rescue.withdraw-claimed{"name":"Bree"}${RISK}`);
+            expect(withHeldAtRisk('Post an SOS?', t)).toBe(`Post an SOS?${RISK}`);
+        });
+    });
+
+    describe('switched off', () => {
+        useCollapseHeldItems(false);
+
+        it('no question mentions them', () => expect(withHeldAtRisk('Post an SOS?', t)).toBe('Post an SOS?'));
+    });
+
+    it('what went is named item by item, with who held it, and a fusion that ended', () => {
+        const english = (key: string, params?: Record<string, string>) => (key.startsWith('item_names.') ? { 'item_names.id.power_band': 'Power Band' }[key] ?? key : t(key, params));
+        expect(heldLostText({ hands: [{ itemId: 'power_band', name: 'Biscuit' }, { itemId: 'power_band' }], fusions: [] }, english))
+            .toBe('story.rescue.ended.held-lost{"items":"Power Band (Biscuit), Power Band"}');
+        expect(heldLostText({ hands: [], fusions: [{ itemId: 'dna_splicers', name: 'Kyurem', partner: 'Zekrom' }] }, t))
+            .toMatch(/^story\.rescue\.ended\.fusion-ended\{.*"name":"Kyurem","partner":"Zekrom"\}$/);
+        expect(heldLostText({ hands: [], fusions: [] }, t)).toBe('');
     });
 });

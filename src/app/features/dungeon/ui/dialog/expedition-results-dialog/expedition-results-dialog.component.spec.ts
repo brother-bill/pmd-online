@@ -230,6 +230,22 @@ describe('ExpeditionResultsDialogComponent — a carried Egg on a collapse (doc 
     });
 });
 
+describe('ExpeditionResultsDialogComponent: held items a collapse took (owner, 2027-01-02)', () => {
+    const losses = (data: Partial<ExpeditionResultsData>) =>
+        [...render({ outcome: 'collapse', ...data }).host.querySelectorAll('li.loss')].map(li => li.textContent?.replace(/\s+/g, ' ').trim());
+
+    it('names each one and who held it, after the count of the bag, which it is not part of', () => {
+        expect(losses({ lootLostQty: 2, heldLost: [{ itemId: 'power_band', name: 'Biscuit' }, { itemId: 'power_band' }] })).toEqual([
+            '📦 Lost 2 carried item(s)', '🎒 Lost Power Band, held by Biscuit', '🎒 Lost a held item: Power Band',
+        ]);
+    });
+
+    it('says a fusion ended, and that both are there', () => {
+        expect(losses({ fusionsEnded: [{ itemId: 'dna_splicers', name: 'Kyurem', partner: 'Zekrom' }] }))
+            .toEqual(['💔 Lost the DNA Splicers: Kyurem and Zekrom are two Pokémon again']);
+    });
+});
+
 describe('ExpeditionResultsDialogComponent: the floors a run skipped by shortcut (doc 105)', () => {
     it.each(['clear', 'collapse', 'sos'] as const)('names them on a run that ended in a %s', outcome => {
         const { host } = render({ outcome, floorsSkipped: 11 });

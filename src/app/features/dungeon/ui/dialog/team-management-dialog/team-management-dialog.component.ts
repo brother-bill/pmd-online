@@ -4169,6 +4169,8 @@ export class TeamManagementDialogComponent {
                 return this.t('story.bag.sticky.heldBlocked', { item: held, pokemon: this.nameOf(member) });
             case 'fused':
                 return this.t('story.fusion.blocked', { name: outcome.name, other: outcome.into ?? '' });
+            case 'awaiting-rescue':
+                return this.t('story.register.notice.held-awaiting-rescue', { name: outcome.name });
             case 'no-room':
                 return this.t(
                     action === 'give'

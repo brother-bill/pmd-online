@@ -134,6 +134,7 @@ export {
     fusedFormeSpecies,
     fusedWithWhom,
     fusionLinks,
+    fusionOf,
     inFusionMoves,
     moveInForme,
     plainMoves,

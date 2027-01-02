@@ -417,6 +417,8 @@ import { ProgressionService } from '../../story/services/progression.service';
 import { ACCOUNT_RESTRICTION } from '../../../core/services/online/account-restriction';
 import { PartyGoodsService } from '../../../core/services/party-goods/party-goods.service';
 import { runLootKey } from '../../../core/services/save/run-loot-round';
+import { withHeldAtRisk } from '../services/collapse-text';
+import { collapseSettlement, toolsLost, withoutLostOwnHands, type HandLost } from '../../../core/services/save/collapse-hands';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { withMemberIds } from '../../../core/services/save/member-ids';
@@ -1355,6 +1357,8 @@ export class DungeonScene extends BaseScene {
     private retryEntryKind?: DungeonEntryKind;
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, PartyCarry>();
+    /** Partners that fainted on an earlier floor of this run, by roster id: still of the team a collapse takes from (`collapse-hands.ts`). */
+    private faintedBefore?: Set<string>;
     /** Allies on the run with no body on this floor, by entity id (`holdBack`). */
     private heldBack?: Map<string, HeldBackAlly>;
     /** The bodies this floor put down for the team, to find one that is gone (`reportLostPartners`). */
@@ -4655,6 +4659,7 @@ export class DungeonScene extends BaseScene {
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
             this.runResumed = resume !== null;
+            this.faintedBefore = new Set(resume?.party?.flatMap(({ fallen = [] }) => fallen));
             joinsArena = this.run.consumeArenaArrival?.() === true;
             // The scene outlives a visit: no box of the last run's is in this bag
             DungeonScene.treasures(this).reset();
@@ -6448,6 +6453,7 @@ export class DungeonScene extends BaseScene {
                 ...vitalsStillWaiting(this.pendingVitalsRestore, this.leaderEntry.id),
             });
         }
+        const led = party.length > 0;
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             if (!this.allyRoster.has(ally.id)) continue;
             const rosterId = memberIdOf(this.allyRoster, ally.id);
@@ -6464,7 +6470,31 @@ export class DungeonScene extends BaseScene {
             const vitals = heldBackVitals(held);
             if (vitals) party.push(vitals);
         }
+        // Who fainted on the way is in no row of its own, and is named on the leader's
+        if (led && BALANCE.collapseTakesHeldItems && !this.run.isSeeded?.() && !this.run.isDojo()) {
+            const rows = new Set(party.map(({ rosterId }) => rosterId));
+            const fallen = DungeonScene.teamThatSetOut(this).filter(id => !rows.has(id));
+            if (fallen.length > 0) party[0] = { ...party[0], fallen };
+        }
         return party;
+    }
+
+    /**
+     * Our own members on this run, by roster id: the leader, the partners on
+     * the floor or held back from it, and the ones that fainted on the way.
+     * Not one sent home, nor in a party the partners that stayed in town.
+     * Static, as `teamItemHolders` is.
+     */
+    private static teamThatSetOut(scene: DungeonScene): string[] {
+        const waiting = [...(scene.heldBack?.values() ?? [])].flatMap(({ entry }) => (entry ? [entry.id] : []));
+        const ids = [
+            ...(scene.leaderEntry ? [scene.leaderEntry.id] : []),
+            ...teamByMember(scene.allyRoster ?? new Map()).keys(),
+            ...waiting,
+            ...(scene.faintedBefore ?? []),
+        ].map(id => DungeonScene.presentId(scene, id));
+        const home = new Set((scene.run.sentHome?.() ?? []).map(id => DungeonScene.presentId(scene, id)));
+        return [...new Set(ids)].filter(id => !home.has(id));
     }
 
     /**
@@ -8625,6 +8655,9 @@ export class DungeonScene extends BaseScene {
         // that walked out as slots is stored as "how many, how many of
         // them stuck".
         let inventory = collapseStacks(this.dungeonTurnStore.inventory());
+        // A collapse that takes held items too (`collapse-hands.ts`), once
+        // nobody can come: the fusion tools the bag's cut took, else null.
+        let toolsTaken: string[] | null = null;
         // The settlement answers for the run bag from here: home, the bank
         // or a frozen run. A carry still held is not returned twice.
         this.carriedBagCustody?.release();
@@ -8851,7 +8884,11 @@ export class DungeonScene extends BaseScene {
                     inventory = collapseStacks(this.dungeonTurnStore.inventory());
                 }
                 // Collapse loses a fraction of carried items (doc 03 §4)
-                const loss = applyCollapseItemLoss(inventory);
+                // and, switched on, of what the team holds. A story run's
+                // defeat cuts the bag as it always has, and takes no more.
+                const takesHeld = BALANCE.collapseTakesHeldItems && !this.run.isStoryRun?.();
+                const loss = applyCollapseItemLoss(inventory, BALANCE.collapseItemLossPct, takesHeld);
+                if (takesHeld) toolsTaken = toolsLost(inventory, loss.inventory);
                 inventory = loss.inventory;
                 results.lootLostQty = loss.lostQty;
                 // A carried Egg goes like any item (doc 91 §2.4, Q1 B), named on its own line.
@@ -8950,8 +8987,21 @@ export class DungeonScene extends BaseScene {
             // purse go under the same mark, each once.
             // The Pit's team as it ended: what a copy with no roster member
             // holds goes to storage with this (`parked-hands.ts`).
-            const pitTeam = this.run.isPit() ? this.pitPartyToSave(false) : {};
+            let pitTeam = this.run.isPit() ? this.pitPartyToSave(false) : {};
             const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
+            const handsLost: HandLost[] = [];
+            const fell = toolsTaken && parkedId !== undefined ? {
+                settlement: collapseSettlement(parkedId, this.run.runSeed(), this.runLootRound,
+                    this.run.coatSalt?.(this.dungeonTurnStore.floorNumber()) ?? 0),
+                // A copy with a hand of its own is no roster member's, whatever id it goes by
+                team: DungeonScene.teamThatSetOut(this).filter(id => !hasOwnHand(this.pitResumeParty, id)),
+                tools: toolsTaken,
+            } : null;
+            if (fell && pitTeam.pitParty) {
+                const { pitParty, lost } = withoutLostOwnHands(pitTeam.pitParty, fell.settlement);
+                pitTeam = { pitParty };
+                handsLost.push(...lost);
+            }
             const settle = async (to: 'bag' | 'storage') => {
                 if (parkedId === undefined) {
                     if (to === 'storage') results.moneyLost += await this.applyCollapsePenalty();
@@ -8965,8 +9015,10 @@ export class DungeonScene extends BaseScene {
                     floorNumber: this.dungeonTurnStore.floorNumber(),
                     belly: this.dungeonTurnStore.belly(),
                     ...pitTeam,
-                }, inventory, { to, round: this.runLootRound, pay });
+                }, inventory, { to, round: this.runLootRound, pay, ...(fell ? { fell } : {}) });
                 results.moneyLost += settled.moneyLost;
+                handsLost.push(...(settled.taken?.hands ?? []));
+                if (settled.taken?.fusions.length) results.fusionsEnded = settled.taken.fusions;
                 if (pay.stolenValue > 0) results.rpLost = settled.rpLost;
                 return settled;
             };
@@ -8979,6 +9031,12 @@ export class DungeonScene extends BaseScene {
                     }
                 }
                 results.lootBanked = withItems(inventory, ownHandItems(pitTeam));
+                if (handsLost.length > 0) {
+                    results.heldLost = handsLost;
+                    const emptied = new Set(handsLost.map(({ rosterId }) => rosterId));
+                    results.party = results.party?.map(member =>
+                        member.rosterId !== undefined && emptied.has(DungeonScene.presentId(this, member.rosterId)) ? { ...member, heldItem: null } : member);
+                }
             } else {
                 // Walked out alive: the bag you carried in comes home as a
                 // BAG (2026-07-28). Entering moves the home bag into the
@@ -11904,6 +11962,8 @@ export class DungeonScene extends BaseScene {
         const lastFloor = teamByMember(this.allyRoster);
         this.allyRoster.clear();
         if (!freshEntry) this.sayPartnersWentHome(lastFloor);
+        // Gone home with the rest, so no longer of the team a collapse takes from
+        if (!this.mayFieldLocalAllies()) this.faintedBefore?.clear();
         // Party runs are leader-only (doc 10 §1): each player brings just
         // their leader; personal partners/recruits stay home. Also the
         // precondition for host-authoritative enemy sync — local-only ally
@@ -11951,6 +12011,8 @@ export class DungeonScene extends BaseScene {
             const onTheRun = this.allyCarry.has(now) || this.heldBack?.has(now) === true;
             const onTheTeam = party.some(m => DungeonScene.presentId(this, m.id) === now);
             if (!freshEntry && onTheRun && !onTheTeam) this.reportMissing('no-place', 'arrival', entry.partySlot);
+            // Not carried over and not held back: it fainted on the floor just left
+            if (!freshEntry && !onTheRun) this.faintedBefore?.add(now);
         }
         for (const read of party) {
             // The register may have named it since the team was read
@@ -16339,11 +16401,11 @@ export class DungeonScene extends BaseScene {
         // 2026-12-02); a code has no board to narrow, so no Friends only.
         const sos = online
             ? await askBoardSos(this.dialogService, {
-                  body: poke > 0 ? say('story.rescue.sos.body-board-held', held) : say('story.rescue.sos.body-board', where),
+                  body: withHeldAtRisk(poke > 0 ? say('story.rescue.sos.body-board-held', held) : say('story.rescue.sos.body-board', where), say),
               })
             : (await this.dialogService.confirm({
                   title: say('story.rescue.sos.title'),
-                  body: poke > 0 ? say('story.rescue.sos.body-guest-held', held) : say('story.rescue.sos.body-guest', where),
+                  body: withHeldAtRisk(poke > 0 ? say('story.rescue.sos.body-guest-held', held) : say('story.rescue.sos.body-guest', where), say),
                   confirmLabel: say('story.rescue.sos.code'),
                   cancelLabel: say('story.rescue.sos.abandon'),
               }))
@@ -20193,10 +20255,11 @@ export class DungeonScene extends BaseScene {
 
         const party: NonNullable<ExpeditionResultsData['party']> = [];
         if (this.playerAdapter) {
-            party.push(summarize(this.playerAdapter, this.leaderEntry?.statBoosts));
+            party.push({ ...summarize(this.playerAdapter, this.leaderEntry?.statBoosts), ...(this.leaderEntry ? { rosterId: this.leaderEntry.id } : {}) });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
-            party.push(summarize(ally, this.allyRoster.get(ally.id)?.statBoosts));
+            const member = this.allyRoster.get(ally.id);
+            party.push({ ...summarize(ally, member?.statBoosts), ...(member ? { rosterId: member.id } : {}) });
         }
         return party;
     }

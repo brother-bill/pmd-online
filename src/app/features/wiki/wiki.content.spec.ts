@@ -23,7 +23,7 @@ import {
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
-    COLLAPSE_COST_TEXT, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
+    COLLAPSE_COST_TEXT, collapseCostText, formeItemText, heldItemLossBullets, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
@@ -2106,6 +2106,26 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carried when it fell and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    describe('held items a collapse takes (owner, 2027-01-02)', () => {
+        it('are told in one place, and nowhere while the switch is off', () => {
+            expect(heldItemLossBullets(false)).toEqual([]);
+            expect(BALANCE.collapseTakesHeldItems).toBe(false);
+            expect(JSON.stringify(WIKI_SECTIONS)).not.toContain('Ending a run” under');
+            const [rule, forms, rescue] = heldItemLossBullets(true);
+            expect(rule).toContain('Each held item has a 50% chance of being lost');
+            expect(forms).toContain('You never lose a Pokémon');
+            expect(rescue).toContain('While your team waits for a rescue nothing is lost');
+        });
+
+        it('are pointed to from there, by the topic\'s own title', () => {
+            expect(WIKI_SECTIONS.find(({ id }) => id === 'exploring')).toMatchObject({ title: 'Dungeons & town', topics: expect.arrayContaining([expect.objectContaining({ title: 'Ending a run' })]) });
+            const WHERE = 'see “Ending a run” under Dungeons & town';
+            expect(collapseCostText(true)).toBe(`all the Poké you carried when it fell and 50% of every stack in the bag, rounded against you, and maybe what it was holding (${WHERE}). What is left of the bag goes to storage`);
+            expect(formeItemText(true).at(-1)).toBe(`Foes cannot steal it or knock it off. A team that falls can lose it (${WHERE}). It cannot be sold, traded or listed on the market.`);
+            expect(formeItemText(false).at(-1)).toContain('it is not lost when the team falls');
+        });
     });
 
     it('says who finds a shortcut, where and how far, only while they are on (doc 105 §10)', () => {

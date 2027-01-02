@@ -524,7 +524,8 @@ export interface ItemDef {
      * (`forme-item-drop.ts`). So the row has no weight anywhere, is worth
      * nothing to a counter, is never tradeable (`isTradeable`) and is left
      * out of the market table (`generate-market-items.ts`); no foe takes it
-     * and a collapse does not lose it (`isFormeItem`). What it changes is
+     * and a collapse does not lose it (`isFormeItem`) until
+     * `BALANCE.collapseTakesHeldItems`. What it changes is
      * `HELD_FORMES`; `held-formes.spec.ts` holds the two to each other.
      */
     formeFor?: string;
@@ -2297,7 +2298,8 @@ export function isExclusiveItem(itemId: string): boolean {
 /**
  * Whether `itemId` gives a Pokémon another forme (doc 109, `ItemDef.formeFor`).
  * What everything that could lose or sell one asks: a foe's theft, Knock Off,
- * a Trip Trap, a collapse, a trade and Kecleon's stall all leave it alone.
+ * a Trip Trap, a trade and Kecleon's stall all leave it alone, and a collapse
+ * does until `BALANCE.collapseTakesHeldItems`.
  */
 export function isFormeItem(itemId: string | null | undefined): boolean {
     return !!itemId && ITEM_REGISTRY[itemId]?.formeFor !== undefined;
@@ -2667,31 +2669,33 @@ function megaStoneText(species: string): string {
 
 /** A Primal orb's whole rule (doc 109). Short: the bag's Info box shows four lines. */
 function primalOrbText(species: string): string {
-    return `Lets a ${species} leader holding it become Primal ${species}: choose Primal Reversion in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+    return `Lets a ${species} leader holding it become Primal ${species}: choose Primal Reversion in the dungeon menu. It costs a turn and lasts the expedition. ${formeItemSafeText()}`;
 }
 
 /** An Origin item's whole rule (doc 109): it works by itself, for whoever of its species holds it. */
 function originItemText(species: string, boosts: readonly string[]): string {
-    return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+    return `A ${species} holding it is in its Origin Forme, and its ${boosts.join('- and ')}-type moves are 20% stronger. ${formeItemSafeText()}`;
 }
 
 /** A mask's whole rule (doc 109 §11): it too works by itself, and on every move. */
 function maskItemText(species: string, { type, ability }: NonNullable<ItemDef['formeMask']>): string {
-    return `An ${species} holding it is Grass- and ${type}-type with ${ability}, its Ivy Cudgel is ${type}-type, and all its moves are 20% stronger. ${FORME_ITEM_SAFE_TEXT}`;
+    return `An ${species} holding it is Grass- and ${type}-type with ${ability}, its Ivy Cudgel is ${type}-type, and all its moves are 20% stronger. ${formeItemSafeText()}`;
 }
 
 /** The Zygardite's whole rule (doc 114 §3.4): a Mega Stone that waits for another forme. */
 function bossMegaStoneText(species: string, from: string): string {
-    return `Lets a ${from} ${species} leader holding it become Mega ${species}: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. ${FORME_ITEM_SAFE_TEXT}`;
+    return `Lets a ${from} ${species} leader holding it become Mega ${species}: choose Mega Evolve in the dungeon menu. It costs a turn and lasts the expedition. ${formeItemSafeText()}`;
 }
 
 /** A fusion tool's whole rule (doc 113 §3). Short: the bag's Info box shows four lines. */
 function fusionToolText(species: string, partners: readonly string[]): string {
-    return `Used in town, from the bag or storage: fuses ${species} with a ${partners.join(' or ')} from the box, or separates them again. It is never used up. ${FORME_ITEM_SAFE_TEXT}`;
+    return `Used in town, from the bag or storage: fuses ${species} with a ${partners.join(' or ')} from the box, or separates them again. It is never used up. ${formeItemSafeText()}`;
 }
 
-/** What every forme item is spared (`isFormeItem`). */
-const FORME_ITEM_SAFE_TEXT = 'Foes cannot take it, and a fallen team keeps it.';
+/** What every forme item is spared (`isFormeItem`): a collapse too, until it takes held items. */
+function formeItemSafeText(): string {
+    return BALANCE.collapseTakesHeldItems ? 'Foes cannot take it, but a fallen team can lose it.' : 'Foes cannot take it, and a fallen team keeps it.';
+}
 
 function formeItemText({ formeFor = '', formeBoosts, formeMask, formeFrom, formeFusion }: ItemDef): string {
     if (formeFusion) return fusionToolText(formeFor, formeFusion);
