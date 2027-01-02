@@ -6459,6 +6459,18 @@
             "tabs": {
                 "label": "Secciones de ajustes",
                 "help": "Ayuda"
+            },
+            "storyNames": {
+                "title": "Historia",
+                "hint": "Estos son los nombres que usa la historia, lidere quien lidere tu equipo.",
+                "player": "Tu nombre en la historia",
+                "partner": "El nombre de tu compañero en la historia",
+                "empty": "Déjalo vacío para usar {{name}}.",
+                "save": "Guardar nombres",
+                "useDefault": "Usar los nombres originales",
+                "saved": "Guardado. La historia te llama {{player}} y a tu compañero, {{partner}}.",
+                "saveFailed": "No se pudieron guardar los nombres. Inténtalo otra vez.",
+                "none": "La historia aún no tiene nombres. Podrás cambiarlos aquí cuando tengas un compañero."
             }
         },
         "issueReport": {
@@ -10446,7 +10458,7 @@
         "nickname": {
             "action": "Mote",
             "title": "Ponle mote a {{species}}",
-            "body": "Dale a {{species}} un nombre propio. Tu equipo lo llamará así en todas partes: en la pantalla del equipo, en las mazmorras y en la historia.",
+            "body": "Dale a {{species}} un nombre propio. Tu equipo lo llamará así en la pantalla del equipo y en las mazmorras. La historia usa sus propios dos nombres: cámbialos en Ajustes, en Historia.",
             "label": "Mote",
             "count": "{{n}} / {{max}}",
             "hint": "Hasta {{max}} caracteres. Déjalo vacío para volver a llamarlo {{species}}.",

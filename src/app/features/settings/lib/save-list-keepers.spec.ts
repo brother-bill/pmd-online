@@ -35,6 +35,8 @@ import { formeItemsOfBoss } from '../../dungeon/lib/forme-item-drop';
 import { BOARD_NOTICES } from '../../town/config/board-notices';
 import { YARD_PRIZES } from '../../town/config/yard-prizes';
 import { wikiIqGroup } from '../../wiki/lib/iq-groups';
+import { NICKNAME_MAX_LENGTH } from '../../../shared/lib/team/pokemon-nickname';
+import { storyNamesOf } from '../../story/lib/story-names';
 import { STORY_QUESTS, storyQuestToMission } from '../../story/config/story-quests';
 
 /**
@@ -121,6 +123,19 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             // One comma-separated string (`favorite-dungeons.ts`).
             const all = DUNGEON_REGISTRY.map(dungeon => dungeon.id).join(',');
             expect(all.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.settingValueMax);
+        });
+    });
+
+    describe('a fixed pair needs no keeper', () => {
+        it("the story's own two names, at their longest, are under 128 bytes of the story record's bound", () => {
+            // Two named fields a later write replaces, never a list: nothing grows, so nothing is pruned.
+            const longest = '\u3042'.repeat(NICKNAME_MAX_LENGTH);
+            const names = storyNamesOf({ names: { player: longest, partner: longest, third: longest } });
+            expect(names).toEqual({ player: longest, partner: longest });
+            const bytes = new TextEncoder().encode(JSON.stringify({ names })).length;
+            console.info(`[save-keepers] story names, at their longest: ${bytes} bytes of ${SAVE_LIMITS.storyBytes}`);
+            expect(bytes).toBeLessThan(128);
+            expect(bytes * 1_000).toBeLessThan(SAVE_LIMITS.storyBytes);
         });
     });
 

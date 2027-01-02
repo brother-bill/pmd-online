@@ -56,6 +56,7 @@ describe('RewardSceneService', () => {
     let sayHook: (() => Promise<void>) | null;
     let cast: typeof CAST | null;
     let leader: (StandInSource & { nickname?: string }) | undefined;
+    let protagonist: string | null;
     let script: StoryScript | null;
     const playAsset = vi.fn(async () => undefined);
     const updateLocalStatus = vi.fn();
@@ -67,6 +68,7 @@ describe('RewardSceneService', () => {
         sayHook = null;
         cast = { ...CAST };
         leader = undefined;
+        protagonist = null;
         script = null;
         playAsset.mockClear();
         updateLocalStatus.mockClear();
@@ -91,6 +93,7 @@ describe('RewardSceneService', () => {
                         cast: async () => (cast ? { current: cast, original: cast } : null),
                         speciesName: (species: string) => species,
                         memberName: (entry: { species: string; nickname?: string }) => pokemonName(entry),
+                        protagonistName: async () => protagonist ?? (leader ? pokemonName(leader) : null),
                     },
                 },
                 { provide: SaveService, useValue: { getLeader: async () => leader } },
@@ -253,6 +256,17 @@ describe('RewardSceneService', () => {
         await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
 
         expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Bulby' })]]);
+    });
+
+    it("thanks by the story's protagonist name, whoever leads (owner 2027-01-02)", async () => {
+        hostScene();
+        cast = null;
+        protagonist = 'Ash';
+        leader = { id: 'l', species: 'Bulbasaur', dexNo: 1, moves: [], nickname: 'Bulby' };
+        await TestBed.inject(RewardSceneService).play({ ...SPEC, rewards: [] });
+
+        expect(said).toEqual([[enInstant('story.reward.thanks.client.1', { player: 'Ash' })]]);
+        expect(script!.cast.hero.species).toBe('Bulbasaur');
     });
 
     it.each<[string, Partial<StandInSource>, object]>([

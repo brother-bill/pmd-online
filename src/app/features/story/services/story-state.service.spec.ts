@@ -155,7 +155,9 @@ describe('StoryStateService.cast()', () => {
         const cast = (await story.cast())!;
         expect(cast.current.hero.rosterId).toBe('recruit');
         expect(cast.current.hero.dexNo).toBe(447);
-        expect(cast.current.hero.name).toBe('i18n:riolu');
+        // The body is the recruit's; the name is the protagonist's (owner 2027-01-02).
+        expect(cast.current.hero.species).toBe('Riolu');
+        expect(cast.current.hero.name).toBe('i18n:charmander');
         expect(cast.current.partner.rosterId).toBe('pick');
         expect(cast.original.hero.rosterId).toBe('hero');
         expect(cast.original.partner.rosterId).toBe('pick');
@@ -229,6 +231,95 @@ describe('StoryStateService.cast()', () => {
     it('is null with an empty roster', async () => {
         const { story } = setup([]);
         expect(await story.cast()).toBeNull();
+    });
+});
+
+describe("the story's own two names (owner 2027-01-02)", () => {
+    const SWAPPED = [
+        { ...STARTER, partySlot: -1, nickname: 'Sparky' },
+        { ...PICK, partySlot: -1 },
+        { ...RECRUIT, partySlot: 0, nickname: 'Rio' },
+        { ...RECRUIT, id: 'second', partySlot: 1, nickname: 'Duo' },
+    ];
+
+    it('a save from before starts from the ORIGINAL pair, whoever leads, and nothing is written', async () => {
+        const { story, profile } = setup(SWAPPED, ANCHORS);
+        const cast = (await story.cast())!;
+        expect([cast.current.hero.rosterId, cast.current.hero.name]).toEqual(['recruit', 'Sparky']);
+        expect([cast.current.partner.rosterId, cast.current.partner.name]).toEqual(['second', 'i18n:pikachu']);
+        expect(await story.storyNames()).toEqual({
+            player: { name: 'Sparky', own: null, byDefault: 'Sparky' },
+            partner: { name: 'i18n:pikachu', own: null, byDefault: 'i18n:pikachu' },
+        });
+        expect(profile().story).toBeUndefined();
+    });
+
+    it('names the two roles in both casts and the read-only cast, and the Pokémon keep their own names', async () => {
+        const { story } = setup(SWAPPED, ANCHORS);
+        expect(await story.setStoryNames({ player: ' Ash ', partner: 'Misty' })).toBe(true);
+        for (const cast of [(await story.cast())!, (await story.peekCast())!])
+            for (const pair of [cast.current, cast.original])
+                expect([pair.hero.name, pair.partner.name]).toEqual(['Ash', 'Misty']);
+        expect(story.memberName(SWAPPED[2])).toBe('Rio');
+        expect(story.memberName(SWAPPED[0])).toBe('Sparky');
+    });
+
+    it('leading as the story Partner: the Partner speaks as the protagonist, under the protagonist name', async () => {
+        const { story } = setup([{ ...STARTER, partySlot: 1 }, { ...PICK, partySlot: 0 }], ANCHORS);
+        const { current } = (await story.cast())!;
+        expect([current.hero.rosterId, current.hero.name]).toEqual(['pick', 'i18n:charmander']);
+        expect([current.partner.rosterId, current.partner.name]).toEqual(['hero', 'i18n:pikachu']);
+    });
+
+    it('one cleared goes back to its default, both cleared leave no field, and the rest of the record is kept', async () => {
+        const story0 = { v: 3, beats: { 'spine.act1.lugia': true }, choices: {}, witnessed: {}, fromALaterBuild: { x: 1 } };
+        const { story, profile } = setup(SWAPPED, { ...ANCHORS, story: story0 as never });
+        await story.setStoryNames({ player: 'Ash', partner: 'Misty' });
+        expect(profile().story).toMatchObject({ ...story0, names: { player: 'Ash', partner: 'Misty' } });
+        await story.setStoryNames({ player: 'Ash', partner: '' });
+        expect((profile().story as { names?: unknown }).names).toEqual({ player: 'Ash' });
+        expect((await story.storyNames())!.partner.name).toBe('i18n:pikachu');
+        await story.setStoryNames({ player: null, partner: null });
+        expect('names' in profile().story!).toBe(false);
+        expect(profile().story).toMatchObject(story0);
+    });
+
+    it('keeps the names through every other write of the record', async () => {
+        const { story } = setup(SWAPPED, { ...ANCHORS, storyFlags: {} });
+        await story.setStoryNames({ player: 'Ash', partner: 'Misty' });
+        await story.setChoice('bell-response', 'kind');
+        await story.markWitnessed('act1.lugia');
+        await story.setClockDay('act2.jirachi-day-1', '2027-01-02');
+        await story.resetStory('act1');
+        expect((await story.cast())!.current.hero.name).toBe('Ash');
+    });
+
+    it('refuses what a nickname refuses, writing neither name', async () => {
+        const { story, profile } = setup(SWAPPED, ANCHORS);
+        expect(await story.setStoryNames({ player: 'Ash', partner: 'ElevenChars' })).toBe(false);
+        expect(await story.setStoryNames({ player: 'A\u202Esh', partner: 'Misty' })).toBe(false);
+        expect(profile().story).toBeUndefined();
+    });
+
+    it.each([['ElevenChars'], [7], [null], ['']])('a stored name that is not one (%j) says the default', async bad => {
+        const { story } = setup(SWAPPED, { ...ANCHORS, story: { beats: {}, names: { player: bad, partner: 'Misty' } } as never });
+        const { current } = (await story.cast())!;
+        expect([current.hero.name, current.partner.name]).toEqual(['Sparky', 'Misty']);
+    });
+
+    it('has a protagonist, and no pair to name, before there is a Partner', async () => {
+        const { story } = setup([{ ...STARTER, nickname: 'Sparky' }], { heroRosterId: 'hero' });
+        expect(await story.storyNames()).toBeNull();
+        expect(await story.protagonistName()).toBe('Sparky');
+        TestBed.resetTestingModule();
+        expect(await setup([]).story.protagonistName()).toBeNull();
+    });
+
+    it('tells the square to re-read its townsfolk', async () => {
+        const { story } = setup(SWAPPED, ANCHORS);
+        const before = story.revision();
+        await story.setStoryNames({ player: 'Ash', partner: null });
+        expect(story.revision()).toBe(before + 1);
     });
 });
 

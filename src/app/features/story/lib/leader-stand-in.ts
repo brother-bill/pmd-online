@@ -12,8 +12,8 @@ export type StandInSource = Pick<
  * The leader as a cast member, for a scene played on a save with no Partner
  * (the leader fills both slots). It carries what a coat is read from
  * (`StoryCastCoat`), as `StoryStateService`'s own cast does, so an Alolan
- * Marowak leading alone speaks and stands as one. `name` is the shown name
- * (`StoryStateService.memberName`).
+ * Marowak leading alone speaks and stands as one. `name` is the
+ * protagonist's (`StoryStateService.protagonistName`), not the leader's own.
  */
 export function leaderStandIn(leader: StandInSource, name: string): StorySpeakerInfo {
     // Read here because a cast member keeps its roster id as `rosterId`, which an unseeded Spinda's spots are not read from.

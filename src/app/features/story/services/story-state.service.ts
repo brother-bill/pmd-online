@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { StoryLanternSchema, type StoryLantern } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
-import type { PmdRosterEntry, PmdStoryRecord } from '../../../core/services/database/database.service';
+import type { PmdProfile, PmdRosterEntry, PmdStoryRecord } from '../../../core/services/database/database.service';
 import { PARTNER_CANDIDATES } from '../config/partner-registry';
 import type { GateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../lib/campaign';
@@ -20,7 +20,9 @@ import { storyClockChoiceId, storyClockClearChoiceId } from '../lib/campaign';
 import type { StoryCastCoat } from '../lib/story-cast-coat';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../lib/nib-name';
 import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
-import { validNickname } from '../../../shared/lib/team/pokemon-nickname';
+import { storyNamesOf } from '../lib/story-names';
+import type { StoryNameRole, StoryNames } from '../lib/story-names';
+import { checkNickname, validNickname } from '../../../shared/lib/team/pokemon-nickname';
 
 /**
  * A story-cast member resolved to live roster data (evolution-safe). Hand it
@@ -31,7 +33,7 @@ export interface StoryCastMember extends StoryCastCoat {
     rosterId: string;
     species: string;
     dexNo: number;
-    /** Display name — the nickname, else the `species.<slug>` i18n key when present, else the species. */
+    /** What the story calls this ROLE (`story-names.ts`), not the Pokémon's own nickname. */
     name: string;
     /** The member's coat: a shiny hero is shiny in their own cutscenes. */
     shiny: boolean;
@@ -49,15 +51,19 @@ export interface StoryCastPair {
  *
  *  - `current` — who the player is fielding NOW: party slot 0 is the hero,
  *    slot 1 the Partner. A leader swap or a new partner re-casts every
- *    cutscene, portrait and `{{player}}`/`{{partner}}` param with it; before
- *    this, boss cutscenes kept showing the quiz starter after a swap.
+ *    cutscene and portrait with it; before this, boss cutscenes kept showing
+ *    the quiz starter after a swap.
  *  - `original` — the recorded anchors (doc 13 §13): the quiz starter (the
  *    body the human woke up in) and the one-time post-quiz Partner pick.
  *    Only for lines that are genuinely ABOUT them — the awakening, or the
  *    Partner noticing you look different.
  *
+ * Both pairs carry the same two names, the story's own (owner 2027-01-02,
+ * `story-names.ts`): a new leader takes over the protagonist's name for the
+ * scene, and keeps its own nickname everywhere else.
+ *
  * Read from this client's own save, so in a shared boss cutscene every
- * client casts its own leader.
+ * client casts its own leader, under its own story names.
  */
 export interface StoryCast {
     original: StoryCastPair;
@@ -465,10 +471,7 @@ export class StoryStateService {
             partner = roster.find(r => r.id === partnerId) ?? candidate;
         }
 
-        return {
-            original: { hero: this.member(hero), partner: this.member(partner) },
-            current: this.currentPair(roster, hero, partner),
-        };
+        return this.castOf(profile, roster, hero, partner);
     }
 
     /**
@@ -480,23 +483,71 @@ export class StoryStateService {
     async peekCast(): Promise<StoryCast | null> {
         const [profile, roster] = await Promise.all([this.save.getProfile(), this.save.getRoster()]);
         if (roster.length === 0) return null;
-        const byAge = [...roster].sort((a, b) => (a.recruitedAt ?? '').localeCompare(b.recruitedAt ?? ''));
-        const hero = roster.find(r => r.id === profile.heroRosterId) ?? byAge[0];
-        const partner =
-            roster.find(r => r.id === profile.partnerRosterId) ??
-            byAge.find(r => r.id !== hero.id && PARTNER_CANDIDATES.includes(r.species)) ??
-            byAge.find(r => r.id !== hero.id);
-        if (!partner) return null;
-        return {
-            original: { hero: this.member(hero), partner: this.member(partner) },
-            current: this.currentPair(roster, hero, partner),
+        const { hero, partner } = this.anchorsOf(profile, roster);
+        return hero && partner ? this.castOf(profile, roster, hero, partner) : null;
+    }
+
+    // ─── the story's own two names (doc 13 §13, `story-names.ts`) ───
+
+    /**
+     * What the story calls its two leads, and what each name would be without
+     * the player's own. Read only. Null until there is a hero and a Partner
+     * to take a default from, as `cast()` is.
+     */
+    async storyNames(): Promise<StoryNames | null> {
+        const [profile, roster] = await Promise.all([this.save.getProfile(), this.save.getRoster()]);
+        const { hero, partner } = this.anchorsOf(profile, roster);
+        if (!hero || !partner) return null;
+        const own = storyNamesOf(profile.story);
+        const reading = (role: StoryNameRole, entry: PmdRosterEntry) => {
+            const byDefault = this.memberName(entry);
+            return { name: own[role] ?? byDefault, own: own[role] ?? null, byDefault };
         };
+        return { player: reading('player', hero), partner: reading('partner', partner) };
     }
 
     /**
-     * What the story calls one of the team's Pokémon: the player's nickname
-     * for it (owner 2026-12-06), else its species through i18n. The cast's
-     * `name`, so `{{player}}`, `{{partner}}` and the nameplates say it.
+     * The protagonist's name alone, for a scene the leader stands in for both
+     * leads (`leaderStandIn`): a save with no Partner yet has no cast, and
+     * still has this. Null with an empty roster.
+     */
+    async protagonistName(): Promise<string | null> {
+        const [profile, roster] = await Promise.all([this.save.getProfile(), this.save.getRoster()]);
+        const { hero } = this.anchorsOf(profile, roster);
+        return storyNamesOf(profile.story).player ?? (hero ? this.memberName(hero) : null);
+    }
+
+    /**
+     * Name the two leads; null (or an empty field) goes back to the default.
+     * The nickname rule, both or neither: false, and nothing written, when
+     * either is refused. With both cleared the record holds no `names` at
+     * all. The caller marks the save dirty for sync.
+     */
+    async setStoryNames(names: Readonly<Record<StoryNameRole, string | null>>): Promise<boolean> {
+        const player = checkNickname(names.player ?? '');
+        const partner = checkNickname(names.partner ?? '');
+        if (!player.ok || !partner.ok) return false;
+        const kept = {
+            ...(player.nickname ? { player: player.nickname } : {}),
+            ...(partner.nickname ? { partner: partner.nickname } : {}),
+        };
+        await this.save.mutateProfile(current => {
+            const { names: _former, ...record } = storyRecordOf(current);
+            const next = Object.keys(kept).length > 0 ? { ...record, names: kept } : record;
+            return { patch: { story: toStored(next as StoredStoryRecord) }, result: null };
+        });
+        // The square's townsfolk say `{{player}}` and `{{partner}}` too: they re-read.
+        this._revision.update(n => n + 1);
+        return true;
+    }
+
+    /**
+     * What one of the team's Pokémon is called for itself: the player's
+     * nickname for it (owner 2026-12-06), else its species through i18n. Its
+     * name OUTSIDE the story (a camp resident, the dojo's level brief), and
+     * the default of the story's two names when the original pair is asked.
+     * A story scene names its leads by role instead (`cast()`,
+     * `protagonistName`), never with this.
      */
     memberName(entry: Pick<PmdRosterEntry, 'species' | 'nickname'>): string {
         return validNickname(entry.nickname) ?? this.speciesName(entry.species);
@@ -636,6 +687,43 @@ export class StoryStateService {
     }
 
     /**
+     * The recorded pair, read only: an anchor this save has not stamped yet
+     * is chosen the way `cast()` chooses it. `hero` is missing only with an
+     * empty roster, `partner` also with a roster of one.
+     */
+    private anchorsOf(
+        profile: Pick<PmdProfile, 'heroRosterId' | 'partnerRosterId'>,
+        roster: readonly PmdRosterEntry[],
+    ): { hero?: PmdRosterEntry; partner?: PmdRosterEntry } {
+        const byAge = [...roster].sort((a, b) => (a.recruitedAt ?? '').localeCompare(b.recruitedAt ?? ''));
+        const hero = roster.find(r => r.id === profile.heroRosterId) ?? byAge[0];
+        const partner =
+            roster.find(r => r.id === profile.partnerRosterId) ??
+            byAge.find(r => r.id !== hero?.id && PARTNER_CANDIDATES.includes(r.species)) ??
+            byAge.find(r => r.id !== hero?.id);
+        return { hero, partner };
+    }
+
+    /** Both pairs, each member under its ROLE's name: the player's own, else the original member's. */
+    private castOf(
+        profile: Pick<PmdProfile, 'story'>,
+        roster: readonly PmdRosterEntry[],
+        hero: PmdRosterEntry,
+        partner: PmdRosterEntry,
+    ): StoryCast {
+        const own = storyNamesOf(profile.story);
+        const names = {
+            hero: own.player ?? this.memberName(hero),
+            partner: own.partner ?? this.memberName(partner),
+        };
+        const named = (pair: { hero: PmdRosterEntry; partner: PmdRosterEntry }): StoryCastPair => ({
+            hero: this.member(pair.hero, names.hero),
+            partner: this.member(pair.partner, names.partner),
+        });
+        return { original: named({ hero, partner }), current: named(this.currentPair(roster, hero, partner)) };
+    }
+
+    /**
      * The party as it stands: slot 0 speaks as the hero, slot 1 as the
      * Partner. A solo party has no slot 1, so the Partner is whichever of the
      * recorded pair is not leading — the story Partner, still on the roster
@@ -647,22 +735,22 @@ export class StoryStateService {
         roster: readonly PmdRosterEntry[],
         originalHero: PmdRosterEntry,
         originalPartner: PmdRosterEntry,
-    ): StoryCastPair {
+    ): { hero: PmdRosterEntry; partner: PmdRosterEntry } {
         const hero = roster.find(r => r.partySlot === 0) ?? originalHero;
         const partner =
             roster.find(r => r.partySlot === 1 && r.id !== hero.id) ??
             (hero.id === originalPartner.id ? originalHero : originalPartner);
-        return { hero: this.member(hero), partner: this.member(partner) };
+        return { hero, partner };
     }
 
-    private member(entry: PmdRosterEntry): StoryCastMember {
+    private member(entry: PmdRosterEntry, name: string): StoryCastMember {
         // A Spinda saved before seeds derives its spots from its roster id, which a cast member does not carry as `id`.
         const spotSeed = spotSeedOf(entry);
         return {
             rosterId: entry.id,
             species: entry.species,
             dexNo: entry.dexNo,
-            name: this.memberName(entry),
+            name,
             shiny: entry.shiny === true,
             ...(entry.arrivedAs ? { arrivedAs: entry.arrivedAs } : {}),
             ...(entry.forme ? { forme: entry.forme, moves: entry.moves } : {}),

@@ -17,7 +17,7 @@ const LEADER: PmdRosterEntry = {
 function build(leader: PmdRosterEntry | undefined): Promise<StoryScript | null> {
     const scene = Object.assign(Object.create(LandingScene.prototype), {
         save: { getLeader: async () => leader },
-        storyState: { memberName: (entry: PmdRosterEntry) => entry.species, storyParams: async () => ({}) },
+        storyState: { memberName: (entry: PmdRosterEntry) => entry.species, protagonistName: async () => 'Ash', storyParams: async () => ({}) },
         trans: { instant: (key: string) => key },
     }) as { buildLeaderStandInScript(): Promise<StoryScript | null> };
     return scene.buildLeaderStandInScript();
@@ -35,6 +35,11 @@ describe('DistrictScene: the leader stands in for both leads', () => {
         expect(script.partner('story.x.1').speaker?.variant).toEqual(face);
         expect(spriteVariantFor(script.cast.hero)).toEqual(spriteVariantFor(leader));
         expect(spriteVariantFor(script.cast.partner)).toEqual(spriteVariantFor(leader));
+    });
+
+    it("speaks under the story's protagonist name, not the leader's own", async () => {
+        const script = (await build({ ...LEADER, nickname: 'Rio' }))!;
+        expect(script.hero('story.x.1').speaker).toMatchObject({ name: 'Ash', species: 'Charmander' });
     });
 
     it('has no script on a save with no leader', async () => {

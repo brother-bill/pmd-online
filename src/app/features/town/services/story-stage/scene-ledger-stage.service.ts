@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { heroNature } from '../../../../shared/lib/save-repair/hero-nature';
 import type { Provider } from '@angular/core';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { validNickname } from '../../../../shared/lib/team/pokemon-nickname';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -446,10 +447,15 @@ export class SceneLedgerStageService implements SceneLedgerStage {
         return { key: scene.scene.key, data: data && typeof data === 'object' ? { ...data } : {}, at };
     }
 
-    /** The real save's leader, nature, Partner and team name, read before the throwaway is written. */
+    /**
+     * The real save's leader, nature, Partner, team name and story names,
+     * read before the throwaway is written: a replay calls the two what the
+     * scene would. A species too long for a name is the default there too.
+     */
     private async realTeam(): Promise<StageTeam> {
         const profile = await this.save.getProfile();
         const roster = await this.save.getRoster();
+        const names = await this.storyState.storyNames();
         const species = (id: string | null | undefined) => (id ? roster.find(entry => entry.id === id)?.species : undefined);
         return {
             // The HERO's nature, never the latest retake's (`hero-nature.ts`).
@@ -457,6 +463,7 @@ export class SceneLedgerStageService implements SceneLedgerStage {
             leader: species(profile.heroRosterId) ?? DEFAULT_STAGE_TEAM.leader,
             partner: species(profile.partnerRosterId) ?? DEFAULT_STAGE_TEAM.partner,
             teamName: profile.teamName || DEFAULT_STAGE_TEAM.teamName,
+            ...(names ? { storyNames: { player: validNickname(names.player.name), partner: validNickname(names.partner.name) } } : {}),
         };
     }
 
