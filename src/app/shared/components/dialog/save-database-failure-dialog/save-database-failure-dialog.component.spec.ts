@@ -7,7 +7,7 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { FOLD_FAILED_CODE, SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
+import { FOLD_FAILED_CODE, SaveDatabaseOpenError, toSaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
 import { SaveDatabaseFailureDialogComponent } from './save-database-failure-dialog.component';
 import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 
@@ -19,6 +19,12 @@ import { PAGE_RELOAD } from '../../../lib/page/page-reload';
  */
 
 const FAILURE = new SaveDatabaseOpenError('DM4', 'pmdTownRecords', 'RxStorageInstanceDexie is closed');
+/** As the open builds it: the browser's own error is the `source`. */
+const quotaError = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' });
+const GENERAL_LINE =
+    "The game couldn't open the save stored on this device, so it can't start. Reloading often fixes this. If it doesn't, you can restore your cloud save instead.";
+const FULL_LINE =
+    "This device is out of storage space, so the game can't open your save. Free up some space, then reload. Your save is still on this device.";
 const CLOUD = {
     profile: { teamName: 'Team Cloud' },
     savedAt: '2026-09-27T12:00:00.000Z',
@@ -38,6 +44,7 @@ async function render(
     const restoreIntoRecreatedDatabase = vi.fn(async () => options.restores ?? true);
     const renderSignInButton = vi.fn(async () => true);
     const openFailure = signal<SaveDatabaseOpenError | null>(null);
+    const recreated = signal(false);
     await TestBed.configureTestingModule({
         imports: [SaveDatabaseFailureDialogComponent, TranslateModule.forRoot()],
         providers: [
@@ -46,7 +53,7 @@ async function render(
             { provide: DIALOG_DATA, useValue: options.failure ?? FAILURE },
             { provide: PAGE_RELOAD, useValue: reload },
             { provide: SyncService, useValue: { pullSnapshot, restoreIntoRecreatedDatabase } },
-            { provide: DatabaseService, useValue: { openFailure } },
+            { provide: DatabaseService, useValue: { openFailure, recreated } },
             {
                 provide: PmdAuthService,
                 useValue: { isSignedIn: signedIn, signInAvailable: true, renderSignInButton },
@@ -77,6 +84,8 @@ async function render(
         renderSignInButton,
         signedIn,
         openFailure,
+        recreated,
+        message: () => el.querySelector('#save-db-failure-body')?.textContent?.trim(),
     };
 }
 
@@ -116,13 +125,47 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         expect(button(/^\s*Reload\s*$/)).not.toBeNull();
     });
 
-    it('full storage is not blamed on another tab, nor answered with clearing the data the save is in', async () => {
-        const full = new SaveDatabaseOpenError('QuotaExceededError', 'pmdProfile', 'The quota has been exceeded.');
-        const { el, button } = await render({ failure: full });
+    it('an ordinary failure keeps the general line', async () => {
+        const { el, message } = await render();
+        expect(message()).toBe(GENERAL_LINE);
+        expect(el.textContent).not.toContain('out of storage space');
+    });
+
+    it('full storage has its own line instead of the general one, with the same buttons and no other-tab hint (#8456)', async () => {
+        const full = toSaveDatabaseOpenError(quotaError(), 'pmdProfile');
+        const { el, button, message } = await render({ failure: full });
+        expect(message()).toBe(FULL_LINE);
+        expect(el.textContent).not.toContain(GENERAL_LINE);
         expect(el.textContent).toContain('Error code: QuotaExceededError');
         expect(el.textContent).not.toContain('another tab');
         expect(el.textContent).not.toContain("clear this site's data");
         expect(button(/^\s*Reload\s*$/)).not.toBeNull();
+        expect(button(/Restore from your cloud save/)).not.toBeNull();
+    });
+
+    it('full storage that failed the whole storage is still not answered with clearing the data the save is in', async () => {
+        const full = toSaveDatabaseOpenError(quotaError(), null, true);
+        const { el, message } = await render({ failure: full });
+        expect(message()).toBe(FULL_LINE);
+        expect(el.textContent).not.toContain("clear this site's data");
+    });
+
+    it('full storage inside a failed fold says so too', async () => {
+        const fold = new SaveDatabaseOpenError(FOLD_FAILED_CODE, 'pmdTrades', 'The quota has been exceeded.', quotaError());
+        expect((await render({ failure: fold })).message()).toBe(FULL_LINE);
+    });
+
+    it('never says the save is still on this device once it is not: deleted by the browser, or by a restore', async () => {
+        const deleted = new SaveDatabaseOpenError('QuotaExceededError', null, 'full', quotaError(), false, true);
+        expect((await render({ failure: deleted })).message()).toBe(GENERAL_LINE);
+        TestBed.resetTestingModule();
+
+        const full = toSaveDatabaseOpenError(quotaError(), 'pmdProfile');
+        const { fixture, message, recreated } = await render({ failure: full });
+        expect(message()).toBe(FULL_LINE);
+        recreated.set(true);
+        fixture.detectChanges();
+        expect(message()).toBe(GENERAL_LINE);
     });
 
     it('a failed fold (doc 74 §5) shows its code and the retired collection, with both ways out and no other-tab hint', async () => {

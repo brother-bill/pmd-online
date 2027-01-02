@@ -22,6 +22,7 @@ import {
     OTHER_TAB_CODES,
     type SaveDatabaseOpenError,
 } from '../../../../core/services/database/open-save-database';
+import { isQuotaExceededError } from '../../../../core/services/database/save-storage-unavailable';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -63,6 +64,9 @@ export type RecoveryStep =
  *   opens a fresh save.
  * - **Neither, when the browser's storage itself is broken** — both lead back
  *   here, so the dialog adds what to do in the browser (`storageFailed`).
+ * - **Free up space, then reload, when the device's storage is full**
+ *   (`storageFull`, #8456): a line of its own instead of the general one, and
+ *   never the advice to clear the site's data, which is where the save is.
  * - **Restore from your cloud save** — fetch the `pmd/save` snapshot FIRST,
  *   show whose save it is and when it was made, and only on a second, explicit
  *   yes delete the local database and import it
@@ -84,7 +88,11 @@ export type RecoveryStep =
         <app-pmd-dialog-frame [label]="'save_recovery.db_failure.title' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'save_recovery.db_failure.title' | translate }}</h2>
             <p class="body" id="save-db-failure-body">
-                {{ 'save_recovery.db_failure.body' | translate }}
+                @if (storageFull()) {
+                    {{ 'save_recovery.db_failure.body_storage_full' | translate }}
+                } @else {
+                    {{ 'save_recovery.db_failure.body' | translate }}
+                }
             </p>
             <p class="code">
                 {{ 'save_recovery.db_failure.error_code' | translate }} <strong>{{ failure.code }}</strong>
@@ -106,9 +114,11 @@ export type RecoveryStep =
                 <p class="body">
                     {{ 'save_recovery.db_failure.storage_failed' | translate }}
                 </p>
-                <p class="body">
-                    {{ 'save_recovery.db_failure.storage_failed_last_resort' | translate }}
-                </p>
+                @if (!storageFull()) {
+                    <p class="body">
+                        {{ 'save_recovery.db_failure.storage_failed_last_resort' | translate }}
+                    </p>
+                }
             }
             <details class="details">
                 <summary>{{ 'save_recovery.db_failure.technical_details' | translate }}</summary>
@@ -291,6 +301,17 @@ export class SaveDatabaseFailureDialogComponent {
      */
     protected readonly storageFailed = computed(
         () => this.failure.storageFailed || (this.db.openFailure()?.storageFailed ?? false),
+    );
+
+    /**
+     * The device had no room to open the save, and the save is still on it.
+     * Read off the browser's error, not the code: a fold's failure
+     * (`FOLD_FAILED`) has the full storage inside it. Not once the browser
+     * deleted the save, or a restore from here began replacing it
+     * (`DatabaseService.recreated`): the line says the save is still there.
+     */
+    protected readonly storageFull = computed(
+        () => !this.failure.storageDeleted && !this.db.recreated() && isQuotaExceededError(this.failure.source),
     );
 
     protected readonly cloudTeam = () => this.cloud()?.profile.teamName ?? '';

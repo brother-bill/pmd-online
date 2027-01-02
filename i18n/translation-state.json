@@ -4510,6 +4510,7 @@
         "save_recovery.conflict.use_cloud": ["d22250d1f89e08fc","d22250d1f89e08fc"],
         "save_recovery.db_failure.back": ["76900f1bfd16c8d4","76900f1bfd16c8d4"],
         "save_recovery.db_failure.body": ["333d9e54e179d046","333d9e54e179d046"],
+        "save_recovery.db_failure.body_storage_full": ["213109fc0e91b0c1","213109fc0e91b0c1"],
         "save_recovery.db_failure.error_code": ["2c35f669a901a751","2c35f669a901a751"],
         "save_recovery.db_failure.failed": ["3a6b391eb6d9a7d2","3a6b391eb6d9a7d2"],
         "save_recovery.db_failure.failed_with_code": ["b75b25c17f322382","b75b25c17f322382"],
