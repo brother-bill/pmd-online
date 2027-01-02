@@ -1152,6 +1152,32 @@ describe('ChatWidgetComponent — the log as a piece of the dungeon HUD (doc 116
         expect(ui.panel()!.hasAttribute('inert')).toBe(false);
     });
 
+    it('sized on the bar it stays in its dock at that size, and is as it was over a bar with room beside it', async () => {
+        const SIZED: ChatLayout = { ...SAVED, widthEm: 20, heightEm: 12, corner: true, overBar: true };
+        const { ui, hud } = await onFloor();
+        expect(hud.logPiece()!.onBar(), 'beside the bar').toBeNull();
+        hud.setHudBox({ width: 1280, height: 720 });
+        await ui.detect();
+        expect(hud.logPiece()!.onBar()).toEqual({ least: chatFooterWidth(ui.frame().emPx, false), usual: null });
+        const style = () => ui.panel()!.getAttribute('style') ?? '';
+        // Put in the corner beside another bar, it is its usual size on this one.
+        ui.settings.setChatLayout({ ...SIZED, overBar: undefined } as ChatLayout);
+        await ui.detect();
+        expect(style()).not.toContain('20em');
+
+        ui.settings.setChatLayout(SIZED);
+        TestBed.inject(HudArrangeService).open();
+        ui.settings.setDungeonHud('log', 'expanded');
+        await ui.detect();
+        expect(ui.panel()!.classList).not.toContain('floating');
+        expect(style()).toContain('20em');
+        expect(style()).toContain('12em');
+        expect(hud.logPiece()!.wants()).toBeNull();
+        const before = style();
+        expect(hud.logPiece()!.onBar()!.usual).not.toBeNull();
+        expect(style(), 'measured without it, and given back').toBe(before);
+    });
+
     it('made narrow and folded, is no taller than the whole log', async () => {
         const { ui, hud } = await onFloor(SAVED);
         ui.settings.setDungeonHud('log', 'collapsed');

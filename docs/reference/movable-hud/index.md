@@ -1,8 +1,9 @@
 # The dungeon HUD stood by the placement rules
 
-_[Doc 116](../../design/116-movable-hud.md) §8, steps 2 to 4, 2027-01-01. In the first
+_[Doc 116](../../design/116-movable-hud.md) §8, steps 2 to 5, 2027-01-01 and 02. In the first
 two the places were set through the test API; the others are the arrange mode, which
-only the Dev tools hub opens yet._
+only the Dev tools hub opens while `BALANCE.hudPieces.offered` is off. It was on for
+the menu and Settings._
 
 | Picture | What it shows |
 |---|---|
@@ -12,3 +13,6 @@ only the Dev tools hub opens yet._
 | [arrange-laptop.jpg](arrange-laptop.jpg) | 1366x768, after that drop: both pieces have the gold dot, and the panel stands over the leader |
 | [arrange-all.jpg](arrange-all.jpg) | 1920x1080, step 4: the log at the right, the bar bottom left, the party panel beside the map, HP and Belly top left and the floor counter bottom right. The Face button is being dragged onto HP and Belly, and lands under them |
 | [arrange-large-text.jpg](arrange-large-text.jpg) | 1920x1080 at 2 times text, which has an arrangement of its own: HP and Belly over the bar, Face beside the floor counter, and the log dragged off the bar |
+| [log-on-bar.jpg](log-on-bar.jpg) | 1920x1080 at 1.5 times text, step 5: the log made narrower where it rests on the bar, with the panel's line on how to move a piece |
+| [menu-row.jpg](menu-row.jpg) | The dungeon menu's row, above Options |
+| [settings-reset.jpg](settings-reset.jpg) | Settings, Interface, after "Reset HUD layout" was pressed: the same button undoes it |

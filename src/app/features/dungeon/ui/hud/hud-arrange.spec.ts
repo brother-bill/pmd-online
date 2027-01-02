@@ -2,7 +2,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { layoutToRect } from '../../../../shared/lib/floating-panel/panel-geometry';
 import { HUD_ARRANGE_PIECES, HUD_NINE, arrangeable, besideBar, canStand, growsTo, land, nineBox, nineOf, percent, resize, sameBox, sizeAxes, step, type HudArrangePiece, type HudChange } from './hud-arrange';
-import type { HudArrangeView } from './hud-arranger';
+import type { HudArrangeLog, HudArrangeView } from './hud-arranger';
 import { layoutHud, type HudLayoutInput, type HudLayoutPiece } from './hud-layout';
 
 /** The real HUD's boxes at 1920x1080, normal text (`hud-arranger.spec.ts`). */
@@ -21,9 +21,9 @@ const PIECES: HudLayoutInput['pieces'] = {
 };
 const RISE = 190 / 334;
 
-const LOG = {
+const LOG: HudArrangeLog = {
     frame: { viewport: { width: 1920, height: 1080 }, insets: { left: 0, top: 14, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } },
-    left: 0, top: 0, scale: 1, head: 14, usual: { width: 302, height: 332 }, opensTo: null, line: false,
+    left: 0, top: 0, scale: 1, head: 14, usual: { width: 302, height: 332 }, opensTo: null, line: false, onBar: null,
 };
 const MOVES = { width: 1002, least: 300, most: 1002 };
 
@@ -277,6 +277,61 @@ describe('the log in the arrange mode (doc 116 §8, step 4)', () => {
         const high = land(now, 'log', box(1100, 16, 1540, 76))!;
         expect(high.box.bottom).toBeCloseTo(16 + 14 + 162, 1);
         expect(high.log!.heightEm).toBeCloseTo(162 / 36, 2);
+    });
+
+    describe('resting on a bar as wide as the screen', () => {
+        // 1920x1080 at 1.5 times text: the party panel stops over the log, and asks for more.
+        const usual = { usual: box(16, 302, 622, 556) };
+        const ROOM: Partial<Record<HudArrangePiece, Partial<HudLayoutPiece>>> = {
+            'move-bar': { usual: box(16, 564, 1264, 704) },
+            party: { usual: box(16, 16, 381, 292), fullHeight: 500 },
+            vitals: { usual: box(503, 84, 777, 150) },
+            minimap: { usual: box(930, 16, 1264, 214) },
+            requests: { usual: box(944, 222, 1264, 384) },
+            floor: { usual: box(537, 16, 743, 76) },
+            toolbar: { usual: box(1125, 516, 1264, 560) },
+            log: usual,
+        };
+        const input = { box: { width: 1280, height: 720 }, edges: { left: 16, top: 16, right: 16, bottom: 16 }, middle: box(520, 162, 760, 402) };
+        const onBar = (log: NoticeRect = usual.usual, more: Partial<HudArrangeLog> = {}) => {
+            const made = view({ ...ROOM, log: { usual: log } });
+            const room = { ...made.input, ...input };
+            return { ...made, input: room, boxes: layoutHud(room).boxes, log: { ...LOG, usual: { width: 606, height: 254 }, onBar: { least: 255, past: 0 }, ...more } };
+        };
+        const over = (a: NoticeRect, b: NoticeRect) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top) > 1;
+
+        it('has a width and a height there, and stays', () => {
+            const now = onBar();
+            expect(growsTo(now, 'log')).toEqual({ x: 'right', y: 'up' });
+            const less = step(now, 'log', 'width', -1)!;
+            expect(less.box).toEqual(box(16, 302, 598, 556));
+            expect(less.log).toMatchObject({ corner: true, overBar: true, widthEm: expect.closeTo(582 / 36, 2) });
+            const lower = step(now, 'log', 'height', -1)!;
+            expect(lower.box).toEqual(box(16, 326, 622, 556));
+            expect(resize(now, 'log', { width: 10 })!.box.right, 'its footer needs that much').toBe(16 + 255);
+        });
+
+        it('takes no more of the leader than it usually does, and goes up beside them', () => {
+            const now = onBar();
+            expect([step(now, 'log', 'width', 1), step(now, 'log', 'height', 1)]).toEqual([null, null]);
+            // Small again, it goes back to its usual size and no further.
+            const small = onBar(box(16, 400, 300, 556));
+            expect(resize(small, 'log', { width: 606 })!.box.right).toBe(622);
+            const high = resize(small, 'log', { height: 700 })!.box;
+            expect(high.top, 'the party panel keeps its room').toBe(BALANCE.chatFloat.overBarTopEm * 36 - LOG.head);
+            expect(over(high, now.boxes.vitals!)).toBe(false);
+        });
+
+        it('stops short of another piece, its own buttons counted', () => {
+            const line = box(16, 510, 300, 556);
+            const now = onBar(line, { opensTo: 260, line: true, onBar: { least: 255, past: 64 } });
+            now.boxes = { ...now.boxes, toolbar: box(700, 516, 839, 560) };
+            const wide = resize(now, 'log', { width: 5000 })!;
+            expect(wide.box).toEqual({ ...line, right: 700 - 10 - 64 });
+            expect(wide.log!.heightEm, 'the height it opens to').toBeCloseTo(260 / 36, 2);
+            now.boxes = { ...now.boxes, toolbar: ROOM.toolbar!.usual! };
+            expect(resize(now, 'log', { width: 5000 })!.box.right).toBeCloseTo(16 + 1280 * BALANCE.chatFloat.overBarMaxShare, 1);
+        });
     });
 
     it('stays where it is where the chat may not be moved', () => {
