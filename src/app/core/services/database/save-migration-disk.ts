@@ -2,10 +2,11 @@ import type { RxStorage, RxStorageInstanceCreationParams } from 'rxdb';
 import type { SaveDatabaseOpenError } from './open-save-database';
 import { dexieDatabaseName } from './retire-migrated-database';
 import { RETRIED_CALLS } from './save-database-closed';
-import { isUnreadableError, unreadableOpenError, watchOpening, type OpeningConnection } from './save-unreadable';
+import { isQuotaExceededError } from './save-storage-unavailable';
+import { browserErrorOf, isDeviceFailure, unreadableOpenError, watchOpening, type OpeningConnection } from './save-unreadable';
 
 /**
- * A save file the browser cannot open or read while a migration runs
+ * A save file the browser cannot open, read or write while a migration runs
  * (PMD-ONLINE-HF, an iPhone).
  *
  * A migration works with files the read after it never gets to: the version
@@ -15,7 +16,8 @@ import { isUnreadableError, unreadableOpenError, watchOpening, type OpeningConne
  * `SAVE_MIGRATION_TIMEOUT_MS` with nothing left that could succeed, and a
  * file that opened and could not be read was blamed on another tab.
  *
- * So while a migration runs, every storage call goes through `guard`. The
+ * So every storage call goes through `guard`, from the start of the open
+ * (RxDB's own store is asked first) until the migrations are over. The
  * first one the disk fails on a file has that file opened again, once, after
  * the same pause as the read after a migration
  * (`DatabaseService.openFilesAgain`), and is then made again. A file whose
@@ -24,6 +26,9 @@ import { isUnreadableError, unreadableOpenError, watchOpening, type OpeningConne
  * failing that file again ends the wait (`failed`), with the failure of a
  * save that cannot be read.
  *
+ * Storage that is full (`QuotaExceededError`) ends the wait at the first call
+ * it fails: opening the file again makes no room.
+ *
  * Making a write again is safe: the transaction the disk failed wrote
  * nothing, and the write still carries the revisions it expected. Nothing is
  * deleted. The old version's file goes only after every document has landed,
@@ -31,7 +36,7 @@ import { isUnreadableError, unreadableOpenError, watchOpening, type OpeningConne
  * open from what is on the disk.
  */
 export class SaveMigrationDisk {
-    /** The files whose last open the browser refused, with its error. */
+    /** The files whose last open the device failed, with the browser's error. */
     private readonly refused = new Map<string, unknown>();
     private run: Run | null = null;
 
@@ -41,19 +46,19 @@ export class SaveMigrationDisk {
      */
     constructor(private readonly openAgain: (file: string, wanted: () => boolean) => Promise<void>) {}
 
-    /** The migrations start. */
+    /** The open starts. */
     start(): void {
         let giveUp!: (error: unknown) => void;
         const gaveUp = new Promise<unknown>(resolve => (giveUp = resolve));
         this.run = { opening: new Map(), openedAgain: new Set(), gaveUp, giveUp };
     }
 
-    /** They are over, one way or the other: nothing is opened or made again from here on. */
+    /** Its migrations are over, one way or the other: nothing is opened or made again from here on. */
     stop(): void {
         this.run = null;
     }
 
-    /** Whether a migration is running. */
+    /** Whether the open is between the two. */
     running(): boolean {
         return this.run !== null;
     }
@@ -66,7 +71,7 @@ export class SaveMigrationDisk {
         });
     }
 
-    /** Rejects once the disk has failed a file again after it was opened again; never settles otherwise. */
+    /** Rejects once the storage is full, or the disk has failed a file again after it was opened again; never settles otherwise. */
     failed(collection: string): Promise<never> {
         const gaveUp = this.run?.gaveUp ?? new Promise<unknown>(() => undefined);
         return gaveUp.then(error => {
@@ -76,7 +81,7 @@ export class SaveMigrationDisk {
 
     /**
      * Why the migration of `collection` ran out of time, when a file of the
-     * save is one the browser would not open. Null when every file opened,
+     * save is one the device would not open. Null when every file opened,
      * if only on the second try: another tab is then the likeliest cause.
      */
     refusal(collection: string): SaveDatabaseOpenError | null {
@@ -84,7 +89,7 @@ export class SaveMigrationDisk {
         return error === undefined ? null : unreadableOpenError({ collection, error });
     }
 
-    /** `storage`, whose calls are made once more while a migration runs (see the top of this file). */
+    /** `storage`, whose calls are made once more until the migrations are over (see the top of this file). */
     guard<Internals, Options>(storage: RxStorage<Internals, Options>): RxStorage<Internals, Options> {
         const attempt = <T>(file: string, call: () => Promise<T>) => this.attempt(file, call);
         return Object.assign({}, storage, {
@@ -108,15 +113,18 @@ export class SaveMigrationDisk {
         if (!run) return call();
         // Taken before the call: one made on the old connection may fail only after the new one is up.
         const openedAgain = run.openedAgain.has(file);
+        // The browser's own error goes on: what an open that ends here shows and reports.
         const given = (error: unknown) => {
-            if (isUnreadableError(error)) run.giveUp(error);
-            return error;
+            if (!isDeviceFailure(error)) return error;
+            const browsers = browserErrorOf(error);
+            run.giveUp(browsers);
+            return browsers;
         };
         try {
             return await call();
         } catch (error) {
-            if (openedAgain) throw given(error);
-            if (!isUnreadableError(error)) throw error;
+            if (openedAgain || isQuotaExceededError(error)) throw given(error);
+            if (!isDeviceFailure(error)) throw error;
             await this.openOnce(run, file);
             if (this.run !== run) throw error;
         }
@@ -131,7 +139,7 @@ export class SaveMigrationDisk {
     private openOnce(run: Run, file: string): Promise<void> {
         let opening = run.opening.get(file);
         if (!opening) {
-            console.warn('[save] the disk failed a file a migration needs: opening it once more', file);
+            console.warn('[save] the disk failed a file the open needs: opening it once more', file);
             opening = this.openAgain(file, () => this.run === run).then(() => void run.openedAgain.add(file));
             run.opening.set(file, opening);
         }
@@ -139,7 +147,7 @@ export class SaveMigrationDisk {
     }
 }
 
-/** One open's migrations. */
+/** One open, up to the end of its migrations. */
 interface Run {
     /** The files being opened again, or that were. */
     readonly opening: Map<string, Promise<void>>;
