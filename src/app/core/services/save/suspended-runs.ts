@@ -20,6 +20,7 @@ import { lateNumberOf, numberAskDayOf } from '../../../shared/lib/registry/late-
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
+    type CollapseTaken,
     type PmdPendingGrant,
     type PmdPitPartyMember,
     type PmdRunPartyMember,
@@ -753,9 +754,20 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
             ...optional('charge', readParkedCharge(member['charge'])),
             // The mark without its item would empty a hand that holds one
             ...(member['handLive'] === true && (typeof held === 'string' || held === null) ? { heldItem: held, handLive: true } : {}),
+            ...optional('fallen', stringsOf(member['fallen'])),
+            ...optional('taken', takenOf(member['taken'])),
         });
     }
     return party;
+}
+
+function takenOf(value: unknown): CollapseTaken | undefined {
+    if (!isRecord(value)) return undefined;
+    const { heldItem, fusedWith } = value;
+    return {
+        ...(typeof heldItem === 'string' ? { heldItem } : {}),
+        ...(typeof fusedWith === 'string' ? { fusedWith } : {}),
+    };
 }
 
 function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {

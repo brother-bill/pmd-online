@@ -77,6 +77,8 @@ import type {
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
+import type { CollapseLosses } from '../../../../core/services/save/collapse-hands';
+import { heldLostText } from '../../../dungeon/services/collapse-text';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { isRegionSceneKey } from '../region/region-scene-keys';
@@ -5328,7 +5330,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
             if (result.state.status === 'awaiting-rescue') {
                 // The live expedition dialog awaits confirmed withdrawal before closing.
-                await this.settleCollapse(result.state);
+                const taken: CollapseLosses[] = [];
+                await this.settleCollapse(result.state, losses => taken.push(losses));
+                if (!alive()) return;
+                // The player has just read what giving up costs. Which held items went is news.
+                if (taken.length > 0) await this.sayCollapsed(result.state, true, taken);
                 if (!alive()) return;
                 continue;
             }
@@ -5529,9 +5535,30 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /** The collapse lands (doc 05 §4 rule 5): money cut, partial loot, run cleared. */
-    private settleCollapse(state: PmdRunState): Promise<boolean> {
+    private settleCollapse(state: PmdRunState, onTaken: (losses: CollapseLosses) => void): Promise<boolean> {
         const account = this.auth.accountVersion;
-        return this.save.settleFrozenCollapse(state, () => this.auth.accountVersion === account);
+        return this.save.settleFrozenCollapse(state, () => this.auth.accountVersion === account, onTaken);
+    }
+
+    /** The SOS is over and the collapse has landed: what the team came home without. */
+    private async sayCollapsed(state: PmdRunState, withdrawn: boolean, taken: readonly CollapseLosses[]): Promise<void> {
+        // An offered item that came back says where it went.
+        const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
+        const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
+        const lost = sosPokeAtStake(state);
+        const body = lost > 0
+            ? say(withdrawn ? 'story.rescue.ended.withdrawn-body-held' : 'story.rescue.ended.expired-body-held', { money: String(lost) })
+            : say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body');
+        await this.dialogService.confirm({
+            title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
+            body: [
+                body,
+                ...taken.map(losses => heldLostText(losses, say)),
+                ...(offered ? [say('story.rescue.ended.offer-back', { item: offered })] : []),
+            ].filter(line => line !== '').join(' '),
+            confirmLabel: say('story.rescue.ended.ok'),
+            cancelLabel: say('story.rescue.ended.close'),
+        });
     }
 
     /**
@@ -5579,24 +5606,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Expired (or deleted): the collapse lands now (§4 rule 5)
         const visit = this.hubVisitId;
         const account = this.auth.accountVersion;
-        if (!(await this.settleCollapse(state))) return 'waiting';
+        const taken: CollapseLosses[] = [];
+        if (!(await this.settleCollapse(state, losses => taken.push(losses)))) return 'waiting';
         if (this.hubVisitId !== visit || this.auth.accountVersion !== account || !this.scene.isActive()) return 'expired';
-        // Withdrawn (here or on another device) is not "expired", and an
-        // offered item that came back says where it went.
-        const withdrawn = job?.status === 'cancelled';
-        const say = (key: string, params?: Record<string, string>) => this.storyText(key, params);
-        const offered = state.rescueRewardItem ? this.itemText(state.rescueRewardItem) : null;
-        const lost = sosPokeAtStake(state);
-        const body = lost > 0
-            ? say(withdrawn ? 'story.rescue.ended.withdrawn-body-held' : 'story.rescue.ended.expired-body-held', { money: String(lost) })
-            : say(withdrawn ? 'story.rescue.ended.withdrawn-body' : 'story.rescue.ended.expired-body');
-        await this.dialogService.confirm({
-            title: say(withdrawn ? 'story.rescue.ended.withdrawn-title' : 'story.rescue.ended.expired-title'),
-            body: body +
-                (offered ? ` ${say('story.rescue.ended.offer-back', { item: offered })}` : ''),
-            confirmLabel: say('story.rescue.ended.ok'),
-            cancelLabel: say('story.rescue.ended.close'),
-        });
+        // Withdrawn (here or on another device) is not "expired"
+        await this.sayCollapsed(state, job?.status === 'cancelled', taken);
         return 'expired';
     }
 

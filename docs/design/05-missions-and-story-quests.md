@@ -216,7 +216,8 @@ Faithful to the originals' rescue system, but live:
    launch/poll) offers **continue from floor N** with full HP or exit with
    loot intact. Rescuer gets 30 RP + a reward item mailed to storage.
    Rescued player can send a thank-you item (classic).
-5. Jobs expire after 48h → auto-fail to normal collapse penalty.
+5. Jobs expire after 48h → auto-fail to normal collapse penalty (doc 03 §4,
+   "What a collapse takes", held items included once they are switched on).
 
 Rules added 2026-07-11 (implemented):
 

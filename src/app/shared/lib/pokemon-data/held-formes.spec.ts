@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { useCollapseHeldItems } from '../../../../testing/collapse-held-items-switch';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY, describeItem, isFormeItem, isHeldBackItem } from '../../config/item-registry';
 import { isTradeable } from '../items/item-trade';
@@ -65,6 +66,14 @@ describe('a forme item comes from its boss and nowhere else (doc 109 §3, §4)',
     it.each(HELD_FORMES.map(row => [row.itemId, row.species] as const))('%s says whose it is', (itemId, species) => {
         expect(describeItem(itemId)).toContain(species);
         expect(describeItem(itemId)).toContain('Foes cannot take it');
+    });
+});
+
+describe('what a fallen team does with a forme item, in its words', () => {
+    useCollapseHeldItems(true);
+
+    it.each(HELD_FORMES.map(row => row.itemId))('%s can be lost once a collapse takes held items', itemId => {
+        expect(describeItem(itemId)).toContain('Foes cannot take it, but a fallen team can lose it.');
     });
 });
 

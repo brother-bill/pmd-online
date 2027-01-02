@@ -448,6 +448,10 @@ bosses of dungeons 91, 89 and 90. What they add:
   player may throw one, put it down or leave it, "just like any other held item"
   (owner, 2027-01-01). Thieves, traps, Kecleon, Swalot and a collapse still leave them
   alone (`isFormeItem`).
+- **A collapse will take them too** once `BALANCE.collapseTakesHeldItems` is on
+  (owner, 2027-01-02; doc 03 §4, "What a collapse takes"). A tool lost from the bag,
+  with no other copy, ends the fusions it made. That is the same one write as
+  Separate, so both Pokémon stand there complete.
 - `client-box-ways-out.spec.ts` tries every way out for all twelve items.
 
 ## Open items

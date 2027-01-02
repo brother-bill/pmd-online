@@ -2241,6 +2241,7 @@ export class HubMenuComponent {
         }
         if (outcome.kind !== 'refused') return '';
         if (outcome.reason === 'stuck') return this.stuckLine(member);
+        if (outcome.reason === 'awaiting-rescue') return this.t('story.register.notice.held-awaiting-rescue', { name: outcome.name });
         if (outcome.reason !== 'no-room') return '';
         return this.t('story.register.notice.take-no-room', { item: this.getItemName(outcome.held ?? member.heldItem ?? '') });
     }

@@ -477,6 +477,8 @@ export class TownItemUseDialogComponent {
                 return this.t('story.register.notice.swap-no-room', { item: this.nameOf(outcome.held ?? '') });
             case 'fused':
                 return this.t('story.fusion.blocked', { name: outcome.name ?? '', other: outcome.into ?? '' });
+            case 'awaiting-rescue':
+                return this.t('story.register.notice.held-awaiting-rescue', { name: outcome.name ?? '' });
             case 'same':
                 return this.t('story.town_use.refused.same', { name: outcome.name ?? '', item });
         }

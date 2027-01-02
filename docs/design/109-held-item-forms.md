@@ -102,7 +102,9 @@ can also be recruited.
   knock them off. The main series protects them from that too. The player may
   still throw one, put it down or leave it in a dungeon, "just like any other held
   item" (owner, 2027-01-01), and then it can be lost. If it is gone, the boss can
-  drop it again.
+  drop it again. **Changed by the owner on 2027-01-02:** a fallen team can lose one
+  too, once `BALANCE.collapseTakesHeldItems` is on (doc 03 §4, "What a collapse
+  takes"). Foes still cannot.
 - **How it is counted.** The wins without a drop are story flags named by the
   run, so a reload never counts a win twice, and they go when the item comes
   (`forme-item-drop.ts`).

@@ -134,6 +134,13 @@ describe('expedition settlement', () => {
             expect(applyCollapseItemLoss(egg, 0)).toEqual({ inventory: egg, lostQty: 0, eggLost: false });
         });
 
+        it('spares an item that gives a form, until a collapse takes held items (owner, 2027-01-02): a lone one then always goes', () => {
+            const rows = [{ itemId: 'red_orb', qty: 1, stickyQty: 0 }, { itemId: 'dna_splicers', qty: 1, stickyQty: 0 }];
+            expect(applyCollapseItemLoss(rows, 0.5, false)).toEqual({ inventory: rows, lostQty: 0, eggLost: false });
+            expect(applyCollapseItemLoss(rows, 0.5, true)).toEqual({ inventory: [], lostQty: 2, eggLost: false });
+            expect(applyCollapseItemLoss(rows).inventory).toEqual(BALANCE.collapseTakesHeldItems ? [] : rows);
+        });
+
         it('says no Egg went when none was carried', () => {
             expect(applyCollapseItemLoss([{ itemId: 'apple', qty: 1, stickyQty: 0 }]).eggLost).toBe(false);
         });

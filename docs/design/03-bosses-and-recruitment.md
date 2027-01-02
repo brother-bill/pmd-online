@@ -425,6 +425,44 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   any faint (doc 06). Until 2026-07-28 control passed to the next member,
   which is not the PMD rule and reset the floor.
 
+### What a collapse takes
+
+This is the one place that says the whole rule. Every other document and every
+text in the game points here, or to the wiki's "Ending a run".
+
+- **Poké:** everything carried (`collapseMoneyLossPct`). The bank is safe.
+- **The bag:** half of each item, rounded down to what is kept
+  (`collapseItemLossPct`, `applyCollapseItemLoss`). A lone item always goes.
+- **Held items** (owner, 2027-01-02: "Held items across the board, should have a
+  chance of being lost just like the remaining items in the bag"). Built, and off
+  until the owner has read what a player can lose
+  (`BALANCE.collapseTakesHeldItems`). On:
+  - Each held item of the team that fell is lost with a chance of one in two,
+    drawn once for each. Half of it, rounded down, would be wrong: a hand holds
+    one item, half of one is none, and every held item would go every time.
+  - The team is everyone who set out and did not go home: the leader, the
+    partners on their feet and the ones that fainted on the way. In a party each
+    player loses from their own team alone, which is the leader.
+  - Items that give a form (docs 109, 113, 114) lose their exemption, held and in
+    the bag. A lone one in the bag always goes, like any lone item. Its boss can
+    then drop it again.
+  - **No Pokémon is ever lost.** The form is read off the hand, so an empty hand is
+    the ordinary form, in the same write. A fusion tool cannot be held. Lost from the bag, with no other copy, it
+    ends the fusions it made: one note comes off one entry, and both Pokémon stand
+    there complete (doc 113 §4).
+- **Which endings.** A defeat in a dungeon on the quest, in a raid, and in the Pit,
+  which has no rule of its own: it cuts the bag and the purse like a dungeon, and only
+  has no SOS. Not a clear, a walk-out, a raid the wind ended, the tutorial, the
+  dojo, a spar, or a Daily or Weekly run.
+- **A story run** cuts the bag and the purse today as any dungeon does. It takes no
+  held item, and its bag still spares items that give a form.
+- **An SOS** loses nothing while it waits. Given up, withdrawn or expired, it is the
+  same collapse, drawn then. While it waits, Chansey and the bag can neither take nor
+  swap what the fallen team holds, or giving up would cost nothing.
+- **Once.** The draw is a hash of the run's settlement and the holder. It is written
+  on the run's row before anything is taken (`save/collapse-hands.ts`), so a reload
+  or a rejoin finishes the same draw.
+
 ## §5 XP, leveling, moves
 
 - XP on kill is Explorers of Sky's in the opening (owner 2026-12-06; doc 01

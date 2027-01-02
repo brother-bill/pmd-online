@@ -1,3 +1,4 @@
+import { useCollapseHeldItems } from '../../../../testing/collapse-held-items-switch';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { Mission } from '@singularity/pmd-contracts';
 
@@ -311,6 +312,28 @@ describe('a partner whose sprite does not load', () => {
         expect(copies.find(row => row.rosterId === BULU.id)).toMatchObject({
             species: 'Tapu Bulu', dexNo: 787, level: 12, moves: ['Horn Leech'],
         });
+    });
+});
+
+/** What it holds is still the team's to lose (`collapse-hands.ts`). */
+describe('a partner that fainted floors ago', () => {
+    useCollapseHeldItems(true);
+
+    it('is named on the leader\'s parked row, from the floor it fainted on, and one still standing is not', async () => {
+        const h = run();
+        const fallen = () => (call(h.scene, 'snapshotPartyVitals') as PmdRunPartyMember[]).map(row => [row.rosterId, row.fallen]);
+        Object.assign(h.scene as object, { faintedBefore: new Set(), leaderEntry: member('r-lead', 0) });
+        h.arrive(OPEN, 1);
+        await h.party(true);
+        const standing = fallen();
+        expect(standing.length).toBeGreaterThan(1);
+        expect(standing.every(([, names]) => names === undefined)).toBe(true);
+        h.body(BULU.id)!.stats.hp = 0;
+        for (const floor of [2, 3]) {
+            h.stairs(OPEN, floor);
+            await h.party(false);
+            expect(fallen().filter(([, names]) => names), `floor ${floor}`).toEqual([[standing[0][0], [BULU.id]]]);
+        }
     });
 });
 

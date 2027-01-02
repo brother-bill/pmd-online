@@ -8,6 +8,7 @@ import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ItemMentionComponent } from '../../../../../shared/components/item-icon/item-mention.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import type { FusionLost, HandLost } from '../../../../../core/services/save/collapse-hands';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
@@ -106,6 +107,13 @@ export interface ExpeditionResultsData {
      */
     eggLost?: boolean;
     /**
+     * Each held item the collapse took, and who held it (`collapse-hands.ts`).
+     * Not in `lootLostQty`, which is the bag's.
+     */
+    heldLost?: readonly HandLost[];
+    /** Fusions that ended because the collapse took the tool (doc 113 §4). */
+    fusionsEnded?: readonly FusionLost[];
+    /**
      * Thievery (doc 30 §1.3): Poké value walked off with from a dungeon
      * Kecleon shop, and the rank points the guild docked for it.
      */
@@ -122,6 +130,8 @@ export interface ExpeditionResultsData {
      *  highlighted). */
     party?: {
         species: string;
+        /** Its roster id, for a member of this player's own. */
+        rosterId?: string;
         /** What the team calls it: its nickname, else the species. Absent = the species. */
         name?: string;
         level: number;
@@ -191,6 +201,13 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.eggLost) {
                 <li class="loss">{{ t('story.results.egg-lost') }}</li>
+                }
+                @for (hand of data.heldLost ?? []; track $index) {
+                @let line = itemLine(hand.name ? 'story.results.held-lost' : 'story.results.held-lost-unnamed', 1, { name: hand.name ?? '' });
+                <li class="loss">{{ line.before }}<app-item-mention [itemId]="hand.itemId">{{ itemName(hand.itemId) }}{{ line.after }}</app-item-mention></li>
+                }
+                @for (pair of data.fusionsEnded ?? []; track $index) {
+                <li class="loss">{{ t('story.results.fusion-ended', { item: itemName(pair.itemId), name: pair.name, partner: pair.partner }) }}</li>
                 }
                 @if ((data.stolenValue ?? 0) > 0) {
                 <li class="loss">

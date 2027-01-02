@@ -105,17 +105,21 @@ export function unstickReturnedRows(inventory: readonly ReturnedItemRow[]): Retu
  * `eggLost` says so, for the results' own line. A rescue never reaches here:
  * a frozen run keeps its whole bag, the Egg with it.
  *
- * An item that gives a Pokémon another forme is never cut (`isFormeItem`, doc
- * 109): it is one of a kind, and a lone one would always go.
+ * An item that gives a Pokémon another forme is not cut (`isFormeItem`, doc
+ * 109) unless `formeItemsToo` (`BALANCE.collapseTakesHeldItems`, owner
+ * 2027-01-02). It is one of a kind, so a lone one in the bag then always goes,
+ * as an exclusive item does. What the team holds has a draw of its own
+ * (`save/collapse-hands.ts`).
  */
 export function applyCollapseItemLoss(
     inventory: readonly ReturnedItemRow[],
     lossPct: number = BALANCE.collapseItemLossPct,
+    formeItemsToo: boolean = BALANCE.collapseTakesHeldItems,
 ): { inventory: ReturnedItemRow[]; lostQty: number; eggLost: boolean } {
     const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
     const kept = inventory
         .map(entry => {
-            if (isFormeItem(entry.itemId)) return entry;
+            if (!formeItemsToo && isFormeItem(entry.itemId)) return entry;
             const qty = Math.floor(entry.qty * (1 - lossPct));
             return {
                 ...entry,

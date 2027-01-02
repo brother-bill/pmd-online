@@ -166,7 +166,8 @@ guardians. It could become a harder rematch one day. It is not part of this plan
 
 - 10% for each win after the first clear, certain by the tenth. That is 6.5 wins on
   average.
-- One each, never lost in a defeat, and not for sale or trade anywhere.
+- One each, and not for sale or trade anywhere. A defeat does not take it, until
+  `BALANCE.collapseTakesHeldItems` is on (doc 03 §4).
 - The boss asks to join on 20% of the same wins, up to 35%. So the hunt for the
   Pokémon and for its stone is one hunt.
 - The other way is the Mega counter, where every other stone costs 3,000 Poké. That

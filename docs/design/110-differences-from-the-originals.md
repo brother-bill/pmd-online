@@ -183,7 +183,7 @@ The game adds one before it starts counting.
 | Rule | Explorers of Sky | Here | Why | Decided |
 |---|---|---|---|---|
 | Poké after a defeat | Half is lost. **D** `MainGame`, `asm/overlay_10_022C2588.s` | All of it (`BALANCE.collapseMoneyLossPct`); the bank is safe | A reason to use the bank | Doc 03 §4 |
-| Items after a defeat | Each has a 50% chance to go. **D** `DEFEAT_ITEM_LOSS_CHANCE` | Half of each kind, rounded against you (`BALANCE.collapseItemLossPct`) | No dice | Doc 03 §4 |
+| Items after a defeat | Each has a 50% chance to go. **D** `DEFEAT_ITEM_LOSS_CHANCE` | Half of each kind, rounded against you (`BALANCE.collapseItemLossPct`). Held items stay, until `BALANCE.collapseTakesHeldItems` gives each a 50% chance to go | No dice for the bag | Doc 03 §4 |
 | New wild Pokémon | Every 36 turns, to 15 on a floor, or 4 with a Monster House. **D** `SPAWN_COOLDOWN`, `SPAWN_CAP_NO_MONSTER_HOUSE` | Every 55 (`BALANCE.reinforcementIntervalTurns`), to 8 (`BALANCE.maxEnemiesAfterReinforcements`) | 36 taxed people who explore | `balance.config.ts` |
 | Traps early on | By the floor's own data. **R** monster-house-vs-eos.md | None to dungeon level 8, then more (`BALANCE.floorHazardsByDL`) | Asked for on Discord | Owner, 2026-12-04 |
 | Wonder Tiles | One of a floor's traps, never promised. **R** `balance.config.ts` | That, and 15% of floors get one more (`BALANCE.wonderTileFloorChance`) | Asked for on Discord | Owner, 2026-12-04 |

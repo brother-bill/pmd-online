@@ -3871,6 +3871,15 @@ export const BALANCE = {
      */
     collapseItemLossPct: 0.5,
     /**
+     * A collapse takes held items too (owner, 2027-01-02; doc 03 §4): each one
+     * the fallen team holds is lost with the chance above, drawn once for each
+     * (`save/collapse-hands.ts`), and an item that gives a Pokémon another form
+     * is no longer spared, in the bag or held (`isFormeItem`). Off until the
+     * owner has read what a player can lose. Every text that names the penalty
+     * reads this switch.
+     */
+    collapseTakesHeldItems: false as boolean,
+    /**
      * Items per stack (doc 30 §1.4, canon EoS): a stackable item fills a bag
      * slot to this many and the 100th opens a NEW slot. Held items, TMs and
      * furniture never stack at all (`ItemDef.stackable`), so each copy of one

@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 import { esInstant } from '../../../../../testing/es-pack';
 import { HubWorldScene } from './hub-world.scene';
+import type { CollapseLosses } from '../../../../core/services/save/collapse-hands';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 
 const state = { id: 'run', dungeonId: 'tiny-woods', rescueJobId: 42, status: 'awaiting-rescue',
@@ -28,11 +29,27 @@ describe('hub rescue lifecycle', () => {
             title: 'story.rescue.ended.withdrawn-title',
             body: 'story.rescue.ended.withdrawn-body story.rescue.ended.offer-back',
         }));
-        expect(settleFrozenCollapse).toHaveBeenCalledWith(state, expect.any(Function));
+        expect(settleFrozenCollapse).toHaveBeenCalledWith(state, expect.any(Function), expect.any(Function));
         const ownsAccount = settleFrozenCollapse.mock.calls[0][1] as () => boolean;
         expect(ownsAccount()).toBe(true);
         Object.assign(scene, { auth: { accountVersion: 2 } });
         expect(ownsAccount()).toBe(false);
+    });
+
+    it('names what the collapse took from the team\'s hands, between what it cost and the offer that came back', async () => {
+        const confirm = vi.fn(async (_data: { body: string }) => true);
+        const settleFrozenCollapse = async (_state: PmdRunState, _owned: () => boolean, onTaken: (losses: CollapseLosses) => void) => {
+            onTaken({ hands: [{ itemId: 'power_band', name: 'Biscuit' }], fusions: [] });
+            return true;
+        };
+        const scene = Object.assign(Object.create(HubWorldScene.prototype), {
+            hubVisitId: 1, scene: { isActive: () => true }, auth: { accountVersion: 1 }, save: { settleFrozenCollapse },
+            gatheringLine: { during: (work: Promise<unknown>) => work }, rescue: { listMine: async () => [{ id: 42, status: 'expired' }] }, rescueCodes: { finishAllClear: async () => 'none' },
+            dialogService: { confirm }, trans: { instant: (key: string) => key },
+        }) as HubWorldScene;
+        await HubWorldScene.prototype['resolveRescueStatus'].call(scene, state);
+        expect(confirm.mock.calls[0][0].body)
+            .toBe('story.rescue.ended.expired-body story.rescue.ended.held-lost story.rescue.ended.offer-back');
     });
 
     it('names the offer that came back in Spanish for a Spanish player', async () => {

@@ -1188,14 +1188,19 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
  */
 export const PRIMAL_REVERSION_ROW = 'Primal Reversion';
 const { dropChance: FORME_DROP_CHANCE, certainByWin: FORME_CERTAIN_WIN } = BALANCE.formeItems;
-export const FORME_ITEM_TEXT: readonly string[] = [
+/** Where a topic that names such an item sends the reader for what a collapse does to it. */
+const FORME_ITEM_LOST = 'A team that falls can lose it (see “Ending a run” under Dungeons & town).';
+export const formeItemText = (takesHeld: boolean = BALANCE.collapseTakesHeldItems): readonly string[] => [
     `Kyogre and Groudon each have an orb of their own, and it works like a Mega Stone. Give it to your leader, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${PRIMAL_REVERSION_ROW}. It costs the turn, and the Pokémon stays Primal for the rest of the expedition, also as a partner after you switch leaders. Take the orb off and it ends at once.`,
     'Primal Groudon is Ground- and Fire-type. While it is on the floor and the sun shines, damaging Water-type moves fail, and with Primal Kyogre there damaging Fire-type moves fail in the rain. That goes for both sides, so mind who you bring along.',
     'The Adamant Crystal, the Lustrous Globe and the Griseous Core work by themselves. Dialga, Palkia or Giratina is in its Origin Forme for as long as it holds its own item, as leader or partner, and two types of its moves are 20% stronger. It needs no turn and no menu, and it ends when the item leaves its hands.',
     `Each of these items comes from its own Pokémon’s boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one, and another only if it is gone.`,
     'In a party everyone shares the roll: when the item drops, each player who has cleared the dungeon before and does not have it gets one. The count to the certain win is each player’s own.',
-    'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+    takesHeld
+        ? `Foes cannot steal it or knock it off. ${FORME_ITEM_LOST} It cannot be sold, traded or listed on the market.`
+        : 'Foes cannot steal it or knock it off, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
 ];
+export const FORME_ITEM_TEXT: readonly string[] = formeItemText();
 /** Ogerpon's masks (doc 109 §11), a paragraph of their own once her boss drops them (`BALANCE.ogerponMasks`). */
 export const OGERPON_MASK_TEXT = `Ogerpon has three masks, and each works the same way, by itself: with the Wellspring Mask it is Grass- and Water-type with Water Absorb, with the Hearthflame Mask Grass- and Fire-type with Mold Breaker, and with the Cornerstone Mask Grass- and Rock-type with Sturdy. Ivy Cudgel takes the mask’s type, and all of Ogerpon’s moves are 20% stronger while it wears one. Its regular attack is not. Its boss gives one mask at a time, always one you do not have, and the count to the certain win starts again after each.`;
 function formeItemTable(rows: readonly HeldFormeRow[]): WikiTable {
@@ -1223,7 +1228,7 @@ export function formeItemTopics(
     return enabled
         ? [{
             title: 'Items that change a Pokémon’s form',
-            paragraphs: masks ? [...FORME_ITEM_TEXT, OGERPON_MASK_TEXT] : FORME_ITEM_TEXT,
+            paragraphs: masks ? [...formeItemText(), OGERPON_MASK_TEXT] : formeItemText(),
             table: formeItemTable(HELD_FORMES.filter(row => (masks || !row.mask) && (mega || !row.from))),
             difference: 'In the main series Primal Reversion happens by itself as the battle starts. Here the leader chooses it, and it lasts the rest of the expedition. An Origin Forme works as it does there.',
         }]
@@ -1261,7 +1266,7 @@ function megaZygardeTopic(): WikiTopic {
         paragraphs: [
             `A Zygarde can Mega Evolve only from its Complete Forme. Give your leader the Zygardite, let it turn Complete, then open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while it is Complete. It works for the 50% and the 10% Forme alike and costs the turn. Its HP does not change.`,
             `Mega Zygarde has ${spAtk('Zygarde-Mega')} Sp. Atk at level 100, where its Complete Forme has ${spAtk('Zygarde-Complete')}, but less Attack and Defense, and its ability is Aura Break. It stays Mega for the rest of the expedition, also as a partner after you switch leaders. Take the Zygardite off and it goes back to its own form at once, with the same share of its HP.`,
-            `The Zygardite comes from Zygarde’s own boss in ${DUNGEON_REGISTRY.find(def => def.boss.species === 'Zygarde')?.displayName ?? ''} and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without it always gives it. You get one, and another only if it is gone. Foes cannot take it, it is not lost when the team falls, and it cannot be sold or traded.`,
+            `The Zygardite comes from Zygarde’s own boss in ${DUNGEON_REGISTRY.find(def => def.boss.species === 'Zygarde')?.displayName ?? ''} and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without it always gives it. You get one, and another only if it is gone. ${BALANCE.collapseTakesHeldItems ? `Foes cannot take it, and it cannot be sold or traded. ${FORME_ITEM_LOST}` : 'Foes cannot take it, it is not lost when the team falls, and it cannot be sold or traded.'}`,
         ],
     };
 }
@@ -1287,7 +1292,9 @@ export function fusionTopics(enabled: boolean = BALANCE.fusions.dropsEnabled): r
             'To separate them, use the same item on the fused Pokémon, or choose Separate on its page at Chansey’s desk, which needs no item. Neither fusing nor separating works in a dungeon, or while one of the two is out on a saved run.',
             'In a Daily Descent, and in a Dojo spar against another player, they fight apart: your fused Pokémon goes in as its plain self.',
             `Each item comes from one boss and nowhere else. Not on your first clear: every win after it has a ${percent(FORME_DROP_CHANCE)} chance, and win number ${FORME_CERTAIN_WIN} without the item always gives it. You get one of each, and another only if it is gone. In a party everyone shares the roll, and the count to the certain win is each player’s own.`,
-            'Foes cannot take it, it cannot be thrown, put down or held, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
+            BALANCE.collapseTakesHeldItems
+                ? `Foes cannot take it, and it cannot be thrown, put down or held. ${FORME_ITEM_LOST} The two it fused are then two again. It cannot be sold, traded or listed on the market.`
+                : 'Foes cannot take it, it cannot be thrown, put down or held, and it is not lost when the team falls. It cannot be sold, traded or listed on the market.',
         ],
         table: {
             caption: 'Fusions',
@@ -1591,8 +1598,24 @@ export const SOS_HOURS = BALANCE.rescueJobLifetimeMs / 3_600_000;
 /** The rescuer's item, as the ladder pays it: each rung once, earliest dungeons first. */
 export const RESCUE_ITEM_TEXT = `${listAnd([...new Set(RESCUE_REWARD_ITEMS)].map(itemName))}, better the further into the game the dungeon is. In the earliest dungeons the Reviver Seed comes one rescue in ${BALANCE.reviverSeedSupply.rescueSeedOneIn}, and a ${itemName(BALANCE.reviverSeedSupply.rescueStandInItem)} otherwise.`;
 
-/** What collapsing costs once no rescue comes: `collapseMoneyLossPct` and `collapseItemLossPct`. */
-export const COLLAPSE_COST_TEXT = `${BALANCE.collapseMoneyLossPct >= 1 ? 'all the Poké you carried when it fell' : `${percent(BALANCE.collapseMoneyLossPct)} of the Poké you carried when it fell`} and ${percent(BALANCE.collapseItemLossPct)} of every stack in the bag, rounded against you. What is left of the bag goes to storage`;
+/**
+ * What collapsing costs once no rescue comes: `collapseMoneyLossPct` and
+ * `collapseItemLossPct`. `takesHeld`: held items too
+ * (`BALANCE.collapseTakesHeldItems`). The whole of that rule is under "Ending
+ * a run" (`heldItemLossBullets`), and everything else here points there.
+ */
+export const collapseCostText = (takesHeld: boolean = BALANCE.collapseTakesHeldItems): string => `${BALANCE.collapseMoneyLossPct >= 1 ? 'all the Poké you carried when it fell' : `${percent(BALANCE.collapseMoneyLossPct)} of the Poké you carried when it fell`} and ${percent(BALANCE.collapseItemLossPct)} of every stack in the bag, rounded against you${takesHeld ? ', and maybe what it was holding (see “Ending a run” under Dungeons & town)' : ''}. What is left of the bag goes to storage`;
+export const COLLAPSE_COST_TEXT = collapseCostText();
+
+/** The one place that says what a collapse does to held items; nothing while it takes none. */
+export function heldItemLossBullets(enabled: boolean = BALANCE.collapseTakesHeldItems): readonly string[] {
+    if (!enabled) return [];
+    return [
+        `The same collapse can take what your own Pokémon hold. Each held item has a ${percent(BALANCE.collapseItemLossPct)} chance of being lost, and each is drawn once and by itself, for your leader and for partners that fainted on the way too. The results name every held item that was lost. It happens in the Pit and in a raid as well, but not in a story run, a Daily or Weekly run or the dojo, and not when you clear a dungeon, walk out or are blown out of a raid by the wind.`,
+        'An item that changes a Pokémon’s form can be lost as well, and a single one in the bag always is. Its Pokémon is then in its ordinary form again. You never lose a Pokémon: two that were fused are two again, each with everything it had.',
+        'While your team waits for a rescue nothing is lost, and what it holds stays with it. If you withdraw the SOS or nobody comes, the same chance applies then.',
+    ];
+}
 
 /** An SOS on the board, from the collapse to the revived team (`maybePostRescue`, the bulletin board, `resolveRescueStatus`). */
 export const SOS_STEPS = {
@@ -2857,7 +2880,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         summary: 'Take a team into dungeons, then come back to a town that opens up as you go.',
         inShort: [
             'Pick a dungeon, explore its floors one turn at a time, and take the stairs down. The last floor holds a boss.',
-            'If your leader faints on a solo run, you lose the Poké you carried and part of the bag. Banked money and storage are safe.',
+            `If your leader faints on a solo run, you lose the Poké you carried${BALANCE.collapseTakesHeldItems ? ', part of the bag and maybe items your team holds' : ' and part of the bag'}. Banked money and storage are safe.`,
         ],
         sources: [
             'src/app/shared/config/dungeon-registry.ts',
@@ -2875,6 +2898,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Beat the boss to finish the run. An Escape Orb also takes you home with everything you carry.',
                 'Rest (save & leave) in the dungeon menu parks the run on the expedition board, to resume later on the same floor. Its items are new when you come back, so the floor you leave from keeps nothing you gained on it: what you picked up, bought or stole there stays behind, and Poké spent there is not refunded. Take the stairs first to keep it. The prompt lists what would stay behind.',
                 `If your leader faints on a solo run, the team collapses: you lose the Poké you carried and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian and storage are safe. A friend can rescue you instead.`,
+                ...heldItemLossBullets(),
             ] },
             { title: 'The story and the map', paragraphs: [
                 'The story is told in acts. Each act opens new regions on the world map, and each region opens several dungeons at once, so you usually have a choice.',
