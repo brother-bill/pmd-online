@@ -2119,18 +2119,18 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         formeItem('lustrous_globe', 'Lustrous Globe', 'Crystal_Pink.None', 'Palkia', ['Water', 'Dragon']),
         formeItem('griseous_core', 'Griseous Core', 'Stone_Gold.None', 'Giratina', ['Ghost', 'Dragon']),
         // Ogerpon's masks (doc 109 §11), found once `BALANCE.ogerponMasks` is
-        // on. No stand-in: nothing on the CDN looks like a mask, so each waits
-        // for its own icon (`PENDING_UPLOAD`) and shows as plainly missing.
+        // on. Each has its own icon and no stand-in: nothing else on the CDN
+        // looks like a mask.
         formeItem('wellspring_mask', 'Wellspring Mask', '', 'Ogerpon', undefined, { icon: 'item/Wellspring_Mask.None.png', formeMask: { type: 'Water', ability: 'Water Absorb' } }),
         formeItem('hearthflame_mask', 'Hearthflame Mask', '', 'Ogerpon', undefined, { icon: 'item/Hearthflame_Mask.None.png', formeMask: { type: 'Fire', ability: 'Mold Breaker' } }),
         formeItem('cornerstone_mask', 'Cornerstone Mask', '', 'Ogerpon', undefined, { icon: 'item/Cornerstone_Mask.None.png', formeMask: { type: 'Rock', ability: 'Sturdy' } }),
-        // Found once `BALANCE.zygardeMega` is on (doc 114). Its own icon waits on
-        // `PENDING_UPLOAD`, and the green stone stands in until then.
+        // Found once `BALANCE.zygardeMega` is on (doc 114). The green stone
+        // stands behind its own icon.
         formeItem('zygardite', 'Zygardite', 'Stone_Green.None', 'Zygarde', undefined, { icon: 'item/Mega_Zygardite.None.png', formeFrom: 'Complete' }),
 
         // ─── fusion tools (doc 113 §3) ───
-        // Nothing hands one out until `BALANCE.fusions` is on. No stand-in, as
-        // with the masks: each waits for its own icon (`PENDING_UPLOAD`).
+        // Nothing hands one out until `BALANCE.fusions` is on. Its own icon
+        // and no stand-in, as with the masks.
         fusionTool('dna_splicers', 'DNA Splicers', 'item/DNA_Splicers.None.png', 'Kyurem', ['Zekrom', 'Reshiram'], 'some'),
         fusionTool('n_solarizer', 'N-Solarizer', 'item/N-Solarizer.None.png', 'Necrozma', ['Solgaleo']),
         fusionTool('n_lunarizer', 'N-Lunarizer', 'item/N-Lunarizer.None.png', 'Necrozma', ['Lunala']),

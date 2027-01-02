@@ -30,6 +30,7 @@ export type SpawnOverride = SpawnOverrideBase & (
 
 const ALOLAN = 'Wave 1 of the regional forms in the wild (#6340, owner 2026-12-10)';
 const WAVE_2 = 'Wave 2 of the regional forms in the wild: Galar, Hisui, Paldea (doc 109 §2, owner 2026-12-29)';
+const PARADOX = 'The Paradox Pokémon in the wild, one in each late dungeon (doc 115 §3, owner 2027-01-01)';
 const REPEATS_MID = 'Repeats in the mid-game dungeons (docs/audit/spawn-variety.md §2.1, #7679)';
 const REPEATS_LATE = 'Repeats in the late dungeons (docs/audit/spawn-variety.md §2.2, #7679)';
 const THIN = 'Thin Explorers of Sky table: raise our own species (docs/audit/spawn-variety.md §2.4, #7679)';
@@ -203,6 +204,26 @@ export const SPAWN_OVERRIDES: readonly SpawnOverride[] = [
     { kind: 'add', dungeon: 'aegis-cave-steel', species: 'Cufant', weight: 1, reason: HOMELESS },
     { kind: 'add', dungeon: 'water-maze', species: 'Barraskewda', weight: 1, reason: HOMELESS },
     { kind: 'add', dungeon: 'chasm-cave', species: 'Bombirdier', weight: 1, reason: HOMELESS },
+
+    // The Paradox Pokémon. The generator leaves them all out (`isNeverWild`),
+    // so each place is a row here. Gouging Fire, Raging Bolt, Iron Boulder and
+    // Iron Crown have none (the owner's call, doc 115 §8).
+    { kind: 'add', dungeon: 'howling-forest-depths', species: 'Brute Bonnet', weight: 4, floors: [26, 50], reason: PARADOX },
+    { kind: 'add', dungeon: 'barren-valley', species: 'Sandy Shocks', weight: 13, floors: [27, 52], reason: PARADOX },
+    { kind: 'add', dungeon: 'mt-travail', species: 'Great Tusk', weight: 4, floors: [21, 40], reason: PARADOX },
+    { kind: 'add', dungeon: 'mystery-jungle-depths', species: 'Slither Wing', weight: 4, floors: [27, 52], reason: PARADOX },
+    { kind: 'add', dungeon: 'sealed-ruin', species: 'Iron Hands', weight: 9, floors: [28, 54], reason: PARADOX },
+    { kind: 'add', dungeon: 'southern-cavern-pit', species: 'Roaring Moon', weight: 4, floors: [29, 56], reason: PARADOX },
+    { kind: 'add', dungeon: 'dusk-forest', species: 'Iron Jugulis', weight: 8, floors: [29, 56], reason: PARADOX },
+    { kind: 'add', dungeon: 'tiny-meadow', species: 'Scream Tail', weight: 7, floors: [28, 55], reason: PARADOX },
+    { kind: 'add', dungeon: 'deep-dusk-forest', species: 'Flutter Mane', weight: 7, floors: [31, 60], reason: PARADOX },
+    { kind: 'add', dungeon: 'ice-maze', species: 'Iron Bundle', weight: 4, floors: [31, 60], reason: PARADOX },
+    { kind: 'add', dungeon: 'desert-region', species: 'Iron Treads', weight: 4, floors: [32, 62], reason: PARADOX },
+    { kind: 'add', dungeon: 'golden-chamber', species: 'Iron Moth', weight: 4, floors: [33, 64], reason: PARADOX },
+    { kind: 'add', dungeon: 'deep-limestone-cavern', species: 'Walking Wake', weight: 4, floors: [35, 68], reason: PARADOX },
+    { kind: 'add', dungeon: 'future-temporal-tower', species: 'Iron Leaves', weight: 4, floors: [37, 72], reason: PARADOX },
+    { kind: 'add', dungeon: 'rock-path', species: 'Iron Thorns', weight: 8, floors: [38, 74], reason: PARADOX },
+    { kind: 'add', dungeon: 'crystal-cave-depths', species: 'Iron Valiant', weight: 4, floors: [46, 90], reason: PARADOX },
 
     // The dex data has no tag on these two, so the generator let them in.
     // It leaves them out now (`isNeverWild`): delete these rows after the next run.
