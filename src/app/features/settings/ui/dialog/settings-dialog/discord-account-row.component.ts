@@ -17,7 +17,7 @@ const LINK_START_KEYS: Record<Exclude<DiscordLinkStart, 'navigating'>, string> =
 
 /**
  * Settings → Account → Sign-in methods, the Discord row (#6137): link the
- * player's Discord account so its server roles (SOS Rescuer, Helper,
+ * player's Discord account so its server roles (SOS Rescuer, Staff,
  * Playtester) show as badges on their player card, or unlink it.
  *
  * - Not linked: "Discord: not linked" and Link Discord, which asks api-time

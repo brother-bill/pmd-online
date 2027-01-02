@@ -23,7 +23,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * Each row says where they are — a town room, "away — Tiny Woods", "away
  * (Friend Area)" or a region for a known zone, or "at home" — with their party tag (colour AND a shape and letter, never colour
- * alone), "Helper" for a player wearing the opt-in Helper badge (#5812), "Your party" for our own party (through `wid`, so a tag collision
+ * alone), "Staff" for a player wearing the owner-granted `helper` badge (#5812), "Your party" for our own party (through `wid`, so a tag collision
  * cannot make a stranger look like a teammate), and a Mute & hide toggle on
  * every stranger. Muting reuses the chat mute list, keyed on the name we see,
  * and the town hides a muted pseudonym's ghost too. Every stranger who is

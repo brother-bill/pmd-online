@@ -5,8 +5,9 @@ import { PlayerAliasService } from '../../../core/services/alias/player-alias.se
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 
 /**
- * The Helper badge (#5812): other players see "Helper" on the wearer's
- * player card and beside their name in the Zosma roster.
+ * The Helper badge (#5812): other players see "Staff" (its name on screen
+ * since 2026-12-23; the id stays `helper`) on the wearer's player card and
+ * beside their name in the Zosma roster.
  *
  * Only the owner grants Helper (owner, 2026-12-08); a player cannot choose
  * it. The grant is a flag on the account that api-time reports on the
