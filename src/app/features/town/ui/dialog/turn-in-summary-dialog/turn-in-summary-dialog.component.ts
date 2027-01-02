@@ -96,10 +96,6 @@ import type { TurnInSummaryData } from './turn-in-summary';
                 line-height: 1.25;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

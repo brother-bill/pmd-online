@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -30,7 +31,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { manyQuestion } from '../../../../../core/services/dialog/many-question';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective, LibGameScrollStripComponent } from '@singularity/ngx-ui';
 import { CRAFTING_DIALOG } from '../../../../../core/dialogs/crafting.dialog';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
@@ -136,7 +137,8 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
  *   switch station, and two strips would both answer them. A radio row is
  *   one stop for Up/Down in the dialog walk, so the list is two presses
  *   below the station tabs, never eight.
- * - The amount picker is ngx-ui's stepper, on one row with Craft. Its top is
+ * - The amount picker is the shared one (`app-pmd-qty`), which Up and Down
+ *   walk past, on one row with Craft. Its top is
  *   `craftCountLimit`: the inputs on hand, one stack of the output, and the
  *   room `grantDestination` finds. One craft is always offered, because an
  *   output with no room is owed, never lost.
@@ -183,7 +185,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective, LibGameChoiceDirective, LibGameRadioDirective,
-        LibGameScrollStripComponent, LibGameStepperComponent,
+        LibGameScrollStripComponent, PmdQtyComponent,
         NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
@@ -331,7 +333,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         <p class="source">{{ learnLine(row.recipe) }}</p>
                         }
                         <h4 class="heading">{{ t('story.crafting.materials') }}</h4>
-                        <ul class="needs">
+                        <ul class="needs pmd-rows">
                             @for (line of needLines(); track line.itemId) { @let nameId = detailId + '-' + line.itemId;
                             <li class="need" [class.short]="line.short">
                                 <ng-container [ngTemplateOutlet]="itemThumb" [ngTemplateOutletContext]="{ $implicit: line.itemId }" />
@@ -347,7 +349,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             }
                         </ul>
                         <h4 class="heading">{{ t('story.crafting.tools') }}</h4>
-                        <ul class="needs">
+                        <ul class="needs pmd-rows">
                             @for (line of toolLines(); track line.itemId) { @let nameId = detailId + '-' + line.itemId;
                             <li class="need" [class.short]="!line.owned">
                                 <ng-container [ngTemplateOutlet]="itemThumb" [ngTemplateOutletContext]="{ $implicit: line.itemId }" />
@@ -371,16 +373,13 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         @if (row.known && row.recipe.output.kind !== 'accessory' && !row.upgradesTo) {
                         <div class="amount">
                             <span class="amount-label" aria-hidden="true">{{ t('story.crafting.amount.label') }}</span>
-                            <lib-game-stepper
-                                class="stepper"
+                            <app-pmd-qty
+                                stepOnly
                                 [value]="count()"
                                 (valueChange)="setCount($event)"
-                                [min]="1"
                                 [max]="maxCount()"
                                 [label]="t('story.crafting.amount.label')"
-                                [decreaseLabel]="t('story.crafting.amount.less')"
-                                [increaseLabel]="t('story.crafting.amount.more')"
-                                [spinbuttonAttrs]="stepperAttrs" />
+                                [ownsArrows]="false" />
                             <!-- Said when the buttons change it: the number itself is not in focus then. -->
                             <span class="sr-only" aria-live="polite">{{ count() }}</span>
                         </div>
@@ -679,15 +678,6 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 color: var(--pmd-gold);
             }
 
-            .needs {
-                display: flex;
-                flex-direction: column;
-                gap: 3px;
-                list-style: none;
-                margin: 0;
-                padding: 0;
-            }
-
             /* Picture, name, count; under them, where to get it. */
             .need {
                 display: grid;
@@ -959,13 +949,6 @@ export class CraftingDialogComponent {
 
     /** The panel is too short for the list and the recipe at once (`CRAMPED_HEIGHT`). */
     protected readonly cramped = signal(false);
-
-    /**
-     * Up and Down stay the window's walk on the number, as on the buttons
-     * beside it: a controller coming up from Craft passes the amount, it is
-     * not caught by it. These keys change it.
-     */
-    protected readonly stepperAttrs = { 'aria-keyshortcuts': 'PageUp PageDown Home End' } as const;
 
     private static seq = 0;
     private readonly uid = ++CraftingDialogComponent.seq;

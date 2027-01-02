@@ -123,7 +123,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
     template: `
         <app-pmd-dialog-frame [label]="t('story.swapshop.title')" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.swapshop.title') }}</h2>
-            <p class="lede" pmdDialogHeader>{{ t('story.swapshop.lede') }}</p>
+            <p class="lede pmd-small-print" pmdDialogHeader>{{ t('story.swapshop.lede') }}</p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -260,7 +260,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 </div>
             </div>
 
-            <p class="announce" pmdDialogFooter role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
+            <p class="announce pmd-small-print" pmdDialogFooter role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -275,8 +275,6 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
 
             .lede {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .tabs {
@@ -528,10 +526,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
             }
 
             .announce {
-                margin: 0;
-                min-height: 1.2em;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
+                min-height: 1.35em;
                 color: var(--pmd-ok);
             }
         `,

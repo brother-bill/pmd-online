@@ -148,8 +148,8 @@ export interface ExpeditionResultsData {
     template: `
         <app-pmd-dialog-frame [label]="t('story.results.label')">
             <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
-            <p class="subtitle" pmdDialogHeader>{{ subheading }}</p>
-            <ul class="lines">
+            <p class="subtitle pmd-small-print" pmdDialogHeader>{{ subheading }}</p>
+            <ul class="lines pmd-rows">
                 @if (otherMoney > 0) {
                 <li>{{ t('story.results.money-earned', { amount: otherMoney }) }}</li>
                 }
@@ -218,7 +218,7 @@ export interface ExpeditionResultsData {
                     <!-- The limit (doc 57) each stored item now counts
                          toward, read after it landed. -->
                     @for (limit of storedLimits(); track limit.pool) {
-                    <span class="limit" [attr.data-pool]="limit.pool">
+                    <span class="limit pmd-small-print" [attr.data-pool]="limit.pool">
                         <span aria-hidden="true">{{ limit.label }}</span>
                         <span class="sr-only">{{ limit.aria }}</span>
                     </span>
@@ -267,12 +267,14 @@ export interface ExpeditionResultsData {
                     }
                 </div>
                 }
-                <small class="boost-hint"><span class="boosted">{{ t('story.results.boost-gold') }}</span> {{ t('story.results.boost-hint') }}</small>
+                <small class="boost-hint pmd-small-print pmd-small-print--soft"><span class="boosted">{{ t('story.results.boost-gold') }}</span> {{ t('story.results.boost-hint') }}</small>
             </div>
             }
-            <button type="button" class="action" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t(data.registerNext?.() ? 'story.results.register-next' : 'story.results.return') }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                <button type="button" class="action" (click)="dialogRef.close()">
+                    {{ t(data.registerNext?.() ? 'story.results.register-next' : 'story.results.return') }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -287,17 +289,11 @@ export interface ExpeditionResultsData {
 
             .subtitle {
                 margin: 2px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
             .lines {
-                list-style: none;
                 margin: 0 0 12px;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 5px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
@@ -307,7 +303,6 @@ export interface ExpeditionResultsData {
 
             .limit {
                 display: block;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -360,8 +355,6 @@ export interface ExpeditionResultsData {
             .boost-hint {
                 display: block;
                 margin-top: 4px;
-                opacity: 0.6;
-                font-size: max(var(--ui-text-floor, 0px), 10px);
             }
 
             .action {
@@ -373,9 +366,6 @@ export interface ExpeditionResultsData {
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 padding: 6px 12px;
                 cursor: pointer;
-                align-self: flex-end;
-                display: block;
-                margin-left: auto;
             }
         `,
     ],

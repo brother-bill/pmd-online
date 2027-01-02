@@ -1,7 +1,8 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
+import { LIB_GAME_CHOICE, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { map } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -70,7 +71,7 @@ interface Row extends Kind {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [WaresSale],
-    imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, LibGameStepperComponent, PmdDialogFrameComponent, RoomIconComponent],
+    imports: [...LIB_GAME_CHOICE, LibGameButtonDirective, PmdQtyComponent, PmdDialogFrameComponent, RoomIconComponent],
     template: `
         <app-pmd-dialog-frame [title]="whole('open')" [subtitle]="data.name" [pinFooter]="true">
             <div pmdDialogHeader class="tools">
@@ -97,15 +98,13 @@ interface Row extends Kind {
                                 </span>
                             </label>
                             @if (row.piece) {
-                                <lib-game-stepper
+                                <app-pmd-qty
+                                    stepOnly
                                     [value]="row.count"
                                     (valueChange)="take(row.ware, $event)"
                                     [min]="0"
                                     [max]="most"
-                                    [label]="whole('amount', { name: row.name })"
-                                    [decreaseLabel]="t('story.storage.qty.less')"
-                                    [increaseLabel]="t('story.storage.qty.more')"
-                                    [spinbuttonAttrs]="spinbuttonAttrs" />
+                                    [label]="whole('amount', { name: row.name })" />
                             }
                         } @else {
                             <div class="kind closed">
@@ -150,7 +149,7 @@ interface Row extends Kind {
             .facts { color: rgb(255 255 255 / 0.8); }
             .why { color: var(--pmd-info); }
             .no { color: var(--pmd-warn); }
-            lib-game-stepper { flex: none; }
+            app-pmd-qty { flex: none; }
             .till { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2) var(--ui-space-4); padding-top: var(--ui-space-2); }
             .notice { flex: 1 0 100%; color: var(--pmd-ok); }
             .notice:empty { display: none; }
@@ -176,7 +175,6 @@ export class WaresRoomListDialogComponent {
     protected readonly most = ORDER_MOST;
     protected readonly kindsMost = PACK_HOME_MOST.wares;
     /** The dialog walk leaves Up and Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = { 'data-pmd-arrow-owner': true } as const;
 
     /** The furniture first, the biggest before the rest; then the wall and the floor. */
     private readonly kinds: readonly Kind[] = [

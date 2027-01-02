@@ -172,7 +172,7 @@ export interface ItemShelfDetail {
                         <p class="panel-kind">{{ row.kind }}</p>
                         }
                         <h3 class="panel-title">{{ row.title }}</h3>
-                        <p class="panel-sub">{{ row.sub }}</p>
+                        <p class="panel-sub pmd-small-print pmd-small-print--soft">{{ row.sub }}</p>
                     </div>
                 </div>
                 @if (preview()) {
@@ -182,21 +182,21 @@ export interface ItemShelfDetail {
                 <!-- The line under it says whom it helps, so the text here is
                      where it works and what it does: said twice, the pane
                      scrolled its buttons away at 1280x720. -->
-                <p class="panel-desc">{{ worksFromBag() }} · <span lang="en">{{ effect }}</span></p>
-                <p class="panel-who">{{ whoCanUse(row.itemId!) }}</p>
+                <p class="panel-desc pmd-small-print pmd-small-print--soft">{{ worksFromBag() }} · <span lang="en">{{ effect }}</span></p>
+                <p class="panel-who pmd-small-print">{{ whoCanUse(row.itemId!) }}</p>
                 } @else if (row.description) {
-                <p class="panel-desc" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd && !taughtMove()) { {{ row.descriptionEnd }}}</p>
+                <p class="panel-desc pmd-small-print pmd-small-print--soft" [class.sr-only]="row.quiet">@if (row.descriptionLang) {<span [attr.lang]="row.descriptionLang">{{ row.description }}</span>} @else {{{ row.description }}}@if (row.descriptionEnd && !taughtMove()) { {{ row.descriptionEnd }}}</p>
                 }
                 @if (taughtMove(); as move) {
                 <app-move-box class="panel-move" size="compact" [move]="move" [whole]="true" />
                 }
                 @if (row.note) {
-                <p class="panel-note">{{ row.note }}</p>
+                <p class="panel-note pmd-small-print">{{ row.note }}</p>
                 }
                 @if (row.descriptionEnd && taughtMove()) {
                 <!-- Under a TM, last: what THIS disc does and who can learn
                      it come before the line about discs in general. -->
-                <p class="panel-desc panel-end">{{ row.descriptionEnd }}</p>
+                <p class="panel-desc panel-end pmd-small-print pmd-small-print--soft">{{ row.descriptionEnd }}</p>
                 }
                 <div class="panel-foot">
                 <div class="panel-actions">
@@ -524,23 +524,10 @@ export interface ItemShelfDetail {
 
             .panel-sub {
                 margin: var(--ui-space-1) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
-            }
-
-            .panel-desc {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-                opacity: 0.85;
             }
 
             /* Who can use an exclusive item. */
             .panel-who {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
                 color: var(--pmd-info);
             }
 
@@ -555,8 +542,6 @@ export interface ItemShelfDetail {
                which the words carry on their own as well. */
             .panel-note {
                 margin: var(--ui-space-2) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
                 color: var(--pmd-ok);
             }
 

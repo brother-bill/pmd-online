@@ -36,19 +36,17 @@ interface Option {
                         [attr.aria-pressed]="songs.choice() === option.song"
                         (click)="songs.choose(option.song)">
                         <span class="name">{{ t(option.nameKey) }}</span>
-                        <span class="note">{{ t(option.noteKey) }}</span>
+                        <span class="note pmd-small-print">{{ t(option.noteKey) }}</span>
                     </button>
                 }
             </div>
-            <p class="note">{{ t('story.home.song.kept') }}</p>
+            <p class="note pmd-small-print">{{ t('story.home.song.kept') }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
             :host { display: block; width: min(360px, calc(100dvw * var(--ui-dialog-zoom-inv, 1))); }
-            .now, .note { margin: 0; line-height: 1.35; }
-            .now { margin-bottom: 8px; font-size: max(var(--ui-text-floor, 0px), 0.875rem); color: var(--pmd-info); }
-            .note { font-size: max(var(--ui-text-floor, 0px), 0.75rem); }
+            .now { margin: 0 0 8px; line-height: 1.35; font-size: max(var(--ui-text-floor, 0px), 0.875rem); color: var(--pmd-info); }
             .songs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
             .song { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; text-align: start; }
             .name { font-size: max(var(--ui-text-floor, 0px), 0.875rem); line-height: 1.35; }

@@ -142,7 +142,7 @@ interface WorldCount {
     template: `
         @if (view(); as v) {
         @if (v.kind !== 'hidden') {
-        <section class="zosma" [attr.aria-label]="t('story.zosma.row.aria')">
+        <section class="zosma pmd-card" [attr.aria-label]="t('story.zosma.row.aria')">
             <p class="head">
                 <span class="name">{{ v.name }}</span>&ngsp;<span class="gloss">{{ t('story.zosma.row.gloss') }}</span>
             </p>
@@ -179,7 +179,7 @@ interface WorldCount {
                 }
             </ul>
             @if (v.kind !== 'in') {
-            <p class="solo-hint">{{ t(soloHintKey) }}</p>
+            <p class="solo-hint pmd-small-print">{{ t(soloHintKey) }}</p>
             }
             }
             <div class="actions">
@@ -237,7 +237,7 @@ interface WorldCount {
             <div class="lobby">
                 <p class="lobby-head" [id]="lobbyHeadId">{{ t('story.zosma.lobby.heading') }}</p>
                 <ul
-                    class="worlds"
+                    class="worlds pmd-rows"
                     [appPmdCursorList]="worlds"
                     [pageSize]="pageSize"
                     #cursor="appPmdCursorList"
@@ -305,10 +305,6 @@ interface WorldCount {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
-                padding: 6px 8px;
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
-                background: rgba(255, 255, 255, 0.06);
                 line-height: 1.35;
             }
 
@@ -339,12 +335,6 @@ interface WorldCount {
             .solo-hint {
                 color: rgba(255, 255, 255, 0.72);
             }
-
-            .solo-hint {
-                margin: 0;
-                font-size: 12px;
-            }
-
 
             /* Spaces between the parts are written as an explicit space entity,
                since the template drops whitespace-only text between elements. */
@@ -384,15 +374,6 @@ interface WorldCount {
                 margin: 0 0 4px;
                 font-size: 12px;
                 color: rgba(255, 255, 255, 0.72);
-            }
-
-            .worlds {
-                display: flex;
-                flex-direction: column;
-                gap: 4px;
-                margin: 0;
-                padding: 0;
-                list-style: none;
             }
 
             .world {

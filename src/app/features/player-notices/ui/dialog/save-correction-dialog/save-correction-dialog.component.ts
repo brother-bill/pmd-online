@@ -143,11 +143,6 @@ interface CorrectionRow {
                 margin-bottom: 8px;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
-
             /* A finger's 44 CSS px at every zoom (2.5.5). */
             .action {
                 --lib-game-btn-font-size: calc(14px * var(--ui-font-scale, 1));

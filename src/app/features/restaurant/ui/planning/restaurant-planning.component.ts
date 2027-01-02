@@ -134,7 +134,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 }
             </div>
 
-            <p class="status" role="status" aria-live="polite">
+            <p class="status pmd-small-print" role="status" aria-live="polite">
                 @if (statusNamesTill()) {
                     <span class="coin" aria-hidden="true">💰</span>
                 }
@@ -196,7 +196,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     }
                                 </ul>
                             } @else {
-                                <p class="note">{{ t('story.restaurant.planning.layout.touch') }}</p>
+                                <p class="note pmd-small-print">{{ t('story.restaurant.planning.layout.touch') }}</p>
                             }
                         </div>
                     }
@@ -229,7 +229,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             }
                         </ul>
                     } @else if (!draft.held) {
-                        <p class="note"><span aria-hidden="true">✔</span> {{ t('story.restaurant.planning.layout.valid') }}</p>
+                        <p class="note pmd-small-print"><span aria-hidden="true">✔</span> {{ t('story.restaurant.planning.layout.valid') }}</p>
                     }
                     <div class="row-actions edit-actions">
                         <button
@@ -254,7 +254,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                         </button>
                     </div>
                     @if (!planning.canCommit()) {
-                        <p class="note" id="planning-done-why">{{ doneWhy() }}</p>
+                        <p class="note pmd-small-print" id="planning-done-why">{{ doneWhy() }}</p>
                     }
                 </div>
             } @else {
@@ -301,17 +301,17 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                             }
                                         </tbody>
                                     </table>
-                                    <p class="note">
+                                    <p class="note pmd-small-print">
                                         <span class="coin" aria-hidden="true">💰</span>
                                         {{ t('story.restaurant.planning.ledger.total', { total: ledger.total, days: ledger.rows.length }) }}
                                     </p>
                                 } @else {
-                                    <p class="note">{{ t('story.restaurant.planning.ledger.empty') }}</p>
+                                    <p class="note pmd-small-print">{{ t('story.restaurant.planning.ledger.empty') }}</p>
                                 }
-                                <p class="note">
+                                <p class="note pmd-small-print">
                                     {{ t('story.restaurant.planning.ledger.progress', { day: ledger.next, days: ledger.days }) }}
                                 </p>
-                                <p class="note">{{ t('story.restaurant.planning.ledger.tillNote') }}</p>
+                                <p class="note pmd-small-print">{{ t('story.restaurant.planning.ledger.tillNote') }}</p>
                             }
                         }
                         @case ('tomorrow') {
@@ -321,7 +321,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     <div class="day-text">
                                         <h3 class="day-title">{{ t('story.restaurant.day.card', { day: day.day, title: t(day.titleKey) }) }}</h3>
                                         <p>{{ t(day.ruleKey) }}</p>
-                                        <p class="note">
+                                        <p class="note pmd-small-print">
                                             {{ t('story.restaurant.planning.tomorrow.length', { time: clock(day.seconds) }) }}
                                             ·
                                             {{ t('story.restaurant.planning.tomorrow.limit', { limit: day.limit }) }}
@@ -330,7 +330,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                             <p class="warn">{{ t('story.restaurant.planning.tomorrow.shortage', { item: ingredient(day.shortage) }) }}</p>
                                         }
                                         @if (day.mopDiscount) {
-                                            <p class="note">{{ t('story.restaurant.planning.tomorrow.mopDiscount') }}</p>
+                                            <p class="note pmd-small-print">{{ t('story.restaurant.planning.tomorrow.mopDiscount') }}</p>
                                         }
                                     </div>
                                 </div>
@@ -405,7 +405,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             </ul>
                         }
                         @case ('layout') {
-                            <p class="note">{{ t('story.restaurant.planning.layout.intro') }}</p>
+                            <p class="note pmd-small-print">{{ t('story.restaurant.planning.layout.intro') }}</p>
                             @if (planning.isHost()) {
                                 <div class="row-actions">
                                     <button type="button" libGameBtn (click)="startEditing()">
@@ -413,12 +413,12 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     </button>
                                 </div>
                             } @else {
-                                <p class="note">{{ t('story.restaurant.planning.guest.layout') }}</p>
+                                <p class="note pmd-small-print">{{ t('story.restaurant.planning.guest.layout') }}</p>
                             }
                         }
                         @case ('menu') {
                             @if (planning.menu(); as menu) {
-                                <p class="note">
+                                <p class="note pmd-small-print">
                                     {{ t(menu.spent ? 'story.restaurant.planning.menu.spent' : 'story.restaurant.planning.menu.how', { max: menu.max }) }}
                                 </p>
                                 <h3 class="section">
@@ -458,7 +458,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                             {{ t('story.restaurant.planning.menu.dropOnly', { dish: dishName(dropId) }) }}
                                         </button>
                                         @if (menuWhy(undefined, dropId); as why) {
-                                            <span class="note">{{ why }}</span>
+                                            <span class="note pmd-small-print">{{ why }}</span>
                                         }
                                     </div>
                                 }
@@ -492,12 +492,12 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             }
                         }
                         @case ('radio') {
-                            <p class="note">{{ t('story.restaurant.planning.radio.how') }}</p>
-                            <p class="note head-chef">
+                            <p class="note pmd-small-print">{{ t('story.restaurant.planning.radio.how') }}</p>
+                            <p class="note head-chef pmd-small-print">
                                 <app-head-chef-mark />
                                 <span>{{ t(planning.isHost() ? 'story.restaurant.songs.headChefYou' : 'story.restaurant.songs.onlyHeadChef') }}</span>
                             </p>
-                            <p class="note refusal" role="status" aria-live="polite">{{ radioRefusal() }}</p>
+                            <p class="note refusal pmd-small-print" role="status" aria-live="polite">{{ radioRefusal() }}</p>
                             <ul class="rows songs" role="list">
                                 @for (row of planning.radio(); track row.at) {
                                     <li>

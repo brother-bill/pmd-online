@@ -152,11 +152,6 @@ type CasinoGame = (typeof GAMES)[number];
             /* One row: the table's commands. It wraps rather than clip on a
                narrow pane, and with no table (the Dig) it takes no room. */
             .foot {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 6px;
-                margin-top: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }

@@ -43,7 +43,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     </button>
                 }
             </div>
-            <p class="hint" pmdDialogFooter>{{ t('story.restaurant.pause.hint') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft" pmdDialogFooter>{{ t('story.restaurant.pause.hint') }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -73,11 +73,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 line-height: 1.25;
             }
             .hint {
-                margin: 0;
-                font-size: 12px;
-                line-height: 1.3;
                 text-align: center;
-                opacity: 0.8;
             }
         `,
     ],

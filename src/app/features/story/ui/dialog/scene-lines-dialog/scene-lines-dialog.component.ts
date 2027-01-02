@@ -150,7 +150,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                     <h3 class="form-head">{{ t('story.ledger.suggest.heading') }}</h3>
                     <p class="form-line"><span class="who">{{ row.who }}</span> {{ row.words }}</p>
                     <label class="field-label" for="scene-suggest-locale">{{ t('story.ledger.suggest.language') }}</label>
-                    <select id="scene-suggest-locale" data-field="locale" [disabled]="sending()" (change)="pickLocale($event)">
+                    <select class="pmd-text-field" id="scene-suggest-locale" data-field="locale" [disabled]="sending()" (change)="pickLocale($event)">
                         @for (code of locales; track code) {
                             <option [value]="code" [attr.lang]="code" [selected]="code === locale()">{{ languageName(code) }}</option>
                         }
@@ -164,6 +164,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                         [class.missing]="current() === null">{{ current() ?? t('story.ledger.suggest.missing') }}</p>
                     <label class="field-label" for="scene-suggest-text">{{ t('story.ledger.suggest.text') }}</label>
                     <textarea
+                        class="pmd-text-field"
                         id="scene-suggest-text"
                         data-field="text"
                         rows="4"
@@ -173,9 +174,10 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                         [readOnly]="sending()"
                         [value]="text()"
                         (input)="onText($event)"></textarea>
-                    <p class="hint" id="scene-suggest-hint">{{ t('story.ledger.suggest.hint') }}</p>
+                    <p class="hint pmd-small-print pmd-small-print--soft" id="scene-suggest-hint">{{ t('story.ledger.suggest.hint') }}</p>
                     <label class="field-label" for="scene-suggest-note">{{ t('story.ledger.suggest.note') }}</label>
                     <textarea
+                        class="pmd-text-field"
                         id="scene-suggest-note"
                         data-field="note"
                         rows="2"
@@ -185,18 +187,18 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                         (input)="onNote($event)"></textarea>
                 } @else {
                     @if (!online) {
-                        <p class="hint" data-testid="scene-lines-offline">{{ t('story.ledger.lines.offline') }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft" data-testid="scene-lines-offline">{{ t('story.ledger.lines.offline') }}</p>
                     } @else if (rows()?.length) {
-                        <p class="hint">{{ t('story.ledger.lines.hint') }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.ledger.lines.hint') }}</p>
                     }
                     @if (mineFailed()) {
-                        <p class="hint" data-testid="scene-lines-mine-failed">{{ t('story.ledger.mine.failed') }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft" data-testid="scene-lines-mine-failed">{{ t('story.ledger.mine.failed') }}</p>
                     }
                     @if (rows(); as list) {
                         @if (list.length === 0) {
-                            <p class="hint" data-testid="scene-lines-empty">{{ t('story.ledger.lines.empty') }}</p>
+                            <p class="hint pmd-small-print pmd-small-print--soft" data-testid="scene-lines-empty">{{ t('story.ledger.lines.empty') }}</p>
                         }
-                        <ol class="line-rows" role="list">
+                        <ol class="line-rows pmd-rows" role="list">
                             @for (row of list; track row.line.key; let n = $index) {
                                 <li class="line-row" [attr.data-line]="row.line.key">
                                     <div class="line-main">
@@ -270,7 +272,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                         </ol>
                     }
                 }
-                <p class="status" role="status" data-testid="scene-lines-status">{{ status() }}</p>
+                <p class="status pmd-small-print" role="status" data-testid="scene-lines-status">{{ status() }}</p>
             </div>
             @if (editing()) {
                 <div class="actions" pmdDialogFooter>
@@ -304,32 +306,12 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                 line-height: 1.4;
             }
 
-            .hint,
-            .status {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-            }
-
-            .hint {
-                opacity: 0.8;
-            }
-
             .status {
                 color: var(--pmd-info);
             }
 
             .status:empty {
                 display: none;
-            }
-
-            .line-rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
             }
 
             .line-row {
@@ -441,12 +423,8 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
 
             select,
             textarea {
-                box-sizing: border-box;
                 width: 100%;
                 min-height: var(--ui-target-min, 24px);
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 line-height: 1.4;
             }
@@ -456,13 +434,6 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                 max-height: calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 8px;
-                margin-top: 8px;
-            }
         `,
     ],
 })

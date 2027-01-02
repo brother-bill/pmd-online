@@ -55,7 +55,6 @@ interface Row {
             .rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 2px 12px; font-size: max(calc(var(--ui-text-floor, 0px) * 1.67), calc(13px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .rows li { display: flex; align-items: center; gap: 8px; }
             .rows img, .none { flex: none; width: 32px; height: 32px; object-fit: contain; }
-            .actions { display: flex; justify-content: flex-end; }
         `,
     ],
 })

@@ -42,10 +42,6 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
                 line-height: 1.3;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

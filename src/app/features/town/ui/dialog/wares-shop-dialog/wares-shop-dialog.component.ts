@@ -170,7 +170,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
     template: `
         <app-pmd-dialog-frame [label]="t('title')" size="place" scroll="child">
             @if (!allowed) {
-                <p class="note" role="status" data-testid="wares-locked">{{ text('packRooms.locked') }}</p>
+                <p class="note pmd-small-print" role="status" data-testid="wares-locked">{{ text('packRooms.locked') }}</p>
                 <button type="button" libGameBtn variant="secondary" data-testid="wares-exit" (click)="leave()">{{ t('exit') }}</button>
             } @else {
                 <div class="shop" [attr.inert]="entered() ? null : ''">
@@ -222,7 +222,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                 @if (counter(); as shelves) {
                                     <ng-container *ngComponentOutlet="shelves; injector: inlet" />
                                 } @else {
-                                    <p class="note" role="status">{{ t(counterFailed() ? 'counterFailed' : 'counterComing') }}</p>
+                                    <p class="note pmd-small-print" role="status">{{ t(counterFailed() ? 'counterFailed' : 'counterComing') }}</p>
                                     @if (counterFailed()) {
                                         <button type="button" libGameBtn (click)="fetchCounter()">{{ t('retry') }}</button>
                                     }
@@ -286,7 +286,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                     @if (listed().length) {
                                         <app-piece-grid place="tracked" [pieces]="listed()" [chosen]="piece()?.picture ?? null" [note]="noteFor" [later]="isLater" (picked)="show($event)" />
                                     } @else {
-                                        <p class="note" role="status">{{ t('noneTracked') }}</p>
+                                        <p class="note pmd-small-print" role="status">{{ t('noneTracked') }}</p>
                                     }
                                 }
                             }
@@ -321,7 +321,6 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
         `
             /* What the row of buttons along the top takes, which the room goes on behind. */
             :host { display: block; --row: calc(max(var(--ui-target-min), 26px) + 8px); }
-            .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .shop { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
             .row { position: absolute; z-index: 5; inset: 0 0 auto; height: var(--row); box-sizing: border-box; display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--pmd-place-panel); --hud-icon-size: var(--ui-icon-sm); --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 3px 6px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 4px; --lib-game-scroll-strip-arrow-width: 14px; }
             .strip { flex: 1 1 0; min-width: 0; }

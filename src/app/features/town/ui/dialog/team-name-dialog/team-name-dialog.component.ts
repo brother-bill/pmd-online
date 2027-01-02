@@ -117,12 +117,6 @@ export type TeamNameDialogResult = string;
                 line-height: 1.5;
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

@@ -27,7 +27,7 @@ const BADGE_TINTS = ['var(--pmd-emblem-sky)', 'var(--pmd-emblem-meadow)', 'var(-
                 </div>
                 }
             </dl>
-            <p class="note rescues-note">{{ t('story.guild_roll.card.rescues-note') }}</p>
+            <p class="note rescues-note pmd-small-print">{{ t('story.guild_roll.card.rescues-note') }}</p>
         </app-guild-section>
     `,
     styles: [
@@ -74,9 +74,6 @@ const BADGE_TINTS = ['var(--pmd-emblem-sky)', 'var(--pmd-emblem-meadow)', 'var(-
             }
 
             .note {
-                margin: 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.4;
                 color: var(--pmd-info);
             }
         `,

@@ -126,7 +126,7 @@ export function isChosenName(alias: string): boolean {
                      Save has to be this form's submit button. -->
                 <!-- Said before the button that does it, and tied to it: the
                      player who reached for it feared it would cost a change. -->
-                <p class="note" id="pmd-display-name-free">{{ t('story.settings.account.name.pseudonymFree') }}</p>
+                <p class="note pmd-small-print" id="pmd-display-name-free">{{ t('story.settings.account.name.pseudonymFree') }}</p>
                 <div class="actions" appPmdDialogFootRow>
                     <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.settings.account.name.save') }}
@@ -165,18 +165,6 @@ export function isChosenName(alias: string): boolean {
                 line-height: 1.5;
             }
 
-            .note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                line-height: 1.35;
-            }
-
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

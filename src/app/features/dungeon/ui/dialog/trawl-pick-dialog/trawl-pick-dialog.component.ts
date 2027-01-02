@@ -59,7 +59,7 @@ let nextBoxId = 0;
     template: `
         <app-pmd-dialog-frame [label]="t('dungeon.trawl.title')">
             <h2 class="title" pmdDialogHeader>{{ t('dungeon.trawl.title') }}</h2>
-            <p class="hint">{{ t('dungeon.trawl.hint') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('dungeon.trawl.hint') }}</p>
 
             <div class="items" data-pmd-arrow-owner>
                 <lib-game-menu
@@ -80,7 +80,7 @@ let nextBoxId = 0;
             </div>
 
             <!-- One height whatever the cursor is on, so the list never moves. -->
-            <div class="box" pmdDialogFooter [attr.id]="boxId">
+            <div class="box pmd-small-print" pmdDialogFooter [attr.id]="boxId">
                 @if (current(); as item) {
                 <app-item-box [itemId]="item.itemKey" [name]="item.name" [description]="describe(item.itemKey)" />
                 } @else {
@@ -100,15 +100,8 @@ let nextBoxId = 0;
                 margin: 0 0 2px;
             }
 
-            .hint,
-            .box {
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
-            }
-
             .hint {
                 margin: 0 0 8px;
-                opacity: 0.8;
             }
 
             /* The frame's own padding is the list's margin, so more rows show;

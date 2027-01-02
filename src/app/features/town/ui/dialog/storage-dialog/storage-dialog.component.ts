@@ -10,6 +10,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -375,6 +376,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
         PmdItemTileComponent,
         PmdItemTileFitDirective,
         PmdItemShelfComponent,
+        PmdQtyComponent,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -424,7 +426,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
-                    class="filter-input"
+                    class="filter-input pmd-text-field"
                     [value]="kind()"
                     (change)="selectKind($event)">
                     @for (option of kinds; track option) {
@@ -635,47 +637,14 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     @if (selected(); as cell) {
                     <!-- How many (owner playtest 2026-09-27: "a lot of
                          button presses … especially multiples"). Only for a
-                         pile with a choice in it. The number is a real
-                         spinbutton — Up/Down by one, PageUp/PageDown and the
-                         triggers by ten, Home/End to the ends, Enter moves
-                         that many — and the minus and plus beside it are
-                         for a pointer or a finger. Those two never go
-                         disabled at an end: a disabled button drops the
-                         focus it is holding, so they say aria-disabled and
-                         do nothing instead. -->
+                         pile with a choice in it. Enter moves that many. -->
                     @if (pickMax() > 1) {
-                    <div class="qty-picker" role="group" [attr.aria-label]="t('story.storage.qty.label')">
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="qty-step"
-                            [attr.aria-label]="t('story.storage.qty.less')"
-                            [attr.aria-disabled]="pickQty() <= 1"
-                            (click)="nudge(-1)">
-                            <span aria-hidden="true">−</span>
-                        </button>
-                        <span
-                            class="qty-value"
-                            role="spinbutton"
-                            tabindex="0"
-                            data-pmd-arrow-owner
-                            aria-keyshortcuts="PageUp PageDown Home End"
-                            [attr.aria-label]="t('story.storage.qty.label')"
-                            aria-valuemin="1"
-                            [attr.aria-valuemax]="pickMax()"
-                            [attr.aria-valuenow]="pickQty()"
-                            [attr.aria-valuetext]="t('story.storage.qty.valuetext', { count: pickQty(), max: pickMax() })"
-                            (keydown)="onQtyKeydown($event, cell)">
-                            ×{{ pickQty() }}<span class="qty-max" aria-hidden="true">/{{ pickMax() }}</span>
-                        </span>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="qty-step"
-                            [attr.aria-label]="t('story.storage.qty.more')"
-                            [attr.aria-disabled]="pickQty() >= pickMax()"
-                            (click)="nudge(1)">
-                            <span aria-hidden="true">+</span>
-                        </button>
-                    </div>
+                    <app-pmd-qty
+                        stepOnly
+                        [value]="pickQty()"
+                        (valueChange)="setPick($event)"
+                        [max]="pickMax()"
+                        (keydown)="onQtyKeydown($event, cell)" />
                     }
                     @for (move of actionsFor(cell); track move.kind) {
                     <button
@@ -746,9 +715,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     <div class="egg-words">
                         <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName() }}</h3>
                         @for (line of eggLines(); track $index) {
-                        <p class="egg-state">{{ line }}</p>
+                        <p class="egg-state pmd-small-print">{{ line }}</p>
                         }
-                        <p class="egg-note">{{ t('story.storage.eggs.note') }}</p>
+                        <p class="egg-note pmd-small-print pmd-small-print--soft">{{ t('story.storage.eggs.note') }}</p>
                     </div>
                     @if (eggReadyNow()) {
                     <button
@@ -768,9 +737,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     </button>
                 </div>
                 } @else {
-                <p class="egg-empty" tabindex="-1" data-lib-focus-target>{{ t('story.storage.eggs.empty') }}</p>
+                <p class="egg-empty pmd-small-print" tabindex="-1" data-lib-focus-target>{{ t('story.storage.eggs.empty') }}</p>
                 @if (egg()) {
-                <p class="egg-elsewhere">{{ t('story.storage.eggs.inBag') }}</p>
+                <p class="egg-elsewhere pmd-small-print pmd-small-print--soft">{{ t('story.storage.eggs.inBag') }}</p>
                 }
                 }
             </div>
@@ -782,7 +751,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                      details are the pane's beside the shelf, so only the
                      bag's tab has a row here: its one button. -->
                 @if (side() === 'bag' && !short()) {
-                <div class="foot-row">
+                <div class="actions">
                     <ng-container [ngTemplateOutlet]="packButton" />
                 </div>
                 }
@@ -804,7 +773,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </ng-template>
                 <!-- The panel says it while it is open, and only once. -->
                 @if (!packing() && (notice() || tableNote()); as line) {
-                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
+                <p class="notice pmd-small-print" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -888,10 +857,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 max-width: 100%;
                 min-height: var(--ui-target-min, 24px);
                 min-width: 0;
-                background: rgba(255, 255, 255, 0.07);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: var(--ui-radius-sm);
-                color: inherit;
                 font: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
@@ -978,8 +943,6 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .notice {
                 margin: var(--ui-space-2) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-info);
             }
 
@@ -1018,60 +981,11 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 flex-direction: column;
             }
 
-            .foot-row {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                /* The bag button belongs at the end, under the X. */
-                justify-content: flex-end;
-                gap: var(--ui-space-4);
-                /* No rule of its own above it: the frame's foot band draws
-                   the divider and the padding (a second hr here doubled it). */
-            }
-
             .bag-button {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
-            }
-
-            .qty-picker {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-            }
-
-            /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
-            .qty-step {
-                min-width: calc(28px * var(--ui-font-scale, 1));
-                min-height: var(--ui-target-min, 24px);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            .qty-step[aria-disabled='true'] {
-                opacity: 0.45;
-                cursor: default;
-            }
-
-            /* Wide enough for the biggest bound this counter shows, so the
-               minus and plus do not shift as the number grows. */
-            .qty-value {
-                min-width: 7ch;
-                text-align: center;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                color: #ffe082;
-                border-radius: var(--ui-radius-sm);
-            }
-
-            .qty-max {
-                opacity: 0.7;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             /* The page rail's wrapper: no box of its own, so on a tall screen
@@ -1188,28 +1102,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
             .egg-empty,
             .egg-elsewhere {
                 margin: 0 0 var(--ui-space-2);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
-            .egg-note,
-            .egg-elsewhere {
-                opacity: 0.85;
-            }
-
-            /* The quantity is a focus stop of its own (a spinbutton): on a
-               touch screen a finger's 44 real px, as the lib's coarse-pointer
-               floor makes the minus and plus beside it. */
-            @media (hover: none) and (pointer: coarse) {
-                .qty-value {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    box-sizing: border-box;
-                    min-height: calc(44 * var(--ui-real-px, 1px));
-                    min-width: max(7ch, calc(44 * var(--ui-real-px, 1px)));
-                }
-            }
         `,
     ],
 })
@@ -2027,46 +1921,15 @@ export class StorageDialogComponent {
     }
 
     /** Pick an amount for the selected pile. */
-    private setPick(qty: number): void {
+    protected setPick(qty: number): void {
         const cell = this.selected();
         if (cell) this.pick.set({ key: cellKey(cell), qty });
     }
 
-    /**
-     * The spinbutton's own keys (APG): Up/Down by one, Home/End to the ends,
-     * Enter moves the picked amount. PageUp/PageDown (and the pad's
-     * triggers, RT for more) are the MOVES' — they bubble to
-     * `onMovesKeydown`, so they work from the move buttons too.
-     *
-     * Left/Right are handed back to the dialog's roving walk: this is an
-     * arrow owner (so the d-pad's Up/Down arrive here as keydowns rather
-     * than moving focus), and without the hand-back a controller could not
-     * leave the number sideways to the minus, the plus or the move itself.
-     */
+    /** Enter on the number moves that many. Its other keys are its own (`app-pmd-qty`). */
     protected onQtyKeydown(event: KeyboardEvent, cell: StorageCell): void {
-        switch (event.key) {
-            case 'ArrowUp':
-                this.nudge(1);
-                break;
-            case 'ArrowDown':
-                this.nudge(-1);
-                break;
-            case 'Home':
-                this.setPick(clampQty(1, this.pickMax()));
-                break;
-            case 'End':
-                this.setPick(this.pickMax());
-                break;
-            case 'ArrowLeft':
-            case 'ArrowRight':
-                this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
-                break;
-            case 'Enter':
-                void this.act(cell, this.pickQty());
-                break;
-            default:
-                return;
-        }
+        if (event.key !== 'Enter' || (event.target as HTMLElement | null)?.getAttribute('role') !== 'spinbutton') return;
+        void this.act(cell, this.pickQty());
         event.preventDefault();
         event.stopPropagation();
     }

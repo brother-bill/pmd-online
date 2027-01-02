@@ -13,10 +13,10 @@ import {
     viewChild,
 } from '@angular/core';
 import type { Signal } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { LibGameButtonDirective, LibGameSearchComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
-import type { LibGameStepperValueText } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -123,7 +123,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
  *   the name, how many are on the table. A stack that cannot be offered is
  *   `tone="blocked"` with a lock marker and its reason in the label, never
  *   `disabled`, so it stays reachable. The pane shows the CURSOR's stack:
- *   its facts, its description, a `lib-game-stepper` bounded by
+ *   its facts, its description, an `app-pmd-qty` bounded by
  *   `storage-quantity.ts`'s `pickerMax`, and Put on the table (Change the
  *   amount once it is there) and Remove. Pressing a tile moves focus into
  *   the pane; Escape or B comes back to the tile.
@@ -144,7 +144,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
     imports: [
         LibGameButtonDirective,
         LibGameSearchComponent,
-        LibGameStepperComponent,
+        PmdQtyComponent,
         PmdDialogFrameComponent,
         Grid,
         GridRow,
@@ -290,23 +290,12 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                             @if (selected(); as cell) {
                             @if (canPick(cell)) {
                             @if (pickMax() > 1) {
-                            <!-- The ngx-ui stepper: Up/Down by one,
-                                 PageUp/PageDown by ten, Home/End to the
-                                 ends. Enter on the number puts it on the
-                                 table; Left/Right go back to the dialog's
-                                 walk. -->
-                            <lib-game-stepper
-                                class="qty"
+                            <!-- Enter on the number puts it on the table. -->
+                            <app-pmd-qty
+                                stepOnly
                                 [(value)]="pickQty"
-                                [min]="1"
                                 [max]="pickMax()"
-                                [bigStep]="bigStep"
-                                [label]="t('story.trade.qty.label')"
-                                [decreaseLabel]="t('story.trade.qty.less')"
-                                [increaseLabel]="t('story.trade.qty.more')"
-                                [valueText]="qtyText"
-                                [spinbuttonAttrs]="spinbuttonAttrs"
-                                (keydown)="onStepperKeydown($event, cell)" />
+                                (keydown)="onQtyKeydown($event, cell)" />
                             }
                             <button
                                 type="button"
@@ -374,8 +363,8 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
             <div class="footer" pmdDialogFooter>
                 <!-- Always in the DOM: a live region speaks only what changes
                      inside it. Beside Ready, which it describes. -->
-                <p class="limit" role="status" data-pmd-foot-line [id]="limitId">{{ limitText() }}</p>
-                <div class="foot-row">
+                <p class="limit pmd-small-print" role="status" data-pmd-foot-line [id]="limitId">{{ limitText() }}</p>
+                <div class="actions">
                     @if (stage() === 'negotiate') {
                     <button
                         type="button"
@@ -400,7 +389,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                     </button>
                     }
                 </div>
-                <p class="live" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>
+                <p class="live pmd-small-print pmd-small-print--soft" role="status" aria-live="polite" aria-atomic="true" data-pmd-foot-line>
                     @for (line of live(); track line.seq) {
                     <span>{{ line.text }}</span>
                     }
@@ -559,11 +548,6 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                 display: contents;
             }
 
-            .qty {
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
@@ -606,12 +590,6 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                 gap: var(--ui-space-2, 4px);
             }
 
-            .foot-row {
-                display: flex;
-                justify-content: flex-end;
-                gap: var(--ui-space-4);
-            }
-
             .ready,
             .cancel,
             .done {
@@ -633,18 +611,11 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
             }
 
             .limit {
-                margin: 0;
                 color: var(--pmd-warn);
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .live {
-                margin: 0;
-                min-height: calc(1.3 * 11px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
+                min-height: 1.35em;
             }
         `,
     ],
@@ -661,13 +632,6 @@ export class TradeDialogComponent {
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
     protected readonly readyDescId = `trade-ready-desc-${mintId()}`;
     protected readonly limitId = `trade-limit-${mintId()}`;
-    /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = {
-        'data-pmd-arrow-owner': true,
-        'aria-keyshortcuts': 'PageUp PageDown Home End',
-    } as const;
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.trade.qty.valuetext', { count, max: max ?? count });
 
     protected readonly view = this.data.view;
     private readonly furniture = inject(TRADE_FURNITURE);
@@ -1094,24 +1058,10 @@ export class TradeDialogComponent {
         this.pickQty.set(stepQty(this.pickQty(), delta, this.pickMax()));
     }
 
-    /**
-     * The keys the stepper leaves to its host, on its number only (the
-     * minus and plus are buttons the dialog already walks and presses):
-     * Enter puts that many on the table, Left/Right walk the dialog.
-     */
-    protected onStepperKeydown(event: KeyboardEvent, cell: TradeCell): void {
-        if ((event.target as HTMLElement | null)?.getAttribute('role') !== 'spinbutton') return;
-        switch (event.key) {
-            case 'Enter':
-                this.put(cell);
-                break;
-            case 'ArrowLeft':
-            case 'ArrowRight':
-                this.dialog.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
-                break;
-            default:
-                return;
-        }
+    /** Enter on the number puts that many on the table; its minus and plus press themselves. */
+    protected onQtyKeydown(event: KeyboardEvent, cell: TradeCell): void {
+        if (event.key !== 'Enter' || (event.target as HTMLElement | null)?.getAttribute('role') !== 'spinbutton') return;
+        this.put(cell);
         event.preventDefault();
         event.stopPropagation();
     }

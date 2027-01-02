@@ -145,14 +145,14 @@ function writeOpen(open: ReadonlySet<string>): void {
                 [selected]="tab()"
                 [ariaLabel]="t('story.ledger.tabs')"
                 (selectedChange)="switchTab($event)" />
-            <p class="ledger-status" role="status" data-testid="scene-ledger-status">{{ status() }}</p>
+            <p class="ledger-status pmd-small-print" role="status" data-testid="scene-ledger-status">{{ status() }}</p>
             @if (tab() === 'stories') {
                 <div class="stories" role="tabpanel" [id]="strip.panelId('stories')" [attr.aria-labelledby]="strip.tabId('stories')"
                     data-testid="player-stories">
                     @if (!shelf.available()) {
-                        <p class="ledger-hint" data-testid="player-stories-unavailable">{{ t('story.ledger.stories.unavailable') }}</p>
+                        <p class="ledger-hint pmd-small-print pmd-small-print--soft" data-testid="player-stories-unavailable">{{ t('story.ledger.stories.unavailable') }}</p>
                     } @else {
-                        <p class="ledger-hint">{{ t('story.ledger.stories.hint') }}</p>
+                        <p class="ledger-hint pmd-small-print pmd-small-print--soft">{{ t('story.ledger.stories.hint') }}</p>
                         <span class="story-starts">
                             <button type="button" libGameBtn class="new-story" data-testid="player-story-new" [disabled]="storyBusy()"
                                 (click)="newStory()">{{ t('story.ledger.stories.new') }}</button>
@@ -161,9 +161,9 @@ function writeOpen(open: ReadonlySet<string>): void {
                         </span>
                         @if (stories(); as listing) {
                             @if (listing.entries.length === 0) {
-                                <p class="ledger-hint" data-testid="player-stories-empty">{{ t('story.ledger.stories.empty') }}</p>
+                                <p class="ledger-hint pmd-small-print pmd-small-print--soft" data-testid="player-stories-empty">{{ t('story.ledger.stories.empty') }}</p>
                             }
-                            <ul class="story-rows" role="list">
+                            <ul class="story-rows pmd-rows" role="list">
                                 @for (entry of listing.entries; track entry.id) {
                                     <li class="story-row" [attr.data-story]="entry.id">
                                         <span class="story-name" [attr.lang]="titleLang(entry)">{{ titleOf(entry) }}</span>
@@ -189,14 +189,14 @@ function writeOpen(open: ReadonlySet<string>): void {
                                 }
                             </ul>
                             @if (listing.unreadable > 0) {
-                                <p class="ledger-hint">{{ t('story.ledger.stories.unreadable', { n: '' + listing.unreadable }) }}</p>
+                                <p class="ledger-hint pmd-small-print pmd-small-print--soft">{{ t('story.ledger.stories.unreadable', { n: '' + listing.unreadable }) }}</p>
                             }
                         }
                         @if (sceneTemplates().length > 0 || lineTemplates().length > 0) {
                             <section class="templates" data-testid="player-story-templates" aria-labelledby="player-story-templates-head">
                                 <h3 class="templates-head" id="player-story-templates-head">{{ t('story.ledger.stories.templates.heading') }}</h3>
-                                <p class="ledger-hint">{{ t('story.ledger.stories.templates.hint') }}</p>
-                                <ul class="story-rows" role="list">
+                                <p class="ledger-hint pmd-small-print pmd-small-print--soft">{{ t('story.ledger.stories.templates.hint') }}</p>
+                                <ul class="story-rows pmd-rows" role="list">
                                     @for (entry of sceneTemplates(); track entry.id) {
                                         <li class="story-row template-row" [attr.data-template]="entry.id">
                                             <span class="story-name">
@@ -226,8 +226,8 @@ function writeOpen(open: ReadonlySet<string>): void {
                                     </button>
                                     <div class="templates" id="player-story-lines" [hidden]="!linesOpen()">
                                         @if (linesOpen()) {
-                                            <p class="ledger-hint">{{ t(lineTemplates()[0]!.about) }}</p>
-                                            <ul class="story-rows" role="list">
+                                            <p class="ledger-hint pmd-small-print pmd-small-print--soft">{{ t(lineTemplates()[0]!.about) }}</p>
+                                            <ul class="story-rows pmd-rows" role="list">
                                             @for (entry of lineTemplates(); track entry.id) {
                                                 <li class="story-row template-row" [attr.data-template]="entry.id">
                                                     <span class="story-name">{{ titleOf(entry) }}</span>
@@ -250,9 +250,9 @@ function writeOpen(open: ReadonlySet<string>): void {
             <div class="ledger" data-testid="scene-ledger" role="tabpanel" [id]="strip.panelId('scenes')" [attr.aria-labelledby]="strip.tabId('scenes')">
                 @if (loaded()) {
                     @if (seenCount() === 0) {
-                        <p class="ledger-hint" data-testid="scene-ledger-empty">{{ t('story.ledger.empty') }}</p>
+                        <p class="ledger-hint pmd-small-print pmd-small-print--soft" data-testid="scene-ledger-empty">{{ t('story.ledger.empty') }}</p>
                     } @else {
-                        <p class="ledger-hint">{{ t('story.ledger.hint') }}</p>
+                        <p class="ledger-hint pmd-small-print pmd-small-print--soft">{{ t('story.ledger.hint') }}</p>
                     }
                     @if (acts().length > 1) {
                         <nav class="ledger-jump" [attr.aria-label]="t('story.ledger.jump')">
@@ -371,12 +371,6 @@ function writeOpen(open: ReadonlySet<string>): void {
             .ledger-hint,
             .ledger-status {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-            }
-
-            .ledger-hint {
-                opacity: 0.8;
             }
 
             .ledger-status {
@@ -509,15 +503,6 @@ function writeOpen(open: ReadonlySet<string>): void {
                 min-height: var(--ui-target-min, 24px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-            }
-
-            .story-rows {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
             }
 
             .story-row {

@@ -51,19 +51,19 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
     imports: [LibGameButtonDirective],
     template: `
         @if (pack(); as pack) {
-            <p class="note">{{ t(K + '.pictures.hint') }}</p>
-            <p class="note">{{ t(K + '.pictures.types') }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.hint') }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.types') }}</p>
             <button type="button" libGameBtn class="wide" data-field="pictureAdd"
                 [disabled]="busy() || pack.images.length >= slotLimit || !images.available"
                 (click)="pickFile({ kind: 'add' })">{{ t(K + '.pictures.add') }}</button>
             @if (pack.images.length >= slotLimit) {
-                <p class="note">{{ t(K + '.pictures.full', { n: '' + slotLimit }) }}</p>
+                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.full', { n: '' + slotLimit }) }}</p>
             }
             <input #file type="file" class="file-input" tabindex="-1" aria-hidden="true" [attr.accept]="accept"
                 data-testid="scene-pictures-file" (change)="fileChosen($event)" />
-            <p class="note notice" role="status" data-testid="scene-pictures-notice">{{ notice() }}</p>
+            <p class="note notice pmd-small-print pmd-small-print--soft" role="status" data-testid="scene-pictures-notice">{{ notice() }}</p>
 
-            <ul class="picture-list">
+            <ul class="picture-list pmd-rows">
                 @for (slot of pack.images; track slot.id; let i = $index) {
                     @let view = viewOf(slot);
                     <li class="picture" [attr.data-picture]="slot.id" [attr.data-source]="view.source">
@@ -75,13 +75,13 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
                                 <span class="thumb missing" aria-hidden="true"></span>
                             }
                             <div class="picture-facts">
-                                <p class="note" [class.warn]="view.source === 'missing'">{{ t(K + '.pictures.source.' + view.source) }}</p>
-                                <p class="note">{{ t(K + '.pictures.size', { width: '' + slot.width, height: '' + slot.height }) }}</p>
-                                <p class="note">{{ usesWords(pack, slot) }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft" [class.warn]="view.source === 'missing'">{{ t(K + '.pictures.source.' + view.source) }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.size', { width: '' + slot.width, height: '' + slot.height }) }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft">{{ usesWords(pack, slot) }}</p>
                             </div>
                         </div>
                         <label class="field-label" [for]="'scene-picture-alt-' + i">{{ t(K + '.pictures.alt') }}</label>
-                        <textarea class="text-field" rows="2" [id]="'scene-picture-alt-' + i" [attr.data-field]="'pictureAlt' + i"
+                        <textarea class="text-field pmd-text-field" rows="2" [id]="'scene-picture-alt-' + i" [attr.data-field]="'pictureAlt' + i"
                             [value]="plain(slot.alt)" [attr.lang]="textLang(pack, slot.alt)" [attr.placeholder]="keyWords(slot.alt)"
                             [attr.maxlength]="lineChars" (input)="writeAlt(slot.id, $event)" (blur)="session.seal()"></textarea>
                         <div class="actions">
@@ -106,7 +106,7 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
                         </div>
                     </li>
                 } @empty {
-                    <li class="note">{{ t(K + '.pictures.empty') }}</li>
+                    <li class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.empty') }}</li>
                 }
             </ul>
 
@@ -114,23 +114,23 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
                 <section class="unused" data-testid="scene-pictures-unused" [attr.aria-labelledby]="'scene-pictures-unused-head'">
                     <h4 class="picture-head" id="scene-pictures-unused-head">{{ t(K + '.pictures.unusedTitle') }}</h4>
                     @if (usage(); as usage) {
-                        <p class="note">{{ t(K + '.pictures.usage', usage) }}</p>
+                        <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.usage', usage) }}</p>
                     }
                     @if (unreadableStories()) {
-                        <p class="note warn" data-testid="scene-pictures-unreadable">{{ t(K + '.pictures.unreadableStories') }}</p>
+                        <p class="note warn pmd-small-print pmd-small-print--soft" data-testid="scene-pictures-unreadable">{{ t(K + '.pictures.unreadableStories') }}</p>
                     }
-                    <ul class="picture-list">
+                    <ul class="picture-list pmd-rows">
                         @for (image of unused; track image.hash; let i = $index) {
                             <li class="unused-row" [attr.data-unused]="image.hash">
                                 @if (unusedUrls()[image.hash]; as url) {
                                     <img class="thumb small" [src]="url" alt="" [attr.width]="thumbWidth / 2" [attr.height]="thumbHeight / 2" />
                                 }
-                                <span class="note">{{ t(K + '.pictures.unusedRow', { n: '' + (i + 1), width: '' + image.width, height: '' + image.height }) }}</span>
+                                <span class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.unusedRow', { n: '' + (i + 1), width: '' + image.width, height: '' + image.height }) }}</span>
                                 <button type="button" libGameBtn variant="secondary" [attr.data-field]="'pictureDelete' + i" [disabled]="busy()"
                                     (click)="deleteUnused(image.hash, i)">{{ t(K + '.pictures.delete') }}</button>
                             </li>
                         } @empty {
-                            <li class="note">{{ t(K + '.pictures.unusedNone') }}</li>
+                            <li class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.pictures.unusedNone') }}</li>
                         }
                     </ul>
                 </section>
@@ -159,11 +159,6 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
             }
 
             .picture-list {
-                list-style: none;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                flex-direction: column;
                 gap: 10px;
             }
 
@@ -228,23 +223,11 @@ type FileTarget = { readonly kind: 'add' } | { readonly kind: 'replace'; readonl
             }
 
             .text-field {
-                box-sizing: border-box;
                 width: 100%;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.35;
-                padding: 6px 8px;
                 resize: vertical;
-            }
-
-            .note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-                opacity: 0.85;
             }
 
             .note.warn {

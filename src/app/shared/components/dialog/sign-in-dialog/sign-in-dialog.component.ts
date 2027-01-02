@@ -65,7 +65,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'authSignIn.title' | translate }}</h2>
             <div class="panel">
-                <p class="notice" role="status" aria-live="polite" aria-atomic="true">
+                <p class="notice pmd-small-print" role="status" aria-live="polite" aria-atomic="true">
                     @if (auth.flowResult(); as result) {
                     {{ flowKey(result) | translate: flowParams() }}
                     }
@@ -127,7 +127,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 @if (auth.signInAvailable) {
                 <div #gsiButton class="gsi-host"></div>
                 @if (!buttonReady()) {
-                <p class="hint">{{ 'authSignIn.loadingGoogle' | translate }}</p>
+                <p class="hint pmd-small-print pmd-small-print--soft">{{ 'authSignIn.loadingGoogle' | translate }}</p>
                 } }
                 @if (auth.twitchAvailable()) {
                 <button type="button" class="twitch-button" (click)="auth.signInWithTwitch()">
@@ -142,7 +142,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 </button>
                 }
                 } } @if (shownNotice(); as key) {
-                <p class="notice" role="status">{{ key | translate }}</p>
+                <p class="notice pmd-small-print" role="status">{{ key | translate }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -188,12 +188,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 display: block;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
-            }
-
-            .hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
             }
 
             .gsi-host {
@@ -242,8 +236,6 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             }
 
             .notice {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
         `,

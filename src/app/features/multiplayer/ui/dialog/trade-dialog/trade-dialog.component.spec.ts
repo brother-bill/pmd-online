@@ -250,7 +250,7 @@ describe('TradeDialogComponent', () => {
         expect(number.getAttribute('aria-valuemax')).toBe('10');
         expect(number.getAttribute('aria-valuenow')).toBe('4');
         expect(number.hasAttribute('data-pmd-arrow-owner')).toBe(true);
-        expect(number.getAttribute('aria-valuetext')).toBe('story.trade.qty.valuetext {"count":4,"max":10}');
+        expect(number.getAttribute('aria-valuetext')).toBe('story.storage.qty.valuetext {"count":4,"max":10}');
 
         // The stepper's keys: Up/Down by one, PageUp/PageDown by ten, Home/End.
         press(number, 'ArrowUp');

@@ -82,7 +82,7 @@ const LAMPS_KEYS: Readonly<Record<number, string>> = {
                 <app-guild-section icon="menu_book" [heading]="week()" [headingId]="ids.week">
                     @if (lines(); as written) {
                     @if (written.length > 0) {
-                    <ul class="lines">
+                    <ul class="lines pmd-rows">
                         @for (line of written; track $index) {
                         <li class="line">
                             @if (guild(); as mine) {
@@ -162,15 +162,6 @@ const LAMPS_KEYS: Readonly<Record<number, string>> = {
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
-            }
-
-            .lines {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                margin: 0;
-                padding: 0;
-                list-style: none;
             }
 
             .line {

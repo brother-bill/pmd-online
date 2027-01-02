@@ -70,7 +70,7 @@ describe('TradeRequestDialogComponent', () => {
 
     it('restates who is asking and what Look leads to before the buttons', async () => {
         const { root } = await setup();
-        const lines = [...root.querySelectorAll('p.body')].map(p => p.textContent?.trim());
+        const lines = [...root.querySelectorAll('p.body, p.hint')].map(p => p.textContent?.trim());
         expect(lines).toEqual([
             'story.trade.request.body {"name":"Teddi"}',
             'story.trade.request.next {"name":"Teddi"}',

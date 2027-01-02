@@ -240,7 +240,7 @@ let nextId = 0;
                      landscape one while the step header is up, the line is
                      folded: still the panel's description, but the rows it
                      took go to the counter's shelf. -->
-                <p class="subtitle" [class.sr-only]="foldSubtitle()" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
+                <p class="subtitle pmd-small-print" [class.sr-only]="foldSubtitle()" [id]="subtitleId">{{ t(subtitleKey()) }}</p>
                 @if (store.summary(); as summary) {
                 <app-pmd-trade-summary
                     class="summary"
@@ -258,7 +258,7 @@ let nextId = 0;
                 <section class="guest" [attr.aria-labelledby]="guestHeadingId">
                     <h3 class="guest-heading" [id]="guestHeadingId">{{ t('story.market.guest.heading') }}</h3>
                     <p class="guest-body">{{ t('story.market.guest.body') }}</p>
-                    <p class="guest-body hint">{{ t('story.market.guest.hint') }}</p>
+                    <p class="hint pmd-small-print">{{ t('story.market.guest.hint') }}</p>
                     <button type="button" libGameBtn class="sign-in" (click)="signIn()">
                         {{ t('story.market.guest.action') }}
                     </button>
@@ -289,7 +289,7 @@ let nextId = 0;
                      not only shown (doc 24 §8). Always in the DOM; with
                      nothing in it the footer takes no height (footerQuiet). -->
                 <div role="status" aria-live="polite">
-                    <p class="notice">{{ notice() }}</p>
+                    <p class="notice pmd-small-print">{{ notice() }}</p>
                     @if (delayed()) {
                     <p class="delayed" role="note">{{
                         t(store.market.rateLimited() ? 'story.market.rateLimited' : 'story.square.post.delayed')
@@ -411,8 +411,6 @@ let nextId = 0;
             .subtitle {
                 flex: 0 0 auto;
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
                 color: var(--pmd-info);
             }
 
@@ -449,7 +447,6 @@ let nextId = 0;
             }
 
             .hint {
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -460,9 +457,7 @@ let nextId = 0;
             }
 
             .notice {
-                margin: 0;
-                min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                min-height: 1.35em;
                 color: var(--pmd-info);
             }
 

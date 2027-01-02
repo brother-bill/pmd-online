@@ -118,7 +118,7 @@ interface ControlsSection {
     template: `
         <app-pmd-dialog-frame [label]="t('story.controls.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.controls.title') }}</h2>
-            <p class="hint">{{ t('story.controls.hint') }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.controls.hint') }}</p>
 
             @for (section of sections; track section.id) {
                 <section
@@ -129,13 +129,13 @@ interface ControlsSection {
                         {{ t(groupLabelKeys[section.id]) }}
                     </h3>
                     @for (key of groupIntroKeys[section.id] ?? []; track key) {
-                        <p class="hint">{{ introText(key) }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft">{{ introText(key) }}</p>
                     }
                     @if (section.shared.length > 0) {
-                        <p class="hint">{{ sharedNote(section) }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft">{{ sharedNote(section) }}</p>
                     }
                     @if (section.below.length > 0) {
-                        <p class="hint">{{ belowNote(section) }}</p>
+                        <p class="hint pmd-small-print pmd-small-print--soft">{{ belowNote(section) }}</p>
                     }
                     <ul class="bindings">
                         @for (action of section.actions; track action) {
@@ -192,7 +192,7 @@ interface ControlsSection {
                      land here, so a screen reader hears each of them. It is
                      also the panel the capture claims the pad for: it holds
                      no control, so the d-pad and A have nothing to act on. -->
-                <p #status class="notice" role="status" aria-live="polite">{{ notice() }}</p>
+                <p #status class="notice pmd-small-print" role="status" aria-live="polite">{{ notice() }}</p>
                 <div class="actions">
                     <button
                         type="button"
@@ -217,9 +217,6 @@ interface ControlsSection {
 
             .hint {
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.85;
             }
 
             .group {
@@ -300,21 +297,10 @@ interface ControlsSection {
                 gap: 8px;
             }
 
-            .notice {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-            }
-
             .notice:empty {
                 display: none;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-                gap: 8px;
-            }
         `,
     ],
 })

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -9,12 +9,24 @@ import { PmdQtyComponent } from './pmd-qty.component';
 @Component({
     standalone: true,
     imports: [PmdQtyComponent],
-    template: `<app-pmd-qty [stepOnly]="stepOnly()" [(value)]="qty" [max]="max()" />`,
+    template: `
+        <app-pmd-qty
+            [stepOnly]="stepOnly()"
+            [(value)]="qty"
+            [max]="max()"
+            [label]="label()"
+            [valueText]="valueText()"
+            [ownsArrows]="ownsArrows()" />
+    `,
 })
 class HostComponent {
     readonly qty = signal(1);
     readonly max = signal(99);
     readonly stepOnly = signal(true);
+    readonly label = signal<string | null>(null);
+    readonly valueText = signal<((count: number) => string) | null>(null);
+    readonly ownsArrows = signal(true);
+    readonly picker = viewChild.required(PmdQtyComponent);
 }
 
 /** A held minus or plus moves the number, whatever holds it (owner 2026-12-31). */
@@ -169,6 +181,28 @@ describe('PmdQtyComponent', () => {
     it('a right click holds nothing', () => {
         pointer('pointerdown', plus(), { button: 2 });
         pass(5_000);
+        expect(host.qty()).toBe(1);
+    });
+
+    it('takes a dialog’s own name and words, and leaves it the arrows when asked', () => {
+        const number = () => el().querySelector('[role="spinbutton"]')!;
+        expect(number().getAttribute('aria-label')).toBe('story.storage.qty.label');
+        expect(number().getAttribute('aria-valuetext')).toBe('story.storage.qty.valuetext');
+        host.label.set('Amount');
+        host.valueText.set(count => `${count}, and no more`);
+        host.ownsArrows.set(false);
+        fixture.detectChanges();
+        expect(number().getAttribute('aria-label')).toBe('Amount');
+        expect(number().getAttribute('aria-valuetext')).toBe('1, and no more');
+        expect(number().hasAttribute('data-pmd-arrow-owner')).toBe(false);
+    });
+
+    it('steps from outside, within its ends', () => {
+        host.max.set(7);
+        fixture.detectChanges();
+        host.picker().stepBy(10);
+        expect(host.qty()).toBe(7);
+        host.picker().stepBy(-10);
         expect(host.qty()).toBe(1);
     });
 

@@ -196,7 +196,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
              Visually hidden here: everything it says is already on the table. -->
         <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
         } @if (active()) {
-        <p class="note">{{ t('resume') }}</p>
+        <p class="note pmd-small-print">{{ t('resume') }}</p>
         } @else if (loaded()) {
         <!-- Not before the purse is read: a range drawn against a purse of 0
              clamps its value to the minimum, and the later max change does
@@ -259,7 +259,7 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
         </div>
         <!-- Why a stake was refused, in words. Always in the DOM so the
              polite announcement is heard; it takes no height when empty. -->
-        <p class="note refusal" role="status" aria-live="polite" aria-atomic="true">
+        <p class="note refusal pmd-small-print" role="status" aria-live="polite" aria-atomic="true">
             {{ betRefusal() }}
         </p>
         } } @if (error()) {
@@ -468,14 +468,6 @@ import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
             .stake,
             .coin-face {
                 color: var(--pmd-gold-bright);
-            }
-            .note {
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-            }
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 6px;
             }
         `,
     ],

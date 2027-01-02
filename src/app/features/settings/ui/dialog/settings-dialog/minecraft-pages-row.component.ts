@@ -50,7 +50,7 @@ interface MinecraftPage {
                     >
                 }
             </div>
-            <p id="minecraft-pages-hint" class="chat-hint account-hint">{{ t('minecraftLink.pages.hint') }}</p>
+            <p id="minecraft-pages-hint" class="chat-hint account-hint pmd-small-print">{{ t('minecraftLink.pages.hint') }}</p>
         }
     `,
     styles: [
@@ -77,8 +77,6 @@ interface MinecraftPage {
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

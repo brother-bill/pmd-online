@@ -235,7 +235,7 @@ let adjustSeq = 0;
 
         <div class="words">
             <p class="where" [id]="id + '-where'" role="status" aria-live="polite">{{ where() }}@if (notice()) {<span class="notice"> {{ notice() }}</span>}</p>
-            <p class="hint" [id]="id + '-hint'">{{ hint() }}@if (target() === 'all' && anyOwn()) {
+            <p class="hint pmd-small-print" [id]="id + '-hint'">{{ hint() }}@if (target() === 'all' && anyOwn()) {
                 <span class="kept"><svg class="mark" viewBox="0 0 8 8" aria-hidden="true" focusable="false"><path d="M4 0 8 4 4 8 0 4Z" /></svg> {{ t('story.wardrobe.adjust.own_kept') }}</span>}</p>
         </div>
         } @else {
@@ -285,8 +285,6 @@ let adjustSeq = 0;
         .reset-direction, .reset { grid-column: 1 / -1; }
 
         .words { grid-area: words; display: grid; gap: 2px; }
-        .hint { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); }
-
         /* A phone held upright: the picture on top, the picker beside the turns under it, the layers in one row. */
         @media (max-width: 500px) {
             :host { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: none;

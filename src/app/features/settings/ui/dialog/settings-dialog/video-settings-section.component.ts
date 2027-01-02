@@ -77,7 +77,7 @@ const RANGES: readonly RangeControl[] = [
     imports: [LibGameButtonDirective, LibGameRangeDirective, LibGameChoiceDirective, LibGameCheckboxDirective, LibGameRadioDirective],
     template: `
         <h2 class="title controls-title">{{ t('story.settings.video.title') }}</h2>
-        <p class="hint">{{ t('story.settings.video.hint') }}</p>
+        <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.settings.video.hint') }}</p>
 
         <div class="group" role="radiogroup" aria-labelledby="video-quality-label">
             <span id="video-quality-label" class="group-label">{{ t('story.settings.video.qualityLabel') }}</span>
@@ -106,7 +106,7 @@ const RANGES: readonly RangeControl[] = [
                     (change)="onSimpleCamp($event)" />
                 {{ t('story.settings.video.simpleCamp.label') }}
             </label>
-            <p id="video-simple-camp-hint" class="hint">{{ t('story.settings.video.simpleCamp.hint') }}</p>
+            <p id="video-simple-camp-hint" class="hint pmd-small-print pmd-small-print--soft">{{ t('story.settings.video.simpleCamp.hint') }}</p>
         }
 
         <label libGameChoice class="toggle-row">
@@ -115,7 +115,7 @@ const RANGES: readonly RangeControl[] = [
                 (change)="onPerformance($event)" />
             {{ t('story.settings.video.performance.label') }}
         </label>
-        <p id="video-performance-hint" class="hint">{{ performanceHint() }}</p>
+        <p id="video-performance-hint" class="hint pmd-small-print pmd-small-print--soft">{{ performanceHint() }}</p>
 
         <div class="actions-row">
             <!-- Never disabled: at Auto it still forgets the verdict, so the
@@ -143,7 +143,7 @@ const RANGES: readonly RangeControl[] = [
 
         @if (advancedOpen()) {
             <div id="video-advanced" class="advanced">
-                <p class="hint">{{ t('story.settings.video.advancedHint') }}</p>
+                <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.settings.video.advancedHint') }}</p>
 
                 <div class="choice-group" role="radiogroup" aria-labelledby="video-texture-label">
                     <span id="video-texture-label" class="group-label">{{ t('story.settings.video.texture.label') }}</span>
@@ -214,7 +214,7 @@ const RANGES: readonly RangeControl[] = [
                         }
                     </div>
                 </div>
-                <p id="video-dpr-hint" class="hint">{{ t('story.settings.video.dpr.hint') }}</p>
+                <p id="video-dpr-hint" class="hint pmd-small-print pmd-small-print--soft">{{ t('story.settings.video.dpr.hint') }}</p>
 
                 <div class="choice-group" role="radiogroup" aria-labelledby="video-fps-label">
                     <span id="video-fps-label" class="group-label">{{ t('story.settings.video.fps.label') }}</span>
@@ -249,9 +249,6 @@ const RANGES: readonly RangeControl[] = [
                .chat-hint there): --ui-text-floor, 12 real px on a phone. */
             .hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                opacity: 0.7;
             }
 
             .group {

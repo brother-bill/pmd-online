@@ -45,11 +45,11 @@ import { CommunityLinksService } from '../../../services/community-links/communi
                 </button>
             </div>
             @if (version) {
-                <p id="minecraft-server-edition" class="chat-hint account-hint">{{ editionText() }}</p>
+                <p id="minecraft-server-edition" class="chat-hint account-hint pmd-small-print">{{ editionText() }}</p>
             }
             <!-- Not a live region: libCopy has already announced it. -->
             @if (copier()?.message(); as message) {
-                <p class="chat-hint account-hint minecraft-host-copied">{{ message }}</p>
+                <p class="chat-hint account-hint minecraft-host-copied pmd-small-print">{{ message }}</p>
             }
         }
     `,
@@ -92,8 +92,6 @@ import { CommunityLinksService } from '../../../services/community-links/communi
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

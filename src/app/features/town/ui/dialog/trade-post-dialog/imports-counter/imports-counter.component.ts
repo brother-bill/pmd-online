@@ -10,14 +10,13 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import {
     LibGameButtonDirective,
-    LibGameStepperComponent,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
 } from '@singularity/ngx-ui';
-import type { LibGameStepperValueText } from '@singularity/ngx-ui';
 import { MARKET_CONFIG, importAskFor, importBidFor, tradeRuleFor } from '@singularity/pmd-contracts';
 import type { ImportStockRow } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../../core/services/dialog/dialog.service';
@@ -32,7 +31,7 @@ import { injectShelfFocus } from '../../../../../../shared/components/item-icon/
 import type { ItemShelfDetail } from '../../../../../../shared/components/item-icon/item-shelf.component';
 import type { TradeSummaryStatus } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
@@ -112,7 +111,7 @@ export class ImportsCounterState {
  *   the stack as the badge and what the brothers pay for one.
  *
  * The pane names the item and puts both prices side by side, then How many:
- * a `lib-game-stepper` bounded by the stock (buy) or the stack (sell), the
+ * a `app-pmd-qty` bounded by the stock (buy) or the stack (sell), the
  * wire's cap (`MARKET_CONFIG.maxListingQty`) and, buying, the day's units of
  * one item (`MARKET_CONFIG.importUnitsPerItemPerDay`, doc 100 §4.7) and what
  * the Post wallet covers at this price. The Buy pane says that daily limit in
@@ -143,7 +142,7 @@ export class ImportsCounterState {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective,
-        LibGameStepperComponent,
+        PmdQtyComponent,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         Grid,
@@ -159,7 +158,7 @@ export class ImportsCounterState {
         ItemIconComponent,
     ],
     template: `
-        <p class="note" role="note">{{ t('story.square.post.kecleon.1') }}</p>
+        <p class="note pmd-small-print pmd-small-print--soft" role="note">{{ t('story.square.post.kecleon.1') }}</p>
 
         <!-- Which way: toggles, one tab stop. Selling reads the player's
              own vault, an account's, so a guest gets the stock alone. -->
@@ -251,29 +250,24 @@ export class ImportsCounterState {
                     </div>
                 </dl>
                 @if (dayLimit(); as limit) {
-                <p class="day-limit" [id]="limitId">{{ limit }}</p>
+                <p class="day-limit pmd-small-print" [id]="limitId">{{ limit }}</p>
                 }
                 @if (canTrade()) {
                 @if (bound().max > 1) {
                 <div class="step">
                     <span class="step-label" aria-hidden="true">{{ t('story.market.list.qty.label') }}</span>
-                    <lib-game-stepper
+                    <app-pmd-qty
+                        stepOnly
                         #qtyStepper
                         class="qty"
                         [value]="pickQty()"
                         (valueChange)="setQty($event)"
-                        [min]="1"
                         [max]="bound().max"
-                        [bigStep]="qtyBigStep"
                         [label]="t('story.market.list.qty.label')"
-                        [decreaseLabel]="t('story.market.list.qty.less')"
-                        [increaseLabel]="t('story.market.list.qty.more')"
-                        [valueText]="qtyText"
-                        [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onQtyKeydown($event)" />
                 </div>
                 }
-                <p class="total" [id]="totalId">{{ totalLine() }}</p>
+                <p class="total pmd-small-print" [id]="totalId">{{ totalLine() }}</p>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="action trade-button"
@@ -374,21 +368,11 @@ export class ImportsCounterState {
                 color: var(--pmd-info);
             }
 
-            .trade lib-game-stepper {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
             .day-limit {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
                 color: var(--pmd-info);
             }
 
             .total {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
                 color: var(--pmd-gold-bright);
             }
 
@@ -411,13 +395,6 @@ export class ImportsCounterComponent {
     protected readonly modes = MODES;
     protected readonly soldOutMark = SOLD_OUT_MARK;
     protected readonly itemGlyph = TRADE_SUMMARY_ITEM_GLYPH;
-    protected readonly qtyBigStep = MARKET.importQtyBigStep;
-    /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = {
-        'data-pmd-arrow-owner': true,
-        'aria-keyshortcuts': 'PageUp PageDown Home End',
-    } as const;
-
     private static nextId = 0;
     private readonly instance = ImportsCounterComponent.nextId++;
     protected readonly totalId = `pmd-imports-total-${this.instance}`;
@@ -438,7 +415,7 @@ export class ImportsCounterComponent {
 
     private readonly goodsGrid = viewChild<PmdIconGridDirective<ImportGood>>('goodsGrid');
     protected readonly shelfFocus = injectShelfFocus({ grid: () => this.goodsGrid(), cursor: () => this.cursorSignal() });
-    private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
+    private readonly qtyStepper = viewChild<PmdQtyComponent>('qtyStepper');
 
     /** The day's stock, as tiles. */
     protected readonly stock = computed<ImportGood[]>(() =>
@@ -590,9 +567,6 @@ export class ImportsCounterComponent {
             itemId: good.itemId,
         };
     });
-
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.market.list.qty.valuetext', { count, max: max ?? count });
 
     protected readonly totalLine = computed(() =>
         this.t(this.mode() === 'buy' ? 'story.market.imports.total.buy' : 'story.market.imports.total.sell', {
@@ -750,7 +724,7 @@ export class ImportsCounterComponent {
 
     /** LT/RT (and the dialog's page keys) in the pane: How many, by its big step. */
     protected nudge(direction: 1 | -1): void {
-        this.qtyStepper()?.stepBy(direction * this.qtyBigStep);
+        this.qtyStepper()?.stepBy(direction * BALANCE.storageQtyBigStep);
     }
 
     // ─── the trade ───

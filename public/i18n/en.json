@@ -2163,8 +2163,6 @@
             },
             "amount": {
                 "label": "Amount",
-                "less": "One fewer",
-                "more": "One more",
                 "materials": "Your materials make up to {{max}}.",
                 "room": "Room for {{max}} in your bag and storage.",
                 "owed": "No room in your bag or storage. You can still make one; it will wait for you in town.",
@@ -4579,10 +4577,7 @@
                 "ok": "{{good}} is on the market for {{price}}P.",
                 "fail": "Pelipper stamps the form REJECTED. Nothing was listed.",
                 "qty": {
-                    "label": "How many",
-                    "less": "One fewer",
-                    "more": "One more",
-                    "valuetext": "{{count}} of {{max}}"
+                    "label": "How many"
                 },
                 "listings": "Your listings",
                 "fee": "Listing fee: {{fee}}P now, from your Post wallet. It is not refunded.",
@@ -12728,12 +12723,6 @@
                 "put": "Put on the table",
                 "update": "Change the amount",
                 "putAria": "Offer {{count}} {{item}}"
-            },
-            "qty": {
-                "label": "How many",
-                "less": "One fewer",
-                "more": "One more",
-                "valuetext": "{{count}} of {{max}}"
             },
             "notice": {
                 "full": "The table holds {{max}} kinds of item. Remove one first."

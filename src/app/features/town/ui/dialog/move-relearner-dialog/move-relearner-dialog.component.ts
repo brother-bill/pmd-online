@@ -202,7 +202,7 @@ let nextDetailsId = 0;
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
-            <p class="hint">{{ hint() }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ hint() }}</p>
 
             <div class="counter" [class.with-details]="shownMove() !== null">
                 <!-- The list owns Up/Down (the dialog's walk stands down and
@@ -264,7 +264,7 @@ let nextDetailsId = 0;
             </div>
 
             @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
+            <p class="notice pmd-small-print" role="status">{{ notice() }}</p>
             }
 
             <!-- Leaving is the frame's X; Back walks the deeper pages up. -->
@@ -305,8 +305,6 @@ let nextDetailsId = 0;
 
             .hint {
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.8;
             }
 
             /* The list takes the room the details can spare: a move with its
@@ -344,7 +342,6 @@ let nextDetailsId = 0;
 
             .notice {
                 margin: 8px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold);
             }
 
@@ -366,10 +363,7 @@ let nextDetailsId = 0;
             }
 
             .actions {
-                display: flex;
                 flex: none;
-                align-items: stretch;
-                gap: 6px;
             }
 
             /* A move row's price, after the name: a step smaller than the

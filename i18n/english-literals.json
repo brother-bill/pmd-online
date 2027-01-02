@@ -318,10 +318,6 @@
             "count": 16,
             "reason": "dev-only: dungeon generator dialog"
         },
-        "src/app/features/dungeon/ui/dialog/pit-restock-dialog/pit-restock-dialog.component.ts": {
-            "count": 1,
-            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
-        },
         "src/app/features/fishing/view-3d/lakeside-tackle.ts": {
             "count": 1,
             "reason": "internal 1: canvas font spec"
@@ -437,10 +433,6 @@
         "src/app/features/multiplayer/services/world-ticket.service.ts": {
             "count": 1,
             "reason": "internal 1: Error.message carrying a refusal code; UI reads the code"
-        },
-        "src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts": {
-            "count": 1,
-            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/features/player-notices/lib/restriction.ts": {
             "count": 3,
@@ -582,21 +574,9 @@
             "count": 1,
             "reason": "dev-only 1: DEFAULT_STAGE_TEAM team name for dev story staging (story browser) when the save has none"
         },
-        "src/app/features/town/ui/dialog/crafting-dialog/crafting-dialog.component.ts": {
-            "count": 1,
-            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
-        },
         "src/app/features/town/ui/dialog/persian-bank-dialog/persian-bank-dialog.component.ts": {
             "count": 1,
             "reason": "internal 1: an i18n KEY template (story.home.deed.benefit*, registered in i18n-keys.spec FAMILIES), not prose"
-        },
-        "src/app/features/town/ui/dialog/trade-post-dialog/imports-counter/imports-counter.component.ts": {
-            "count": 1,
-            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
-        },
-        "src/app/features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts": {
-            "count": 1,
-            "reason": "stays-english 1: ARIA aria-keyshortcuts value: KeyboardEvent key names are a machine code the spec requires in English"
         },
         "src/app/features/town/ui/dialog/trade-post-dialog/stall-counter/stall-counter.component.ts": {
             "count": 1,

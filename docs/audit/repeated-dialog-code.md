@@ -70,6 +70,15 @@ What each one is:
   its class: a field that calls `this.t()` above it would find nothing.
 - **B.** 159 rules for the same thing, a small paragraph, in 112 variants. This
   is the largest gain in evenness and the one most able to move a look.
+
+  Since 2027-01-01 small print is one class, `pmd-small-print`, in
+  `src/styles/_dialog-parts.scss`: 11px, a 1.35 line, never under the screen's
+  text floor. A line that only explains adds `pmd-small-print--soft`, 0.85
+  strong, where it was 0.6 to 0.9. 11px is the size most of them had. Colors and
+  the space around stay each dialog's. 13px paragraphs are body text and stay,
+  and so does the small text inside a list's rows, whose height is measured.
+  `pmd-rows` (a column list), `pmd-card` (D) and `pmd-text-field` (H) are beside
+  it, at the colors the tokens had.
 - **C.** Read in a browser, 26 dialogs have five title looks:
 
   | Title | Dialogs |
@@ -95,6 +104,12 @@ What each one is:
   rhythm game's) or the café's own name on its title screen.
 - **E.** 62 framed components have an `.actions` row. 45 align it right, 3
   center it, and the others leave it at the left.
+
+  Since 2027-01-01 the frame gives every `.actions` row in its footer one look,
+  from the same file: at the right, 8px apart. A dialog writes the class and no
+  rule. `ui-scale.config.spec.ts` names the ten that end another way, with the
+  reason: the saves' answers stand under the columns of their table, the credits
+  and the quiz are centered scenes.
 - **G.** The whole rule is already on every page through `theme.theme()`, with
   `!important`, so it beats each copy today. In the running game the hidden
   text has the library's `clip-path`, which most of the copies do not have.
@@ -110,6 +125,11 @@ What each one is:
   already sets the list's `overflow` from its host, so a host class fits it.
 - **K.** `point`, `openPanel`, `focusPane`, `returnToShelf` and
   `panelHoldsFocus` are the same few lines in up to six files each.
+- **L.** Since 2027-01-01 `app-pmd-qty` is the one How many: in storage, the
+  Pit's restock, crafting, trading, the wares' two lists and the Trade Post's
+  four counters, besides the three that had it. So a held minus or plus goes on
+  in all of them. Money is not a number of things: a listing's price, the Poké
+  taken from the vault and the bank's amount keep their own field.
 - **M.** Nickname, Team name, Display name and Reset save have 120 lines in
   common, of 196 to 254 each. The café's sign and the guild's form have the
   keyboard half. `ChatKeyboardComponent` lives in the multiplayer feature, and
@@ -220,9 +240,9 @@ Each step is safe alone. Steps 1 to 10 are meant to change nothing on screen;
 | 9 | Correct the wrong spare golds; set `--pmd-hairline` | no | none |
 | 10 | Names for the whites, the cursor's blue and the error red, at today's values | no | none |
 | 11 | One title look (C): done | **yes** | four before and after pairs |
-| 12 | One footer button row in the frame (E) | **yes**, by a few pixels; more where a row is not at the right | the left-aligned and centered ones |
-| 13 | Text classes for small print, then cards, lists and text fields (B, D, F, H) | **yes** | each dialog touched |
-| 14 | `app-pmd-qty` in the nine places that build their own (L) | **yes** | Trade Post, crafting, the quick shop |
+| 12 | One footer button row in the frame (E): done | **yes**, by a few pixels; more where a row is not at the right | the left-aligned and centered ones |
+| 13 | Text classes for small print, then cards, lists and text fields (B, D, F, H): done | **yes** | each dialog touched |
+| 14 | `app-pmd-qty` in the places that build their own (L): done | **yes** | Trade Post, crafting, the quick shop |
 
 Step 11: the owner chose 18px, bold. 15 of the 26 dialogs measured had it
 already. The frame's own title turned bold in the 18 dialogs that use it, and
@@ -260,7 +280,11 @@ the 24px titles shrank.
 - none (proposed for its own ticket): the wrong spare values of `--pmd-info`,
   `--pmd-ok` and `--pmd-warn`.
 - none (done on 2027-01-01): step 11, one title look.
-- none (needs the owner's yes first): steps 12 to 14, the footer row, the small
-  print and the quantity control.
+- none (done on 2027-01-01): steps 12 to 14, the footer row, the small print,
+  cards, lists and text fields, and the quantity control.
+- none (proposed for its own ticket): the buttons themselves. Only their row is
+  shared; many dialogs still give theirs a text size and padding of its own.
+- none (proposed for its own ticket): the rules for rows in the Trade Post's
+  shared sheet, which its counters no longer draw.
 - none (proposed for its own ticket): the chat panel's placement code as a
   class of its own.

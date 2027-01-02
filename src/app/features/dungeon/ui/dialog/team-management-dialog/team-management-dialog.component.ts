@@ -486,12 +486,12 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         {{ filterToggleLabel() }}
                     </button>
                     }
-                    <p class="hint">{{ tabHint() }}</p>
+                    <p class="hint pmd-small-print pmd-small-print--soft">{{ tabHint() }}</p>
                     <!-- The Town look (owner 2026-12-06): said up here, on
                          every tab and page, because the Pokémon it names may
                          be pages away, and it must read as cosmetic. -->
                     @if (townLook(); as look) {
-                    <p class="town-look-note" data-testid="town-look-note">
+                    <p class="town-look-note pmd-small-print" data-testid="town-look-note">
                         {{ t('story.register.town_look.note', { name: nameOf(look) }) }}
                     </p>
                     }
@@ -499,9 +499,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <!-- The pane says signed out and offline in its own words. -->
                     } @else if (sealTab() && !online) {
                     <!-- The community build registers nothing: no server. -->
-                    <app-online-unavailable class="guest-note" [compact]="true" />
+                    <app-online-unavailable class="guest-note pmd-small-print" [compact]="true" />
                     } @else if (sealTab() && !signedIn()) {
-                    <p class="guest-note" role="note">{{ t('story.register.guest') }}</p>
+                    <p class="guest-note pmd-small-print" role="note">{{ t('story.register.guest') }}</p>
                     }
                 </div>
             </div>
@@ -658,7 +658,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                      its PP and its rank once (owner 2026-12-23), and the "i"
                      beside it holds the rest. What the row draws is said in
                      words by moveRowAriaLabel, so the row is aria-hidden. -->
-                <ul class="detail-moves" data-move-list [appMoveColumns]="d.moves" #columns="appMoveColumns">
+                <ul class="detail-moves pmd-rows" data-move-list [appMoveColumns]="d.moves" #columns="appMoveColumns">
                     @for (mv of d.moves; track mv.name) {
                     <li class="detail-move" [attr.data-move]="mv.name">
                         <span class="sr-only">{{ mv.aria }}</span>
@@ -723,7 +723,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <h3 class="panel-title">{{ panelTitle() }}</h3>
                 <p class="detail-line">{{ t('story.register.iq.hint') }}</p>
                 @if (iqPanelSkills().length > 0) {
-                <ul class="iq-skills" [attr.aria-label]="t('story.register.iq.list_label')">
+                <ul class="iq-skills pmd-rows" [attr.aria-label]="t('story.register.iq.list_label')">
                     @for (skill of iqPanelSkills(); track skill.name; let i = $index) {
                     <li class="iq-skill">
                         <button
@@ -765,13 +765,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <span class="filter-label">{{ t('story.register.filter.species') }}</span>
                     <input
                         type="search"
-                        class="filter-input"
+                        class="filter-input pmd-text-field"
                         [value]="store.filters().species"
                         (input)="onSpeciesFilter($event)" />
                 </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.type') }}</span>
-                    <select class="filter-input" (change)="onTypeFilter($event)">
+                    <select class="filter-input pmd-text-field" (change)="onTypeFilter($event)">
                         <option value="" [selected]="store.filters().type === ''">
                             {{ t('story.register.filter.any') }}
                         </option>
@@ -784,7 +784,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.origin') }}</span>
-                    <select class="filter-input" (change)="onOriginFilter($event)">
+                    <select class="filter-input pmd-text-field" (change)="onOriginFilter($event)">
                         <option value="any" [selected]="store.filters().origin === 'any'">
                             {{ t('story.register.filter.any') }}
                         </option>
@@ -801,7 +801,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <span class="filter-label">{{ t('story.register.filter.level_min') }}</span>
                     <input
                         type="number"
-                        class="filter-input"
+                        class="filter-input pmd-text-field"
                         min="1"
                         [max]="maxLevel"
                         [value]="store.filters().levelMin ?? ''"
@@ -811,7 +811,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <span class="filter-label">{{ t('story.register.filter.level_max') }}</span>
                     <input
                         type="number"
-                        class="filter-input"
+                        class="filter-input pmd-text-field"
                         min="1"
                         [max]="maxLevel"
                         [value]="store.filters().levelMax ?? ''"
@@ -834,7 +834,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
-                    <select class="filter-input" (change)="onSort($event)">
+                    <select class="filter-input pmd-text-field" (change)="onSort($event)">
                         @for (option of sortOptions; track option) {
                         <option [value]="option" [selected]="store.sort() === option">
                             {{ sortLabel(option) }}
@@ -1160,7 +1160,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </div>
 
                 <p class="live sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
-                <p class="notice" role="status" [class.empty]="!registryNotice() && !notice()">
+                <p class="notice pmd-small-print" role="status" [class.empty]="!registryNotice() && !notice()">
                     {{ registryNotice() || notice() }}
                 </p>
             </div>
@@ -1262,22 +1262,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .guest-note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-warn);
             }
 
             .town-look-note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
-            }
-
-            /* Wraps rather than truncates (1.4.4). */
-            .hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
             }
 
             /* Lit while any filter is narrowing the box, so a collapsed
@@ -1327,12 +1316,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .filter-input {
-                font-family: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                background: rgba(0, 0, 0, 0.35);
-                color: white;
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: calc(3px * var(--ui-chrome, 1));
                 padding: var(--ui-space-3);
             }
 
@@ -1745,12 +1729,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             /* As wide as four rows need to read as a table, no wider. */
             .detail-moves {
-                list-style: none;
-                display: flex;
-                flex-direction: column;
-                gap: var(--ui-space-2);
-                margin: 0;
-                padding: 0;
                 width: min(100%, 26em);
             }
 
@@ -1837,11 +1815,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .iq-skills {
-                list-style: none;
-                margin: 0;
                 padding: var(--ui-space-3) 0;
-                display: flex;
-                flex-direction: column;
                 gap: var(--ui-space-3);
             }
 
@@ -1933,7 +1907,6 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             .notice {
                 margin: var(--ui-space-2) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: #ffab91;
             }
 

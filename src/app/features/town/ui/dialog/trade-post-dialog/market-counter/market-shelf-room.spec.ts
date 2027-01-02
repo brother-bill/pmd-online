@@ -188,17 +188,22 @@ const MARKET_COUNTER = source(
     'src/app/features/town/ui/dialog/trade-post-dialog/market-counter/market-counter.component.ts',
 );
 
+/** One line of the shared small print (`_dialog-parts.scss`). */
+function smallPrintLine(): number {
+    const css = rule(source('src/styles/_dialog-parts.scss'), '.pmd-small-print.pmd-small-print');
+    expect(css).toMatch(/calc\(11px \* var\(--ui-font-scale, 1\)\)/);
+    expect(css).toMatch(/line-height:\s*1\.35;/);
+    return 11 * 1.35;
+}
+
 /**
  * What the subtitle line costs the panel, from its rule: one line of
  * `font-size x line-height`, and the bottom margin. It is one line at 1280x720
  * (66 characters at 11 authored px across ~596).
  */
 function subtitleCost(): number {
-    const css = rule(SHELL, '.subtitle');
-    expect(css).toMatch(/margin:\s*0 0 6px;/);
-    expect(css).toMatch(/calc\(11px \* var\(--ui-font-scale, 1\)\)/);
-    expect(css).toMatch(/line-height:\s*1\.4;/);
-    return 11 * 1.4 + 6;
+    expect(rule(SHELL, '.subtitle')).toMatch(/margin:\s*0 0 6px;/);
+    return smallPrintLine() + 6;
 }
 
 /**
@@ -213,13 +218,10 @@ function subtitleCost(): number {
 function hintCost(): number {
     const field = rule(MARKET_COUNTER, '.search-field');
     expect(field).toMatch(/gap:\s*var\(--ui-space-1, 2px\);/);
-    const hintCss = rule(MARKET_COUNTER, '.search .hint');
-    expect(hintCss).toMatch(/calc\(10px \* var\(--ui-font-scale, 1\)\)/);
-    expect(hintCss).toMatch(/line-height:\s*1\.3;/);
     const tipCss = rule(MARKET_COUNTER, '.search-tip');
     expect(tipCss).toMatch(/calc\(12px \* var\(--ui-font-scale, 1\)\)/);
     expect(1.75 * 12).toBeLessThan(11 * 1.2 + 12 + 2);
-    return 2 + 10 * 1.3;
+    return 2 + smallPrintLine();
 }
 
 /**

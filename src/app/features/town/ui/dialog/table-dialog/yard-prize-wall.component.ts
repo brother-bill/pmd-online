@@ -74,7 +74,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         </div>
         <!-- Always in the DOM: a live region that appears together with its
              first message is one many screen readers never announce. -->
-        <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
+        <p class="notice pmd-small-print" role="status" aria-live="polite">{{ notice() }}</p>
     `,
     styles: [
         `
@@ -162,9 +162,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .notice {
                 margin: 6px 0 0;
-                min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
+                min-height: 1.35em;
                 color: var(--pmd-info);
             }
         `,

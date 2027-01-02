@@ -52,7 +52,7 @@ let nextId = 0;
                 <div class="field-row">
                     <input
                         #field
-                        class="field"
+                        class="field pmd-text-field"
                         type="text"
                         autocomplete="off"
                         spellcheck="false"
@@ -73,14 +73,14 @@ let nextId = 0;
                         {{ t('story.restaurant.sign.hang') }}
                     </button>
                 </div>
-                <p class="note" [id]="hintId">
+                <p class="note pmd-small-print" [id]="hintId">
                     <span [class.over]="count() > max">{{ t('story.restaurant.sign.count', { n: count(), max: max }) }}</span>
                     · {{ t('story.restaurant.sign.hint', { max: max }) }}
                     @if (hint()) {
                         {{ hint() }}
                     }
                 </p>
-                <p class="error" [id]="errorId">
+                <p class="error pmd-small-print" [id]="errorId">
                     @if (refusal(); as why) {
                         <span aria-hidden="true">✖</span> {{ why }}
                     }
@@ -110,7 +110,7 @@ let nextId = 0;
                 <p class="label">{{ t('story.restaurant.sign.label') }}</p>
                 <p class="value">{{ shownName() }}</p>
                 @if (hint()) {
-                    <p class="note">{{ hint() }}</p>
+                    <p class="note pmd-small-print">{{ hint() }}</p>
                 }
             }
             @if (announce()) {
@@ -142,15 +142,6 @@ let nextId = 0;
                 min-width: 10em;
                 min-height: 32px;
                 padding: 4px 8px;
-                /* A colour, not --pmd-menu-border: that token is a
-                   border-IMAGE value (url(...) 8), which makes a border
-                   shorthand invalid, so the declaration was dropped and no
-                   edge drawn. White at 0.5 is >= 4.6:1 against both the dialog
-                   frame's navy and this element's own fill (WCAG 1.4.11);
-                   --hud-panel-border, at 0.28, is only 2.5:1. */
-                border: 1px solid var(--pmd-control-edge);
-                background: var(--pmd-field-fill);
-                color: inherit;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -163,12 +154,6 @@ let nextId = 0;
                 color: var(--pmd-gold);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-            }
-            .note,
-            .error {
-                margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1.35;
             }
             .error {
                 min-height: 1.35em;

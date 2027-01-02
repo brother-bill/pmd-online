@@ -115,10 +115,6 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
                 line-height: 1.5;
             }
 
-            .actions {
-                display: flex;
-                justify-content: center;
-            }
         `,
     ],
 })

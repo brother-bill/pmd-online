@@ -12,14 +12,13 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PmdQtyComponent } from '../../../../../../shared/components/qty/pmd-qty.component';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import {
     LibGameButtonDirective,
-    LibGameStepperComponent,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
 } from '@singularity/ngx-ui';
-import type { LibGameStepperValueText } from '@singularity/ngx-ui';
 import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import type { Friend, Parcel, ParcelSide } from '@singularity/pmd-contracts';
 import { FriendsService } from '../../../../../multiplayer/services/friends.service';
@@ -46,7 +45,7 @@ import type {
     TradeSummaryStatus,
     TradeSummaryTone,
 } from '../../../../../../shared/components/trade-summary/trade-summary.component';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
@@ -177,7 +176,7 @@ export class ParcelsCounterState {
  *   for something says those goods leave the vault.
  * - **Send a parcel**, in steps the step header (`store.summary`) numbers:
  *   1. Choose a good: the vault's goods; the pane's How many is a
- *      `lib-game-stepper` bounded by the stack and `maxListingQty`.
+ *      `app-pmd-qty` bounded by the stack and `maxListingQty`.
  *   2. Choose who: the friends list (`FriendsService.refresh()` on entry),
  *      a tile a friend with the team name and the leader's portrait, and
  *      "Someone else" last, whose pane takes a typed Player ID. The player's
@@ -212,7 +211,7 @@ export class ParcelsCounterState {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective,
-        LibGameStepperComponent,
+        PmdQtyComponent,
         LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         Grid,
@@ -401,19 +400,14 @@ export class ParcelsCounterState {
                 @if (maxQty() > 1 && !frozen()) {
                 <div class="step">
                     <span class="step-label" aria-hidden="true">{{ t('story.market.list.qty.label') }}</span>
-                    <lib-game-stepper
+                    <app-pmd-qty
+                        stepOnly
                         #qtyStepper
                         class="qty"
                         [value]="pickQty()"
                         (valueChange)="setQty($event)"
-                        [min]="1"
                         [max]="maxQty()"
-                        [bigStep]="qtyBigStep"
                         [label]="t('story.market.list.qty.label')"
-                        [decreaseLabel]="t('story.market.list.qty.less')"
-                        [increaseLabel]="t('story.market.list.qty.more')"
-                        [valueText]="qtyText"
-                        [spinbuttonAttrs]="spinbuttonAttrs"
                         (keydown)="onQtyKeydown($event)" />
                 </div>
                 }
@@ -430,9 +424,9 @@ export class ParcelsCounterState {
         </app-pmd-item-shelf>
         } @else if (step() === 'who') {
         <div class="who-head">
-            <p class="own-id" data-field="own-id">{{ ownIdLine() }}</p>
+            <p class="own-id pmd-small-print" data-field="own-id">{{ ownIdLine() }}</p>
             @if (friendsLine(); as line) {
-            <p class="friends-note" role="note">{{ line }}</p>
+            <p class="friends-note pmd-small-print" role="note">{{ line }}</p>
             }
             <button type="button" libGameBtn variant="secondary" class="action back-good" (click)="backToGood()">
                 {{ t('story.market.parcels.back.good') }}
@@ -513,7 +507,7 @@ export class ParcelsCounterState {
                 <div class="step">
                     <label class="step-label" [for]="typedFieldId">{{ t('story.market.parcels.other.label') }}</label>
                     <input
-                        class="player-id"
+                        class="player-id pmd-text-field"
                         type="text"
                         inputmode="numeric"
                         autocomplete="off"
@@ -523,9 +517,9 @@ export class ParcelsCounterState {
                         [attr.aria-describedby]="typedHintId + (typedError() ? ' ' + typedErrorId : '')"
                         (input)="setTypedId($event)"
                         (keydown)="onTypedKeydown($event)" />
-                    <p class="hint" [id]="typedHintId">{{ t('story.market.parcels.other.hint') }}</p>
+                    <p class="hint pmd-small-print" [id]="typedHintId">{{ t('story.market.parcels.other.hint') }}</p>
                     @if (typedError(); as error) {
-                    <p class="short" [id]="typedErrorId">{{ error }}</p>
+                    <p class="short pmd-small-print" [id]="typedErrorId">{{ error }}</p>
                     }
                 </div>
                 <button
@@ -549,11 +543,11 @@ export class ParcelsCounterState {
         <section class="review" [attr.aria-labelledby]="reviewHeadingId">
             <h3 class="review-heading" [id]="reviewHeadingId">{{ t('story.market.parcels.step.review') }}</h3>
             @if (draft(); as d) {
-            <p class="review-line">{{ t('story.market.parcels.review.line', { good: d.good, who: d.who }) }}</p>
-            <p class="review-line hold">{{ t('story.market.parcels.review.hold', { expires: expiryLabel() }) }}</p>
-            <p class="review-line fee" [id]="feeNoteId">{{ feeNote() }}</p>
+            <p class="review-line pmd-small-print">{{ t('story.market.parcels.review.line', { good: d.good, who: d.who }) }}</p>
+            <p class="review-line hold pmd-small-print">{{ t('story.market.parcels.review.hold', { expires: expiryLabel() }) }}</p>
+            <p class="review-line fee pmd-small-print" [id]="feeNoteId">{{ feeNote() }}</p>
             @if (frozen()) {
-            <p class="short" role="note">{{ t('story.market.detail.frozen') }}</p>
+            <p class="short pmd-small-print" role="note">{{ t('story.market.detail.frozen') }}</p>
             }
             <div class="buttons">
                 <button
@@ -645,30 +639,11 @@ export class ParcelsCounterState {
                 color: var(--pmd-info);
             }
 
-            .form lib-game-stepper {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
             .player-id {
                 font: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 width: 12ch;
-                background: rgba(255, 255, 255, 0.1);
-                color: inherit;
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 3px;
-                padding: 6px;
-            }
-
-            .hint,
-            .short,
-            .own-id,
-            .friends-note,
-            .review-line {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .hint {
@@ -738,13 +713,6 @@ export class ParcelsCounterComponent {
     protected readonly modes = MODES;
     protected readonly parcelGlyph = TRADE_SUMMARY_ITEM_GLYPH;
     protected readonly otherGlyph = OTHER_GLYPH;
-    protected readonly qtyBigStep = MARKET.parcelQtyBigStep;
-    /** The dialog walk leaves Up/Down to the number (`DialogService`'s arrow owners). */
-    protected readonly spinbuttonAttrs = {
-        'data-pmd-arrow-owner': true,
-        'aria-keyshortcuts': 'PageUp PageDown Home End',
-    } as const;
-
     private readonly instance = nextId++;
     protected readonly typedFieldId = `pmd-parcel-player-${this.instance}`;
     protected readonly typedHintId = `pmd-parcel-player-hint-${this.instance}`;
@@ -770,7 +738,7 @@ export class ParcelsCounterComponent {
     private readonly goodGrid = viewChild<PmdIconGridDirective<VaultPick>>('goodGrid');
     private readonly whoGrid = viewChild<PmdIconGridDirective<WhoRow>>('whoGrid');
     protected readonly shelfFocus = injectShelfFocus({ grid: () => this.activeGrid(), cursor: () => this.cursorSignal() });
-    private readonly qtyStepper = viewChild<LibGameStepperComponent>('qtyStepper');
+    private readonly qtyStepper = viewChild<PmdQtyComponent>('qtyStepper');
 
     /** The player's own Player ID, which a friend needs to send them a parcel. */
     protected readonly ownId = computed(() => this.auth.user()?.id ?? null);
@@ -1003,9 +971,6 @@ export class ParcelsCounterComponent {
             description: this.t('story.market.parcels.friend.about'),
         };
     });
-
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.market.list.qty.valuetext', { count, max: max ?? count });
 
     /** The send flow's step header: what the parcel gives, gets and who with, step by step. */
     private readonly sendSummary = computed<TradePostSummary | null>(() => {
@@ -1254,7 +1219,7 @@ export class ParcelsCounterComponent {
 
     /** LT/RT (and the dialog's page keys) in the pane: How many, by its big step. */
     protected nudge(direction: 1 | -1): void {
-        this.qtyStepper()?.stepBy(direction * this.qtyBigStep);
+        this.qtyStepper()?.stepBy(direction * BALANCE.storageQtyBigStep);
     }
 
     protected chooseGood(pick: VaultPick): void {

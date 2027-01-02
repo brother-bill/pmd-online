@@ -50,7 +50,7 @@ export interface CarriedMoneyWarningAnswer {
             } @else {
             <p class="body">{{ t('set_out.carried_money.body', { money: data.money }) }}</p>
             }
-            <p class="note">{{ t('set_out.carried_money.shops') }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t('set_out.carried_money.shops') }}</p>
             <label libGameChoice class="snooze">
                 <input
                     type="checkbox"
@@ -89,9 +89,6 @@ export interface CarriedMoneyWarningAnswer {
 
             .note {
                 margin: 0 0 calc(10px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.85;
             }
 
             .snooze {
@@ -100,11 +97,6 @@ export interface CarriedMoneyWarningAnswer {
                 margin-bottom: calc(10px * var(--ui-chrome, 1));
             }
 
-            .actions {
-                display: flex;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

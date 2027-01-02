@@ -106,7 +106,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
         <app-pmd-dialog-frame [label]="t('set_out.pit_moves.title')" scroll="none" fillBody="rest">
             <h2 class="title" pmdDialogHeader>{{ t('set_out.pit_moves.title') }}</h2>
             <app-move-wait-line pmdDialogHeader />
-            <p class="lede" pmdDialogHeader>{{ t('set_out.pit_moves.lede', { level, max }) }}</p>
+            <p class="lede pmd-small-print" pmdDialogHeader>{{ t('set_out.pit_moves.lede', { level, max }) }}</p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -122,15 +122,15 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
                 [id]="strip.panelId(memberId())"
                 [attr.aria-labelledby]="strip.tabId(memberId())">
                 @if (loaded() && !member()) {
-                <p class="fixed">{{ t('set_out.pit_moves.none') }}</p>
+                <p class="fixed pmd-small-print">{{ t('set_out.pit_moves.none') }}</p>
                 }
                 <!-- Where a pick is kept, whose it is, and what it does not touch. -->
-                <p class="notes" data-pit-moves-notes>
+                <p class="notes pmd-small-print" data-pit-moves-notes>
                     {{ t('set_out.pit_moves.note_device') }} {{ t('set_out.pit_moves.note_party') }}
                     {{ t('set_out.pit_moves.note_parked') }}
                 </p>
                 @if (fixedLine(); as line) {
-                <p class="fixed" data-pit-moves-fixed>{{ line }}</p>
+                <p class="fixed pmd-small-print" data-pit-moves-fixed>{{ line }}</p>
                 }
                 <div class="layout">
                     <div class="pane">
@@ -191,8 +191,8 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
             <div class="foot" pmdDialogFooter>
                 <div class="lines" data-pmd-foot-line>
-                    <p class="count" data-pit-moves-count aria-live="polite">{{ countLine() }}</p>
-                    <p class="announce" role="status" aria-live="polite" aria-atomic="true" [class.refused]="refused()">{{ announcement() }}</p>
+                    <p class="count pmd-small-print" data-pit-moves-count aria-live="polite">{{ countLine() }}</p>
+                    <p class="announce pmd-small-print" role="status" aria-live="polite" aria-atomic="true" [class.refused]="refused()">{{ announcement() }}</p>
                 </div>
                 <div class="actions">
                     @if (canClear()) {
@@ -223,16 +223,6 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
             .title {
                 margin: 0 0 4px;
-            }
-
-            .lede,
-            .notes,
-            .fixed,
-            .count,
-            .announce {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.25;
             }
 
             .lede {
@@ -338,7 +328,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
             }
 
             .announce {
-                min-height: 1.25em;
+                min-height: 1.35em;
                 color: var(--pmd-ok);
             }
 
@@ -348,10 +338,6 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
             }
 
             .actions {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 8px;
                 margin-inline-start: auto;
             }
 

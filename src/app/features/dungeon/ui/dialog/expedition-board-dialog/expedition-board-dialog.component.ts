@@ -89,7 +89,7 @@ export type ExpeditionBoardResult =
             <h2 class="title" pmdDialogHeader>{{ t('story.expeditions.title') }}</h2>
             <ul class="rows">
                 @for (row of data.rows; track row.state.id) {
-                <li class="row">
+                <li class="row pmd-card">
                     <span class="name">
                         {{ displayName(row) }}
                         <small class="detail">{{ detailText(row) }}</small>
@@ -191,10 +191,6 @@ export type ExpeditionBoardResult =
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }

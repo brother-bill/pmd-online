@@ -251,12 +251,6 @@ export type RecoveryStep =
                 margin: 0 0 10px;
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-            }
-
             .action {
                 padding: 8px 12px;
                 /* WCAG 2.5.8: a comfortable target on touch as well. */

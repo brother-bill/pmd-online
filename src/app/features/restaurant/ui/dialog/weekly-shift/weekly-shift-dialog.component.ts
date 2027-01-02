@@ -152,11 +152,6 @@ const DAY_MS = 86_400_000;
             .assist {
                 min-height: 32px;
             }
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

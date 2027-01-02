@@ -40,7 +40,7 @@ export interface TradeRequestDialogData {
                  opened unasked. -->
             <p class="body who">{{ t('story.trade.request.body', { name: data.name }) }}</p>
             <p class="body next">{{ t('story.trade.request.next', { name: data.name }) }}</p>
-            <p class="body hint">{{ t('story.trade.request.timeout', { seconds: timeoutSeconds }) }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ t('story.trade.request.timeout', { seconds: timeoutSeconds }) }}</p>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" class="look" (click)="answer('look')">
                     {{ t('story.trade.request.look') }}
@@ -65,16 +65,6 @@ export interface TradeRequestDialogData {
                 line-height: 1.5;
             }
 
-            .hint {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                opacity: 0.75;
-            }
-
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

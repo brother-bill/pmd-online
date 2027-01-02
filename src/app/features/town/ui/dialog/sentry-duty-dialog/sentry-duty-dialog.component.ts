@@ -205,9 +205,9 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
             }
 
             <!-- The one announcement channel: the score, each result, the end. -->
-            <p class="announce" role="status">{{ announcement() }}</p>
+            <p class="announce pmd-small-print" role="status">{{ announcement() }}</p>
 
-            <div class="footer" pmdDialogFooter>
+            <div class="actions" pmdDialogFooter>
                 @switch (phase()) {
                     @case ('intro') {
                         <button type="button" libGameBtn class="action" data-sentry-start (click)="start()">
@@ -403,17 +403,8 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
             }
             .announce {
                 margin: 0 0 6px;
-                min-height: calc(13px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
+                min-height: 1.35em;
                 color: var(--pmd-gold-bright);
-            }
-            .footer {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                flex-wrap: wrap;
             }
             .choices {
                 display: grid;

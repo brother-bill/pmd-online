@@ -647,27 +647,25 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      do Sudowoodo's Wares, whose stock is api-time's one list
                      for every player (#4598). -->
                 @if (shopRefresh.refreshable(kind) && kind !== 'megas') {
-                <div class="foot-row">
-                    <!-- Never disabled and never removed: at the daily cap
-                         it says so, and pressing it gets Kecleon's own
-                         answer in the notice. A button that vanished
-                         under the player's focus after the last refresh
-                         would drop focus to the page, and a dead one
-                         states no reason (doc 29 §6c). -->
-                    <div class="actions">
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="refresh"
-                            (click)="performRefresh()"
-                            [attr.aria-label]="refreshAria()"
-                            [libTooltip]="refreshAria()">
-                            {{ refreshLabel() }}
-                        </button>
-                    </div>
+                <!-- Never disabled and never removed: at the daily cap
+                     it says so, and pressing it gets Kecleon's own
+                     answer in the notice. A button that vanished
+                     under the player's focus after the last refresh
+                     would drop focus to the page, and a dead one
+                     states no reason (doc 29 §6c). -->
+                <div class="actions">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="refresh"
+                        (click)="performRefresh()"
+                        [attr.aria-label]="refreshAria()"
+                        [libTooltip]="refreshAria()">
+                        {{ refreshLabel() }}
+                    </button>
                 </div>
                 }
                 @if (notice() || tableNote(); as line) {
-                <p class="notice" role="status" data-pmd-foot-line>{{ line }}</p>
+                <p class="notice pmd-small-print" role="status" data-pmd-foot-line>{{ line }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -929,11 +927,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 color: var(--dhud-pp-out);
             }
 
-            .amount {
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-            }
-
             /* The closed stall: centered in the pane, the portrait over
                the line over Try again. Screen space (a CDK pane), so real
                px and stated line-heights. */
@@ -993,22 +986,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 flex-direction: column;
             }
 
-            .foot-row {
-                display: flex;
-                align-items: center;
-                /* Refresh belongs at the end, where it always was. */
-                justify-content: flex-end;
-                gap: var(--ui-space-4);
-                /* No rule of its own above it: the frame's foot band draws
-                   the divider and the padding (a second hr here doubled it). */
-            }
-
-            .actions {
-                display: flex;
-                gap: var(--ui-space-2);
-                flex: 0 0 auto;
-            }
-
             .refresh {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) var(--ui-space-5);
@@ -1022,8 +999,6 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             .notice {
                 margin: var(--ui-space-2) 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.2;
                 color: var(--pmd-info);
             }
         `,

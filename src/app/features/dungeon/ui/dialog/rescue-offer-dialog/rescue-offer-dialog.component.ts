@@ -51,7 +51,7 @@ interface OfferRow {
     template: `
         <app-pmd-dialog-frame [label]="t('story.rescue.offer.title')" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ t('story.rescue.offer.title') }}</h2>
-            <p class="intro" pmdDialogHeader role="note">{{ t(intro) }}</p>
+            <p class="intro pmd-small-print" pmdDialogHeader role="note">{{ t(intro) }}</p>
             <div class="pane">
                 <ul
                     class="rows"
@@ -102,8 +102,6 @@ interface OfferRow {
 
             .intro {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.35;
             }
 
             /* Definite, never derived from the rows it measures (doc 29 §3.6). */

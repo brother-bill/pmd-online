@@ -123,7 +123,7 @@ const STANDING_KEYS: Readonly<Record<CafeWeeklyStanding, string>> = {
             </div>
             <div class="actions" pmdDialogFooter>
                 @if (s.run?.tomorrow; as tomorrow) {
-                    <p class="note tomorrow">
+                    <p class="note tomorrow pmd-small-print">
                         {{ t('story.restaurant.day.tomorrow', { day: tomorrow.day, title: t(tomorrow.titleKey) }) }}
                     </p>
                 }

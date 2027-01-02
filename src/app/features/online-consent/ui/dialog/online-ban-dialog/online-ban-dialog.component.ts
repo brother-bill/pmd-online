@@ -39,7 +39,7 @@ export interface OnlineBanDialogData {
                 <p class="body">{{ 'online_consent.ban.offline' | translate }}</p>
             </div>
 
-            <div class="choices" appPmdDialogFootRow>
+            <div class="actions" appPmdDialogFootRow>
                 @if (data.appealUrl; as appealUrl) {
                     <a
                         libGameBtn variant="secondary" class="action"
@@ -75,19 +75,14 @@ export interface OnlineBanDialogData {
                 line-height: 1.35;
             }
 
-            .choices {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: center;
+            .actions {
                 padding-top: var(--ui-space-4, 8px);
             }
 
             /* A finger's 44 CSS px at every zoom (2.5.5). */
             .action {
                 --lib-game-btn-font-size: calc(14px * var(--ui-font-scale, 1));
-                flex: 1 1 0;
                 min-height: calc(44 * var(--ui-real-px, 1px));
-                margin-inline: var(--ui-space-3, 6px);
                 padding: var(--ui-space-3, 6px);
                 text-align: center;
                 text-decoration: none;

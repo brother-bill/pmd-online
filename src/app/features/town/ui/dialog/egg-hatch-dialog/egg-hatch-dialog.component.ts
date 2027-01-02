@@ -78,7 +78,7 @@ const FRAME_W = EGG_ART.hatch.frameWidth * EGG_ART.hatch.scale;
                 <p class="line">{{ line }}</p>
                 }
             </div>
-            <div class="footer" pmdDialogFooter>
+            <div class="actions" pmdDialogFooter>
                 <button
                     type="button"
                     libGameBtn
@@ -224,11 +224,6 @@ const FRAME_W = EGG_ART.hatch.frameWidth * EGG_ART.hatch.scale;
                 line-height: 1.5;
             }
 
-            .footer {
-                display: flex;
-                justify-content: flex-end;
-                margin-top: 8px;
-            }
         `,
     ],
 })

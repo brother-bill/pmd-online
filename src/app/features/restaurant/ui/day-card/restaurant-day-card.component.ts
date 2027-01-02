@@ -61,7 +61,7 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 @if (card.tip; as tip) {
                     <p class="tip">{{ t(tip) }}</p>
                 }
-                <p class="hint">{{ t({ key: card.party ? 'story.restaurant.daycard.partyHint' : 'story.restaurant.daycard.hint' }) }}</p>
+                <p class="hint pmd-small-print pmd-small-print--soft">{{ t({ key: card.party ? 'story.restaurant.daycard.partyHint' : 'story.restaurant.daycard.hint' }) }}</p>
             </div>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="dismiss()">
@@ -137,14 +137,6 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
             .tip {
                 border-left: 3px solid var(--pmd-gold);
                 padding-left: 8px;
-            }
-            .hint {
-                font-size: 12px;
-                opacity: 0.8;
-            }
-            .actions {
-                display: flex;
-                justify-content: flex-end;
             }
         `,
     ],

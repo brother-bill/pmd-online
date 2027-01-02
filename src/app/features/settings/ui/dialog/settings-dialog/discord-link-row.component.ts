@@ -34,7 +34,7 @@ import { CommunityLinksService } from '../../../services/community-links/communi
                     >{{ linkText() }}<span class="sr-only"> {{ t('discordLink.newTab') }}</span></a
                 >
             </div>
-            <p id="discord-link-hint" class="chat-hint account-hint">{{ t('discordLink.hint') }}</p>
+            <p id="discord-link-hint" class="chat-hint account-hint pmd-small-print">{{ t('discordLink.hint') }}</p>
         }
     `,
     styles: [
@@ -71,8 +71,6 @@ import { CommunityLinksService } from '../../../services/community-links/communi
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
             }
         `,
     ],

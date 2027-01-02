@@ -217,9 +217,9 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                 (selectedChange)="switchTab($event)" />
             <div class="editor" data-testid="scene-editor" [attr.data-state]="loadState()">
                 @if (loadState() === 'loading') {
-                    <p class="note">{{ t(K + '.loading') }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.loading') }}</p>
                 } @else if (loadState() !== 'opened') {
-                    <p class="note" role="alert">{{ t(K + '.open.' + loadState()) }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft" role="alert">{{ t(K + '.open.' + loadState()) }}</p>
                 } @else if (pack(); as pack) {
                     <div class="pane" role="tabpanel" [id]="strip.panelId(tab())" [attr.aria-labelledby]="strip.tabId(tab())">
                         @switch (tab()) {
@@ -299,7 +299,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                     </div>
                 }
             </div>
-            <p class="status" pmdDialogFooter role="status" data-testid="scene-editor-status">{{ statusText() }}</p>
+            <p class="status pmd-small-print" pmdDialogFooter role="status" data-testid="scene-editor-status">{{ statusText() }}</p>
         </app-pmd-dialog-frame>
 
         <!-- The editor's one scroll region (a windowed dialog keeps one): the
@@ -318,7 +318,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                         @case ('cast') {
                             <span hidden [id]="regionLabelId">{{ t(K + '.tab.cast') }}</span>
                             @if (pack(); as pack) {
-                                <p class="note">{{ t(K + '.cast.hint') }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.cast.hint') }}</p>
                                 <button type="button" libGameBtn class="wide" data-field="castAdd"
                                     [disabled]="pack.cast.length >= castLimit"
                                     (click)="pickSpecies(null)">{{ t(K + '.cast.add') }}</button>
@@ -333,7 +333,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                                 <app-species-art-note [status]="artOf(member)?.status" />
                                             </div>
                                             <label class="field-label" [for]="'cast-name-' + i">{{ t(K + '.cast.name') }}</label>
-                                            <input type="text" class="text-field" [id]="'cast-name-' + i" [attr.data-field]="'castName' + i"
+                                            <input type="text" class="text-field pmd-text-field" [id]="'cast-name-' + i" [attr.data-field]="'castName' + i"
                                                 [value]="plain(member.name)" [attr.lang]="textLang(member.name)"
                                                 [attr.placeholder]="member.species" [attr.maxlength]="nameChars"
                                                 (input)="setCastName(member.id, $event)" (blur)="session.seal()" />
@@ -345,7 +345,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                             </div>
                                         </li>
                                     } @empty {
-                                        <li class="note">{{ t(K + '.cast.empty') }}</li>
+                                        <li class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.cast.empty') }}</li>
                                     }
                                 </ul>
                             }
@@ -357,9 +357,9 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                         @case ('check') {
                             <span hidden [id]="regionLabelId">{{ t(K + '.tab.check') }}</span>
                             @if (findings().length === 0) {
-                                <p class="note">{{ t(K + '.check.clear') }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.check.clear') }}</p>
                             } @else {
-                                <p class="note">{{ t(K + '.check.count', { n: '' + findings().length }) }}</p>
+                                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.check.count', { n: '' + findings().length }) }}</p>
                                 <ul class="findings">
                                     @for (finding of findings(); track $index) {
                                         <li>
@@ -398,7 +398,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                     (click)="choose(slot.item.id)">{{ slot.item.label }}</button>
                             </li>
                         } @empty {
-                            <li class="note">{{ t(K + '.picker.none') }}</li>
+                            <li class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.picker.none') }}</li>
                         }
                     </ul>
                     <app-pmd-cursor-rail [list]="pick" />
@@ -427,7 +427,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                         <button type="button" libGameBtn variant="secondary" data-field="exportCopy" [disabled]="!exportable()"
                             aria-describedby="scene-editor-export-note" (click)="exportCopy()">{{ t(K + '.export.copy') }}</button>
                     </div>
-                    <p class="note" id="scene-editor-export-note">{{ exportNote() }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft" id="scene-editor-export-note">{{ exportNote() }}</p>
                 }
                 @case ('act') {
                     <ng-container [ngTemplateOutlet]="textInput"
@@ -461,7 +461,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                     </div>
                 }
                 @case ('add') {
-                    <p class="note">{{ t(K + '.add.hint') }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.add.hint') }}</p>
                     <div class="kinds" role="group" [attr.aria-label]="t(K + '.add.kinds')">
                         @for (kind of addKinds; track kind) {
                             <button type="button" libGameBtn variant="secondary" class="kind" [attr.data-add]="kind"
@@ -470,7 +470,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                     </div>
                 }
                 @case ('arm') {
-                    <p class="note">{{ t(K + '.arm.hint') }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.arm.hint') }}</p>
                 }
                 @case ('block') {
                     @if (selLine(); as line) {
@@ -500,7 +500,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                         </div>
                     }
                     @if (selBranch(); as branch) {
-                        <p class="note">{{ t(K + '.branch.when', { when: conditionWords(branch.when) }) }}</p>
+                        <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.branch.when', { when: conditionWords(branch.when) }) }}</p>
                         <div class="kinds" role="group" [attr.aria-label]="t(K + '.branch.kind')">
                             @for (kind of conditionKinds; track kind) {
                                 <button type="button" libGameBtn variant="secondary" [attr.data-field]="'when-' + kind"
@@ -604,7 +604,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                     }
                 }
             } @else {
-                <p class="note">{{ t(K + '.direction.fixed') }}</p>
+                <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.direction.fixed') }}</p>
             }
         </ng-template>
 
@@ -626,11 +626,11 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
         <ng-template #textInput let-field="field" let-label="label" let-params="params" let-text="text" let-max="max" let-area="area">
             <label class="field-label" [for]="'scene-editor-' + field">{{ t(label, params) }}</label>
             @if (area) {
-                <textarea class="text-field" rows="3" [id]="'scene-editor-' + field" [attr.data-field]="field"
+                <textarea class="text-field pmd-text-field" rows="3" [id]="'scene-editor-' + field" [attr.data-field]="field"
                     [value]="plain(text)" [attr.lang]="textLang(text)" [attr.placeholder]="keyWords(text)" [attr.maxlength]="max"
                     (input)="writeText(field, $event)" (blur)="session.seal()"></textarea>
             } @else {
-                <input type="text" class="text-field" [id]="'scene-editor-' + field" [attr.data-field]="field"
+                <input type="text" class="text-field pmd-text-field" [id]="'scene-editor-' + field" [attr.data-field]="field"
                     [value]="plain(text)" [attr.lang]="textLang(text)" [attr.placeholder]="keyWords(text)" [attr.maxlength]="max"
                     (input)="writeText(field, $event)" (blur)="session.seal()" />
             }
@@ -638,7 +638,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
 
         <ng-template #idInput let-field="field" let-label="label" let-value="value">
             <label class="field-label" [for]="'scene-editor-' + field">{{ t(label) }}</label>
-            <input type="text" class="text-field" [id]="'scene-editor-' + field" [attr.data-field]="field" [value]="value"
+            <input type="text" class="text-field pmd-text-field" [id]="'scene-editor-' + field" [attr.data-field]="field" [value]="value"
                 spellcheck="false" autocomplete="off" [attr.maxlength]="idChars"
                 (input)="writeText(field, $event)" (blur)="session.seal()" />
         </ng-template>
@@ -656,11 +656,11 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                         (click)="playFrom(target.act, target.scene)">
                         {{ t(row.kind === 'pack' ? K + '.preview.playStory' : K + '.preview.playScene') }}</button>
                     @if (findings().length > 0) {
-                        <p class="note">{{ t(K + '.preview.fixFirst', { n: '' + findings().length }) }}</p>
+                        <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.preview.fixFirst', { n: '' + findings().length }) }}</p>
                     }
                 }
                 @if (!previewable() && !playTarget(row)) {
-                    <p class="note">{{ t(K + '.preview.none') }}</p>
+                    <p class="note pmd-small-print pmd-small-print--soft">{{ t(K + '.preview.none') }}</p>
                 }
             </div>
         </ng-template>
@@ -820,26 +820,14 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
             }
 
             .text-field {
-                box-sizing: border-box;
                 width: 100%;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid var(--pmd-control-edge);
                 font: inherit;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.35;
-                padding: 6px 8px;
             }
 
             textarea.text-field {
                 resize: vertical;
-            }
-
-            .note {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-                opacity: 0.85;
             }
 
             .wide,
@@ -896,9 +884,6 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
             }
 
             .status {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
                 color: var(--pmd-info);
             }
 

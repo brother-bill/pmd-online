@@ -132,7 +132,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 </ul>
 
                 @if (spectators().length > 0) {
-                    <p class="spectators">
+                    <p class="spectators pmd-small-print pmd-small-print--soft">
                         {{ t('story.yard.lobby.spectators', { n: spectators().length }) }}
                     </p>
                 }
@@ -151,7 +151,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                     }
                 </ul>
                 @if (tellLine(); as tell) {
-                    <p class="tell">{{ tell }}</p>
+                    <p class="tell pmd-small-print pmd-small-print--soft">{{ tell }}</p>
                 }
 
             } @else if (view(); as board) {
@@ -160,7 +160,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                      board and its read-outs share the rest as a flex ROW
                      that wraps, so a wide dialog spends its width on the
                      board instead of stacking a move list under it. -->
-                <p class="status" role="status" aria-live="polite">{{ status() }}</p>
+                <p class="status pmd-small-print" role="status" aria-live="polite">{{ status() }}</p>
 
                 <div class="play">
                     <app-board-grid
@@ -199,7 +199,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                                 <li>{{ t(entry.key, entry.params) }}</li>
                             }
                             @if (board.log.length === 0) {
-                                <li class="empty">{{ t('story.yard.game.no-moves') }}</li>
+                                <li class="empty pmd-small-print pmd-small-print--soft">{{ t('story.yard.game.no-moves') }}</li>
                             }
                         </ol>
 
@@ -209,7 +209,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                             </label>
                             <select
                                 id="yard-clock"
-                                class="clock"
+                                class="clock pmd-text-field"
                                 [value]="clockMinutes()"
                                 (change)="onClockChange($event)">
                                 @for (preset of clockPresets; track preset) {
@@ -394,8 +394,6 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             .tell,
             .empty {
                 margin: 6px 0 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                color: rgba(255, 255, 255, 0.75);
             }
 
             .tell {
@@ -404,8 +402,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
 
             .status {
                 margin: 0 0 8px;
-                min-height: calc(15px * var(--ui-font-scale, 1));
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                min-height: 1.35em;
                 color: var(--pmd-gold-bright);
             }
 
@@ -428,20 +425,9 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             }
 
             .clock {
-                background: rgba(255, 255, 255, 0.08);
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                color: inherit;
                 font: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px;
-            }
-
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 4px;
-                margin-top: 10px;
             }
 
             .lib-game-btn.small {

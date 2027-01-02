@@ -140,7 +140,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 <ul class="features" role="list">
                     @for (row of rows(); track row.def.id) {
                     <li>
-                        <button type="button" class="feature-row">
+                        <button type="button" class="feature-row pmd-card">
                             <span class="feature-head">
                                 <span class="feature-name">{{
                                     t(row.def.keyBase + '.name')
@@ -175,7 +175,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                      there is, found or not: a collection page that only listed
                      what you have could not tell you what is left, which is
                      the whole reason the fish record shows its gaps. -->
-                <p class="town-hint">{{ t('story.home.garden.ledger.hint') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.home.garden.ledger.hint') }}</p>
                 @for (group of gardenGroups(); track group.species) {
                 <h3 class="garden-species">
                     {{ t(group.nameKey) }}
@@ -201,7 +201,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 <ul class="garden-rows" role="list">
                     @for (row of group.rows; track row.colour) {
                     <li>
-                        <button type="button" libGameBtn variant="card" class="feature-row garden-row">
+                        <button type="button" libGameBtn variant="card" class="feature-row garden-row pmd-card">
                             <app-flower-picture class="garden-flower" [species]="row.species" [colour]="row.colour" [known]="!!row.day" />
                             <span class="feature-head">
                                 <span class="feature-name">
@@ -243,12 +243,12 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     <span class="garden-count">{{ seedBags().length }} / {{ seedBagCap }}</span>
                 </h3>
                 @if (seedBags().length === 0) {
-                <p class="town-hint">{{ t('story.home.garden.ledger.seed-bags-empty') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.home.garden.ledger.seed-bags-empty') }}</p>
                 } @else {
                 <ul class="garden-rows" role="list">
                     @for (bag of seedBags(); track $index) {
                     <li>
-                        <button type="button" libGameBtn variant="card" class="feature-row garden-bag-row">
+                        <button type="button" libGameBtn variant="card" class="feature-row garden-bag-row pmd-card">
                             <span class="feature-head">
                                 <span class="feature-name">
                                     {{ seedBagLine(bag) }}
@@ -269,7 +269,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 <!-- The Story page (doc 68 §3.6): every campaign and whether
                      there is story left to unlock. Read-only rows, like the
                      Charter's. -->
-                <p class="town-hint">{{ t('story.square.log.story.hint') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.square.log.story.hint') }}</p>
                 <!-- The scene ledger (R86): the scenes this save has seen,
                      replayed read-only in the story box. -->
                 <button
@@ -286,7 +286,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                          with where to start it, above the campaigns. -->
                     @for (run of waitingRuns(); track run.id) {
                     <li>
-                        <button type="button" libGameBtn variant="card" class="feature-row" data-team-log-waiting>
+                        <button type="button" libGameBtn variant="card" class="feature-row pmd-card" data-team-log-waiting>
                             <span class="feature-head">
                                 <span class="feature-name">{{ run.name }}</span>
                                 <span class="feature-state">
@@ -303,7 +303,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     <li>
                         <!-- Read-only like the Charter's rows (a stop for the
                              roving walk, no click), but on the lib's card. -->
-                        <button type="button" libGameBtn variant="card" class="feature-row">
+                        <button type="button" libGameBtn variant="card" class="feature-row pmd-card">
                             <span class="feature-head">
                                 <span class="feature-name">{{ t(row.nameKey) }}</span>
                                 <span class="feature-state" [class.remembered]="row.status === 'complete'">
@@ -330,7 +330,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     </li>
                     }
                 </ul>
-                <p class="town-hint">{{ t('story.square.log.story.more') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.square.log.story.more') }}</p>
                 <!-- In your own words (doc 68 §3.4, doc 70 §14 item 13, doc 71
                      §15 item 12): each vow the hero answered, and what they
                      kept, in the words the prompt showed. Read-only rows, like
@@ -340,7 +340,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 <ul class="features" role="list">
                     @for (row of vowLog().rows; track row.id) {
                     <li>
-                        <button type="button" libGameBtn variant="card" class="feature-row" [attr.data-team-log-vow]="row.id">
+                        <button type="button" libGameBtn variant="card" class="feature-row pmd-card" [attr.data-team-log-vow]="row.id">
                             <span class="feature-head">
                                 <span class="feature-name">{{ t(row.headingKey) }}</span>
                             </span>
@@ -356,11 +356,11 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 @if (keyItems().items.length === 0) {
                 <p class="town-placeholder">{{ t('story.square.log.keys.placeholder') }}</p>
                 } @else {
-                <p class="town-hint">{{ t('story.square.log.keys.hint') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.square.log.keys.hint') }}</p>
                 <ul class="features" role="list">
                     @for (item of keyItems().items; track item.def.id) {
                     <li>
-                        <button type="button" libGameBtn variant="card" class="feature-row" data-team-log-key-item>
+                        <button type="button" libGameBtn variant="card" class="feature-row pmd-card" data-team-log-key-item>
                             <span class="feature-head">
                                 <span class="feature-name">{{ keyText(item.def.nameKey) }}</span>
                                 <span class="feature-state" [class.remembered]="item.state === 'held'">
@@ -381,13 +381,13 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     {{ t('story.square.log.town.placeholder') }}
                 </p>
                 } @else {
-                <p class="town-hint">{{ t('story.square.log.town.hint') }}</p>
+                <p class="town-hint pmd-small-print pmd-small-print--soft">{{ t('story.square.log.town.hint') }}</p>
                 <ul
                     class="overheard"
                     role="log"
                     [attr.aria-label]="t('story.square.log.town.heading')">
                     @for (line of overheard(); track $index) {
-                    <li>
+                    <li class="pmd-card">
                         <span class="overheard-speaker">{{ line.speakerName }}</span>
                         <span class="overheard-text">{{ plain(line.text) }}</span>
                     </li>
@@ -399,16 +399,16 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                  2026-12-06: it left the Tab menu's Team page for here). In
                  the footer, so every page offers it; always offered, since
                  with no run behind it the page says so. -->
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="last-run-open"
-                pmdDialogFooter
-                data-testid="team-log-last-run"
-                (click)="openLastRunLog()">
-                {{ t('story.dungeon.lastLog.open') }}
-            </button>
+            <div class="actions" pmdDialogFooter>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    data-testid="team-log-last-run"
+                    (click)="openLastRunLog()">
+                    {{ t('story.dungeon.lastLog.open') }}
+                </button>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -447,10 +447,6 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 flex-direction: column;
                 width: 100%;
                 text-align: left;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 6px 8px;
                 margin-bottom: 4px;
                 color: inherit;
                 font: inherit;
@@ -582,12 +578,6 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 color: var(--pmd-gold-bright);
             }
 
-            .last-run-open {
-                display: block;
-                width: 100%;
-                min-height: 44px;
-                margin: 8px 0 0;
-            }
             .ledger-open {
                 display: block;
                 width: 100%;
@@ -604,9 +594,6 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
 
             .town-hint {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.5;
-                opacity: 0.75;
             }
 
             .overheard {
@@ -618,10 +605,6 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             .overheard li {
                 display: flex;
                 flex-direction: column;
-                background: var(--pmd-card-fill);
-                border: 1px solid var(--pmd-card-edge);
-                border-radius: 4px;
-                padding: 6px 8px;
                 margin-bottom: 4px;
             }
 

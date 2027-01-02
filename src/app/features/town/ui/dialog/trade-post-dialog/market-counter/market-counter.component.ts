@@ -265,12 +265,13 @@ export class MarketCounterState {
             <div class="search-field">
                 <input
                     type="search"
+                    class="pmd-text-field"
                     [id]="searchId"
                     [value]="search()"
                     [attr.aria-describedby]="searchHintId"
                     (input)="setSearch($event)"
                     (keydown.enter)="reloadNow()" />
-                <p class="hint" [class.sr-only]="foldHint()" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
+                <p class="hint pmd-small-print" [class.sr-only]="foldHint()" [id]="searchHintId">{{ t('story.market.search.hint') }}</p>
             </div>
             @if (foldHint()) {
             <lib-info-tip class="search-tip" [label]="t('story.market.search.about')">{{ t('story.market.search.hint') }}</lib-info-tip>
@@ -454,15 +455,9 @@ export class MarketCounterState {
             }
 
             .search-field input {
-                box-sizing: border-box;
                 width: 100%;
                 font: inherit;
                 line-height: 1.2;
-                background: rgba(255, 255, 255, 0.1);
-                color: inherit;
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 3px;
-                padding: 6px;
             }
 
             /* The folded hint's "i", on the field's line: the input's own
@@ -471,13 +466,6 @@ export class MarketCounterState {
                 flex: 0 0 auto;
                 align-self: center;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            .search .hint {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
-                color: var(--pmd-info);
             }
 
             /* The gap between tiles, the one the tile fit counts with. */

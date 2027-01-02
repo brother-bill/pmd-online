@@ -252,9 +252,6 @@ const PICTURES: Readonly<Record<RestaurantTitleChoice, TitlePicture>> = {
                 height: 18px;
                 image-rendering: pixelated;
             }
-            .actions {
-                justify-content: center;
-            }
             @container (min-width: 400px) {
                 .cook:has(> :nth-child(2)) {
                     grid-template-columns: 3fr 2fr;

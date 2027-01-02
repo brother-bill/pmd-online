@@ -75,11 +75,6 @@ export type PartyInviteDialogData =
                 color: var(--pmd-warn);
             }
 
-            .actions {
-                display: flex;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

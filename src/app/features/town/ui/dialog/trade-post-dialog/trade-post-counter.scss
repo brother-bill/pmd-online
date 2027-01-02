@@ -26,25 +26,6 @@
     min-height: calc(92px * var(--ui-font-scale, 1));
 }
 
-.control {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-}
-
-.control select,
-.control input,
-.price-form input {
-    font: inherit;
-    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-    background: rgba(255, 255, 255, 0.1);
-    color: inherit;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 3px;
-    padding: 6px;
-}
-
 .rows {
     list-style: none;
     margin: 0;
@@ -131,9 +112,12 @@
     white-space: nowrap;
 }
 
+.detail {
+    font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+}
+
 .detail,
 .hint {
-    font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
     color: var(--pmd-info);
 }
 
@@ -145,17 +129,6 @@
 
 .note {
     margin: 0 0 6px;
-    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-    opacity: 0.85;
-    line-height: 1.4;
-}
-
-.price-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    margin-top: 6px;
 }
 
 .empty-row {

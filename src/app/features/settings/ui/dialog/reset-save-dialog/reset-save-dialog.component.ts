@@ -150,12 +150,6 @@ export function sameTeamName(typed: string, name: string): boolean {
                 color: #ffb3a8;
             }
 
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 8px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

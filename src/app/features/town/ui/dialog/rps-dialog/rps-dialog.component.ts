@@ -139,14 +139,14 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                         </span>
                     </div>
                 } @empty {
-                    <p class="empty">{{ t('story.rps.ui.choose') }}</p>
+                    <p class="empty pmd-small-print pmd-small-print--soft">{{ t('story.rps.ui.choose') }}</p>
                 }
             </div>
 
             <!-- The one announcement channel: round result, then set result. -->
-            <p class="announce" role="status">{{ announcement() }}</p>
+            <p class="announce pmd-small-print" role="status">{{ announcement() }}</p>
 
-            <div class="footer" pmdDialogFooter>
+            <div class="actions" pmdDialogFooter>
                 @if (!decided()) {
                     <ul class="throws" [attr.aria-label]="t('story.rps.ui.choose')">
                         @for (option of throws; track option) {
@@ -259,29 +259,17 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                     transform: none;
                 }
             }
-            .empty {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.8;
-            }
             .announce {
                 margin: 0 0 6px;
-                min-height: calc(13px * var(--ui-font-scale, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                min-height: 1.35em;
                 color: var(--pmd-gold-bright);
             }
-            .footer {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                flex-wrap: wrap;
-            }
+            /* The hands to throw, apart from the way out. */
             .throws {
                 display: flex;
                 gap: 6px;
                 list-style: none;
-                margin: 0;
+                margin: 0 auto 0 0;
                 padding: 0;
             }
             .throw {

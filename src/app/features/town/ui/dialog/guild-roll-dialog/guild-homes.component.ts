@@ -55,7 +55,7 @@ import { GuildSectionComponent } from './guild-section.component';
         </app-guild-section>
         @if (view.others.length > 0) {
         <app-guild-section icon="home_work" [heading]="t('story.guild_roll.homes.list')">
-        <ul class="homes">
+        <ul class="homes pmd-rows">
             @for (home of view.others; track home.player.userId) {
             <li class="home">
                 <app-guild-face [player]="home.player" [emblem]="emblem()" />
@@ -88,15 +88,6 @@ import { GuildSectionComponent } from './guild-section.component';
 
             :host:empty {
                 display: none;
-            }
-
-            .homes {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                margin: 0;
-                padding: 0;
-                list-style: none;
             }
 
             .home {

@@ -81,8 +81,8 @@ export interface TownItemUseData {
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader><app-item-icon standIn class="item-art" [itemId]="itemId" />{{ title() }}</h2>
-            <p class="hint">{{ hint() }}</p>
-            <p class="left">{{ leftLine() }}</p>
+            <p class="hint pmd-small-print pmd-small-print--soft">{{ hint() }}</p>
+            <p class="left pmd-small-print pmd-small-print--soft">{{ leftLine() }}</p>
             @if (byTheHandful && (left() ?? 0) > 1) {
             <app-pmd-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
             }
@@ -109,9 +109,9 @@ export interface TownItemUseData {
                  (doc 101 §8, ticket 13). -->
             <div pmdDialogFooter class="foot">
                 @if (shownNotice(); as words) {
-                <p class="notice" role="status">{{ words }}</p>
+                <p class="notice pmd-small-print" role="status">{{ words }}</p>
                 } @else {
-                <p class="fact" aria-hidden="true">{{ cursorFact() }}</p>
+                <p class="fact pmd-small-print" aria-hidden="true">{{ cursorFact() }}</p>
                 }
                 @if (teaches) {
                 <app-wiki-move-button [move]="teaches" />
@@ -143,9 +143,6 @@ export interface TownItemUseData {
             .hint,
             .left {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.8;
             }
 
             .left {
@@ -155,7 +152,6 @@ export interface TownItemUseData {
             .qty {
                 display: block;
                 margin: 0 0 10px;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
             }
 
             .foot {
@@ -168,11 +164,8 @@ export interface TownItemUseData {
             .notice,
             .fact {
                 flex: 1 1 auto;
-                margin: 0;
                 /* Two lines, so a longer answer never moves the list. */
-                min-height: 2.8em;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
+                min-height: 2.7em;
             }
 
             .notice {

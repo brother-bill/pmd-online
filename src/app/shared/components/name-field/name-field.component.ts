@@ -30,7 +30,7 @@ import { injectFieldKeys } from '../chat-keyboard/field-keys';
         <label class="label" [for]="fieldId()">{{ label() }}</label>
         <input
             #field
-            class="field"
+            class="field pmd-text-field"
             type="text"
             autocomplete="off"
             spellcheck="false"
@@ -46,9 +46,9 @@ import { injectFieldKeys } from '../chat-keyboard/field-keys';
             (input)="text.set(field.value)"
             (click)="keys.fieldClicked('name')" />
         @if (hint()) {
-        <p class="note" [id]="fieldId() + '-hint'">{{ hint() }}</p>
+        <p class="note pmd-small-print" [id]="fieldId() + '-hint'">{{ hint() }}</p>
         }
-        <p class="error" [id]="fieldId() + '-error'" aria-live="polite">
+        <p class="error pmd-small-print" [id]="fieldId() + '-error'" aria-live="polite">
             @if (error(); as why) {
             <span aria-hidden="true">✖</span> {{ why }}
             }
@@ -84,15 +84,6 @@ import { injectFieldKeys } from '../chat-keyboard/field-keys';
 
             .field {
                 min-height: 32px;
-                /* Room for the dialogs' one inset focus ring (styles.scss),
-                   which is painted 5px in from the border edge. */
-                padding: 6px 8px;
-                /* A color, not --pmd-menu-border (a border-IMAGE value). White
-                   at 0.5 holds 4.6:1 against the frame's navy (WCAG 1.4.11),
-                   the café sign field's measurement. */
-                border: 1px solid var(--pmd-control-edge);
-                background: var(--pmd-field-fill);
-                color: inherit;
                 font: inherit;
                 font-size: 14px;
                 line-height: 1.3;
@@ -100,13 +91,6 @@ import { injectFieldKeys } from '../chat-keyboard/field-keys';
 
             .field[aria-invalid='true'] {
                 border-color: var(--pmd-error);
-            }
-
-            .note,
-            .error {
-                margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                line-height: 1.35;
             }
 
             .error {

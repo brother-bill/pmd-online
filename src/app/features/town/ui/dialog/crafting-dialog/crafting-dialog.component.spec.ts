@@ -117,7 +117,7 @@ describe('CraftingDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant } },
                 {
                     provide: LibGamepadService,
-                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), armConfirmGrace: vi.fn(), buttonEvents: () => pad },
+                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), armConfirmGrace: vi.fn(), buttonEvents: () => pad, heldInputs: () => ({ buttons: new Set() }) },
                 },
             ],
         });

@@ -80,8 +80,8 @@ let nextDetailsId = 0;
         <app-pmd-dialog-frame [label]="t('story.pit-tutor.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.pit-tutor.title') }}</h2>
             <app-move-wait-line />
-            <p class="hint">{{ hint() }}</p>
-            <p class="terms" data-pit-tutor-terms>
+            <p class="hint pmd-small-print">{{ hint() }}</p>
+            <p class="terms pmd-small-print" data-pit-tutor-terms>
                 {{ t('story.pit-tutor.run-only') }}
                 {{ t('story.pit-tutor.power', { power: data.maxPower }) }}
                 {{ data.movesLeft > 0 ? t('story.pit-tutor.left', { left: data.movesLeft }) : t('story.pit-tutor.none-left') }}
@@ -155,8 +155,6 @@ let nextDetailsId = 0;
             .hint,
             .terms {
                 margin: 0 0 6px;
-                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                line-height: 1.3;
             }
 
             .terms {

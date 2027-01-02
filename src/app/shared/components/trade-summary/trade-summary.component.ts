@@ -113,7 +113,7 @@ let nextId = 0;
             </p>
             }
             <div class="cells">
-                <dl class="cell" data-field="give">
+                <dl class="cell pmd-card" data-field="give">
                     <dt>{{ 'story.tradeSummary.give' | translate }}</dt>
                     @for (line of give(); track $index) {
                     <ng-container *ngTemplateOutlet="lineTpl; context: { $implicit: line }" />
@@ -121,7 +121,7 @@ let nextId = 0;
                     <dd class="empty">{{ emptyGive() ?? ('story.tradeSummary.empty.give' | translate) }}</dd>
                     }
                 </dl>
-                <dl class="cell" data-field="get">
+                <dl class="cell pmd-card" data-field="get">
                     <dt>{{ 'story.tradeSummary.get' | translate }}</dt>
                     @for (line of get(); track $index) {
                     <ng-container *ngTemplateOutlet="lineTpl; context: { $implicit: line }" />
@@ -129,7 +129,7 @@ let nextId = 0;
                     <dd class="empty">{{ emptyGet() ?? ('story.tradeSummary.empty.get' | translate) }}</dd>
                     }
                 </dl>
-                <dl class="cell" data-field="with">
+                <dl class="cell pmd-card" data-field="with">
                     <dt>{{ 'story.tradeSummary.with' | translate }}</dt>
                     @if (with(); as who) {
                     <dd class="who">{{ who }}</dd>
@@ -137,7 +137,7 @@ let nextId = 0;
                     <dd class="empty">{{ 'story.tradeSummary.withNobody' | translate }}</dd>
                     }
                 </dl>
-                <dl class="cell" data-field="status">
+                <dl class="cell pmd-card" data-field="status">
                     <dt>{{ 'story.tradeSummary.status' | translate }}</dt>
                     <dd class="status" [attr.data-tone]="status().tone">
                         @if (toneGlyph(); as glyph) {
@@ -237,15 +237,12 @@ let nextId = 0;
             }
 
             .cell {
+                padding: 6px 8px;
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
                 min-width: 0;
                 margin: 0;
-                padding: 6px 8px;
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(255, 255, 255, 0.18);
-                border-radius: var(--ui-radius-sm);
             }
 
             dt {

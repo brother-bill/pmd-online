@@ -229,7 +229,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             }
 
             @if (!allowed) {
-                <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
+                <p class="note pmd-small-print" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
             } @else {
                 <div #whole class="whole">
                 @if (stay && barred()) {
@@ -378,8 +378,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 <button type="button" libGameBtn variant="secondary" data-act="discard" [attr.aria-disabled]="!unsaved() || null" (click)="discard()"><app-room-icon name="discard" />{{ t(actKey('discard')) }}</button>
                             </div>
                             }
-                            <p class="note" [class.changed]="unsaved()" [class.sr-only]="compact() || trouble()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
-                            <p class="note" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
+                            <p class="note pmd-small-print" [class.changed]="unsaved()" [class.sr-only]="compact() || trouble()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
+                            <p class="note pmd-small-print" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
                             @if (compact()) {
                                 <button type="button" libGameBtn variant="secondary" class="finish" data-testid="select-several" [attr.aria-pressed]="decor().several" [attr.aria-disabled]="!filled() || null" (click)="flipSeveral()"><app-room-icon name="several" />{{ t('packRooms.decor.several.label') }}</button>
                             }
@@ -394,7 +394,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     <div class="list" appPmdDialogScroll>
                                         <app-panel-section icon="sofa" [label]="t('packRooms.sets.title')" [info]="t('packRooms.sets.info')">
                                             @if (sets().length) {
-                                                <ul class="sets" data-testid="home-sets">
+                                                <ul class="sets pmd-rows" data-testid="home-sets">
                                                     @for (each of sets(); track each.key) {
                                                         <li class="set" [class.changed]="each.complete">
                                                             <strong>{{ each.name }}</strong>
@@ -403,7 +403,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                     }
                                                 </ul>
                                             } @else {
-                                                <p class="note" data-testid="home-sets-none">{{ t('packRooms.sets.none') }}</p>
+                                                <p class="note pmd-small-print" data-testid="home-sets-none">{{ t('packRooms.sets.none') }}</p>
                                             }
                                         </app-panel-section>
                                     </div>
@@ -436,10 +436,10 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 @case ('pieces') {
                                     <section class="tab" [attr.aria-label]="t('packRooms.decor.pieces')">
                                         @if (catalogNote(); as note) {
-                                            <p class="note" role="status" data-testid="pack-room-count">{{ note }}</p>
+                                            <p class="note pmd-small-print" role="status" data-testid="pack-room-count">{{ note }}</p>
                                         } @else {
                                             @if (living() && !stock().length) {
-                                                <p class="note" role="status" data-testid="pack-room-bare">{{ t('packRooms.stay.bare') }}</p>
+                                                <p class="note pmd-small-print" role="status" data-testid="pack-room-bare">{{ t('packRooms.stay.bare') }}</p>
                                             }
                                             <app-ware-aisles place="editor" [catalog]="stock()" [first]="tableToSetUp()" [note]="living() ? leftText : null" (picked)="add($event)" (lifted)="pieceDrag.lift($event)" />
                                         }
@@ -448,7 +448,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 @case ('options') {
                                     <div class="list options" appPmdDialogScroll>
                                         @if (designing()) {
-                                            <p class="note">{{ t('packRooms.design.note') }}</p>
+                                            <p class="note pmd-small-print">{{ t('packRooms.design.note') }}</p>
                                         }
                                         <app-panel-section icon="kind" [label]="t(outside() ? 'packRooms.yard.whole' : 'packRooms.decor.room')">
                                             <div class="group">
@@ -544,7 +544,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
     styles: [
         `
             :host { display: block; }
-            .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .whole { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
             app-panel-split { flex: 1 1 0; }
             /* On its way from the list to the view, where the piece itself takes over. */
@@ -599,7 +598,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .stay { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--ui-space-3); gap: 4px; --room-icon-size: 16px; --lib-game-btn-padding: 6px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
             .stay button { display: flex; align-items: center; gap: 8px; text-align: start; }
-            .sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
             .set { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; line-height: 1.35; }
             .options { display: flex; flex-direction: column; gap: var(--ui-space-4); }
             @media (max-aspect-ratio: 1/1) {

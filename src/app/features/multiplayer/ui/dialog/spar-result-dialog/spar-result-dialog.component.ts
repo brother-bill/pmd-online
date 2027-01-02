@@ -125,11 +125,6 @@ export type SparResultChoice = 'rematch' | 'done';
                 opacity: 0.7;
             }
 
-            .actions {
-                display: flex;
-                gap: 6px;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

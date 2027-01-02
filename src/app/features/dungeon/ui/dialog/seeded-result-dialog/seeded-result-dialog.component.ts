@@ -91,7 +91,7 @@ interface ResultFact {
             <label class="label" for="pmd-seeded-result-line">{{ t('dungeon.seeded.result.share_label') }}</label>
             <textarea
                 id="pmd-seeded-result-line"
-                class="line"
+                class="line pmd-text-field"
                 data-testid="seeded-result-line"
                 readonly
                 rows="2"
@@ -100,7 +100,7 @@ interface ResultFact {
                 (focus)="selectAll($event)"
             ></textarea>
             <!-- Not a live region: libCopy has already announced it. -->
-            <p class="status">{{ copier.message() }}</p>
+            <p class="status pmd-small-print">{{ copier.message() }}</p>
             <div class="actions" pmdDialogFooter>
                 <button
                     type="button"
@@ -219,36 +219,21 @@ interface ResultFact {
             }
 
             .line {
-                box-sizing: border-box;
                 width: 100%;
                 resize: none;
-                padding: 8px 10px;
                 font-family: ui-monospace, "Courier New", monospace;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
-                color: #fff;
-                background: rgba(0, 0, 0, 0.45);
-                /* White at 0.5 against the frame's navy and this fill, as the
-                   Share seed field's edge (WCAG 1.4.11). */
-                border: 2px solid var(--pmd-control-edge);
-                border-radius: 4px;
             }
 
             .status {
                 margin: 6px 0 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.4;
             }
 
             .status:empty {
                 display: none;
             }
 
-            .actions {
-                display: flex;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

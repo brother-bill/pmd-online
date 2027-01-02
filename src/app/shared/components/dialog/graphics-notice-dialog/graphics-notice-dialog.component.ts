@@ -70,10 +70,6 @@ export type GraphicsNoticeData = GraphicsAdvice;
                 margin-top: 6px;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })

@@ -40,7 +40,7 @@ export interface FriendlyFireWarningAnswer {
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <p class="body">{{ body }}</p>
-            <p class="note">{{ t('dungeon.hud.friendlyFire.once') }}</p>
+            <p class="note pmd-small-print pmd-small-print--soft">{{ t('dungeon.hud.friendlyFire.once') }}</p>
             <label libGameChoice class="snooze">
                 <input
                     type="checkbox"
@@ -86,9 +86,6 @@ export interface FriendlyFireWarningAnswer {
 
             .note {
                 margin: 0 0 calc(10px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                line-height: 1.4;
-                opacity: 0.85;
             }
 
             .snooze {
@@ -97,11 +94,6 @@ export interface FriendlyFireWarningAnswer {
                 margin-bottom: calc(10px * var(--ui-chrome, 1));
             }
 
-            .actions {
-                display: flex;
-                gap: var(--ui-space-4);
-                justify-content: flex-end;
-            }
         `,
     ],
 })

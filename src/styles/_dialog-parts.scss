@@ -1,0 +1,66 @@
+// What the inside of a dialog is made of, each look stated once
+// (docs/audit/repeated-dialog-code.md, steps 12 and 13). A dialog writes the
+// class and keeps only what is its own: a color that means something, and the
+// space around the piece.
+//
+// Every selector weighs two classes, as `_icon-grid.scss`'s do: it beats a
+// component's bare `p` or `ul`, and a rule a component still writes for its own
+// class comes later and wins.
+
+// The row of buttons that ends a dialog: at the right, 8px apart, and on a
+// second line where they do not fit on one. The frame gives it to every
+// `.actions` row in its footer, and to one in the body that is the footer all
+// the same (`appPmdDialogFootRow`), so a dialog writes `class="actions"` and no
+// rule. Three classes, so a component's own `.actions` cannot move it.
+// The café's `.apart` button stands at the far end, as its own rule says.
+app-pmd-dialog-frame .frame-foot .actions.actions,
+app-pmd-dialog-frame .pmd-frame-foot-row.actions.actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ui-space-4);
+}
+
+// Small print: a hint, a note, a status or an error beside what it is about.
+// 11px, never under the screen's text floor. `--soft` is a line that only
+// explains, a step quieter than the words round it, and never fainter.
+.pmd-small-print.pmd-small-print {
+    margin: 0;
+    font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+    line-height: 1.35;
+}
+
+.pmd-small-print.pmd-small-print--soft {
+    opacity: 0.85;
+}
+
+// A list of rows, one under the other.
+.pmd-rows.pmd-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-2);
+}
+
+// A row or a block that is a card: faint white, with an edge.
+.pmd-card.pmd-card {
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border: 1px solid var(--pmd-card-edge);
+    border-radius: var(--ui-radius-sm);
+    background: var(--pmd-card-fill);
+}
+
+// A field the player types in. Its edge is the one that must be seen
+// (WCAG 1.4.11).
+.pmd-text-field.pmd-text-field {
+    box-sizing: border-box;
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border: 1px solid var(--pmd-control-edge);
+    border-radius: var(--ui-radius-sm);
+    background: var(--pmd-field-fill);
+    color: inherit;
+    font-family: inherit;
+}
