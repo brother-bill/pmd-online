@@ -29,6 +29,9 @@ import { saveStorageUnavailable } from './save-storage-unavailable';
  * the first open's failure is not handed to RxDB. It gets the Dexie with no
  * connection, which refuses every call with the browser's error inside
  * (`OpenFailedError.inner`) until `open()` on that same Dexie works.
+ *
+ * A migration comes before that read, and works with files it never gets to:
+ * `save-migration-disk.ts` gives those the same second try and the same end.
  */
 
 /** Whether `error` is the browser failing to open the save's file, and not the save deleted. */
@@ -59,17 +62,21 @@ export function deferOpenFailure(connection: OpeningConnection): void {
 }
 
 /**
- * Tell `met` of every `open()` of `connection` the browser refuses this way,
- * and change nothing about it. For the files the read above never gets to:
- * the ones a migration works with (`DatabaseService.diskFailure`).
+ * Tell `answered` how every `open()` of `connection` went: the error when the
+ * browser refused the file this way, null when it opened. Changes nothing
+ * about it. For the files the read above never gets to: the ones a migration
+ * works with (`save-migration-disk.ts`).
  */
-export function watchOpenFailure(connection: OpeningConnection, met: (error: unknown) => void): void {
+export function watchOpening(connection: OpeningConnection, answered: (refusal: unknown) => void): void {
     const open = connection.open.bind(connection);
     connection.open = () => {
         const opening = open();
-        void opening.then(undefined, (error: unknown) => {
-            if (isUnreadableError(error)) met(error);
-        });
+        void opening.then(
+            () => answered(null),
+            (error: unknown) => {
+                if (isUnreadableError(error)) answered(error);
+            },
+        );
         return opening;
     };
 }

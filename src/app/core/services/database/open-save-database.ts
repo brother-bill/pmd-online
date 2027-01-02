@@ -105,11 +105,10 @@ export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
  * - A suspended tab holding a write transaction open on a database the
  *   migration reads. Nothing gets past that safely, and this bound is what
  *   ends the wait.
- * - A file the browser could not open on disk (PMD-ONLINE-HF, an iPhone).
- *   When it is the old version's, or the migration's own progress, RxDB's
- *   `migratePromise` drops the error and waits for a status nobody writes.
- *   No other tab has anything to do with it, so the open then fails as the
- *   disk's (`OpenSaveDatabaseOptions.diskFailure`).
+ *
+ * A file the browser cannot open or read on disk does not wait for this: it
+ * is opened once more, and then ends the open as the disk's own failure
+ * (`OpenSaveDatabaseOptions.disk`).
  */
 export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
 
@@ -289,11 +288,19 @@ export interface OpenSaveDatabaseOptions {
      */
     migrationTimeoutMs?: number;
     /**
-     * Asked when the migration of `collection` ran out of time: the failure
-     * the browser's disk explains it with, or null when the disk refused
-     * nothing and another tab is the likeliest cause.
+     * The save's files on disk while the migrations run
+     * (`save-migration-disk.ts`): told when they start and when they are
+     * over, whichever way. `failed` rejects as soon as the disk makes the
+     * migration of `collection` impossible. `refusal` is asked when one ran
+     * out of time: the failure the disk explains it with, or null when it
+     * refused nothing and another tab is the likeliest cause.
      */
-    diskFailure?: (collection: string) => SaveDatabaseOpenError | null;
+    disk?: {
+        start(): void;
+        stop(): void;
+        failed(collection: string): Promise<never>;
+        refusal(collection: string): SaveDatabaseOpenError | null;
+    };
     /**
      * Retired collections to fold into live ones (doc 74 §5), one at a time
      * in this order, after every collection is open and migrated. Each
@@ -374,19 +381,25 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                     Object.fromEntries(migrating.map(name => [name, options.collections[name].schema.version])),
                 );
             }
-            for (const name of migrating) {
-                current = name;
-                await bounded(
-                    database.collections[name].migratePromise(10),
-                    options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
-                    () =>
-                        options.diskFailure?.(name) ??
-                        new SaveDatabaseOpenError(
-                            MIGRATION_TIMEOUT_CODE,
-                            name,
-                            'the migration did not finish; another tab may be holding it',
-                        ),
-                );
+            if (migrating.length > 0) options.disk?.start();
+            try {
+                for (const name of migrating) {
+                    current = name;
+                    const migration = database.collections[name].migratePromise(10);
+                    await bounded(
+                        options.disk ? Promise.race([migration, options.disk.failed(name)]) : migration,
+                        options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
+                        () =>
+                            options.disk?.refusal(name) ??
+                            new SaveDatabaseOpenError(
+                                MIGRATION_TIMEOUT_CODE,
+                                name,
+                                'the migration did not finish; another tab may be holding it',
+                            ),
+                    );
+                }
+            } finally {
+                options.disk?.stop();
             }
             current = null;
             if (options.folds?.length) await runFolds(database, options.folds, options);
