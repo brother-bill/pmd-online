@@ -25,6 +25,7 @@ import { anyError } from './save-database-deleted';
  * report is a degradation (`SAVE_STORAGE_UNAVAILABLE_REPORT`), not an error.
  * On a write after the open only `quota` can happen: that write IS lost, so
  * it is still reported, once a page, as a degradation (`SAVE_QUOTA_REPORT`).
+ * One refused during the open is the open's to report when it fails of it.
  *
  * WebKit's `disk` error also arrives uncaught (`where=unhandled`, RxDB's and
  * Dexie's own promises that nobody awaits), which is how PMD-ONLINE-G4

@@ -106,6 +106,25 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         );
     });
 
+    it('a save file the browser could not open on disk is not blamed on another tab, nor answered with clearing the data it is in (PMD-ONLINE-HF)', async () => {
+        const disk = new SaveDatabaseOpenError('UnknownError', 'pmdProfile', 'Unable to open database file on disk');
+        const { el, button } = await render({ failure: disk });
+        expect(el.textContent).toContain('Error code: UnknownError');
+        expect(el.textContent).toContain('Reloading often fixes this.');
+        expect(el.textContent).not.toContain('another tab');
+        expect(el.textContent).not.toContain("clear this site's data");
+        expect(button(/^\s*Reload\s*$/)).not.toBeNull();
+    });
+
+    it('full storage is not blamed on another tab, nor answered with clearing the data the save is in', async () => {
+        const full = new SaveDatabaseOpenError('QuotaExceededError', 'pmdProfile', 'The quota has been exceeded.');
+        const { el, button } = await render({ failure: full });
+        expect(el.textContent).toContain('Error code: QuotaExceededError');
+        expect(el.textContent).not.toContain('another tab');
+        expect(el.textContent).not.toContain("clear this site's data");
+        expect(button(/^\s*Reload\s*$/)).not.toBeNull();
+    });
+
     it('a failed fold (doc 74 §5) shows its code and the retired collection, with both ways out and no other-tab hint', async () => {
         const fold = new SaveDatabaseOpenError(FOLD_FAILED_CODE, 'pmdTrades', 'the fold did not finish within 45000ms');
         const { el, button } = await render({ failure: fold });

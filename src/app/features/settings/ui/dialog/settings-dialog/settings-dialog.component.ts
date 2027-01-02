@@ -26,7 +26,7 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 import { AudioSettingsService } from '../../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../rhythm/services/rhythm-calibration.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { TOUCH_BUTTON_SIZE_CHOICES, UiSettingsService, type ChatUi, type OnScreenControls, type ReadLogAloud, type TouchButtonSize, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { TOUCH_BUTTON_SIZE_CHOICES, UiSettingsService, type ChatUi, type HudLayoutChoice, type OnScreenControls, type ReadLogAloud, type TouchButtonSize, type TouchFaceLayout, type TouchPad } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PlayDataSharingService } from '../../../../../core/services/play-numbers/play-data-sharing.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
@@ -564,40 +564,59 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                         </div>
                         <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
 
-                        <!-- Reset chat position and size (#6128 item 4): only while the
-                             chat shows (Hide has no panel to put back), chat unlocked or
-                             not, since the dungeon log is the same panel. Disabled while
-                             the layout is already the default. The chat widget reads the
-                             signal live, so no reload. -->
-                        @if (uiSettings.chatUi() === 'show') {
+                        @if (hudLayoutOffered) {
+                            <!-- The one way back for the chat and the dungeon's HUD
+                                 (doc 116 §7), chat shown or not. Once pressed it is its
+                                 own undo until the dialog closes, so it keeps focus. -->
                             <div class="scale-actions chat-layout-actions">
                                 <button
                                     type="button"
                                     libGameBtn variant="secondary"
-                                    class="chat-layout-reset"
-                                    aria-describedby="chat-layout-reset-hint"
-                                    [disabled]="uiSettings.chatLayout() === undefined"
-                                    (click)="onResetChatLayout()">
-                                    {{ t('story.chat.layoutReset.label') }}
+                                    class="hud-layout-reset"
+                                    aria-describedby="hud-layout-reset-hint"
+                                    [disabled]="!uiSettings.hudLayoutChosen() && !hudLayoutWas()"
+                                    (click)="onResetHudLayout()">
+                                    {{ t(hudLayoutUndoes() ? 'dungeon.hud.arrange.settings.undo' : 'dungeon.hud.arrange.settings.reset') }}
                                 </button>
                             </div>
-                            <p id="chat-layout-reset-hint" class="chat-hint">{{ t('story.chat.layoutReset.hint') }}</p>
-                            <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
-                        }
+                            <p id="hud-layout-reset-hint" class="chat-hint">{{ t('dungeon.hud.arrange.settings.hint') }}</p>
+                            <p class="hud-layout-reset-status" role="status" aria-live="polite">{{ hudLayoutSaid() }}</p>
+                        } @else {
+                            <!-- Reset chat position and size (#6128 item 4): only while the
+                                 chat shows (Hide has no panel to put back), chat unlocked or
+                                 not, since the dungeon log is the same panel. Disabled while
+                                 the layout is already the default. The chat widget reads the
+                                 signal live, so no reload. -->
+                            @if (uiSettings.chatUi() === 'show') {
+                                <div class="scale-actions chat-layout-actions">
+                                    <button
+                                        type="button"
+                                        libGameBtn variant="secondary"
+                                        class="chat-layout-reset"
+                                        aria-describedby="chat-layout-reset-hint"
+                                        [disabled]="uiSettings.chatLayout() === undefined"
+                                        (click)="onResetChatLayout()">
+                                        {{ t('story.chat.layoutReset.label') }}
+                                    </button>
+                                </div>
+                                <p id="chat-layout-reset-hint" class="chat-hint">{{ t('story.chat.layoutReset.hint') }}</p>
+                                <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
+                            }
 
-                        <!-- The dungeon's move bar, made narrow by its left edge (owner
-                             2026-12-31): the same way back. -->
-                        <div class="scale-actions chat-layout-actions">
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary"
-                                class="move-bar-reset"
-                                [disabled]="!uiSettings.hudPiece('move-bar')?.widthEm"
-                                (click)="onResetMoveBar()">
-                                {{ t('dungeon.hud.bar.reset.label') }}
-                            </button>
-                        </div>
-                        <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && !uiSettings.hudPiece('move-bar')?.widthEm ? t('dungeon.hud.bar.reset.done') : '' }}</p>
+                            <!-- The dungeon's move bar, made narrow by its left edge (owner
+                                 2026-12-31): the same way back. -->
+                            <div class="scale-actions chat-layout-actions">
+                                <button
+                                    type="button"
+                                    libGameBtn variant="secondary"
+                                    class="move-bar-reset"
+                                    [disabled]="!uiSettings.hudPiece('move-bar')?.widthEm"
+                                    (click)="onResetMoveBar()">
+                                    {{ t('dungeon.hud.bar.reset.label') }}
+                                </button>
+                            </div>
+                            <p class="move-bar-reset-status" role="status" aria-live="polite">{{ moveBarResetAnnounced() && !uiSettings.hudPiece('move-bar')?.widthEm ? t('dungeon.hud.bar.reset.done') : '' }}</p>
+                        }
 
                         <!-- The café's order slips, moved and sized the same way
                              (owner 2026-12-25), so their way back is beside the chat's. -->
@@ -1271,6 +1290,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                role already names the account section's notice line. */
             .language-pending,
             .chat-layout-reset-status,
+            .hud-layout-reset-status,
             .move-bar-reset-status,
             .cafe-slips-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
@@ -1280,6 +1300,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
 
             .language-pending:empty,
             .chat-layout-reset-status:empty,
+            .hud-layout-reset-status:empty,
             .move-bar-reset-status:empty,
             .cafe-slips-reset-status:empty {
                 margin: 0;
@@ -1388,6 +1409,17 @@ export class SettingsDialogComponent {
     /** The café's order slips were put back in this dialog (the status line above). */
     protected readonly cafeSlipsResetAnnounced = signal(false);
     protected readonly moveBarResetAnnounced = signal(false);
+    /** One reset for the chat and the HUD (doc 116 §7), in place of the chat's and the moves bar's. */
+    protected readonly hudLayoutOffered = BALANCE.hudPieces.offered;
+    /** What this dialog's reset took away, until it is undone. */
+    protected readonly hudLayoutWas = signal<HudLayoutChoice | null>(null);
+    protected readonly hudLayoutUndoes = computed(() => this.hudLayoutWas() !== null && !this.uiSettings.hudLayoutChosen());
+    private readonly hudLayoutDone = signal<'reset' | 'undone' | null>(null);
+    protected readonly hudLayoutSaid = computed(() => {
+        const done = this.hudLayoutDone();
+        if (!done) return '';
+        return this.t(done === 'reset' ? 'dungeon.hud.arrange.settings.done' : 'dungeon.hud.arrange.said.undone');
+    });
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     /**
@@ -1880,6 +1912,14 @@ export class SettingsDialogComponent {
         this.uiSettings.setHudPiece('move-bar', { widthEm: undefined });
         this.moveBarResetAnnounced.set(true);
         this.afterPanelReset();
+    }
+
+    protected onResetHudLayout(): void {
+        const was = this.hudLayoutUndoes() ? this.hudLayoutWas() : null;
+        if (was) this.uiSettings.restoreHudLayout(was);
+        this.hudLayoutWas.set(was ? null : this.uiSettings.resetHudLayout());
+        this.hudLayoutDone.set(was ? 'undone' : 'reset');
+        this.blip();
     }
 
     private afterPanelReset(): void {

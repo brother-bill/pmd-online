@@ -107,10 +107,10 @@ import { ChatDeckCover } from './chat-deck-cover';
 import { HUD_EM_DESIGN_PX } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import type { ChatLayout } from '../../../../core/services/ui-settings/chat-layout-prefs';
 import { chatFooterWidth, chatMinWidth, cornerRect, entersCorner, type PanelCorner } from '../../../../shared/lib/floating-panel/panel-corner';
-import { clampPanelRect, layoutToRect, rectToLayout, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
+import { clampPanelRect, layoutToRect, rectToLayout, type PanelFrame, type PanelSize } from '../../../../shared/lib/floating-panel/panel-geometry';
 import { PanelDrag, type PanelDragKind } from '../../../../shared/lib/floating-panel/panel-drag';
 import { FloatingPanelPlacement, type PlacedRect } from '../../../../shared/lib/floating-panel/panel-placement';
-import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import { noticeRectsIntersect, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -400,7 +400,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.with-handles]="movable()"
             [class.narrow]="narrow()"
             [class.layout-dragging]="layoutDragging()"
-            [style]="inDock ? null : floatStyle()"
+            [style]="inDock ? onBarStyle() : floatStyle()"
             tabindex="-1"
             data-lib-focus-target
             data-hud-group="log"
@@ -2881,7 +2881,12 @@ export class ChatWidgetComponent {
             this.keyboardOpen();
             this.store.dungeonActive();
             this.sceneKey();
-            untracked(() => this.composerSizer.track(panel, state));
+            // Moved by the player on a floor, it keeps to the room its place has: nothing gives way to it there.
+            const own = this.store.dungeonActive() && !this.tallContent();
+            // Nor in its dock, where the other pieces are the player's.
+            const docked = own && !this.floating() && this.phoneLayout.hudArranged();
+            const leader = this.phoneLayout.hudMiddle();
+            untracked(() => this.composerSizer.track(panel, state, own && this.floating(), docked ? this.leastComposer() : null, leader));
         });
 
         // A floor's composer on a touch screen on its side runs the width of
@@ -3951,6 +3956,33 @@ export class ChatWidgetComponent {
      */
     protected readonly floating = computed(() => this.floatLayout() !== null);
 
+    /** The size the player gave the log where it rests on the bar, in its dock. */
+    private readonly onBarSize = computed(() => {
+        const layout = this.movable() && this.phoneLayout.logOverBar() ? this.uiSettings.chatLayout() : undefined;
+        return layout?.corner && layout.overBar ? layout : null;
+    });
+
+    /**
+     * That size, held to the room there is over this bar. The lane's own
+     * lengths (`.hud-dock-start`) say where it starts and where Face does. Its
+     * height is the log's alone: folded it is its line, and the composer grows
+     * by its own rule.
+     */
+    protected readonly onBarStyle = computed((): Record<string, string> | null => {
+        const size = this.onBarSize();
+        if (!size) return null;
+        const { overBarMaxShare, overBarTopEm } = BALANCE.chatFloat;
+        const most = `calc(var(--ui-box-w, 1920px) * var(--ui-scale, 1) * ${overBarMaxShare})`;
+        const width = `max(var(--line-least), min(${size.widthEm}em, ${most}, calc(var(--line-end) - var(--line-start))))`;
+        if (!this.cornerExpanded() || this.chat.panelOpen()) return { width };
+        return {
+            width,
+            height: `min(${size.heightEm}em, calc(var(--chat-box-h) - var(--hud-bar-block-size, 0px) - ${overBarTopEm}em))`,
+            'min-height': '0',
+            '--chat-dock-h': 'none',
+        };
+    });
+
     protected readonly floatStep = BALANCE.chatFloat.stepPx;
     protected readonly floatLargeStep = BALANCE.chatFloat.largeStepPx;
 
@@ -3972,6 +4004,8 @@ export class ChatWidgetComponent {
             const width = Math.max(frame.minSize.width, widthEm * frame.emPx);
             return { ...frame, minSize: { ...frame.minSize, width } };
         },
+        tightHeight: ({ emPx }) =>
+            this.chat.panelOpen() && this.store.dungeonActive() && !this.tallContent() ? BALANCE.chatFloat.composerTightEm * emPx : undefined,
         home: (layout, frame) => {
             const stood = layout.corner ? null : this.stoodByHud();
             this.foldedCut.set(stood !== null && this.foldedHeight > stood.rect.bottom - stood.rect.top + 1);
@@ -3981,6 +4015,10 @@ export class ChatWidgetComponent {
             // On a floor the party panel stops over it, and the bar is past
             // its room. An open composer wider than that room keeps off the bar.
             const fits = rect.right - rect.left <= corner.maxWidth + 1;
+            // Open, it moves none of the player's pieces, and keeps off those in its box. The ones beside it may be nearer than its own gap.
+            if (this.chat.panelOpen() && this.store.dungeonActive() && this.phoneLayout.hudArranged() && !this.tallContent()) {
+                return { rect, yields: piece => fits && !noticeRectsIntersect(piece.getBoundingClientRect(), rect) };
+            }
             return {
                 rect,
                 yields: piece =>
@@ -3998,6 +4036,7 @@ export class ChatWidgetComponent {
     /** The log as the dungeon HUD's arranger asks for it (`LogPiece`). An open composer leaves the pieces where they were. */
     private readonly logPiece: LogPiece = {
         folded: this.restsFolded,
+        composing: this.chat.panelOpen,
         opensTo: () => {
             const panel = this.panelBox()?.nativeElement;
             return panel && this.logFolded() ? this.expandedHeight(panel, this.logPiece.frame()) : null;
@@ -4005,6 +4044,14 @@ export class ChatWidgetComponent {
         frame: () => {
             const frame = this.panelFrame(this.panelBox()?.nativeElement ?? null);
             return { ...frame, minSize: { ...frame.minSize, width: chatMinWidth(frame.emPx) } };
+        },
+        onBar: () => {
+            const panel = this.panelBox()?.nativeElement;
+            if (!panel || !this.movable() || this.floating() || !this.phoneLayout.logOverBar()) return null;
+            const emPx = this.logPiece.frame().emPx;
+            // As narrow as the room beside the bar it would stand there instead (`fitsCorner`).
+            const least = Math.max(chatFooterWidth(emPx, this.touch.isTouchDevice()), (this.phoneLayout.logRoomPx() ?? 0) + 2);
+            return { least, usual: this.onBarSize() ? this.usualOnBar(panel) : null };
         },
         wants: () => {
             const layout = this.floatLayout();
@@ -4019,6 +4066,21 @@ export class ChatWidgetComponent {
             return this.restsFolded() && this.foldedHeight > 0 ? { ...rect, top: Math.max(rect.top, rect.bottom - this.foldedHeight) } : rect;
         },
     };
+
+    /** A whole footer, and a line over it. */
+    private leastComposer(): PanelSize {
+        const { emPx } = this.logPiece.frame();
+        return { width: chatFooterWidth(emPx, this.touch.isTouchDevice()), height: BALANCE.chatFloat.composerTightEm * emPx };
+    }
+
+    /** Measured with the player's size off for that one read. */
+    private usualOnBar(panel: HTMLElement): PanelSize {
+        const own = panel.style.cssText;
+        for (const name of ['width', 'height', 'min-height', '--chat-dock-h']) panel.style.removeProperty(name);
+        const { width, height } = panel.getBoundingClientRect();
+        panel.style.cssText = own;
+        return { width, height };
+    }
 
     /** Where the HUD's rules stand it, clear of every piece. Null while they have no answer for this place, or the composer needs more than it. */
     private stoodByHud(): { readonly rect: NoticeRect; yields(piece: Element): boolean } | null {
@@ -4265,7 +4327,7 @@ export class ChatWidgetComponent {
      * and cap), never the collapsed height nor the drag's minimum.
      */
     private expandedHeight(panel: HTMLElement, frame: PanelFrame): number {
-        const layout = this.floatLayout();
+        const layout = this.floatLayout() ?? this.onBarSize();
         if (layout) return layout.heightEm * frame.emPx;
         const folded = panel.classList.contains('log-folded');
         panel.classList.remove('log-folded');

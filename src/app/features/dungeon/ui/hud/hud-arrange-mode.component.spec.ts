@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HUD_EM_DESIGN_PX } from '../../../../core/services/ui-settings/hud-piece-prefs';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.service';
@@ -65,7 +66,7 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
             const input = { box: { width: 1920, height: 1080 }, edges: { left: 16, top: 16, right: 16, bottom: 16 }, middle: box(780, 241, 1140, 601), pieces };
             const log = {
                 frame: { viewport: { width: 1920, height: 1080 }, insets: { left: 0, top: 0, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } },
-                left: 0, top: 0, scale: 1, head: 0, usual: { width: 302, height: 332 }, opensTo: null, line: false,
+                left: 0, top: 0, scale: 1, head: 0, usual: { width: 302, height: 332 }, opensTo: null, line: false, onBar: null,
             };
             return { input, ...layoutHud(input), requestsWant: 164, mapRise: 0.5, realPx: 1, partyFolded: false, moves: { width: 1002, least: 300, most: 1002 }, log };
         });
@@ -103,6 +104,16 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
         fixture.destroy();
         expect(dialogs.hasOpenDialogs()).toBe(false);
         expect(press('ArrowLeft'), 'the game\'s again').toBe(true);
+    });
+
+    it('says in one line how the piece is moved by what the player has in hand', () => {
+        const { settle } = open();
+        const how = () => el('.how').textContent?.trim();
+        expect(how()).toBe('Arrow keys move the piece.');
+        TestBed.inject(InputDeviceService).use('gamepad');
+        settle();
+        expect(how()).toBe('Press the piece, then use the d-pad.');
+        expect(document.getElementById(grab('minimap').getAttribute('aria-describedby')!)?.textContent, 'a screen reader has both with the frame').toContain('arrow keys');
     });
 
     it('drags a piece with a shadow where it lands, keeps it on release, and undoes it', () => {

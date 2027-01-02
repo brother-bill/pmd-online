@@ -3,6 +3,7 @@ import { GAME_HEIGHT } from '../../../../core/components/phaser-game/game-aspect
 import { HUD_EM_DESIGN_PX, HUD_PIECES, type HudPieceId } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import type { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { HUD_DOCK_START_BLOCK_SIZE_VAR } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HUD_OBSTACLES_MOVED } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
 import type { PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
@@ -38,6 +39,8 @@ export interface HudArrangeLog {
     readonly opensTo: number | null;
     /** It is the one line over the bar, which nowhere else is so low. */
     readonly line: boolean;
+    /** It rests on the bar, in its dock, and is sized there: how narrow it can be, and how far its buttons stand out past its end, design px. */
+    readonly onBar: { readonly least: number; readonly past: number } | null;
 }
 
 /** What the arrange mode works from, all of it design px from the HUD's corner. */
@@ -105,6 +108,16 @@ interface Carried {
     readonly dy: number;
 }
 
+/** A log at rest in its dock or its corner, design px, up from the HUD's foot. */
+interface RestingLog {
+    readonly left: number;
+    readonly right: number;
+    readonly foot: number;
+    readonly top: number;
+    /** Its panel's top, without the buttons over it: what the party panel's column stops at. */
+    readonly reach: number;
+}
+
 interface Drawn {
     readonly boxes: HudLayout['boxes'];
     readonly usual: HudLayout['boxes'];
@@ -151,8 +164,12 @@ export class HudArranger {
     private measured: HudArrangeView | null = null;
     /** Where the log stands by the rules, for the chat widget, where it has a place of its own. */
     logStand: LogStand | null = null;
+    /** The tiles round the leader, client px, while the player's layout is up. */
+    middle: NoticeRect | null = null;
     private logUsual: HudArrangeLog['usual'] | null = null;
     private scale = 1;
+    /** Where the log last rested under the player's layout: the pieces keep to that while its chat is open. */
+    private rested: RestingLog | null = null;
 
     private carried: Carried | null = null;
     private said = '';
@@ -167,10 +184,21 @@ export class HudArranger {
     strip(): void {
         this.lift(null);
         this.scrolled = [];
-        if (this.undo.length === 0) return;
-        this.scrolled = Array.from(this.source.host.querySelectorAll(SCROLLS), el => [el, el.scrollTop] as const).filter(([, top]) => top > 0);
-        for (const undo of this.undo) undo();
-        this.undo = [];
+        if (this.undo.length > 0) {
+            this.scrolled = Array.from(this.source.host.querySelectorAll(SCROLLS), el => [el, el.scrollTop] as const).filter(([, top]) => top > 0);
+            for (const undo of this.undo) undo();
+            this.undo = [];
+        }
+        this.holdColumn();
+    }
+
+    /** The party panel's usual column stops over the log, and an open chat is a taller one: it is measured as over the resting log. */
+    private holdColumn(): void {
+        const { host, log } = this.source;
+        const column = host.querySelector<HTMLElement>('.party-region');
+        if (!this.rested || !column || !this.active() || !log?.()?.composing()) return;
+        const scale = host.getBoundingClientRect().width / host.clientWidth || 1;
+        this.set(column, { [HUD_DOCK_START_BLOCK_SIZE_VAR]: px(Math.ceil(this.rested.reach * scale)), '--dhud-corner-log': px(this.rested.reach) });
     }
 
     /** After `strip`, and after whatever else measures the usual layout: true where the player's is up. */
@@ -179,6 +207,7 @@ export class HudArranger {
         const marks = new Map<Element, { edge: string; away: boolean }>();
         this.measured = null;
         this.logStand = null;
+        this.middle = null;
         this.drawn = this.active() && frame && frame.offsetWidth > 0 ? this.stand(frame, facts, marks) : null;
         this.arrangeView.set(this.source.arranging() ? this.measured : null);
         this.lift(this.carried);
@@ -346,7 +375,7 @@ export class HudArranger {
         this.measured = {
             input, boxes: layout.boxes, arranged: layout.arranged, requestsWant: this.requestsWant,
             mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale, partyFolded: facts.partyFolded, moves: facts.moves,
-            log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line } : null,
+            log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line, onBar: log.onBar } : null,
         };
         // While nothing else is chosen the log finds its own room.
         if (!layout.arranged && log) this.measured = { ...this.measured, boxes: { ...layout.boxes, log: log.drawn } };
@@ -354,10 +383,15 @@ export class HudArranger {
             // What was sized to be measured goes back too.
             for (const undo of this.undo) undo();
             this.undo = [];
+            this.rested = null;
             return null;
         }
+        if (!log?.open) this.rested = log && !log.wants ? log.rests : null;
 
         const { boxes } = layout;
+        this.middle = {
+            left: view.left + middle.left * scale, top: view.top + middle.top * scale, right: view.left + middle.right * scale, bottom: view.top + middle.bottom * scale,
+        };
         if (log?.wants && boxes.log) {
             const { left, top, right, bottom } = boxes.log;
             const same = boxes.log === log.piece.usual;
@@ -415,6 +449,10 @@ export class HudArranger {
      * The log, with the buttons on its top edge. In its dock or its corner it
      * stands where it is drawn, before every piece; with a place of its own it
      * is one of them, by that place, so it has its turn in the order (rule 6).
+     *
+     * Its open chat moves no piece either way: in its dock or its corner it
+     * counts as it rested, and the chat takes the room round the pieces
+     * (`composerRoom`).
      */
     private log(pieces: HudLayoutInput['pieces'], boxOf: (el: Element) => NoticeRect, inBox: (r: NoticeRect) => NoticeRect, scale: number) {
         const panel = Array.from(this.source.host.ownerDocument.querySelectorAll('.chat-panel')).find(el => {
@@ -433,8 +471,11 @@ export class HudArranger {
         const source = this.source.log?.() ?? null;
         const wants = source?.wants() ?? null;
         const movable = source?.frame() ?? null;
-        const drawn = raise(at);
-        if (movable && !wants && this.source.arranging() && !panel.classList.contains('floating')) this.logUsual = { width: width(drawn), height: height(drawn) };
+        const open = !wants && (source?.composing() ?? false);
+        const drawn = open ? this.atRest(raise(at)) : raise(at);
+        const onBar = (this.source.arranging() && source?.onBar()) || null;
+        if (onBar?.usual) this.logUsual = { width: onBar.usual.width / scale, height: onBar.usual.height / scale + at.top - drawn.top };
+        else if (movable && !wants && this.source.arranging() && !panel.classList.contains('floating')) this.logUsual = { width: width(drawn), height: height(drawn) };
         // Folded it is two lines and a footer, whatever they wrap to: as high as the arrange mode showed it.
         const folded = source?.folded() ?? false;
         const wanted = wants && folded ? { ...wants, top: Math.max(wants.top, wants.bottom - BALANCE.hudPieces.log.folded * scale) } : wants;
@@ -445,7 +486,26 @@ export class HudArranger {
         const piece: HudLayoutPiece = wants && least ? { usual: box, least } : { usual: box, fixed: true };
         const opensTo = (this.source.arranging() && source?.opensTo()) || null;
         const line = opensTo !== null && panel.classList.contains('over-bar') && !panel.classList.contains('floating');
-        return { piece, drawn, wants, wanted, raised, head, movable, usual: this.logUsual ?? BALANCE.hudPieces.log, opensTo, line };
+        const ends = Array.from(panel.querySelectorAll('.log-head > *'), boxOf).filter(r => width(r) >= 1).map(r => r.right);
+        const tall = this.tall();
+        const rests: RestingLog = { left: drawn.left, right: drawn.right, foot: tall - drawn.bottom, top: tall - drawn.top, reach: tall - at.top };
+        return {
+            open, rests, piece, drawn, wants, wanted, raised, head, movable, usual: this.logUsual ?? BALANCE.hudPieces.log, opensTo, line,
+            onBar: onBar && { least: onBar.least / scale, past: Math.max(0, ...ends.map(end => end - at.right)) },
+        };
+    }
+
+    /** The log under its open chat: as it last rested, or as its two lines where it was not seen at rest. */
+    private atRest(chat: NoticeRect): NoticeRect {
+        if (!this.rested) return { ...chat, top: Math.max(chat.top, chat.bottom - BALANCE.hudPieces.log.folded) };
+        const { left, right, foot, top } = this.rested;
+        const tall = this.tall();
+        return { left, right, top: tall - top, bottom: tall - foot };
+    }
+
+    /** The HUD's height, design px. */
+    private tall(): number {
+        return this.source.host.getBoundingClientRect().height / this.scale;
     }
 
     /** The level-up panel is beside the leader's row, on the side of the party panel that faces the middle. */

@@ -198,6 +198,7 @@ whether anything was changed.
 | Settings button | Reset chat position and size | Reset HUD layout |
 | Its hint | Puts the chat panel back in its corner at its usual size. Remembered on this device. | Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device. |
 | After the press | The chat is back in its corner. | The HUD is back to its usual layout. |
+| On the panel, added in step 5 | (new) | Arrow keys move the piece. · Press the piece, then use the d-pad. · Drag the piece to move it. |
 | On the panel, added in step 3 | (new) | Width · Height · the two pieces' names · the nine places, for a screen reader · Smaller · Larger · Previous piece · Next piece |
 | Said aloud, added in step 3 | (new) | Minimap: Top left. · Minimap: 107%. · Minimap is back in its usual place. · Every piece is back in its usual place. · Change undone. |
 | The pieces' names, added in step 4 | (new) | Party panel · HP and Belly · Floor counter · Face button · Moves and items bar · Log |
@@ -208,8 +209,8 @@ whether anything was changed.
 
 ## §8 How it would be built
 
-Each step is its own ticket and leaves the game as it was. Until step 5 the menu
-row is only in the Dev tools hub.
+Each step is its own ticket and leaves the game as it was. Players get the mode when
+the owner sets `BALANCE.hudPieces.offered`; the Dev tools hub opens it either way.
 
 | Step | What | Size |
 |---|---|---|
@@ -312,6 +313,48 @@ it (nine windows and text sizes, and three of them with each of those).
   scrolls the rest.
 - Settings' "Reset moves bar width" resets the width alone now, as it says.
 
+**Step 5 as built** (2027-01-02; [pictures](../reference/movable-hud/index.md)).
+Both ways in are there and off: `BALANCE.hudPieces.offered` ships `false`, and the test
+round and turning it on are the owner's.
+
+- **On, the dungeon menu has "Arrange HUD" above Options**, on everything but a phone.
+  Where the screen takes no arrangement (§5) it opens the panel with the reason.
+- **On, Settings has "Reset HUD layout"** in place of "Reset chat position and size" and
+  "Reset moves bar width", chat shown or hidden. It puts back the chat and both
+  arrangements, the one for larger text too; "Reset all" in the mode is the one on the
+  screen. Once pressed it reads "Undo reset", and keeps focus, until Settings closes.
+- **The panel says how the piece is moved**, one line for what the player has in hand:
+  keys, a controller or a finger. A screen reader has both with each frame, as before.
+- **The log over a bar as wide as the screen is sized where it is.** It stays in its dock
+  (`overBar` in the chat's layout), the party panel stops over it as it does over the usual
+  one, and it covers no more of the leader than it usually does. It stops at 60% of the
+  width, and at the width its footer needs. Over a bar with room beside it, it is a log in
+  the corner. Its own handles there do what they did.
+- **An open chat box the player moved keeps to its room.** It took up to 48% of the
+  window's height whatever stood over it: at 1.5 and 2 times text it covered Face, HP and
+  Belly, the map or the requests in 29 of 92 random arrangements, by up to 191 px. It now
+  grows only as far as its columns are clear, and is down to its footer and a line before
+  it covers anything. None did in 45 arrangements after.
+
+**The chat over a log on the bar** (2027-01-02, found in step 5;
+[pictures](../reference/movable-hud/index.md)). With pieces moved and the log in its dock,
+opening the chat made the pieces over it step aside, or brought the usual layout back. Of 24
+random arrangements at 1366x768 and 1920x1080, at normal, 1.5 and 2 times text, pieces
+moved in 18 and 4 were lost until it closed. Now none moves and none is lost.
+
+- **The pieces keep clear of the log as it last rested**, and so does the party panel's own
+  column. A log in the corner beside the bar does the same.
+- **The open chat takes the room there is** (`composerRoom`): its own columns over the bar
+  first, narrower beside a piece that stands low, then anywhere along the bar, then the
+  nearest clear spot, all three off the leader. Only then may it stand over the leader. It
+  is never less than its footer and a line.
+- At 2 times text in a small window there may be no such room at all. It then covers as
+  little as it can: 2 px of the map, in one of the 24.
+- **Quick Chat, the on-screen keyboard, a line's actions and the friends list open over the
+  pieces** (rule 8), as they do from a log the player moved. They need more height than the
+  room there is.
+- With nothing chosen the chat opens as it always has, and the party panel gets shorter.
+
 **The touch buttons and large text** (measured 2027-01-01, buttons at their usual
 size). This is today's layout, which step 2 leaves as it is. The moves bar and the log
 were clear on all of these; the map, and on the smallest phone the party panel, were not:
@@ -374,6 +417,8 @@ with players before step 5 turns it on.
 - none (to be filed: on a phone on its side the map runs under R at the largest text, and on 568×320 at 1.5 times too, where the party panel also touches a button at normal text; measured in §8, there before step 2).
 - #8415 done: step 3, `hud-arrange-mode`: the arrange mode for the map and the requests, from the Dev tools hub (§8).
 - #8416 done: step 4, `hud-arrange-all-pieces`: every piece in the mode, the bar's three places, the log, and an arrangement for text over normal (§8).
-- none (to be filed: at 1.5 times text and over, where the bar is as wide as the screen, the log over it has no Width or Height in the mode until it is dragged somewhere else, since the party panel would take its room).
-- #8417 Step 5, `hud-arrange-release`.
+- #8417 done: step 5, `hud-arrange-release`: the menu row and the one reset button behind `BALANCE.hudPieces.offered`, the log sized on the bar, and the open chat box kept to its room (§8).
+- none (the owner's: the test round with players, then `BALANCE.hudPieces.offered` to `true`).
+- #8450 done (2027-01-02): with pieces moved and the log in its dock on the bar, opening the chat moves no piece, and the chat takes the room there is (§8).
+- #8451: Quick Chat, the on-screen keyboard and the friends list still cover a piece that stands in their place, from a log on the bar as from a moved one.
 - #8418 done: Step 6, `touch-buttons-size-and-side`: four sizes and Swap sides in Settings, Controls (§6).

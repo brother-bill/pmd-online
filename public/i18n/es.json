@@ -21904,6 +21904,17 @@
                     "reset": "Todos los elementos están de nuevo en su sitio habitual.",
                     "undone": "Cambio deshecho.",
                     "no_room": "Ahí no hay espacio suficiente: {{piece}}."
+                },
+                "settings": {
+                    "reset": "Restablecer la disposición del HUD",
+                    "undo": "Deshacer el restablecimiento",
+                    "hint": "Devuelve el chat y todos los elementos del HUD de las mazmorras a su sitio con su tamaño habitual. Se recuerda en este dispositivo.",
+                    "done": "El HUD vuelve a su disposición habitual."
+                },
+                "move": {
+                    "keyboard": "Las flechas mueven el elemento.",
+                    "gamepad": "Pulsa el elemento y usa la cruceta.",
+                    "touch": "Arrastra el elemento para moverlo."
                 }
             }
         },

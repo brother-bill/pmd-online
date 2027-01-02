@@ -192,6 +192,12 @@ export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolea
     return !hidden && (mode === 'always' || lastInputWasTouch);
 }
 
+/** All the player chose for the HUD's layout: the chat's, and the pieces' at each text size. */
+export interface HudLayoutChoice {
+    readonly chat: ChatLayout | undefined;
+    readonly pieces: Readonly<Record<HudArrangementId, HudPiecePrefsMap>>;
+}
+
 /**
  * User-facing interface settings (Settings → Interface), persisted in
  * localStorage alongside `AudioSettingsService` and shaped the same way:
@@ -590,6 +596,25 @@ export class UiSettingsService {
     /** Every HUD piece as `pieces` has it: an undo of the arrange mode, and its reset with none (doc 116 §7). */
     setHudPieces(pieces: HudPiecePrefsMap): void {
         for (const id of HUD_PIECES) if (pieces[id] !== this.hudPiece(id)) this.keepHudPiece(id, parseHudPiecePrefs({ [id]: pieces[id] })[id]);
+    }
+
+    /** Anything of the HUD is the player's: the chat's place or size, or a piece's at any text size. */
+    readonly hudLayoutChosen = computed(
+        () => this._chatLayout() !== undefined || Object.values(this._hudPieces()).some(pieces => Object.keys(pieces).length > 0),
+    );
+
+    /** The chat and every HUD piece back to the usual layout, at every text size (doc 116 §7). What it was, for `restoreHudLayout`. */
+    resetHudLayout(): HudLayoutChoice {
+        const was = { chat: this._chatLayout(), pieces: this._hudPieces() };
+        this.restoreHudLayout({ chat: undefined, pieces: { normal: {}, large: {} } });
+        return was;
+    }
+
+    restoreHudLayout({ chat, pieces }: HudLayoutChoice): void {
+        this._chatLayout.set(chat);
+        this._hudPieces.set(pieces);
+        for (const which of ['normal', 'large'] as const) for (const id of HUD_PIECES) storeHudPiece(which, id, pieces[which]);
+        this.persist();
     }
 
     /** What the player chose for a HUD piece; undefined for its own size in its usual place. */

@@ -306,7 +306,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A save write the browser refused because its storage is full
  *    (`QuotaExceededError`, PMD-ONLINE-9R) is a state of the device, not a
  *    fault: once a page, as a degradation (`SAVE_QUOTA_REPORT`). That write
- *    is lost, which is why it is still sent at all.
+ *    is lost, which is why it is still sent at all. One met while the save
+ *    opens waits for the open to end: an open that failed as full storage
+ *    has reported it already.
  *  - These save rules hold for a call site's own `captureException` too,
  *    not only for `reportRejection` and what reached the window
  *    (PMD-ONLINE-45: a closed save's `SaveNotWrittenError`, sent as an error
@@ -794,7 +796,11 @@ export class CrashReportService extends SharedCrashReportService {
             // The browser's storage is full (PMD-ONLINE-9R): a state of the
             // device, and this write is lost. Once a page, as a degradation.
             console.error('[crash-report] (save write refused: storage full)', { where }, error);
-            this.captureDegradation(SAVE_QUOTA_REPORT.where, SAVE_QUOTA_REPORT.message, { at: where });
+            // An open that fails of it reports it itself, and RxDB leaves the
+            // same refusals unhandled meanwhile: one failure, one report.
+            this.deletedSave.onceOpened(reported => {
+                if (!reported) this.captureDegradation(SAVE_QUOTA_REPORT.where, SAVE_QUOTA_REPORT.message, { at: where });
+            });
             return true;
         }
         if (!isDatabaseClosedError(error)) return false;

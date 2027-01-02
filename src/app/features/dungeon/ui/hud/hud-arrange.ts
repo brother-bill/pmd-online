@@ -8,7 +8,8 @@ import { HUD_EM_DESIGN_PX, type HudPiecePrefs, type HudPiecePrefsMap, type HudPl
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chatFooterWidth } from '../../../../shared/lib/floating-panel/panel-corner';
 import { rectToLayout } from '../../../../shared/lib/floating-panel/panel-geometry';
-import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import { growRect } from '../../../../shared/lib/hud-obstacle/floating-panel-placement';
+import { noticeRectsIntersect, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { clamp } from '../../../../shared/lib/util/clamp';
 import type { HudArrangeLog, HudArrangeView } from './hud-arranger';
 import { HUD_LAYOUT_GAP, boundsOf, hudPlaceOf, inside, layoutHud, type HudLayoutId, type HudLayoutPiece } from './hud-layout';
@@ -177,7 +178,7 @@ function standLog(view: HudArrangeView, log: HudArrangeLog, box: NoticeRect, hel
     return (layout.arranged && layout.boxes.log) || null;
 }
 
-function logChange(view: HudArrangeView, log: HudArrangeLog, box: NoticeRect): HudChange {
+function logChange(view: HudArrangeView, log: HudArrangeLog, box: NoticeRect, onBar = false): HudChange {
     const { left, top, scale, head, frame, opensTo } = log;
     const bottom = top + box.bottom * scale;
     // Folded it keeps the height it opens to, as far as there is room over its foot.
@@ -185,7 +186,8 @@ function logChange(view: HudArrangeView, log: HudArrangeLog, box: NoticeRect): H
         ? (box.bottom - box.top - head) * scale
         : clamp(opensTo, frame.minSize.height, Math.max(frame.minSize.height, (box.bottom - boundsOf(view.input).top - head) * scale));
     const rect = { left: left + box.left * scale, top: bottom - high, right: left + box.right * scale, bottom };
-    return { change: {}, log: { ...rectToLayout(rect, frame), ...(inCorner(view, box) ? { corner: true as const } : {}) }, box };
+    const corner = onBar ? { corner: true as const, overBar: true as const } : inCorner(view, box) ? { corner: true as const } : {};
+    return { change: {}, log: { ...rectToLayout(rect, frame), ...corner }, box };
 }
 
 /** The log let go: in the corner when it was brought to it, beside the bar there, or as any other piece. */
@@ -213,6 +215,7 @@ function resizeLog(view: HudArrangeView, to: { readonly width?: number; readonly
     const { log, input } = view;
     const now = view.boxes.log;
     if (!log || !now) return null;
+    if (log.onBar) return resizeLogOnBar(view, log, log.onBar, now, to);
     const bounds = boundsOf(input);
     const least = logLeast(view, log);
     const wide = clamp(to.width ?? width(now), least.width, width(bounds));
@@ -223,6 +226,46 @@ function resizeLog(view: HudArrangeView, to: { readonly width?: number; readonly
     const top = y === 'up' ? now.bottom - high : now.top;
     const box = standLog(view, log, onScreen(view, { left, top, right: left + wide, bottom: top + high }), false);
     return !box || sameSize(box, now) ? null : logChange(view, log, box);
+}
+
+/**
+ * The log where it rests on the bar: to the right and up, and it stays there.
+ * The party panel in its usual place stops over it, as it does over the log's
+ * usual size; every other piece keeps its place, and the leader's tiles are no
+ * more covered than they were, or usually are.
+ */
+function resizeLogOnBar(
+    view: HudArrangeView, log: HudArrangeLog, { least, past }: NonNullable<HudArrangeLog['onBar']>, now: NoticeRect,
+    to: { readonly width?: number; readonly height?: number },
+): HudChange | null {
+    const { input } = view;
+    const { left, bottom } = now;
+    const boxOf = (wide: number, high: number): NoticeRect => ({ left, top: bottom - high, right: left + wide, bottom });
+    const stops = HUD_ARRANGE_PIECES.flatMap(id => {
+        const box = id === 'log' || id === 'move-bar' || (id === 'party' && !input.pieces.party?.place) ? undefined : view.boxes[id];
+        // What it touches now it may go on touching.
+        return box ? [{ box: { ...growRect(box, HUD_LAYOUT_GAP), left: box.left - HUD_LAYOUT_GAP - past }, kept: [now] }] : [];
+    });
+    stops.push({ box: growRect(input.middle, HUD_LAYOUT_GAP), kept: [now, boxOf(log.usual.width, log.usual.height)] });
+
+    let [wide, high] = [width(now), height(now)];
+    if (to.width !== undefined) {
+        wide = clamp(to.width, least, Math.max(least, input.box.width * BALANCE.chatFloat.overBarMaxShare));
+        for (const { box, kept } of stops) {
+            if (!noticeRectsIntersect(boxOf(wide, high), box)) continue;
+            wide = Math.min(wide, Math.max(box.left - left, ...kept.filter(each => high <= height(each) + SAME).map(width)));
+        }
+    }
+    if (to.height !== undefined && log.opensTo === null) {
+        const lowest = logLeast(view, log).height;
+        high = clamp(to.height, lowest, Math.max(lowest, bottom + log.head - BALANCE.chatFloat.overBarTopEm * HUD_EM_DESIGN_PX));
+        for (const { box, kept } of stops) {
+            if (!noticeRectsIntersect(boxOf(wide, high), box)) continue;
+            high = Math.min(high, Math.max(bottom - box.bottom, ...kept.filter(each => wide <= width(each) + SAME).map(height)));
+        }
+    }
+    const box = boxOf(wide, high);
+    return wide < least - SAME || high <= log.head || sameSize(box, now) ? null : logChange(view, log, box, true);
 }
 
 /** The piece as it is drawn, at one of the nine places. */
@@ -247,6 +290,7 @@ export function nineOf(view: HudArrangeView, id: HudArrangePiece, box: NoticeRec
 
 /** Which way the piece grows: away from the edges it stands at, and both ways from the center line. */
 export function growsTo(view: HudArrangeView, id: HudArrangePiece): { readonly x: 'left' | 'both' | 'right'; readonly y: 'up' | 'down' } {
+    if (id === 'log' && view.log?.onBar) return { x: 'right', y: 'up' };
     const piece = view.input.pieces[id];
     const at = id === 'log' ? view.boxes.log : piece?.usual;
     const place = piece?.place ?? (at ? hudPlaceOf(at, view.input) : undefined);
