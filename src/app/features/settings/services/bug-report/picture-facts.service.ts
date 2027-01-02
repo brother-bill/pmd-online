@@ -9,17 +9,22 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { cameraFade, pictureIsBlack } from '../../../../shared/lib/rendering/black-picture';
+import { Scenes } from '../../../../shared/enums/scenes';
 import { gpuLimits } from '../../../../shared/lib/rendering/gpu-limits';
 import { PHASER_POST_RENDER } from '../../../../shared/lib/rendering/phaser-park';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
-import { pictureLine, playerLine, type PictureReading, type PlayerReading } from './picture-facts';
+import { pictureLine, playerLine, type FloorReading, type PictureReading, type PlayerReading } from './picture-facts';
 
 /**
  * Reads what `picture-facts.ts` writes: the running game's renderer, loop,
- * camera and curtain over a quarter of a second, and the leader and story
- * from the save. Nothing here can hold a report up or fail it: every part is
- * bounded, and one that does not answer reads as unknown.
+ * camera and curtain over a quarter of a second, the leader and story from the
+ * save, and the dungeon floor the player is on. Nothing here can hold a report
+ * up or fail it: every part is bounded, and one that does not answer reads as
+ * unknown.
  */
 @Injectable({ providedIn: 'root' })
 export class PictureFactsService {
@@ -29,6 +34,8 @@ export class PictureFactsService {
     private readonly requests = inject(FailedRequestsService);
     private readonly save = inject(SaveService);
     private readonly story = inject(StoryStateService);
+    private readonly run = inject(DungeonRunService);
+    private readonly turns = inject(DungeonTurnStore);
 
     /** The report's two lines, shaped as its error rows. Never rejects. */
     async read(): Promise<RecentClientError[]> {
@@ -36,7 +43,7 @@ export class PictureFactsService {
         const at = new Date().toISOString();
         return [
             ...(picture ? [{ at, where: 'state/picture', message: pictureLine(picture) }] : []),
-            { at, where: 'state/player', message: playerLine(player, this.requests.summary(), picture?.waiting ?? []) },
+            { at, where: 'state/player', message: playerLine(player, this.requests.summary(), picture?.waiting ?? [], this.readFloor()) },
         ];
     }
 
@@ -71,6 +78,20 @@ export class PictureFactsService {
             video: this.graphics.mode() === 'auto' ? `auto ${preset}` : preset,
             curtain: this.loading.curtain(),
             waiting: waitingFiles(scene),
+        };
+    }
+
+    /**
+     * The scene is asked as well as the run: a run starts in town, while the
+     * turn store still holds the last run's floor and leader.
+     */
+    private readFloor(): FloorReading | null {
+        if (!this.run.isActive() || this.scenes.getCurrentScene()?.scene.key !== Scenes.Dungeon) return null;
+        const tile = this.turns.playerEntity()?.position;
+        return {
+            seed: this.run.floorSeed(this.turns.floorNumber()),
+            generator: GENERATOR_VERSION,
+            tile: tile ? { x: tile.x, y: tile.y } : null,
         };
     }
 
