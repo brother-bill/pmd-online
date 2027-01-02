@@ -5,7 +5,7 @@ import {
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUD_OBSTACLE_ATTR } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
-import { ComposerHeightSizer, composerHeight, measureComposerHeight } from './chat-composer-height';
+import { ComposerHeightSizer, composerHeight, composerRoom, measureComposerHeight } from './chat-composer-height';
 
 /**
  * The desktop composer's height (#6128 item 3), over stubbed client rects:
@@ -259,6 +259,50 @@ describe('composerHeight, the rule alone', () => {
     });
 });
 
+describe('composerRoom, docked among pieces that keep their places', () => {
+    const base = {
+        left: 16, right: 616, foot: 800, headroom: HEAD, limit: 500, margin: GAP, least: { width: 250, height: 100 },
+        bounds: { left: 0, top: 0, right: 1920, bottom: 1080 },
+    };
+    const bar = { left: 16, top: 812, right: 1904, bottom: 1064 };
+    const room = (obstacles: readonly NoticeRect[], more: Partial<Parameters<typeof composerRoom>[0]> = {}) =>
+        composerRoom({ ...base, obstacles: [bar, ...obstacles], ...more });
+
+    it('takes its own columns up to what stands over them, and the bar under it is not in its way', () => {
+        expect(room([])).toEqual({ left: 16, right: 616, top: GAP + HEAD, bottom: 800 });
+        expect(room([{ left: 300, top: 200, right: 500, bottom: 400 }])).toEqual({ left: 16, right: 616, top: 400 + GAP + HEAD, bottom: 800 });
+    });
+
+    it('is narrower beside a piece that stands low, where that is the larger room', () => {
+        expect(room([{ left: 16, top: 200, right: 300, bottom: 740 }])).toEqual({ left: 300 + GAP, right: 616, top: GAP + HEAD, bottom: 800 });
+        // A tall gap beside a short piece is worth no more than the height it would use.
+        const wide = room([{ left: 16, top: 250, right: 300, bottom: 350 }]);
+        expect([wide.left, wide.right]).toEqual([16, 616]);
+    });
+
+    it('comes nearer to a piece before it leaves its columns', () => {
+        const over = { left: 0, top: 300, right: 640, bottom: 800 - base.least.height - HEAD - GAP + 4 };
+        expect(room([over])).toMatchObject({ left: 16, right: 616, top: over.bottom + HEAD + GAP / 2, bottom: 800 });
+    });
+
+    it('goes along the bar where its columns are full, at its own width and off the leader', () => {
+        const over = { left: 0, top: 300, right: 640, bottom: 790 };
+        expect(room([over])).toMatchObject({ left: 640 + GAP, right: 640 + GAP + 600, bottom: 800 });
+        const leader = { left: 800, top: 400, right: 1100, bottom: 760 };
+        expect(room([over], { leader })).toMatchObject({ left: 1100 + GAP, right: 1100 + GAP + 600, bottom: 800 });
+        // Over the leader only where nowhere else is left.
+        const rest = [{ left: 1100, top: 0, right: 1920, bottom: 790 }, { left: 0, top: 0, right: 1100, bottom: 300 }];
+        expect(room([over, ...rest], { leader })).toMatchObject({ left: 640 + GAP, right: 1100 - GAP, bottom: 800 });
+    });
+
+    it('takes the nearest clear spot where the whole bar is full, and covers the least where nothing is clear', () => {
+        const row = { left: 0, top: 600, right: 1920, bottom: 790 };
+        expect(room([row]).bottom).toBe(600 - GAP);
+        const all = room([{ left: 0, top: 0, right: 1920, bottom: 790 }]);
+        expect([all.right - all.left, all.bottom - all.top]).toEqual([base.least.width, base.least.height]);
+    });
+});
+
 describe('ComposerHeightSizer', () => {
     /** Frames requested and not yet run: `flush()` runs them, as the next frame would. */
     let frames: FrameRequestCallback[] = [];
@@ -316,6 +360,39 @@ describe('ComposerHeightSizer', () => {
         window.dispatchEvent(new Event('resize'));
         flush();
         expect(panel.style.maxHeight).toBe(`${1064 - 900 - GAP - HEAD}px`);
+        sizes.destroy();
+    });
+
+    it('docked among the player\'s pieces, stands in the room they leave, and takes all of it off at rest (doc 116)', () => {
+        // Over the left of the panel, down to its foot; the floor of the stylesheet is 240.
+        const piece = { left: 0, top: 300, right: 200, bottom: 1060 };
+        const panel = build({ window: { width: 1920, height: 1080 }, panelHeight: 240, obstacles: [piece] });
+        panel.style.minHeight = '240px';
+        const sizes = sizer(panel);
+        const least = { width: 250, height: 100 };
+        const own = panel.getAttribute('style');
+        sizes.track(panel, 'composing', false, least);
+        flush();
+        expect(panel.style.maxWidth).toBe(`${PANEL.right - 200 - GAP}px`);
+        expect(panel.style.translate).toBe(`${200 + GAP - PANEL.left}px 0px`);
+        expect(panel.style.maxHeight).toBe(`${1064 - GAP - HEAD}px`);
+        expect(panel.style.getPropertyValue('--chat-dock-floor')).toBe('');
+        // Short of the stylesheet's least height, that gives way too.
+        place(panel.parentElement!.firstElementChild!, { ...piece, right: 1920, bottom: 900 });
+        window.dispatchEvent(new Event('resize'));
+        flush();
+        expect(panel.style.maxHeight).toBe(`${1064 - 900 - GAP - HEAD}px`);
+        expect(panel.style.getPropertyValue('--chat-dock-floor')).toBe(panel.style.maxHeight);
+        expect([panel.style.maxWidth, panel.style.translate]).toEqual([`${PANEL.right - PANEL.left}px`, '']);
+        sizes.track(panel, 'resting');
+        flush();
+        expect(panel.getAttribute('style')).toBe(own);
+        // The usual layout's rule again, with none of ours left.
+        sizes.track(panel, 'composing', false, least);
+        flush();
+        sizes.track(panel, 'composing');
+        flush();
+        expect([panel.style.maxWidth, panel.style.translate, panel.style.maxHeight]).toEqual(['', '', '518px']);
         sizes.destroy();
     });
 

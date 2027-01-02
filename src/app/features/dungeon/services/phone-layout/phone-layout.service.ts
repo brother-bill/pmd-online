@@ -58,6 +58,8 @@ export interface LogPiece {
     wants(): NoticeRect | null;
     /** It rests as its two newest lines. */
     folded(): boolean;
+    /** Its chat is open, until it closes. */
+    composing(): boolean;
     /** How tall it opens, client px, while it is folded; null while it is open. */
     opensTo(): number | null;
     /** It rests on the bar, in its dock: how it is sized there. Null anywhere else. */
@@ -227,6 +229,9 @@ export class PhoneLayoutService {
     readonly logPiece = signal<LogPiece | null>(null);
     /** The HUD's answer for a log with a place of its own. Set by the dungeon HUD; null where the log finds its own room. */
     readonly logStand = signal<LogStand | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+
+    /** The tiles round the leader that layout keeps every piece off, client px: an open chat in its dock keeps off them where it can. Null with the usual one. */
+    readonly hudMiddle = signal<NoticeRect | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 
     /** How far up from the picture's foot that log reaches, CSS px, 0 for none: the party panel stops over it. */
     readonly cornerLogPx = signal(0);

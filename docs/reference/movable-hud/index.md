@@ -14,5 +14,7 @@ the menu and Settings._
 | [arrange-all.jpg](arrange-all.jpg) | 1920x1080, step 4: the log at the right, the bar bottom left, the party panel beside the map, HP and Belly top left and the floor counter bottom right. The Face button is being dragged onto HP and Belly, and lands under them |
 | [arrange-large-text.jpg](arrange-large-text.jpg) | 1920x1080 at 2 times text, which has an arrangement of its own: HP and Belly over the bar, Face beside the floor counter, and the log dragged off the bar |
 | [log-on-bar.jpg](log-on-bar.jpg) | 1920x1080 at 1.5 times text, step 5: the log made narrower where it rests on the bar, with the panel's line on how to move a piece |
+| [chat-closed.jpg](chat-closed.jpg) | 1920x1080 at 1.5 times text: an arrangement with the map and Face over the log's line on the bar |
+| [chat-open.jpg](chat-open.jpg) | The same with the chat open: every piece is where it was, and the chat is in the room along the bar |
 | [menu-row.jpg](menu-row.jpg) | The dungeon menu's row, above Options |
 | [settings-reset.jpg](settings-reset.jpg) | Settings, Interface, after "Reset HUD layout" was pressed: the same button undoes it |

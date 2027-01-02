@@ -77,6 +77,7 @@ function read(page: Page) {
             party: boxes[0]!.left,
             map: round(boxes[3]!),
             requests: round(boxes[4]!),
+            stand: Object.fromEntries(names.map((name, i) => [name, round(boxes[i]!)])),
         };
     }, { pieces: PIECES, floor: UI_TARGET_MIN_PX });
 }
@@ -364,6 +365,35 @@ test.describe('the log and the move bar made narrow', () => {
         await mode.getByRole('button', { name: 'Done' }).press('Enter');
         expect((await read(page)).log).toEqual(onBar.log);
         await textSize(1);
+    });
+
+    test('opening the chat over the log on the bar moves no piece the player placed, at any text size (#8417)', async ({ game }) => {
+        const { page } = game;
+        await page.setViewportSize(LAPTOP);
+        await floorUp(page);
+        const set = (size: number, pieces: object) => page.evaluate(([to, all]) => {
+            const api = (window as any).__pmdTestApi;
+            api.uiScale(to);
+            api.hudPieces(all);
+        }, [size, pieces] as const);
+        // The floor counter right over the log, where the open chat used to push it from.
+        const pieces = { floor: { place: { x: 'left', dxEm: 2, y: 'bottom', dyEm: 9 } }, minimap: { place: { x: 'right', dxEm: 0, y: 'top', dyEm: 3 } } };
+        for (const size of [1, 1.5, 2]) {
+            await set(size, pieces);
+            const { log: resting, ...rest } = (await read(page)).stand;
+            await page.keyboard.press('t');
+            await expect(page.locator('.chat-panel:not(.resting) .talk-input')).toBeFocused();
+            const open = await read(page);
+            const { log, ...others } = open.stand;
+            expect(others, `${size} times text`).toEqual(rest);
+            expect(open.wrong.filter(each => each.endsWith('is over log')), `${size} times text`).toEqual([]);
+            expect(log!.bottom - log!.top, 'a footer and a line').toBeGreaterThan(resting!.bottom - resting!.top);
+            await page.keyboard.press('Escape');
+            await expect(page.locator('.chat-panel.resting')).toBeVisible();
+            expect((await read(page)).stand, `${size} times text, closed`).toEqual({ log: resting, ...rest });
+            await set(size, {});
+        }
+        await set(1, {});
     });
 
     test('by the mouse at 1366x768: the log goes beside the bar and back over it, a reload keeps both, and Settings puts them back', async ({ game }) => {
