@@ -3,7 +3,9 @@ import MEASURED from '../../../../../testing/fixtures/hud-boxes.json';
 import { GAME_HEIGHT, gameWidthForViewport } from '../../../../core/components/phaser-game/game-aspect';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
+import { chatFooterWidth } from '../../../../shared/lib/floating-panel/panel-corner';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import { composerRoom } from '../../../multiplayer/ui/chat/chat-composer-height';
 import { HUD_LAYOUT_GAP, HUD_LAYOUT_ORDER, hudPlaceOf, layoutHud, type HudLayout, type HudLayoutId, type HudLayoutInput, type HudLayoutPiece } from './hud-layout';
 
 /**
@@ -145,6 +147,50 @@ describe.each(ROOMS)('the HUD\'s layout at $name', where => {
         }
         // Only double text in a small box runs out (bigger text gets an arrangement of its own, §5).
         expect(fell).toBeLessThanOrEqual(where.box.width < 1000 ? 10 : 0);
+    });
+});
+
+describe.each(ROOMS)('the chat open over pieces that keep their places (#8417), $name', where => {
+    const MARGIN = BALANCE.chatComposerObstacleGapPx;
+    const resting = where.pieces.log!.usual;
+    const emPx = 24 * where.text;
+    const least = { width: chatFooterWidth(emPx, false), height: BALANCE.chatFloat.composerTightEm * emPx };
+    /** Twelve arrangements round the resting log, each with the chat opened over it. */
+    const opened = () => {
+        const random = mulberry32(8417);
+        const out: { chat: NoticeRect; pieces: NoticeRect[] }[] = [];
+        for (let tries = 0; out.length < 12 && tries < 200; tries++) {
+            let pieces = change(where.pieces, 'log', { fixed: true });
+            for (const id of HUD_LAYOUT_ORDER) {
+                if (id === 'log' || id === 'move-bar' || random() < 0.4) continue;
+                pieces = drop(where, pieces, id, at(random() * where.box.width, random() * where.box.height, pieces[id]!.usual)).pieces;
+            }
+            const layout = layoutHud({ ...where, pieces });
+            if (!layout.arranged) continue;
+            expect(layout.boxes.log).toEqual(resting);
+            const others = Object.values(without(layout.boxes, 'log')) as NoticeRect[];
+            out.push({
+                pieces: others,
+                chat: composerRoom({
+                    left: resting.left, right: resting.right, foot: resting.bottom, headroom: 14, limit: where.box.height * 0.48, margin: MARGIN, least,
+                    obstacles: others, leader: where.middle, bounds: { left: 0, top: 0, right: where.box.width, bottom: where.box.height },
+                }),
+            });
+        }
+        return out;
+    };
+
+    it('has its footer and a line, on the screen, and covers a piece only where there is no such room', () => {
+        const all = opened();
+        expect(all.length).toBeGreaterThan(0);
+        let covered = 0;
+        for (const { chat, pieces } of all) {
+            expect(size(chat).width).toBeGreaterThanOrEqual(Math.min(least.width, size(resting).width) - 1);
+            expect(size(chat).height).toBeGreaterThanOrEqual(least.height - 1);
+            expect(chat.left >= 0 && chat.top >= 0 && chat.right <= where.box.width && chat.bottom <= where.box.height).toBe(true);
+            if (pieces.some(piece => over(chat, piece))) covered++;
+        }
+        expect(covered).toBeLessThanOrEqual(where.text === 2 ? all.length / 3 : 0);
     });
 });
 

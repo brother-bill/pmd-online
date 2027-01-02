@@ -1602,6 +1602,7 @@ export class DungeonHudOverlayComponent {
             });
             this.layout.hudArranged.set(arranged);
             this.layout.logStand.set(this.arranger.logStand);
+            this.layout.hudMiddle.set(this.arranger.middle);
             if (arranged) {
                 cover = barCover();
                 this.publishBarStart(cover > 0 ? bar : null);
@@ -1700,6 +1701,7 @@ export class DungeonHudOverlayComponent {
                 this.store.setHudTop(0, 0);
                 this.layout.hudArranged.set(false);
                 this.layout.logStand.set(null);
+                this.layout.hudMiddle.set(null);
                 for (const edge of [
                     HUD_BAR_INLINE_START_VAR,
                     HUD_BAR_BLOCK_SIZE_VAR,
