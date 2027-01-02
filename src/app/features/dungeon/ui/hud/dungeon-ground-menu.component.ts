@@ -67,6 +67,7 @@ import { isPrimalForme, megaOffer, plainMoves, type MoveUser } from '../../../..
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
 import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { DungeonFishingSpotService } from '../../services/dungeon-fishing-spot.service';
@@ -909,6 +910,7 @@ export class DungeonGroundMenuComponent {
 
     protected readonly store = inject(DungeonTurnStore);
     private readonly phoneLayout = inject(PhoneLayoutService);
+    private readonly hudArrange = inject(HudArrangeService);
     private readonly actionService = inject(DungeonActionService);
     private readonly fishingSpot = inject(DungeonFishingSpotService);
     private readonly crashReports = inject(CrashReportService);
@@ -1757,6 +1759,9 @@ export class DungeonGroundMenuComponent {
      * screen, whose chat panel is the log only (`FLOOR_CHAT`).
      *
      * Wiki stands before Options, as in the town menu (doc 101 §8, ticket 13).
+     *
+     * Arrange HUD is between them once it is offered (doc 116 §7), and not on
+     * a phone, whose panels have one layout (§5).
      */
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.itemsEmpty();
@@ -1766,6 +1771,9 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('story.party.menu.title'), () => this.openParty()),
             ...(this.chatRow() ? [this.chatOption()] : []),
             groundRow(this.t('story.hub_menu.wiki'), () => this.openWiki()),
+            ...(BALANCE.hudPieces.offered && !this.phoneLayout.phone()
+                ? [groundRow(this.t('dungeon.hud.arrange.open'), () => this.openArrangeHud())]
+                : []),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
         // Report a bug (#6342): the floor and the run are what a report
@@ -3641,6 +3649,11 @@ export class DungeonGroundMenuComponent {
     private readWiki(reading: Promise<void>): void {
         this.playSound('menuConfirm');
         reading.catch(this.crashReports.reportRejection('dungeon-ground-menu: wiki'));
+    }
+
+    private openArrangeHud(): void {
+        this.closeMenu();
+        this.hudArrange.open();
     }
 
     protected openAudioSettings(): void {

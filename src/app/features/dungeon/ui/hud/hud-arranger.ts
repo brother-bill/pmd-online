@@ -38,6 +38,8 @@ export interface HudArrangeLog {
     readonly opensTo: number | null;
     /** It is the one line over the bar, which nowhere else is so low. */
     readonly line: boolean;
+    /** It rests on the bar, in its dock, and is sized there: how narrow it can be, and how far its buttons stand out past its end, design px. */
+    readonly onBar: { readonly least: number; readonly past: number } | null;
 }
 
 /** What the arrange mode works from, all of it design px from the HUD's corner. */
@@ -346,7 +348,7 @@ export class HudArranger {
         this.measured = {
             input, boxes: layout.boxes, arranged: layout.arranged, requestsWant: this.requestsWant,
             mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale, partyFolded: facts.partyFolded, moves: facts.moves,
-            log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line } : null,
+            log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line, onBar: log.onBar } : null,
         };
         // While nothing else is chosen the log finds its own room.
         if (!layout.arranged && log) this.measured = { ...this.measured, boxes: { ...layout.boxes, log: log.drawn } };
@@ -434,7 +436,9 @@ export class HudArranger {
         const wants = source?.wants() ?? null;
         const movable = source?.frame() ?? null;
         const drawn = raise(at);
-        if (movable && !wants && this.source.arranging() && !panel.classList.contains('floating')) this.logUsual = { width: width(drawn), height: height(drawn) };
+        const onBar = (this.source.arranging() && source?.onBar()) || null;
+        if (onBar?.usual) this.logUsual = { width: onBar.usual.width / scale, height: onBar.usual.height / scale + at.top - drawn.top };
+        else if (movable && !wants && this.source.arranging() && !panel.classList.contains('floating')) this.logUsual = { width: width(drawn), height: height(drawn) };
         // Folded it is two lines and a footer, whatever they wrap to: as high as the arrange mode showed it.
         const folded = source?.folded() ?? false;
         const wanted = wants && folded ? { ...wants, top: Math.max(wants.top, wants.bottom - BALANCE.hudPieces.log.folded * scale) } : wants;
@@ -445,7 +449,11 @@ export class HudArranger {
         const piece: HudLayoutPiece = wants && least ? { usual: box, least } : { usual: box, fixed: true };
         const opensTo = (this.source.arranging() && source?.opensTo()) || null;
         const line = opensTo !== null && panel.classList.contains('over-bar') && !panel.classList.contains('floating');
-        return { piece, drawn, wants, wanted, raised, head, movable, usual: this.logUsual ?? BALANCE.hudPieces.log, opensTo, line };
+        const ends = Array.from(panel.querySelectorAll('.log-head > *'), boxOf).filter(r => width(r) >= 1).map(r => r.right);
+        return {
+            piece, drawn, wants, wanted, raised, head, movable, usual: this.logUsual ?? BALANCE.hudPieces.log, opensTo, line,
+            onBar: onBar && { least: onBar.least / scale, past: Math.max(0, ...ends.map(end => end - at.right)) },
+        };
     }
 
     /** The level-up panel is beside the leader's row, on the side of the party panel that faces the middle. */

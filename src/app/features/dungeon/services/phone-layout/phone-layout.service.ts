@@ -60,6 +60,15 @@ export interface LogPiece {
     folded(): boolean;
     /** How tall it opens, client px, while it is folded; null while it is open. */
     opensTo(): number | null;
+    /** It rests on the bar, in its dock: how it is sized there. Null anywhere else. */
+    onBar(): LogOnBar | null;
+}
+
+export interface LogOnBar {
+    /** The narrowest it is there, client px: less is the corner beside the bar, or has no footer. */
+    readonly least: number;
+    /** Its usual size there, client px, while it has the player's; null while it is at it. */
+    readonly usual: { readonly width: number; readonly height: number } | null;
 }
 
 /** Where the HUD's rules stand a log that `wants` a place, client px. */

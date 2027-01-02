@@ -22514,6 +22514,17 @@
                     "reset": "Every piece is back in its usual place.",
                     "undone": "Change undone.",
                     "no_room": "There isn't enough room there: {{piece}}."
+                },
+                "settings": {
+                    "reset": "Reset HUD layout",
+                    "undo": "Undo reset",
+                    "hint": "Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device.",
+                    "done": "The HUD is back to its usual layout."
+                },
+                "move": {
+                    "keyboard": "Arrow keys move the piece.",
+                    "gamepad": "Press the piece, then use the d-pad.",
+                    "touch": "Drag the piece to move it."
                 }
             }
         },

@@ -39,6 +39,12 @@ export interface PanelLayout {
      * Written only while it is.
      */
     readonly corner?: true;
+    /**
+     * With `corner`: its size was chosen while it rested on the dungeon's bar,
+     * which left no room beside it, so it has that size there too. Without it,
+     * such a log rests on the bar at its usual size. Written only while it is.
+     */
+    readonly overBar?: true;
 }
 
 /**
@@ -60,7 +66,12 @@ export function parsePanelLayout(raw: unknown): PanelLayout | undefined {
     const { x, y, widthEm, heightEm } = raw;
     if (!isFiniteNumber(x) || !isFiniteNumber(y)) return undefined;
     if (!isSize(widthEm) || !isSize(heightEm)) return undefined;
-    return { x: clamp01(x), y: clamp01(y), widthEm, heightEm, ...(raw['corner'] === true ? { corner: true as const } : {}) };
+    const corner = raw['corner'] === true;
+    return {
+        x: clamp01(x), y: clamp01(y), widthEm, heightEm,
+        ...(corner ? { corner: true as const } : {}),
+        ...(corner && raw['overBar'] === true ? { overBar: true as const } : {}),
+    };
 }
 
 function isFiniteNumber(value: unknown): value is number {

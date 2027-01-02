@@ -288,7 +288,7 @@ describe('HudArranger', () => {
 
     const FRAME = { viewport: SCREEN, insets: { left: 0, top: 0, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } };
     const wants = (left: number, top: number, right: number, bottom: number): LogPiece => ({
-        frame: () => FRAME, wants: () => ({ left, top, right, bottom }), folded: () => false, opensTo: () => null,
+        frame: () => FRAME, wants: () => ({ left, top, right, bottom }), folded: () => false, opensTo: () => null, onBar: () => null,
     });
 
     it('stands a log with a place of its own by the rules, after the party and before the requests (rule 6)', () => {
@@ -319,7 +319,7 @@ describe('HudArranger', () => {
         el('.chat-panel').append(head);
         box(head.firstElementChild!, [288, 718, 317, 746]);
         arranging.set(true);
-        logPiece.set({ frame: () => FRAME, wants: () => null, folded: () => false, opensTo: () => null });
+        logPiece.set({ frame: () => FRAME, wants: () => null, folded: () => false, opensTo: () => null, onBar: () => null });
         const on = arranger();
         measure(on);
         expect(on.view()!.boxes.log).toEqual({ left: 16, top: 718, right: 318, bottom: 1064 });
@@ -332,6 +332,23 @@ describe('HudArranger', () => {
         expect(el('.chat-panel').style.transform).toBe('translate(10px, -20px)');
         on.carry('log', null);
         expect(el('.chat-panel').getAttribute('style')).toBeFalsy();
+    });
+
+    it('measures a log sized on the bar against its usual size there, with what stands out past its end', () => {
+        const head = document.createElement('div');
+        head.className = 'log-head';
+        head.append(document.createElement('button'));
+        el('.chat-panel').append(head);
+        box(head.firstElementChild!, [330, 740, 370, 780]);
+        arranging.set(true);
+        const piece = { frame: () => FRAME, wants: () => null, folded: () => false, opensTo: () => null };
+        logPiece.set({ ...piece, onBar: () => ({ least: 200, usual: { width: 604, height: 400 } }) });
+        const on = arranger();
+        measure(on);
+        expect(on.view()!.log).toMatchObject({ onBar: { least: 200, past: 52 }, usual: { width: 604, height: 400 } });
+        logPiece.set({ ...piece, onBar: () => null });
+        measure(on);
+        expect(on.view()!.log!.onBar).toBeNull();
     });
 
     it('tells the floating panels when a piece moved, once, and keeps what was scrolled', () => {
