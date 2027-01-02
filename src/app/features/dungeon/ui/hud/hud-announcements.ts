@@ -42,7 +42,8 @@ export interface HudAnnouncement {
 
 export const EMPTY_HUD_WATCH: HudWatch = { leader: null, team: [], requests: [] };
 
-const isLow = (m: HudWatchMember): boolean =>
+/** At or under `HUD_LOW_HP_SHARE`, and not down. */
+export const isLow = (m: HudWatchMember): boolean =>
     !m.down && m.maxHp > 0 && m.hp > 0 && m.hp / m.maxHp <= HUD_LOW_HP_SHARE;
 
 /**

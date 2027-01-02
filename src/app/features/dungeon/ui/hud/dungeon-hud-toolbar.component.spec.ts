@@ -51,6 +51,18 @@ function render(sideways = false) {
 }
 
 describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
+    it('keeps a hidden Face out of sight but while it is on (doc 116 §10)', () => {
+        const { fixture, tool, store } = render();
+        const unseen = (hide: string) => {
+            fixture.componentRef.setInput('hideFace', hide);
+            fixture.detectChanges();
+            return tool('face').classList.contains('unseen');
+        };
+        expect([unseen('no'), unseen('while-off'), unseen('always')]).toEqual([false, true, true]);
+        store.setFaceInPlaceToggled(true);
+        expect([unseen('while-off'), unseen('always')]).toEqual([false, true]);
+    });
+
     it('is a labelled toolbar holding the Face toggle alone', () => {
         const { host } = render();
         const bar = host.querySelector('[role="toolbar"]')!;

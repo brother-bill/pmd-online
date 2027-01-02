@@ -206,6 +206,12 @@ export function bufferedActionPicture(action: EntityAction, user?: MoveUser): Bu
                 }
             }
 
+            /* The player hid the party panel: the chip is out of sight with
+               it, so the ring shows, whatever the panel's width. */
+            :host-context(.side-wrap.unseen) .buffer-ring {
+                display: inline-flex;
+            }
+
             /* The chip's dashed gold, going round. Standing still it is the
                same ring, so nothing but the movement is lost. */
             .ring {

@@ -4,7 +4,9 @@
  * `layoutHud`, so where a piece lands is the layout's own answer.
  */
 import type { ChatLayout } from '../../../../core/services/ui-settings/chat-layout-prefs';
+import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
 import { HUD_EM_DESIGN_PX, type HudPiecePrefs, type HudPiecePrefsMap, type HudPlace } from '../../../../core/services/ui-settings/hud-piece-prefs';
+import type { ChatUi } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chatFooterWidth } from '../../../../shared/lib/floating-panel/panel-corner';
 import { rectToLayout } from '../../../../shared/lib/floating-panel/panel-geometry';
@@ -61,14 +63,24 @@ export const sameBox = (a: NoticeRect, b: NoticeRect): boolean =>
 /** The pieces of the mode that are on the screen. */
 export const arrangeable = (view: HudArrangeView): HudArrangePiece[] => HUD_ARRANGE_PIECES.filter(id => view.boxes[id] && (id !== 'log' || view.log));
 
-/** What the player chose for the HUD: the pieces' own, and the log's. */
+/** What the player chose for the HUD: the pieces' own, the log's, and the two whose hiding is another setting's (`UiSettingsService.hudHidden`). */
 export interface HudChosen {
     readonly pieces: HudPiecePrefsMap;
     readonly log: ChatLayout | undefined;
+    readonly chatUi: ChatUi;
+    readonly minimap: MinimapSize;
 }
 
-/** Anything of it is the player's: its place or its size. */
-export const isChanged = ({ pieces, log }: HudChosen, id: HudArrangePiece): boolean => (id === 'log' ? log : pieces[id]) !== undefined;
+/** HP and Belly are never hidden: their numbers are nowhere else (doc 116 §10). */
+export const canHide = (id: HudArrangePiece): boolean => id !== 'vitals';
+
+/** The player hid it. Of the bar, its moves. */
+export const isHidden = ({ pieces, chatUi, minimap }: HudChosen, id: HudArrangePiece): boolean =>
+    id === 'log' ? chatUi === 'hide' : id === 'minimap' ? minimap === 'hidden' : pieces[id]?.hidden === true;
+
+/** Anything of it is the player's: its place, its size, or that it is hidden. */
+export const isChanged = (chosen: HudChosen, id: HudArrangePiece): boolean =>
+    (id === 'log' ? chosen.log : chosen.pieces[id]) !== undefined || isHidden(chosen, id);
 
 /** Wholly on the screen, clear of its edges. */
 export const onScreen = (view: HudArrangeView, box: NoticeRect): NoticeRect => inside(boundsOf(view.input), box);
@@ -113,10 +125,35 @@ function pushes(view: HudArrangeView, id: HudArrangePiece, piece: HudLayoutPiece
     return HUD_ARRANGE_PIECES.some(other => {
         const [was, is, its] = [view.boxes[other], kept.boxes[other], input.pieces[other]];
         // Face goes along with the bar.
-        if (other === id || !was || !is || !its || (id === 'move-bar' && other === 'toolbar' && !its.place)) return false;
+        if (other === id || view.hidden.includes(other) || !was || !is || !its || (id === 'move-bar' && other === 'toolbar' && !its.place)) return false;
         const settled = its.place ? samePlace(hudPlaceOf(was, input), its.place) : sameBox(was, its.usual);
         return settled && (is.left > was.left + SAME || is.top > was.top + SAME || is.right < was.right - SAME || is.bottom < was.bottom - SAME);
     });
+}
+
+/**
+ * A hidden piece shown again: where it was, or on the nearest free place where
+ * another piece was put there since. Null where it has no room at all.
+ */
+export function reveal(view: HudArrangeView, id: HudArrangePiece): HudChange | null {
+    const [piece, at] = [view.input.pieces[id], view.boxes[id]];
+    if (!piece || !at) return null;
+    const own = { ...piece, hidden: false };
+    const pieces = { ...view.input.pieces, [id]: own };
+    const shown = { ...view, input: { ...view.input, pieces }, hidden: view.hidden.filter(other => other !== id) };
+    // With nothing chosen the usual layout has room for it.
+    const chosen = Object.values(pieces).some(each => each.place ?? each.size);
+    return !chosen || !pushes(shown, id, own) ? { change: {}, box: layoutHud(shown.input).boxes[id] ?? at } : land(shown, id, at);
+}
+
+/** Where the moves would be that are off the bar: beside it, on the side it grows to. */
+export function hiddenMovesBox(view: HudArrangeView): NoticeRect | null {
+    const bar = view.boxes['move-bar'];
+    if (!bar || !view.hiddenMoves) return null;
+    const bounds = boundsOf(view.input);
+    return view.input.pieces['move-bar']?.place?.x === 'left'
+        ? { ...bar, left: bar.right, right: Math.min(bounds.right, bar.right + view.hiddenMoves) }
+        : { ...bar, left: Math.max(bounds.left, bar.left - view.hiddenMoves), right: bar.left };
 }
 
 /** Of the nine, where the piece can be put: the bar only along the bottom edge, where nothing is in its way. */
@@ -157,7 +194,7 @@ function standLog(view: HudArrangeView, log: HudArrangeLog, box: NoticeRect, hel
     for (const id of HUD_ARRANGE_PIECES) {
         const at = view.boxes[id];
         // The party panel in its usual place stops over a log in the corner.
-        if (at && id !== 'log' && !(corner && id === 'party' && !input.pieces.party?.place)) pieces[id] = { usual: at, fixed: true };
+        if (at && id !== 'log' && !view.hidden.includes(id) && !(corner && id === 'party' && !input.pieces.party?.place)) pieces[id] = { usual: at, fixed: true };
     }
     // With the log out of its way the panel is as tall as it asks, down to the bar.
     const party = input.pieces.party;
@@ -242,7 +279,7 @@ function resizeLogOnBar(
     const { left, bottom } = now;
     const boxOf = (wide: number, high: number): NoticeRect => ({ left, top: bottom - high, right: left + wide, bottom });
     const stops = HUD_ARRANGE_PIECES.flatMap(id => {
-        const box = id === 'log' || id === 'move-bar' || (id === 'party' && !input.pieces.party?.place) ? undefined : view.boxes[id];
+        const box = id === 'log' || id === 'move-bar' || view.hidden.includes(id) || (id === 'party' && !input.pieces.party?.place) ? undefined : view.boxes[id];
         // What it touches now it may go on touching.
         return box ? [{ box: { ...growRect(box, HUD_LAYOUT_GAP), left: box.left - HUD_LAYOUT_GAP - past }, kept: [now] }] : [];
     });

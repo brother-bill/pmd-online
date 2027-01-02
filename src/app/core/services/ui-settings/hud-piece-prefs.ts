@@ -38,15 +38,30 @@ export interface HudPiecePrefs {
     /** How tall, by the same rule. */
     readonly heightEm?: number;
     readonly place?: HudPlace;
+    /** The player hid it. Of the moves bar that is its moves: the quick items, Bag and Menu always stay. */
+    readonly hidden?: true;
 }
 export type HudPiecePrefsMap = Readonly<Partial<Record<HudPieceId, HudPiecePrefs>>>;
 
 /**
+ * The pieces whose `hidden` is kept here. The map's is M's own size (`dungeonHud.minimap`)
+ * and the log's is Settings' chat choice (`chatUi`), so neither has a second
+ * one (`UiSettingsService.hudHidden`). HP and Belly are never hidden: their
+ * numbers are nowhere else (doc 116 §10).
+ */
+const HIDDEN_HERE: readonly HudPieceId[] = ['party', 'requests', 'floor', 'toolbar', 'move-bar'];
+
+/**
  * Text over the normal size has an arrangement of its own, empty at first
  * (doc 116 §5): the pieces grow with the text until the other one no longer
- * fits. The moves bar's width is one for both, as it was before there were two.
+ * fits. Two things are one for both (`sharedHudPrefs`), kept with the normal one.
  */
 export type HudArrangementId = 'normal' | 'large';
+
+/** What holds at every text size: the moves bar's width, as it was before there were two arrangements, and what is hidden. */
+export function sharedHudPrefs(id: HudPieceId, { widthEm, hidden }: HudPiecePrefs = {}): HudPiecePrefs {
+    return { ...(id === 'move-bar' && widthEm !== undefined ? { widthEm } : {}), ...(hidden ? { hidden } : {}) };
+}
 
 const inEm = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= PANEL_LAYOUT_MAX_EM;
 
@@ -71,6 +86,7 @@ export function parseHudPiecePrefs(raw: unknown): HudPiecePrefsMap {
             ...(inEm(widthEm) && widthEm > 0 ? { widthEm } : {}),
             ...(inEm(heightEm) && heightEm > 0 ? { heightEm } : {}),
             ...(place ? { place } : {}),
+            ...(row['hidden'] === true && HIDDEN_HERE.includes(id) ? { hidden: true as const } : {}),
         };
         if (Object.keys(prefs).length > 0) out[id] = prefs;
     }

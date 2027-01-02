@@ -27,6 +27,7 @@ import {
     type HudPiecePrefsMap,
     loadHudPieces,
     parseHudPiecePrefs,
+    sharedHudPrefs,
     storeHudPiece,
 } from './hud-piece-prefs';
 import { type FloatingPanelId, type PanelPrefs, type PanelPrefsMap, parsePanelPrefs } from './panel-prefs';
@@ -192,9 +193,12 @@ export function touchDeckShown(mode: OnScreenControls, lastInputWasTouch: boolea
     return !hidden && (mode === 'always' || lastInputWasTouch);
 }
 
-/** All the player chose for the HUD's layout: the chat's, and the pieces' at each text size. */
+/** All the player chose for the HUD's layout: the chat's, the pieces' at each text size, and what is hidden. */
 export interface HudLayoutChoice {
     readonly chat: ChatLayout | undefined;
+    readonly chatUi: ChatUi;
+    /** As chosen: undefined while M was never pressed. */
+    readonly minimap: MinimapSize | undefined;
     readonly pieces: Readonly<Record<HudArrangementId, HudPiecePrefsMap>>;
 }
 
@@ -585,12 +589,16 @@ export class UiSettingsService {
     /** Which of the two arrangements this text size has (doc 116 §5). */
     private readonly hudArrangement = computed((): HudArrangementId => (this._scale() > 1 ? 'large' : 'normal'));
 
-    /** Everything the player chose for the HUD's pieces at this text size, the moves bar's width at any. */
+    /** Everything the player chose for the HUD's pieces at this text size, and what holds at any (`sharedHudPrefs`). */
     readonly hudPieces = computed((): HudPiecePrefsMap => {
         const { normal, large } = this._hudPieces();
         if (this.hudArrangement() === 'normal') return normal;
-        const widthEm = normal['move-bar']?.widthEm;
-        return widthEm === undefined ? large : { ...large, 'move-bar': { ...large['move-bar'], widthEm } };
+        const pieces: Partial<Record<HudPieceId, HudPiecePrefs>> = { ...large };
+        for (const id of HUD_PIECES) {
+            const shared = sharedHudPrefs(id, normal[id]);
+            if (Object.keys(shared).length > 0) pieces[id] = { ...large[id], ...shared };
+        }
+        return pieces;
     });
 
     /** Every HUD piece as `pieces` has it: an undo of the arrange mode, and its reset with none (doc 116 §7). */
@@ -598,20 +606,46 @@ export class UiSettingsService {
         for (const id of HUD_PIECES) if (pieces[id] !== this.hudPiece(id)) this.keepHudPiece(id, parseHudPiecePrefs({ [id]: pieces[id] })[id]);
     }
 
-    /** Anything of the HUD is the player's: the chat's place or size, or a piece's at any text size. */
+    /**
+     * The player hid this piece of the dungeon HUD (doc 116 §10). One choice
+     * each, whoever asks: the log is Settings' "Chat and dungeon log" and the
+     * map is M's hidden size. Of the moves bar it is the moves alone.
+     */
+    hudHidden(id: HudPieceId | 'log'): boolean {
+        if (id === 'log') return this._chatUi() === 'hide';
+        if (id === 'minimap') return this._dungeonHud().minimap === 'hidden';
+        return this.hudPiece(id)?.hidden === true;
+    }
+
+    setHudHidden(id: HudPieceId | 'log', hidden: boolean): void {
+        if (id === 'log') this.setChatUi(hidden ? 'hide' : 'show');
+        else if (id === 'minimap') this.setDungeonHud('minimap', hidden ? 'hidden' : 'small');
+        else this.setHudPiece(id, { hidden: hidden ? true : undefined });
+    }
+
+    /** Anything of the HUD is the player's: the chat's place or size, a piece's at any text size, or one that is hidden. */
     readonly hudLayoutChosen = computed(
-        () => this._chatLayout() !== undefined || Object.values(this._hudPieces()).some(pieces => Object.keys(pieces).length > 0),
+        () =>
+            this._chatLayout() !== undefined ||
+            this.hudHidden('log') ||
+            this.hudHidden('minimap') ||
+            Object.values(this._hudPieces()).some(pieces => Object.keys(pieces).length > 0),
     );
 
-    /** The chat and every HUD piece back to the usual layout, at every text size (doc 116 §7). What it was, for `restoreHudLayout`. */
+    /** The chat and every HUD piece back to the usual layout and in sight, at every text size (doc 116 §7). What it was, for `restoreHudLayout`. */
     resetHudLayout(): HudLayoutChoice {
-        const was = { chat: this._chatLayout(), pieces: this._hudPieces() };
-        this.restoreHudLayout({ chat: undefined, pieces: { normal: {}, large: {} } });
+        const { minimap } = this._dungeonHud();
+        const was = { chat: this._chatLayout(), chatUi: this._chatUi(), minimap, pieces: this._hudPieces() };
+        this.restoreHudLayout({
+            chat: undefined, chatUi: CHAT_UI_DEFAULT, minimap: minimap === 'hidden' ? undefined : minimap, pieces: { normal: {}, large: {} },
+        });
         return was;
     }
 
-    restoreHudLayout({ chat, pieces }: HudLayoutChoice): void {
+    restoreHudLayout({ chat, chatUi, minimap, pieces }: HudLayoutChoice): void {
         this._chatLayout.set(chat);
+        this._chatUi.set(chatUi);
+        this._dungeonHud.update(({ minimap: _old, ...kept }) => ({ ...kept, ...(minimap ? { minimap } : {}) }));
         this._hudPieces.set(pieces);
         for (const which of ['normal', 'large'] as const) for (const id of HUD_PIECES) storeHudPiece(which, id, pieces[which]);
         this.persist();
@@ -642,10 +676,12 @@ export class UiSettingsService {
 
     private keepHudPiece(id: HudPieceId, prefs: HudPiecePrefs | undefined): void {
         const which = this.hudArrangement();
-        if (which === 'large' && id === 'move-bar') {
-            const { widthEm, ...own } = prefs ?? {};
-            this.keepHudPieceIn('normal', id, { ...this._hudPieces().normal[id], widthEm });
-            this.keepHudPieceIn('large', id, own);
+        if (which === 'large') {
+            const { normal } = this._hudPieces();
+            const { widthEm, hidden } = sharedHudPrefs(id, prefs);
+            const bar = id === 'move-bar';
+            if (bar || normal[id]?.hidden !== hidden) this.keepHudPieceIn('normal', id, { ...normal[id], hidden, ...(bar ? { widthEm } : {}) });
+            this.keepHudPieceIn('large', id, { ...prefs, hidden: undefined, ...(bar ? { widthEm: undefined } : {}) });
         } else {
             this.keepHudPieceIn(which, id, prefs);
         }

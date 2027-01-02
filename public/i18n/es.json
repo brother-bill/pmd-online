@@ -21903,18 +21903,33 @@
                     "back": "{{piece}}: de nuevo en su sitio habitual.",
                     "reset": "Todos los elementos están de nuevo en su sitio habitual.",
                     "undone": "Cambio deshecho.",
-                    "no_room": "Ahí no hay espacio suficiente: {{piece}}."
+                    "no_room": "Ahí no hay espacio suficiente: {{piece}}.",
+                    "hidden": "{{piece}}: oculto.",
+                    "shown": "{{piece}}: a la vista de nuevo."
                 },
                 "settings": {
                     "reset": "Restablecer la disposición del HUD",
                     "undo": "Deshacer el restablecimiento",
-                    "hint": "Devuelve el chat y todos los elementos del HUD de las mazmorras a su sitio con su tamaño habitual. Se recuerda en este dispositivo.",
-                    "done": "El HUD vuelve a su disposición habitual."
+                    "hint": "Muestra todo lo que has ocultado y devuelve el chat y todos los elementos del HUD de las mazmorras a su sitio con su tamaño habitual. Se recuerda en este dispositivo.",
+                    "done": "El HUD vuelve a su disposición habitual.",
+                    "moves": "Movimientos en la barra de las mazmorras",
+                    "moves_hint": "Ocultar quita tus movimientos de la barra inferior de la pantalla. Sus teclas, la rueda de movimientos y el menú siguen funcionando, y los objetos rápidos, la Bolsa y el Menú se quedan. En un teléfono o una ventana estrecha se ven siempre. Se recuerda en este dispositivo."
                 },
                 "move": {
                     "keyboard": "Las flechas mueven el elemento.",
                     "gamepad": "Pulsa el elemento y usa la cruceta.",
                     "touch": "Arrastra el elemento para moverlo."
+                },
+                "hide": "Ocultar",
+                "show": "Mostrar",
+                "hide_moves": "Ocultar movimientos",
+                "show_moves": "Mostrar movimientos",
+                "hidden": "Oculto",
+                "is_hidden": "{{piece}}, oculto",
+                "note": {
+                    "vitals": "PS y barriga se ven siempre.",
+                    "party": "Vuelve si alguien está débil o cae.",
+                    "log": "También oculta el chat en la ciudad."
                 }
             }
         },

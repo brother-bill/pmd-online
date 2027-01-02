@@ -735,6 +735,20 @@ describe('Settings Reset chat position and size', () => {
             expect(hud()).toBeNull();
         });
 
+        it('has the moves bar\'s Show or Hide beside it, the arrange mode\'s own choice (doc 116 §10)', async () => {
+            const radios = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[name="pmd-moves-bar"]'));
+            await open();
+            expect(radios()).toEqual([]);
+            settings.setHudHidden('move-bar', true);
+            await stable();
+            expect(radios().map(each => each.checked), 'a way back even while the mode is not offered').toEqual([false, true]);
+            expect(document.getElementById(radios()[0].closest('[role="radiogroup"]')!.getAttribute('aria-describedby')!)?.textContent?.trim())
+                .toBe('dungeon.hud.arrange.settings.moves_hint');
+            radios()[0].click();
+            await stable();
+            expect([settings.hudHidden('move-bar'), radios()]).toEqual([false, []]);
+        });
+
         it('takes the place of the chat\'s and the moves bar\'s, and is its own undo until Settings closes', async () => {
             balance.offered = true;
             await open();
@@ -751,7 +765,7 @@ describe('Settings Reset chat position and size', () => {
             hud()!.focus();
             hud()!.click();
             await stable();
-            expect([settings.chatLayout(), settings.hudPieces()]).toEqual([undefined, {}]);
+            expect([settings.chatLayout(), settings.hudPieces(), settings.chatUi()]).toEqual([undefined, {}, 'show']);
             expect([hud()!.disabled, hud()!.textContent?.trim(), said()]).toEqual([false, 'dungeon.hud.arrange.settings.undo', 'dungeon.hud.arrange.settings.done']);
             expect(document.activeElement).toBe(hud());
 
@@ -759,8 +773,8 @@ describe('Settings Reset chat position and size', () => {
             await stable();
             expect([settings.chatLayout(), settings.hudPieces()]).toEqual([chat, { 'move-bar': { widthEm: 9 } }]);
             expect([hud()!.textContent?.trim(), said()]).toEqual(['dungeon.hud.arrange.settings.reset', 'dungeon.hud.arrange.said.undone']);
+            expect(settings.chatUi()).toBe('hide');
             settings.resetHudLayout();
-            settings.setChatUi('show');
         });
     });
 

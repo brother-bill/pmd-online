@@ -242,6 +242,7 @@ describe('checkbox keyboard operability', () => {
                             quickSlotsInstant: quickSlotsInstant.asReadonly(),
                             setQuickSlotsInstant: (on: boolean) => quickSlotsInstant.set(on),
                             chatUi: signal('show').asReadonly(),
+                            hudHidden: () => false,
                             setChatUi: () => undefined,
                             // Every other setting the dialog reads, at the service's defaults.
                             resetScale: () => undefined,

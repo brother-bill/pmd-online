@@ -379,6 +379,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
+            [class.outlined]="outlined()"
             [class.snug]="phoneLayout.snug()"
             [attr.id]="onPicture() ? pictureLogId : null"
             [class.over-picture]="onPicture()"
@@ -1738,6 +1739,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * own body size, so the log reads like the rest of the HUD and
              * fits five to six lines in $log-height.
              */
+            .chat-panel.outlined {
+                visibility: hidden;
+            }
+
             .chat-panel.dock-start {
                 position: relative;
                 box-sizing: border-box;
@@ -2243,7 +2248,12 @@ export class ChatWidgetComponent {
      * put away (`PictureLogService.onCall`, owner 2026-12-29).
      */
     protected readonly visible = computed(
-        () => this.available() && (this.uiSettings.chatUi() === 'show' || (this.pictureLog.onCall() && this.pictureLog.open())),
+        () => this.available() && (this.uiSettings.chatUi() === 'show' || this.outlined() || (this.pictureLog.onCall() && this.pictureLog.open())),
+    );
+
+    /** Hidden, and the dungeon's HUD is being arranged: it is measured, out of sight, for the outline it can be brought back by. */
+    protected readonly outlined = computed(
+        () => this.uiSettings.chatUi() === 'hide' && this.phoneLayout.hudArranging() && this.phoneLayout.hudArrangeable(),
     );
 
     /** This place has a chat or a log at all, whatever Settings says. */

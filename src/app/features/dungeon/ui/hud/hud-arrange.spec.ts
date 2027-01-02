@@ -1,7 +1,8 @@
+import type { HudPlace } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { layoutToRect } from '../../../../shared/lib/floating-panel/panel-geometry';
-import { HUD_ARRANGE_PIECES, HUD_NINE, arrangeable, besideBar, canStand, growsTo, land, nineBox, nineOf, percent, resize, sameBox, sizeAxes, step, type HudArrangePiece, type HudChange } from './hud-arrange';
+import { HUD_ARRANGE_PIECES, HUD_NINE, arrangeable, besideBar, canHide, canStand, growsTo, hiddenMovesBox, land, nineBox, nineOf, percent, resize, reveal, sameBox, sizeAxes, step, type HudArrangePiece, type HudChange } from './hud-arrange';
 import type { HudArrangeLog, HudArrangeView } from './hud-arranger';
 import { layoutHud, type HudLayoutInput, type HudLayoutPiece } from './hud-layout';
 
@@ -34,7 +35,7 @@ function view(changed: Partial<Record<HudArrangePiece, Partial<HudLayoutPiece>>>
         box: { width: 1920, height: 1080 }, edges: { left: 16, top: 16, right: 16, bottom: 16 }, middle: box(780, 241, 1140, 601), pieces,
     };
     const { boxes, arranged } = layoutHud(input);
-    return { input, boxes, arranged, requestsWant: WANT, mapRise: RISE, realPx: 1, partyFolded: false, moves: MOVES, log: LOG, ...more };
+    return { input, boxes, arranged, requestsWant: WANT, mapRise: RISE, realPx: 1, partyFolded: false, moves: MOVES, log: LOG, hidden: HUD_ARRANGE_PIECES.filter(id => pieces[id]?.hidden), hiddenMoves: null, ...more };
 }
 
 /** The view once `change` is stored, as the arranger would measure it. */
@@ -91,6 +92,45 @@ describe('moving a piece in the arrange mode (doc 116 §4, §7)', () => {
         const { minimap: _hidden, ...boxes } = now.boxes;
         expect(arrangeable({ ...now, boxes, log: null })).toEqual(['party', 'vitals', 'floor', 'requests', 'toolbar', 'move-bar']);
         expect(land({ ...now, input: { ...now.input, pieces: {} } }, 'minimap', now.input.middle)).toBeNull();
+    });
+});
+
+describe('a hidden piece in the arrange mode (doc 116 §10)', () => {
+    const over = (a: NoticeRect, b: NoticeRect) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top) > 1;
+
+    it('gives its room to any other piece, which stands there and moves nothing', () => {
+        const now = view({ requests: { hidden: true } });
+        const landing = land(now, 'vitals', PIECES.requests!.usual)!;
+        expect(landing.box.right, 'over the place of the requests').toBeGreaterThan(PIECES.requests!.usual.left);
+        const then = view({ requests: { hidden: true }, vitals: { place: landing.change.place } });
+        expect(sameBox(then.boxes.vitals!, landing.box)).toBe(true);
+        expect(over(then.boxes.requests!, then.boxes.vitals!), 'its outline is beside what took its place').toBe(false);
+    });
+
+    it('comes back where it was, and to the nearest free place where that is taken', () => {
+        const alone = view({ requests: { hidden: true } });
+        expect(reveal(alone, 'requests')).toEqual({ change: {}, box: PIECES.requests!.usual });
+
+        const place = land(alone, 'floor', PIECES.requests!.usual)!.change.place;
+        const taken = view({ requests: { hidden: true }, floor: { place } });
+        const back = reveal(taken, 'requests')!;
+        expect(back.change.place).toBeDefined();
+        const then = view({ requests: { place: back.change.place }, floor: { place } });
+        expect(sameBox(then.boxes.floor!, taken.boxes.floor!), 'nothing else moved').toBe(true);
+        expect(sameBox(then.boxes.requests!, back.box)).toBe(true);
+    });
+
+    it('shows the moves off the bar beside it, on the side the bar grows to', () => {
+        const short = box(1479, 908, 1904, 1064);
+        const at = (place?: HudPlace) => view({ 'move-bar': { usual: short, place } }, { moves: null, hiddenMoves: 1002 });
+        expect(hiddenMovesBox(at())).toEqual(box(477, 908, 1479, 1064));
+        const left = at({ x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 });
+        expect(hiddenMovesBox({ ...left, boxes: { ...left.boxes, 'move-bar': box(16, 908, 441, 1064) } })).toEqual(box(441, 908, 1443, 1064));
+        expect(hiddenMovesBox(view())).toBeNull();
+    });
+
+    it('may be any piece but HP and Belly', () => {
+        expect(HUD_ARRANGE_PIECES.filter(id => !canHide(id))).toEqual(['vitals']);
     });
 });
 

@@ -34,7 +34,7 @@ const FOCUSABLE = [
 ].join(', ');
 
 function visible(el: HTMLElement): boolean {
-    if (el.closest('[hidden], .folded')) return false;
+    if (el.closest('[hidden], .folded, .unseen')) return false;
     // jsdom has no layout: getClientRects is empty there for everything,
     // so only an explicit display:none counts as hidden in a spec.
     for (let at: HTMLElement | null = el; at; at = at.parentElement) {

@@ -218,6 +218,63 @@ describe('DungeonHudOverlayComponent', () => {
         expect(rows.map(row => row.earnsExp)).toEqual([false, false]);
     });
 
+    describe('what the player hid (doc 116 §10)', () => {
+        const ally = (hp: number) => ({ id: 'a', isAlly: true, isPlayer: false, stats: { hp, maxHp: 20, level: 5 } }) as DungeonEntitySnapshot;
+        const PIECES = { party: '.side-wrap', floor: 'app-dungeon-floor-pill', requests: 'app-dungeon-mission-tracker' } as const;
+
+        function hide(phone: boolean, ...ids: (keyof typeof PIECES | 'move-bar')[]) {
+            const all = setup(phone);
+            const ui = TestBed.inject(UiSettingsService);
+            for (const id of ids) ui.setHudHidden(id, true);
+            all.store.startDungeon();
+            all.render();
+            const unseen = () => Object.entries(PIECES).filter(([, selector]) => all.host.querySelector(selector)!.classList.contains('unseen')).map(([id]) => id);
+            return { ...all, ui, unseen };
+        }
+        afterEach(() => localStorage.clear());
+
+        it('is out of sight in its place, and a phone keeps its one layout', () => {
+            const { media, render, host, unseen } = hide(false, 'party', 'floor', 'requests', 'move-bar');
+            expect(unseen()).toEqual(['party', 'floor', 'requests']);
+            expect(host.querySelector('app-dungeon-vitals')!.classList.contains('unseen')).toBe(false);
+            const moves = () => host.querySelector<HTMLElement>('app-dungeon-move-cards')!.hidden;
+            expect([moves(), host.querySelector<HTMLElement>('app-dungeon-quick-items')!.hidden]).toEqual([true, false]);
+            media.set(UI_PHONE_LAYOUT_QUERY, true);
+            render();
+            expect([unseen(), moves()]).toEqual([[], false]);
+        });
+
+        it('brings the party panel back while a teammate is low or down, and keeps it for a bout', () => {
+            const { store, render, unseen } = hide(false, 'party');
+            store.syncEntities([ally(20)]);
+            render();
+            expect(unseen()).toEqual(['party']);
+            for (const hp of [5, 0]) {
+                store.syncEntities([ally(hp)]);
+                render();
+                expect(unseen(), `${hp} HP`).toEqual([]);
+            }
+            store.syncEntities([ally(20)]);
+            render();
+            expect(unseen()).toEqual(['party']);
+            TestBed.resetTestingModule();
+
+            const bout = setup();
+            Object.defineProperty(TestBed.inject(DungeonRunService), 'isDojo', { value: signal(true) });
+            TestBed.inject(UiSettingsService).setHudHidden('party', true);
+            bout.store.startDungeon();
+            bout.render();
+            expect(bout.host.querySelector('.side-wrap')!.classList.contains('unseen')).toBe(false);
+        });
+
+        it('leaves the fold of a piece out of sight alone', () => {
+            const { fixture, ui } = hide(false, 'party', 'requests');
+            fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_PARTY);
+            fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS);
+            expect(ui.dungeonHudPrefs(false)).toMatchObject({ partyCards: 'expanded', requests: 'expanded' });
+        });
+    });
+
     it('the log key opens and closes the log on an upright phone, and folds it anywhere else', () => {
         const { store, render, fixture } = setup(true);
         const plan = signal<{ place: string } | null>(null);
