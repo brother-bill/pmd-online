@@ -1423,6 +1423,12 @@ export interface TurnEngineContext {
      */
     placeEntity?(entity: DungeonEntity, pos: GridPosition, opts?: { quiet?: boolean }): boolean;
     /**
+     * The tiles a team member may be thrown or summoned onto: those it can
+     * walk to the stairs from (`cutOffFromStairs`), so nobody is left on an
+     * island. Undefined for a foe, which lands anywhere it can stand.
+     */
+    footingFor?(entity: DungeonEntity): ((pos: GridPosition) => boolean) | undefined;
+    /**
      * Volt Switch: `user` and `mate`, two bodies on one side, trade tiles.
      * The resolver has already judged that they may (neighbours, alive,
      * neither anchored); the engine says whether the trade can be made here.

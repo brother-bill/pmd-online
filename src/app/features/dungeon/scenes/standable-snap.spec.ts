@@ -6,6 +6,7 @@ import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import type { GridPosition } from '../../../shared/types/grid';
 import { nearestStandableTile } from '../../multiplayer/lib/mp-spawn';
+import { rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
 
 /**
  * Owner, 2026-12-02: the launch-day pair's first picture had both players
@@ -19,7 +20,11 @@ import { nearestStandableTile } from '../../multiplayer/lib/mp-spawn';
 describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)', () => {
     const WALLS = new Set(['5,5', '5,4', '4,5']);
     /** The dungeon's secondary terrain (water, say) at (12,12) and around it. */
-    const WATER = new Set(['12,12', '11,12', '13,12', '12,11', '12,13']);
+    const WATER = new Set([
+        '12,12', '11,12', '13,12', '12,11', '12,13',
+        // …and the moat round an island at (16,16)
+        '15,15', '16,15', '17,15', '15,16', '17,16', '15,17', '16,17', '17,17',
+    ]);
 
     function scene(
         at: GridPosition,
@@ -66,7 +71,13 @@ describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)',
         const rollback = (to: GridPosition) =>
             (DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)['rollbackPlayerTo']
                 .call(self, to) as boolean;
-        return { player, grid, reportMove, rollback };
+        const rejoinAt = (spot: GridPosition) => {
+            rememberParty('ABCDEF');
+            touchParty({ floor: 9, ...spot });
+            (DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)['takeRememberedSpot']
+                .call(self, { floor: 9, peers: {} });
+        };
+        return { player, grid, reportMove, rollback, rejoinAt };
     }
 
     it('a shared tile that is wall here: the nearest free walkable tile, and the host is told', () => {
@@ -107,6 +118,26 @@ describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)',
         expect(rollback({ x: 12, y: 12 })).toBe(true);
         expect(player.position).toEqual({ x: 12, y: 12 });
         expect(reportMove).not.toHaveBeenCalled();
+    });
+
+    /** Dry ground with water on all eight sides: a treasure island. */
+    const ISLAND = { x: 16, y: 16 };
+
+    it('a rejoin never puts a walker back on an island: the stairs side, and the host is told (player report 2026-12-31)', () => {
+        const { player, reportMove, rejoinAt } = scene({ x: 2, y: 2 }, [], { stairs: [{ x: 1, y: 1 }] });
+
+        rejoinAt(ISLAND);
+
+        expect(player.position).not.toEqual({ x: 2, y: 2 });
+        expect(player.position).not.toEqual(ISLAND);
+        expect(WATER.has(`${player.position.x},${player.position.y}`)).toBe(false);
+        expect(reportMove).toHaveBeenCalledWith(player.position, 0);
+    });
+
+    it('a rejoin puts a swimmer back on the island it swam to', () => {
+        const { player, rejoinAt } = scene({ x: 2, y: 2 }, [], { swims: true, stairs: [{ x: 1, y: 1 }] });
+        rejoinAt(ISLAND);
+        expect(player.position).toEqual(ISLAND);
     });
 
     it('a walkable shared tile is taken as it is, with nothing more sent', () => {

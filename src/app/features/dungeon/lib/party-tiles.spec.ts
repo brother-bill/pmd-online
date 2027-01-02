@@ -3,7 +3,7 @@ import {
     nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
-import { isGroundAt, spawnRingWalkable, standableNear, type FloorTileReader } from './party-tiles';
+import { cutOffFromStairs, isGroundAt, spawnRingWalkable, standableNear, type FloorTileReader } from './party-tiles';
 
 /**
  * A floor drawn as rows: `#` wall, `X` the map border (an impassable wall),
@@ -117,6 +117,17 @@ describe('spawnRingWalkable', () => {
     });
 });
 
+describe('cutOffFromStairs', () => {
+    it('counts a step the game allows as a way out: a diagonal between water, never past a wall', () => {
+        const wet = floorOf(['XXXXX', 'XS~~X', 'X~.~X', 'XXXXX']);
+        const walled = floorOf(['XXXXX', 'XS#~X', 'X#.~X', 'XXXXX']);
+        const cutOff = ({ floor, width, stairs }: ReturnType<typeof floorOf>) =>
+            cutOffFromStairs({ floor, width, stairs, canWalk: (x, y) => isGroundAt(floor, x, y) })(2, 2);
+        expect(cutOff(wet)).toBe(false);
+        expect(cutOff(walled)).toBe(true);
+    });
+});
+
 describe('standableNear', () => {
     const lake = floorOf(LAKE);
     const grounded = (x: number, y: number) => isGroundAt(lake.floor, x, y);
@@ -126,6 +137,31 @@ describe('standableNear', () => {
 
     it('leaves a walker on ground it can stand on', () => {
         expect(standableNear({ x: 3, y: 2 }, { ...base, canEnter: grounded })).toEqual({ x: 3, y: 2 });
+    });
+
+    it('takes a walker off ground it can stand on and never leave: the pocket in the lake (player report 2026-12-31)', () => {
+        // A rejoin or a correction that names the pocket: ground, so the
+        // walker could stand there, and no way to the stairs from it.
+        expect(grounded(POCKET.x, POCKET.y)).toBe(true);
+        const at = standableNear(POCKET, { ...base, canEnter: grounded });
+        expect(at).toEqual({ x: 6, y: 1 });
+    });
+
+    it('leaves a swimmer in the pocket, and anybody on a floor with no stairs', () => {
+        expect(standableNear(POCKET, { ...base, canEnter: swimmer })).toEqual(POCKET);
+        expect(standableNear(POCKET, { ...base, stairs: [], canEnter: grounded })).toEqual(POCKET);
+    });
+
+    it('leaves a Ghost in a room only its walls lead out of', () => {
+        const sealed = floorOf(['XXXXXXX', 'XS..#.X', 'XXXXXXX']);
+        const open = (x: number, y: number) => isGroundAt(sealed.floor, x, y);
+        const phases = (x: number, y: number) => {
+            const tile = sealed.floor.getTileAt(x, y);
+            return !!tile && !tile.impassable;
+        };
+        const here = { floor: sealed.floor, width: sealed.width, stairs: sealed.stairs, free: nobody, canEnter: open };
+        expect(standableNear({ x: 5, y: 1 }, { ...here, canWalk: phases })).toEqual({ x: 5, y: 1 });
+        expect(standableNear({ x: 5, y: 1 }, here)).toEqual({ x: 3, y: 1 });
     });
 
     it('leaves a swimmer on the water it was told to stand on', () => {

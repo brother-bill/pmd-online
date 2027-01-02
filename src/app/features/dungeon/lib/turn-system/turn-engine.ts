@@ -28,7 +28,9 @@ import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import { tileRefusesFloorItem, type DungeonStateManager, type LyingItem } from '../dungeon-state';
+import { nearestStandableTile } from '../../../multiplayer/lib/mp-spawn';
 import { groundRegion, stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
+import { cutOffFromStairs } from '../party-tiles';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -2419,6 +2421,8 @@ export class TurnEngine implements TurnEngineContext {
             if (this.holdLeaderSlot) this.holdLeaderSlot = false;
             else if (!this.mpRoundMode?.()) await this.advanceSpeedTurn();
             if (!this.running) break;
+
+            this.watchLeaderCrossing();
 
             // Player phase (normal round)
             this.beginPlayerPhase();
@@ -10599,6 +10603,60 @@ export class TurnEngine implements TurnEngineContext {
         return true;
     }
 
+    /** TurnEngineContext: where a team member may be set down (`cutOffFromStairs`); undefined for a foe. */
+    footingFor(entity: DungeonEntity): ((pos: GridPosition) => boolean) | undefined {
+        if (isEnemy(entity) || entity.isDecoy) return undefined;
+        const cutOff = cutOffFromStairs({
+            floor: this.dataManager,
+            width: FLOOR_WIDTH,
+            stairs: this.dungeonState.getStairLocations(),
+            canWalk: (x, y) => this.isWalkableFor(entity, { x, y }),
+        });
+        return pos => !cutOff(pos.x, pos.y);
+    }
+
+    /** Whether the leader could cross this floor's water, lava or chasm when its last turn began. */
+    private leaderCrossed = false;
+
+    /**
+     * The leader's way over this floor's water, lava or chasm can end while
+     * it is out there: a revive wipes Slip, Invisible takes its slot, a Mega
+     * that flew loses its stone. The turn after, a leader with no way back to
+     * the stairs is set down on the shore (`setDownIfCutOff`). Exposed is not
+     * asked about: it takes a Ghost's walls for a few turns, not its water.
+     */
+    private watchLeaderCrossing(): void {
+        // Down, or off the board at the stairs: a revive picks its own tile.
+        if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) return;
+        const crosses = statusTraversal(this.playerAdapter)[this.secondaryTerrain];
+        const lost = this.leaderCrossed && !crosses;
+        this.leaderCrossed = crosses;
+        if (lost) this.setDownIfCutOff();
+    }
+
+    /**
+     * Stand the leader on the nearest free ground the stairs can be walked to
+     * from (a warp's own landing ground) when there is no way there from its
+     * tile. Nothing moves otherwise, nor on a floor with no stairs. Not a
+     * warp anybody cast, so no anchor holds against it, and no draws. Also
+     * asked by the scene once a leader switch has put somebody else in the
+     * lead. Returns whether it moved.
+     */
+    setDownIfCutOff(): boolean {
+        const leader = this.playerAdapter;
+        if (leader.stats.hp <= 0 || this.footingFor(leader)?.(leader.position) !== false) return false;
+        const landing = this.warpLandingRegion(FLOOR_WIDTH);
+        const at = landing && nearestStandableTile(
+            leader.position,
+            (x, y) => landing.has(x, y) && !this.getEntityAt({ x, y }) && !this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
+            FLOOR_WIDTH,
+        );
+        if (!at) return false;
+        this.relocateEntity(leader, at, false);
+        this.noteArrivals([leader]);
+        return true;
+    }
+
     /**
      * TurnEngineContext: Volt Switch's trade (`CombatResolver`'s
      * `switchWithTeammateBehind`, which has judged the pair). Solo, the two
@@ -11961,7 +12019,9 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Closest standable, unoccupied tile to `from` (the tile itself counts).
+     * Closest standable, unoccupied tile to `from` (the tile itself counts),
+     * and for a team member one it can walk to the stairs from (`footingFor`)
+     * while there is one in reach.
      *
      * Deliberately a deterministic ring walk and NOT `findRandomWalkableTile`:
      * a revive happens on ONE client while the rest of the party plays on, and
@@ -11975,23 +12035,17 @@ export class TurnEngine implements TurnEngineContext {
         from: GridPosition,
         maxRadius = 8,
     ): GridPosition | null {
-        const free = (pos: GridPosition) =>
-            this.isWalkableFor(entity, pos) &&
+        const free = (x: number, y: number) =>
+            this.isWalkableFor(entity, { x, y }) &&
             // Warping INTO a wall strands non-ghosts watching a ghost
             // arrive; keep revives on open tiles for everyone.
-            this.isWalkable(pos) &&
-            !this.getEntityAt(pos);
-        if (free(from)) return { ...from };
-        for (let radius = 1; radius <= maxRadius; radius++) {
-            for (let dx = -radius; dx <= radius; dx++) {
-                for (let dy = -radius; dy <= radius; dy++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-                    const pos = { x: from.x + dx, y: from.y + dy };
-                    if (free(pos)) return pos;
-                }
-            }
-        }
-        return null;
+            this.isWalkable({ x, y }) &&
+            !this.getEntityAt({ x, y });
+        const holds = this.footingFor(entity);
+        return (
+            (holds && nearestStandableTile(from, (x, y) => free(x, y) && holds({ x, y }), maxRadius)) ??
+            nearestStandableTile(from, free, maxRadius)
+        );
     }
 
     /** A new spar game restores the local fighter; peers restore their own copies. */
@@ -13080,6 +13134,7 @@ export class TurnEngine implements TurnEngineContext {
             wallDropTile: (from, dropper) => this.wallDropTile(from, dropper),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
+            footingFor: entity => this.footingFor(entity),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
             changeForme: (body, formeSpecies, quiet) => this.changeForme(body, formeSpecies, quiet),
             dropIllusion: body => this.dropIllusion(body),
