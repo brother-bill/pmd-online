@@ -35,7 +35,7 @@ import {
     type ResetMigration,
 } from './open-save-database';
 import { deleteRetiredDatabase, dexieDatabaseName, retireMigratedStorage } from './retire-migrated-database';
-import { deferOpenFailure, isUnreadableError, unreadableOpenError } from './save-unreadable';
+import { deferOpenFailure, isUnreadableError, unreadableOpenError, watchOpenFailure } from './save-unreadable';
 import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
@@ -1405,6 +1405,11 @@ export class DatabaseService {
      */
     private readonly retiringDatabases = new Set<string>();
     /**
+     * The first error of a save file the browser could not open on disk, or
+     * null. Kept for the life of the page, as RxDB keeps the failed open.
+     */
+    private diskError: unknown = null;
+    /**
      * The collections this build opens. The e2e build alone can raise one a
      * version, to play the next deploy beside today's (`test-schema-bump.ts`).
      */
@@ -1428,6 +1433,7 @@ export class DatabaseService {
                     ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
                     onCreate: (dexie, name) => {
                         this.reopen.connectionCreated(dexie);
+                        watchOpenFailure(dexie, error => (this.diskError ??= error));
                         if (this.isLiveDatabase(name)) deferOpenFailure(dexie);
                         watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
                     },
@@ -1533,6 +1539,7 @@ export class DatabaseService {
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                     checkReadable: () => this.checkReadable(),
+                    diskFailure: collection => this.diskFailure(collection),
                 }),
             )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
@@ -1605,6 +1612,16 @@ export class DatabaseService {
         return Object.entries(saveStorageVersions(this.collectionCreators)).some(
             ([collection, version]) => dexieDatabaseName(this.DB_NAME, version, collection) === dexieName,
         );
+    }
+
+    /**
+     * Why the migration of `collection` never finished, when the browser
+     * could not open a file of the save on this page (PMD-ONLINE-HF): the
+     * same failure, with the same words, as a save that cannot be read
+     * (`save-unreadable.ts`). Null when the disk refused nothing.
+     */
+    private diskFailure(collection: string): SaveDatabaseOpenError | null {
+        return this.diskError === null ? null : unreadableOpenError({ collection, error: this.diskError });
     }
 
     /**
