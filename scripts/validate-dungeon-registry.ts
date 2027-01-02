@@ -4,7 +4,8 @@
  * Checks:
  *  - registry invariants: 104 entries, contiguous indexes, unique ids/tilesets
  *  - every boss species resolves in the dex and matches its recorded dex no
- *  - every spawn-table species resolves and has a sprite-range dex no (≤1025)
+ *  - every spawn-table species resolves, has a sprite-range dex no (≤1025) and a
+ *    CDN sprite, or stands as the Substitute doll on purpose (`SPRITELESS_WILD`)
  *  - CDN: every tileset's dungeon-atlas.png/json exists (HEAD), deeper sections' included
  *  - CDN: every boss dex number has a sprite manifest (HEAD)
  *
@@ -18,6 +19,7 @@ import { Dex } from '@pkmn/dex';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
+import { SPRITELESS_WILD } from '../src/app/shared/config/substitute-art.ts';
 import { DEFAULT_BOARD_DUNGEONS } from '@singularity/pmd-contracts';
 import { assetBase } from './assets/asset-base.ts';
 import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
@@ -90,7 +92,7 @@ for (const d of DUNGEON_REGISTRY) {
             fail(`${d.id}: spawn species '${entry.species}' not found in dex`);
         } else if (species.num < 1 || species.num > MAX_SPRITE_ID) {
             fail(`${d.id}: spawn '${entry.species}' dex ${species.num} outside sprite range`);
-        } else if (!hasSprite(species.num)) {
+        } else if (!hasSprite(species.num) && !SPRITELESS_WILD.has(entry.species)) {
             fail(`${d.id}: spawn '${entry.species}' (dex ${species.num}) has no CDN sprite`);
         }
     }

@@ -261,7 +261,9 @@ Notes:
   (`substitute-doll.ts`; the base coat of `0000` is a test drawing, never shown);
   `pnpm validate:content` warns which main-quest bosses are affected.
 - A form with no sprite on a species that has one (Galarian Stunfisk) is the
-  doll too, and the doll plays the animations Sirfetch'd lacks. Both are hand
+  doll too, and the doll plays the animations Sirfetch'd lacks. Brute Bonnet and
+  Iron Jugulis have no sprite at all and are wild as the doll (`SPRITELESS_WILD`);
+  no other species without a sprite is. All three are hand
   lists in `src/app/shared/config/substitute-art.ts`; `sprite-sets.spec.ts`
   fails when the art lands, and the row goes.
 - Portraits are NOT sprites: every dex 1..1025 has a portrait set, the 45

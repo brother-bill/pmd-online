@@ -8,8 +8,8 @@ import { DUNGEON_SPAWN_TABLES } from './features/dungeon/config/dungeon-spawn-ta
 import { PARTNER_CANDIDATES } from './features/story/config/partner-registry';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { MISSING_SPRITE_DEX_NOS } from './shared/config/sprite-coverage';
-import { SPRITELESS_FORMS, dollAnimationsOf, spriteDirectoryOf } from './shared/config/substitute-art';
-import { getPMDSpriteInfo } from './shared/lib/pokemon-data';
+import { SPRITELESS_FORMS, SPRITELESS_WILD, dollAnimationsOf, spriteDirectoryOf } from './shared/config/substitute-art';
+import { getPMDSpecies, getPMDSpriteInfo } from './shared/lib/pokemon-data';
 import { drawnVariantId, drawsShinyArt, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
 
@@ -57,7 +57,8 @@ const sets = SETS as SpriteSets;
  * (#6011) brought Baile, Pa'u and Sensu.
  */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-    // ── No sprite at all: it draws the Substitute (0000). Each is only ever
+    // ── No sprite at all: it draws the Substitute (0000). All but the two
+    // Paradox Pokémon below are only ever
     // owned by evolving a species that has one (#5083), never met in the
     // wild. Brambleghast, Carkol, Coalossal and Gumshoos joined on
     // 2026-12-18, when the coverage refresh put Bramblin, Rolycoly and
@@ -89,7 +90,11 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     // A form with no sprite on a species that has one, wild in Deep Boulder
     // Quarry as the doll (`SPRITELESS_FORMS`, owner 2026-12-29).
     'Stunfisk-Galar': ['substitute'],
-    // The same, by doc 113 §10.
+    // No sprite at all, each wild in one dungeon as the doll
+    // (`SPRITELESS_WILD`, doc 115 §4). When the art lands, the row there goes too.
+    'Brute Bonnet': ['substitute'],
+    'Iron Jugulis': ['substitute'],
+    // A form again, by doc 113 §10.
     'Necrozma-Dawn-Wings': ['substitute'],
     'Necrozma-Dusk-Mane': ['substitute'],
     // ── A form with no sprite: another form of the species stands in. The
@@ -311,6 +316,13 @@ describe('the Substitute doll stands in for art SpriteCollab lacks (doc 109 §3.
             expect(spriteDirectoryOf(sprite, undefined), name).toBe(sprite);
         }
         expect(getPMDSpriteInfo('Stunfisk').spriteId).toBe('0618');
+    });
+
+    it('stands in for a wild species only where the CDN has no sprite of it', () => {
+        for (const name of SPRITELESS_WILD) {
+            expect(audit(name), name).toEqual({ spriteId: '0000', faults: ['substitute'] });
+            expect(sets.missing, name).toContain(String(getPMDSpecies(name)!.num).padStart(4, '0'));
+        }
     });
 });
 
