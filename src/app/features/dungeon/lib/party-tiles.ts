@@ -1,3 +1,4 @@
+import { CARDINAL_FIRST_OFFSETS } from '../../../shared/lib/grid/grid-util';
 import { nearestStandableTile } from '../../multiplayer/lib/mp-spawn';
 import { stairsGroundRegion, type GridPoint, type StairStart } from './dungeon-generator/floor-reachability';
 import type { DungeonTileData } from './dungeon-renderer/dungeon-data-manager';
@@ -47,6 +48,45 @@ export function spawnRingWalkable(floor: FloorTileReader): (x: number, y: number
     return (x, y) => isGroundAt(floor, x, y);
 }
 
+/** A floor as one body walks it (`cutOffFromStairs`). */
+export interface FloorWalk {
+    floor: FloorTileReader;
+    /** The floor's width in tiles (`list_tiles.length`): the bound of the stairs flood. */
+    width: number;
+    /** The floor's staircases (`DungeonStateManager.getStairLocations`). */
+    stairs: readonly StairStart[];
+    /** The body may walk this tile by its OWN traversal: a swimmer's water, a Ghost's wall. */
+    canWalk: (x: number, y: number) => boolean;
+}
+
+/**
+ * Is a body standing on a tile cut off: no way from there to the stairs on
+ * its own feet? One flood, then asked of as many tiles as the caller likes.
+ *
+ * Being able to STAND somewhere says nothing about leaving it. Every floor
+ * in twenty has a moated island of treasure, plain ground that only a
+ * swimmer, a flier or a Ghost reaches, and a walker set down there has lost
+ * the floor (player report 2026-12-31: a party's stairs "blocked off by
+ * water"). The body's own traversal is what is asked, so the island is no
+ * trap for a swimmer. A tile one step from the way counts as on it (the
+ * game's own step, diagonals not past a wall), so a walker in the shallows
+ * beside the shore is left to walk out. A floor with no stairs cuts nobody
+ * off.
+ */
+export function cutOffFromStairs(walk: FloorWalk): (x: number, y: number) => boolean {
+    const canWalk = (x: number, y: number) => !!walk.floor.getTileAt(x, y) && walk.canWalk(x, y);
+    const region = stairsGroundRegion(walk.width, canWalk, walk.stairs);
+    if (!region) return () => false;
+    const isWall = (x: number, y: number) => (walk.floor.getTileAt(x, y)?.type ?? 0) === 0 && !canWalk(x, y);
+    return (x, y) =>
+        !region.has(x, y) &&
+        !CARDINAL_FIRST_OFFSETS.some(
+            ({ x: dx, y: dy }) =>
+                region.has(x + dx, y + dy) &&
+                (dx === 0 || dy === 0 || (!isWall(x + dx, y) && !isWall(x, y + dy))),
+        );
+}
+
 export interface StandableNearOptions {
     floor: FloorTileReader;
     /** The floor's width in tiles (`list_tiles.length`): the bound of the stairs flood. */
@@ -60,6 +100,8 @@ export interface StandableNearOptions {
      * somewhere else never puts the player inside a wall of this floor).
      */
     canEnter: (x: number, y: number) => boolean;
+    /** What the walker crosses on its way to the stairs, a Ghost's walls included (`canEnter` when left out). */
+    canWalk?: (x: number, y: number) => boolean;
     /** No other body stands here. Asked of every tile but `at`. */
     free: (x: number, y: number) => boolean;
     /** How far out to look (`nearestStandableTile`'s default when left out). */
@@ -69,7 +111,8 @@ export interface StandableNearOptions {
 /**
  * Where a body told to stand on `at` (a host's authoritative tile, a
  * remembered spot) is put on THIS floor: `at` itself when the walker can
- * stand there by its own traversal, else the nearest free tile of plain
+ * stand there by its own traversal and walk to the stairs from it
+ * (`cutOffFromStairs`), else the nearest free tile of plain
  * ground a walker can reach the stairs from (`stairsGroundRegion`, the rule
  * a warp lands by). So a tile across water, lava or a chasm, in a pocket
  * the stairs cannot be walked to from, is refused, however near.
@@ -78,7 +121,8 @@ export interface StandableNearOptions {
  * and the nearest free ground does. Null when nothing within reach will do.
  */
 export function standableNear(at: GridPoint, opts: StandableNearOptions): GridPoint | null {
-    if (opts.canEnter(at.x, at.y)) return { x: at.x, y: at.y };
+    const canWalk = opts.canWalk ?? opts.canEnter;
+    if (opts.canEnter(at.x, at.y) && !cutOffFromStairs({ ...opts, canWalk })(at.x, at.y)) return { x: at.x, y: at.y };
     const ground = spawnRingWalkable(opts.floor);
     const region = stairsGroundRegion(opts.width, ground, opts.stairs);
     return nearestStandableTile(

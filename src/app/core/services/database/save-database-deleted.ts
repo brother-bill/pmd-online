@@ -132,10 +132,17 @@ export class SaveDatabaseDeletedService {
     /** The deletion seen during the current (or last failed) open, or null. */
     readonly deletion = this._deletion.asReadonly();
     private heard = SaveDatabaseDeletedService.heardSignal();
+    /** Told once how the current open ended (`onceOpened`). */
+    private waiting: ((reported: boolean) => void)[] = [];
+    /** From `beginOpen` to `endOpen`: `state` reads `opening` on a page that opens no save too. */
+    private running = false;
+    private full = false;
 
     /** An open starts: whatever the last one saw is forgotten. */
     beginOpen(): void {
         this.state = 'opening';
+        this.running = true;
+        this.full = false;
         this._deletion.set(null);
         this.heard = SaveDatabaseDeletedService.heardSignal();
     }
@@ -155,9 +162,23 @@ export class SaveDatabaseDeletedService {
         return { promise, resolve };
     }
 
-    /** The open ended, either way. */
-    endOpen(outcome: 'open' | 'failed'): void {
+    /** The open ended, either way; `storageFull` when it failed, and reports, as full storage. */
+    endOpen(outcome: 'open' | 'failed', storageFull = false): void {
         this.state = outcome;
+        this.running = false;
+        this.full = outcome === 'failed' && storageFull;
+        const waiting = this.waiting;
+        this.waiting = [];
+        for (const answer of waiting) answer(this.full);
+    }
+
+    /**
+     * Calls `answer` with whether the open failed as full storage, which it
+     * reports itself: at once when no open is running, else when it ends.
+     */
+    onceOpened(answer: (storageFull: boolean) => void): void {
+        if (this.running) this.waiting.push(answer);
+        else answer(this.full);
     }
 
     openState(): SaveOpenState {

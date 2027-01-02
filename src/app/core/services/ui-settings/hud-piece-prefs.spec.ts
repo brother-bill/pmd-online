@@ -74,7 +74,7 @@ describe('HUD piece preferences', () => {
     it('keeps the places when a tab from before the update saves a setting (doc 116, trap 6)', () => {
         fresh().setHudPiece('minimap', { place: CORNER });
         // That tab writes the whole blob, with the one piece and field it knows.
-        const older = JSON.stringify({ v: 1, scale: 1.25, hudPieces: { 'move-bar': { widthEm: 9 } } });
+        const older = JSON.stringify({ v: 1, scale: 0.75, hudPieces: { 'move-bar': { widthEm: 9 } } });
         localStorage.setItem(KEY, older);
         expect(fresh().hudPiece('minimap')).toEqual({ place: CORNER });
         // And what was reset does not come back from it.
@@ -89,9 +89,55 @@ describe('HUD piece preferences', () => {
         const second = fresh();
         first.setHudPiece('minimap', { place: CORNER });
         second.setHudPiece('requests', { widthEm: 9 });
-        second.setScale(1.25);
+        second.setScale(0.75);
         const after = fresh();
         expect([after.hudPiece('minimap'), after.hudPiece('requests')]).toEqual([{ place: CORNER }, { widthEm: 9 }]);
+    });
+
+    it('keeps an arrangement for larger text apart, empty at first, and one width of the moves bar for both (doc 116 §5)', () => {
+        const settings = fresh();
+        settings.setHudPiece('minimap', { place: CORNER });
+        settings.setHudPiece('move-bar', { widthEm: 9, place: CORNER });
+        settings.setScale(1.25);
+        expect(settings.hudPieces()).toEqual({ 'move-bar': { widthEm: 9 } });
+        settings.setHudPiece('requests', { widthEm: 8 });
+        settings.setHudPiece('move-bar', { widthEm: 12, place: { ...CORNER, x: 'left' } });
+        const large = { requests: { widthEm: 8 }, 'move-bar': { widthEm: 12, place: { ...CORNER, x: 'left' } } };
+        expect(settings.hudPieces()).toEqual(large);
+
+        const after = fresh();
+        expect(after.hudPieces()).toEqual(large);
+        after.setScale(0.75);
+        expect(after.hudPieces()).toEqual({ minimap: { place: CORNER }, 'move-bar': { widthEm: 12, place: CORNER } });
+        // A reset of one leaves the other, but for that width.
+        after.setScale(2);
+        after.setHudPieces({});
+        expect(after.hudPieces()).toEqual({});
+        after.setScale(1);
+        expect(fresh().hudPieces()).toEqual({ minimap: { place: CORNER }, 'move-bar': { place: CORNER } });
+    });
+
+    it('puts the chat and every piece back at every text size, and takes that back (doc 116 §7)', () => {
+        const chat = { x: 0.2, y: 0.4, widthEm: 12, heightEm: 9 };
+        let settings = fresh();
+        expect(settings.hudLayoutChosen()).toBe(false);
+        settings.setHudPiece('minimap', { place: CORNER });
+        settings.setScale(1.5);
+        settings.setHudPiece('party', { widthEm: 9 });
+        settings.setChatLayout(chat);
+        settings.setScale(1);
+
+        const was = settings.resetHudLayout();
+        settings = fresh();
+        expect([settings.hudLayoutChosen(), settings.hudPieces(), settings.chatLayout()]).toEqual([false, {}, undefined]);
+        settings.setScale(1.5);
+        expect(settings.hudPieces()).toEqual({});
+
+        settings.restoreHudLayout(was);
+        settings = fresh();
+        expect([settings.hudLayoutChosen(), settings.chatLayout(), settings.hudPieces()]).toEqual([true, chat, { party: { widthEm: 9 } }]);
+        settings.setScale(1);
+        expect(settings.hudPieces()).toEqual({ minimap: { place: CORNER } });
     });
 
     it('starts from the usual HUD when what is stored is broken', () => {

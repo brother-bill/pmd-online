@@ -79,14 +79,14 @@ describe('PhoneLayoutService', () => {
         expect([730, 743, 744, 730, 719].map(shape)).toEqual(['row', 'row', 'roomy', 'roomy', 'row']);
     });
 
-    it('takes the player\'s layout of the HUD on a computer at normal text only (doc 116 §5)', () => {
+    it('takes the player\'s layout of the HUD on a computer at every text size (doc 116 §5)', () => {
         const settings = () => TestBed.inject(UiSettingsService);
         const computer = drawnAt({ width: 1920 });
         expect(computer.hudArrangeable()).toBe(true);
-        settings().setScale(1.5);
-        expect(computer.hudArrangeable(), 'text over normal').toBe(false);
-        settings().setScale(0.75);
-        expect(computer.hudArrangeable(), 'smaller text').toBe(true);
+        for (const text of [0.75, 1.5, 2]) {
+            settings().setScale(text);
+            expect(computer.hudArrangeable(), `text ${text}`).toBe(true);
+        }
         settings().setScale(1);
         expect(drawnAt({ width: 700, box: [1615, 909] }).hudArrangeable(), 'the slim bar').toBe(false);
         expect(drawnAt({ width: 393, box: [1000, 562], queries: UPRIGHT, touch: true }).hudArrangeable(), 'a phone').toBe(false);

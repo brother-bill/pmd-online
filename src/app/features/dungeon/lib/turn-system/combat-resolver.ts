@@ -2375,6 +2375,10 @@ export class CombatResolver {
             context.addMessage('dungeon.log.status.ingrain.anchored', { name: who(anchored) });
             return;
         }
+        // Each has to be able to stand where the other does: a walker is never
+        // traded into a swimmer's water, nor into a Ghost's wall.
+        const stands = (body: DungeonEntity, on: DungeonEntity) => context.isWalkableFor?.(body, on.position) ?? true;
+        if (!stands(attacker, mate) || !stands(mate, attacker)) return;
         if (!context.swapTeammates?.(attacker, mate)) return;
         context.addMessage('dungeon.log.combat.switched-places', { name: who(attacker), target: who(mate) });
     }
@@ -5912,7 +5916,8 @@ export class CombatResolver {
     }
 
     /**
-     * The first free tile around `center` that `body` may stand on, in the
+     * The first free tile around `center` that `body` may stand on (and, a
+     * team member, walk to the stairs from: `footingFor`), in the
      * fixed clockwise order (`DIR_ORDER`), so every peer picks the same one.
      * With `toward`, the tiles nearest that point come first.
      */
@@ -5922,13 +5927,15 @@ export class CombatResolver {
         context: TurnEngineContext,
         toward?: { x: number; y: number },
     ): { x: number; y: number } | null {
+        const holds = context.footingFor?.(body);
         const tiles = DIR_ORDER.map(dir => ({
             x: center.x + DIRECTION_OFFSETS[dir].x,
             y: center.y + DIRECTION_OFFSETS[dir].y,
         })).filter(pos =>
             !context.getEntityAt(pos) &&
             context.isWalkable(pos) &&
-            (context.isWalkableFor?.(body, pos) ?? true),
+            (context.isWalkableFor?.(body, pos) ?? true) &&
+            (holds?.(pos) ?? true),
         );
         if (toward) {
             // Nearest by steps, then by the straighter line; a stable sort,
@@ -6080,7 +6087,8 @@ export class CombatResolver {
     /**
      * The free tiles a thrown `body` may land on when it hits nobody: the
      * holder's room within `BALANCE.flingRangeTiles`, or within
-     * `BALANCE.vitalThrowCorridorTiles` of a holder in a corridor.
+     * `BALANCE.vitalThrowCorridorTiles` of a holder in a corridor. A team
+     * member never lands where it could not walk to the stairs (`footingFor`).
      */
     private static clearTilesAround(
         holder: DungeonEntity,
@@ -6089,13 +6097,14 @@ export class CombatResolver {
     ): { x: number; y: number }[] {
         const room = context.getRoomIndex?.(holder.position) ?? NO_ROOM;
         const reach = room === NO_ROOM ? BALANCE.vitalThrowCorridorTiles : BALANCE.flingRangeTiles;
+        const holds = context.footingFor?.(body);
         const tiles: { x: number; y: number }[] = [];
         for (let y = holder.position.y - reach; y <= holder.position.y + reach; y++) {
             for (let x = holder.position.x - reach; x <= holder.position.x + reach; x++) {
                 const pos = { x, y };
                 if (!context.isWalkable(pos) || context.getEntityAt(pos)) continue;
                 if ((context.getRoomIndex?.(pos) ?? NO_ROOM) !== room) continue;
-                if (context.isWalkableFor?.(body, pos) ?? true) tiles.push(pos);
+                if ((context.isWalkableFor?.(body, pos) ?? true) && (holds?.(pos) ?? true)) tiles.push(pos);
             }
         }
         return tiles;

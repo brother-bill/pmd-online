@@ -3,9 +3,13 @@ import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { DungeonGenerator, floorGenerationProps, floorHasHiddenStairs } from './dungeon-generator';
 import { isReachableOnFoot } from './floor-reachability';
+import { dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { floorSeedFrom } from '../../../../shared/lib/util/rng';
 import {
     E2E_FLOOR_DL,
+    PARTY_FLOORS_DUNGEON,
+    PARTY_FLOORS_REACHED,
+    PARTY_FLOORS_RUN_SEED,
     SECONDARY_TERRAIN_RUN_SEED,
     TURN_PACING_LEG,
     TURN_PACING_RUN_SEED,
@@ -110,5 +114,32 @@ describe('the floors the dungeon e2e specs pin', () => {
                 'Scan run seeds for a floor with clear ground both ways and update ' +
                 'src/testing/e2e-floor-seeds.ts.',
         ).toBeGreaterThan(TURN_PACING_LEG + 4);
+    });
+
+    it('party floors: still have no Kecleon shop for two pages to wait on', () => {
+        const dungeon = getDungeonById(PARTY_FLOORS_DUNGEON)!;
+        const shopOn = (runSeed: number, floorNumber: number): boolean => {
+            const seed = floorSeedFrom(runSeed, floorNumber);
+            const { result } = DungeonGenerator.generateReachableFloor({
+                storeAllSteps: false,
+                seed,
+                hiddenStairs: floorHasHiddenStairs(seed),
+                dungeonLevel: dungeonLevel(dungeon.index),
+                floorProfileId: dungeon.id,
+                floorNumber,
+                dungeon,
+            });
+            const { list_tiles } = result.generationSteps[result.generationSteps.length - 1].dungeon_data;
+            return list_tiles.flat().some(tile => tile.terrain_flags.f_in_kecleon_shop);
+        };
+        const floors = Array.from({ length: PARTY_FLOORS_REACHED }, (_, i) => i + 1);
+        expect(
+            floors.filter(floor => shopOn(PARTY_FLOORS_RUN_SEED, floor)),
+            `run seed ${PARTY_FLOORS_RUN_SEED} lays a Kecleon shop on these floors of ${PARTY_FLOORS_DUNGEON}, ` +
+                'and both pages wait for its keeper behind the whole spawn table. Scan run seeds for one with ' +
+                `no shop on floors 1-${PARTY_FLOORS_REACHED} and update src/testing/e2e-floor-seeds.ts.`,
+        ).toEqual([]);
+        // The check can see a shop: nearby seeds have some.
+        expect(Array.from({ length: 15 }, (_, i) => PARTY_FLOORS_RUN_SEED + i).some(seed => shopOn(seed, 1))).toBe(true);
     });
 });

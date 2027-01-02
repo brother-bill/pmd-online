@@ -419,6 +419,43 @@ describe('PmdIconGridDirective', () => {
         });
     });
 
+    /** The window measured again in a box of that many 100 x 50 cells, as a turned phone's is. */
+    function rechunk(columns: number, rows: number): void {
+        const box = root().querySelector<HTMLElement>('.igrid')!;
+        const sized = (prop: 'clientWidth' | 'clientHeight', value: number) =>
+            Object.defineProperty(box, prop, { configurable: true, value });
+        sized('clientWidth', columns * 100);
+        sized('clientHeight', rows * 50 + 1);
+        (grid() as unknown as { remeasure(): void }).remeasure();
+        sync();
+        expect(box.getAttribute('data-pmd-icon-window')).toBe(`${columns}x${rows}`);
+    }
+
+    it('a re-chunk never takes the focus from a control outside the grid, even after a tile lost it to nothing', () => {
+        const laidOut = (prop: 'offsetWidth' | 'offsetHeight' | 'offsetTop', of: (el: HTMLElement) => number) =>
+            vi.spyOn(HTMLElement.prototype, prop, 'get').mockImplementation(function (this: HTMLElement) {
+                return of(this);
+            });
+        laidOut('offsetWidth', el => (el.matches('.icell') ? 100 : 0));
+        laidOut('offsetHeight', el => (el.matches('.irow') ? 50 : 0));
+        laidOut('offsetTop', el => (el.matches('.irow') ? iconRows().indexOf(el) * 50 : 0));
+        rechunk(4, 2);
+        const tile = iconCells()[7].querySelector<HTMLButtonElement>('button')!;
+        tile.focus();
+        sync();
+        // A browser says so when the focus goes to nothing, as it does when a
+        // focused tile is taken away (jsdom does not): ngGrid remembers it.
+        tile.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        const below = root().querySelector<HTMLButtonElement>('.below')!;
+        below.focus();
+        sync();
+        for (const [columns, rows] of [[2, 5], [3, 2], [4, 4], [2, 1]]) {
+            rechunk(columns, rows);
+            expect(document.activeElement, `${columns}x${rows}`).toBe(below);
+        }
+        vi.restoreAllMocks();
+    });
+
     /** The mouse wheel (`WheelPage`, Discord QoL request 2026-12-18): the storage-style grids page by it too. */
     describe('the wheel', () => {
         let now = 1000;

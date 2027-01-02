@@ -3027,7 +3027,7 @@ export class DungeonScene extends BaseScene {
 
     /**
      * `at` when the leader can stand there on this build (no wall, and
-     * liquid only by its own traversal), else the nearest free ground the
+     * liquid only by its own traversal) and walk to the stairs from it, else the nearest free ground the
      * stairs can be walked to from (`standableNear`, `lib/party-tiles.ts`);
      * null when none is near.
      */
@@ -3047,6 +3047,7 @@ export class DungeonScene extends BaseScene {
                     ? engine.isWalkableFor(leader, { x, y })
                     : isGroundAt(data, x, y);
             },
+            ...(engine && leader ? { canWalk: (x: number, y: number) => engine.isWalkableFor(leader, { x, y }) } : {}),
             free: (x, y) => {
                 const occupant = this.entityGrid?.getAt({ x, y });
                 return !occupant || occupant === leader;
@@ -12913,7 +12914,11 @@ export class DungeonScene extends BaseScene {
         if (this.leaderSwitching) return 'not-your-turn';
         this.leaderSwitching = true;
         try {
-            return await switchDungeonLeader(this.leaderSwitchHost(), allyId);
+            const refusal = await switchDungeonLeader(this.leaderSwitchHost(), allyId);
+            // The one who leads now may stand where only the others can leave
+            // from: a walker recruited on a swimmer's island.
+            if (refusal === null) this.turnEngine?.setDownIfCutOff();
+            return refusal;
         } finally {
             this.leaderSwitching = false;
         }

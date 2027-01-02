@@ -449,7 +449,7 @@ describe('co-op revive — the Belly on the fallen side', () => {
             new EntityGrid(),
             { getTileAt: () => ({ type: 2, roomIndex: 0 }) } as never,
             playerAdapter as never,
-            {} as never,
+            { getStairLocations: () => [] } as never,
         );
         const rejoinFloorAfterRevive = vi.fn();
         const scene = Object.assign(Object.create(DungeonScene.prototype), {

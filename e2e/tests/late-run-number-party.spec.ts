@@ -7,6 +7,7 @@ import {
     allOnFloor, bootFloorPlayer, bringFoe, expectInStep, hostAndGuest, playRounds, setOutTogether, type FloorPlayer,
 } from '../helpers/party-floor';
 import { test } from '../helpers/turn-relay';
+import { PARTY_FLOORS_DUNGEON, PARTY_FLOORS_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
  * A party whose run started without its server number asks again on its way
@@ -31,8 +32,8 @@ import { test } from '../helpers/turn-relay';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-/** In the register's catalog, and with no shop or story of its own. */
-const DUNGEON = 'northwind-field';
+/** In the register's catalog, and with no shop or story of its own on the floors this seed builds. */
+const DUNGEON = PARTY_FLOORS_DUNGEON;
 const COAT_NUMBER = 987654321;
 
 test.describe.configure({ mode: 'serial' });
@@ -83,7 +84,7 @@ test.beforeAll(async ({ browser, turnRelay }) => {
         browser, { name, species, dungeon: DUNGEON, routes: context => registers[name].route(context) }, signalling, turnRelay, turn,
     );
     [a, b] = await Promise.all([boot('A', 'Charmander'), boot('B', 'Bulbasaur')]);
-    if (a && b) await setOutTogether(a, b, DUNGEON, 20261230);
+    if (a && b) await setOutTogether(a, b, DUNGEON, PARTY_FLOORS_RUN_SEED);
 });
 
 test.afterAll(async () => {

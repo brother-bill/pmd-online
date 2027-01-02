@@ -35,6 +35,7 @@ import {
     type ResetMigration,
 } from './open-save-database';
 import { deleteRetiredDatabase, dexieDatabaseName, retireMigratedStorage } from './retire-migrated-database';
+import { SaveMigrationDisk } from './save-migration-disk';
 import { deferOpenFailure, isUnreadableError, unreadableOpenError } from './save-unreadable';
 import { answerHandover, askTabsToLetGo, openHandoverChannel } from './save-handover';
 import { slotRosterIds } from './slot-roster-ids';
@@ -70,7 +71,7 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveOpenPutAwayService } from './save-open-put-away';
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
-import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
+import { SAVE_STORAGE_UNAVAILABLE_REPORT, isQuotaExceededError, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { repairDexNumbers, type DexNoRepair } from './dex-no-repair';
@@ -1404,6 +1405,8 @@ export class DatabaseService {
      * reopened by this page, so the set only grows, by one per migration.
      */
     private readonly retiringDatabases = new Set<string>();
+    /** The save's files until the open's migrations are over (`save-migration-disk.ts`). */
+    private readonly migrationDisk = new SaveMigrationDisk((file, wanted) => this.openFilesAgain(name => name === file, wanted));
     /**
      * The collections this build opens. The e2e build alone can raise one a
      * version, to play the next deploy beside today's (`test-schema-bump.ts`).
@@ -1419,32 +1422,37 @@ export class DatabaseService {
      * it is known closed for good no write reaches it
      * (`save-database-closed.ts`). The database a migration empties is
      * deleted, so a tab still on the previous build is told
-     * (`retire-migrated-database.ts`).
+     * (`retire-migrated-database.ts`). A file the disk fails before the
+     * migrations are over is opened once more (`save-migration-disk.ts`): outermost,
+     * so the reads of `checkReadable` and the reopen do not pass through it.
      */
-    private readonly storage = closedSaveGuard(
-        retireMigratedStorage(
-            validatedSaveStorage(
-                getRxStorageDexie({
-                    ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
-                    onCreate: (dexie, name) => {
-                        this.reopen.connectionCreated(dexie);
-                        if (this.isLiveDatabase(name)) deferOpenFailure(dexie);
-                        watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
-                    },
-                }),
-            ) as RxStorage<unknown, unknown>,
-            saveStorageVersions(this.collectionCreators),
-            name => this.retireDatabase(name),
-            name => this.reopen.connectionRemoved(name),
-            name => {
-                // Its delete is still queued, so this is still this tab's own doing.
-                this.retiringDatabases.add(name);
-                this.logger.warn(`Another tab still holds ${name}: its delete waits, the migration goes on`);
-            },
+    private readonly storage = this.migrationDisk.guard(
+        closedSaveGuard(
+            retireMigratedStorage(
+                validatedSaveStorage(
+                    getRxStorageDexie({
+                        ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
+                        onCreate: (dexie, name) => {
+                            this.reopen.connectionCreated(dexie);
+                            this.migrationDisk.connectionCreated(dexie, name);
+                            if (this.isLiveDatabase(name) || this.migrationDisk.running()) deferOpenFailure(dexie);
+                            watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
+                        },
+                    }),
+                ) as RxStorage<unknown, unknown>,
+                saveStorageVersions(this.collectionCreators),
+                name => this.retireDatabase(name),
+                name => this.reopen.connectionRemoved(name),
+                name => {
+                    // Its delete is still queued, so this is still this tab's own doing.
+                    this.retiringDatabases.add(name);
+                    this.logger.warn(`Another tab still holds ${name}: its delete waits, the migration goes on`);
+                },
+            ),
+            () => this.closedSave.writable(),
+            (instance, unguarded) => this.reopen.track(instance, unguarded),
+            detail => this.closedSave.reopenAfterFailure(detail),
         ),
-        () => this.closedSave.writable(),
-        (instance, unguarded) => this.reopen.track(instance, unguarded),
-        detail => this.closedSave.reopenAfterFailure(detail),
     );
     private resolveReady!: () => void;
     /**
@@ -1533,6 +1541,7 @@ export class DatabaseService {
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                     checkReadable: () => this.checkReadable(),
+                    disk: this.migrationDisk,
                 }),
             )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
@@ -1581,9 +1590,9 @@ export class DatabaseService {
             const failure = deleted
                 ? new SaveDatabaseOpenError(opened.code, opened.collection, opened.detail, opened.source, opened.storageFailed, true)
                 : opened;
-            this.deletedSave.endOpen('failed');
-            this.logger.error('Failed to initialize database:', failure);
             const unavailable = deleted ? null : saveStorageUnavailable(failure.source);
+            this.deletedSave.endOpen('failed', unavailable === 'quota');
+            this.logger.error('Failed to initialize database:', failure);
             if (deleted) this.reportDeletedWhileOpening(failure);
             else if (unavailable) this.reportStorageUnavailable(failure, unavailable);
             else
@@ -1611,33 +1620,49 @@ export class DatabaseService {
      * The last step of an open: read every collection once, because an open
      * that succeeded has not shown that any can be (`save-unreadable.ts`).
      * When the browser cannot open a collection's file, its connection is
-     * opened once more, with the tab visible (iOS refuses a hidden one) and
-     * after a pause (Dexie has just tried four times without one). Still
-     * unreadable: the open fails, and the save-failed dialog goes up.
+     * opened once more (`openFilesAgain`). Still unreadable: the open fails,
+     * and the save-failed dialog goes up.
      *
-     * Only that failure counts. Anything else a read meets here is left to
+     * A file there was no room to make (`QuotaExceededError`: a collection
+     * this build adds, with the storage full) fails it at once: opening it
+     * again makes no room. Played on, the first call on that collection
+     * closed the whole save, and the prompt's Reload led back to the same.
+     *
+     * Only those failures count. Anything else a read meets here is left to
      * whoever reads next, as before: a repair that fails for a reason of its
      * own does not keep a save that reads and writes from being played.
      */
     private async checkReadable(): Promise<void> {
-        const { firstReadMs, settleMs, timeoutMs } = BALANCE.saveReopen;
-        const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
         const unreadable = async () => {
-            const failed = await this.reopen.unreadable(firstReadMs);
+            const failed = await this.reopen.unreadable(BALANCE.saveReopen.firstReadMs);
             const deleted = failed.find(({ error }) => isSaveStorageDeletedError(error));
             if (deleted) throw deleted.error;
+            const full = failed.find(({ error }) => isQuotaExceededError(error));
+            if (full) throw unreadableOpenError(full);
             return failed.filter(({ error }) => isUnreadableError(error));
         };
         const first = await unreadable();
         if (first.length === 0) return;
         const collections = first.map(({ collection }) => collection);
-        // Bounded: this tab holds the lock the other tabs open behind.
-        await Promise.race([whenVisible(typeof document === 'undefined' ? undefined : document), pause(timeoutMs)]);
-        await pause(settleMs);
-        await Promise.race([this.reopen.openAgain(collections), pause(timeoutMs)]);
+        await this.openFilesAgain(name => collections.some(collection => name.endsWith(`--${collection}`)));
         const [still] = await unreadable();
         if (still) throw unreadableOpenError(still);
         this.logger.warn('The browser could not open part of the save at first; it opened on the second try:', collections);
+    }
+
+    /**
+     * Open the save files `files` picks once more, with the tab visible (iOS
+     * refuses a hidden one) and after a pause (Dexie has just tried four
+     * times without one), unless `wanted` has turned false by then. Never
+     * rejects: the next read says how it went.
+     */
+    private async openFilesAgain(files: (name: string) => boolean, wanted: () => boolean = () => true): Promise<void> {
+        const { settleMs, timeoutMs } = BALANCE.saveReopen;
+        const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+        // Bounded: this tab holds the lock the other tabs open behind.
+        await Promise.race([whenVisible(typeof document === 'undefined' ? undefined : document), pause(timeoutMs)]);
+        await pause(settleMs);
+        if (wanted()) await Promise.race([this.reopen.openAgain(files), pause(timeoutMs)]);
     }
 
     /**

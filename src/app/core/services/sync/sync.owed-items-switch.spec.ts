@@ -91,38 +91,42 @@ describe('SyncService: another save comes onto a device that owes an item', () =
             expect(itemsIn(world.clouds.get(A)!)).toEqual({ [ITEM]: 1 });
         });
 
-        it('whichever write of either switch the page dies at', async () => {
+        // Every third write, in four tests: the whole walk in one is more than a busy machine does in a test's time.
+        it.each([
+            { leg: 'to the other account', away: true, back: false, from: 1 },
+            { leg: 'to the other account', away: true, back: false, from: 4 },
+            { leg: 'back again', away: false, back: true, from: 1 },
+            { leg: 'back again', away: false, back: true, from: 4 },
+        ])('whichever write of the switch $leg the page dies at (from write $from)', async ({ away, back, from }) => {
             const tables = () => ['pmdBag', 'pmdStorage', 'pmdProfile', 'pmdPendingGrants', 'pmdRunState', 'pmdRoster', 'pmdMissions', 'pmdProgress']
                 .map(name => here.db.store[name] as unknown as WritableCollection<Record<string, unknown>>);
-            for (const [away, back] of [[true, false], [false, true]]) {
-                for (let write = 1, died = true; died; write += 3) {
-                    world = new OwedItemsWorld();
-                    here = newDevice();
-                    await cloudOfB();
-                    await owedToA(pushed);
-                    let stopped = (): void => undefined;
-                    const page = stopAtWrite(tables(), () => stopped());
-                    died = false;
-                    const dying = async (user: number, dies: boolean) => {
-                        if (dies) page.dieAt(write);
-                        await Promise.race([open(user), new Promise<void>(resolve => (stopped = resolve))]);
-                        await vi.advanceTimersByTimeAsync(1_000);
-                        died ||= dies && page.died();
-                        world.close();
-                        page.revive();
-                    };
-                    await dying(B, away);
-                    const b = await open(B);
-                    expect(await team(b)).toBe('Team B');
-                    await makeRoom(here, b, 1);
-                    expect(itemsOn(here), `write ${write}: B`).toEqual({});
-                    await dying(A, back);
-                    const a = await open(A);
-                    expect(await team(a)).toBe('Team A');
-                    await makeRoom(here, a, 1);
-                    expect(itemsOn(here), `write ${write}: A`).toEqual({ [ITEM]: 1 });
+            for (let write = from, died = true; died; write += 6) {
+                world = new OwedItemsWorld();
+                here = newDevice();
+                await cloudOfB();
+                await owedToA(pushed);
+                let stopped = (): void => undefined;
+                const page = stopAtWrite(tables(), () => stopped());
+                died = false;
+                const dying = async (user: number, dies: boolean) => {
+                    if (dies) page.dieAt(write);
+                    await Promise.race([open(user), new Promise<void>(resolve => (stopped = resolve))]);
+                    await vi.advanceTimersByTimeAsync(1_000);
+                    died ||= dies && page.died();
                     world.close();
-                }
+                    page.revive();
+                };
+                await dying(B, away);
+                const b = await open(B);
+                expect(await team(b)).toBe('Team B');
+                await makeRoom(here, b, 1);
+                expect(itemsOn(here), `write ${write}: B`).toEqual({});
+                await dying(A, back);
+                const a = await open(A);
+                expect(await team(a)).toBe('Team A');
+                await makeRoom(here, a, 1);
+                expect(itemsOn(here), `write ${write}: A`).toEqual({ [ITEM]: 1 });
+                world.close();
             }
         });
     });

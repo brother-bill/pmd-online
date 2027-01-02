@@ -91,6 +91,9 @@ lays it out. A dialog does nothing for it:
 - **Focus stops clear of both.** The scroll region's `scroll-padding` is their
   two measured heights; whatever scrolls by hand reads it with `pinnedInsets`
   and `visibleHeight` (`pmd-dialog-scroll.directive.ts`).
+- **A turned phone keeps what has focus in view**, either way up, in the
+  content or the footer, if it was in view before the turn. One the player had
+  scrolled off is left alone (`trackPinned`).
 
 Put the closing buttons in `[pmdDialogFooter]`. Buttons that must stay in the
 body (a form's Save, answers under a table's columns) go in one last row with

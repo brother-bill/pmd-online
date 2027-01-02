@@ -282,14 +282,21 @@ export class FloorSyncService {
      */
     private readonly snapshotRequesters = new Map<string, { until: number; seen: number }>();
     /**
-     * Teammates whose link we lost on this floor. Each side may have gone on
-     * alone since, so there can be two copies of the floor when they are
-     * back, and the one that went further stays (`newerFloors`). `seq` is how
-     * far theirs has got, by their own events; null until we hear one. `back`
-     * is when we first saw them on the floor again, and `seen` how many of
-     * their intents our floor had ordered by then.
+     * Teammates whose link we lost on this floor, or who reached it after it
+     * was under way and would host it. Each side may have gone on alone, so
+     * there can be two copies of the floor when they are here, and the one
+     * that went further stays (`newerFloors`). `seq` is how far theirs has
+     * got, by their own events; null until we hear one. `back` is when we
+     * first saw them on the floor again, or last had nobody to give way to,
+     * and `seen` how many of their intents our floor had ordered by then.
      */
     private readonly parted = new Map<string, { seq: number | null; back: number | null; seen: number }>();
+    /** Who was on this floor when we last looked: anybody else has only now reached it. */
+    private onFloorBefore: ReadonlySet<string> = new Set();
+    /** While we follow a host: how far each OTHER teammate who orders a floor here has got. */
+    private readonly otherHosts = new Map<string, number>();
+    /** The host we follow has asked for somebody else's floor: what it orders next is not the floor we hold. */
+    private hostAside: string | null = null;
     /** Living escort carry survives the reducer reset at a floor rebuild. */
     private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
@@ -799,8 +806,11 @@ export class FloorSyncService {
     }
 
     /**
-     * Keep `parted` up: who on this floor we have no link to, and who of them
-     * is back. Not in a bout, where a lost link is a forfeit (doc 25 §6).
+     * Keep `parted` up: who on this floor we have no link to, who of them is
+     * back, and who has only now reached a floor already under way with an id
+     * that would host it. That last one built the floor afresh (they answered
+     * the Follow prompt late), so theirs is the older copy. Not in a bout,
+     * where a lost link is a forfeit (doc 25 §6).
      */
     private noteParted(): void {
         if (!this.state || this.state.match !== undefined) return;
@@ -811,6 +821,12 @@ export class FloorSyncService {
             }
         }
         const here = this.presentOnFloor(this.state.floor);
+        const author = this.streamAuthor ?? (this.host ? this.session.selfId : null);
+        for (const peerId of here) {
+            if (author === null || peerId >= author || this.onFloorBefore.has(peerId)) continue;
+            if (!this.parted.has(peerId) && !this.isBenched(peerId)) this.parted.set(peerId, { seq: null, back: null, seen: 0 });
+        }
+        this.onFloorBefore = here;
         for (const [peerId, copy] of this.parted) {
             const seen = this.state.intentSeen?.[peerId] ?? 0;
             if (!linked.has(peerId)) {
@@ -828,10 +844,17 @@ export class FloorSyncService {
             } else if (seen > copy.seen) {
                 // They act on our floor again: there is one copy.
                 this.parted.delete(peerId);
+            } else if (author !== this.session.selfId || copy.seq === null) {
+                // Nobody to give way to yet. No word of a floor of theirs: they
+                // are still building it. And a floor we only follow is not ours
+                // to give up: its host may have no link to them, and we hear it
+                // stand aside if it does (`followHostAside`).
+                copy.back = Date.now();
+                copy.seen = Math.min(copy.seen, seen);
             } else if (peerId < this.session.selfId && Date.now() - copy.back >= BALANCE.floorSnapshotRequestHoldMs) {
-                // Theirs is the older copy, or they never said, and they have
-                // not stood aside in all that time: a build from before this.
-                // The lower id decides, as it does there.
+                // Theirs is the older copy, and they have not stood aside in
+                // all that time: a build from before this. The lower id
+                // decides, as it does there.
                 this.parted.delete(peerId);
             } else {
                 copy.seen = Math.min(copy.seen, seen);
@@ -842,19 +865,51 @@ export class FloorSyncService {
     /**
      * `peerId` orders a floor of its own, and it has got as far as `event`.
      * The link can drop for one of us alone: then only the other knows it. A
-     * newer fingerprint from a teammate who has acted on our floor, while we
-     * host it, says the same, since nobody but a host sends one.
+     * newer fingerprint from a teammate while we host says the same, since
+     * nobody but a host sends one. So it does to somebody who reached a floor
+     * that was under way and built it afresh. If ours is not the older one
+     * they wait to hear so, and are told now, not at the next beat.
      */
     private hearPartedFloor(peerId: string, event: FloorEvent): void {
+        if (!this.host && this.streamAuthor !== null && peerId !== this.streamAuthor) {
+            this.otherHosts.set(peerId, Math.max(this.otherHosts.get(peerId) ?? 0, event.seq));
+            this.followHostAside();
+        }
         const copy = this.parted.get(peerId);
         if (copy) {
             copy.seq = Math.max(copy.seq ?? 0, event.seq);
             return;
         }
-        const seen = this.state?.intentSeen?.[peerId] ?? 0;
-        if (!this.host || !this.state || this.state.match !== undefined) return;
-        if (event.body.kind !== 'stateHash' || seen === 0 || event.seq <= this.withQueued(this.state).seq) return;
-        this.parted.set(peerId, { seq: event.seq, back: Date.now(), seen });
+        if (!this.host || !this.state || this.state.match !== undefined || event.body.kind !== 'stateHash') return;
+        if (event.seq <= this.withQueued(this.state).seq) {
+            this.broadcastOrCheckHash();
+            return;
+        }
+        this.parted.set(peerId, { seq: event.seq, back: Date.now(), seen: this.state.intentSeen?.[peerId] ?? 0 });
+    }
+
+    /**
+     * The host we follow stands aside for another floor, and we have lost no
+     * link to anybody, so nothing else tells us: its next events would read as
+     * more of the floor we hold, and our own numbering as its. Go where it
+     * goes, to the one who orders the floor that went further; if none did,
+     * the lower id's.
+     */
+    private followHostAside(): void {
+        const aside = this.hostAside;
+        if (aside === null || this.host || !this.state || this.state.match !== undefined) return;
+        const here = this.presentOnFloor(this.state.floor);
+        const heard = [...this.otherHosts].filter(([peerId]) => peerId !== aside && here.has(peerId));
+        if (heard.length === 0) return;
+        const seenOf = (peerId: string): number => this.state?.intentSeen?.[peerId] ?? 0;
+        const newest = Math.max(...heard.map(([, seq]) => seq));
+        const ahead = newest > this.withQueued(this.state).seq;
+        const next = electHost(heard.filter(([, seq]) => !ahead || seq === newest).map(([peerId]) => peerId));
+        this.hostAside = null;
+        this.snapshotRequesters.delete(next);
+        this.bench(aside, seenOf(aside));
+        if (ahead) this.parted.set(next, { seq: newest, back: Date.now(), seen: seenOf(next) });
+        else this.parted.delete(next);
     }
 
     /**
@@ -908,6 +963,8 @@ export class FloorSyncService {
         // member of the floor and catches up the way everybody else does.
         this.coldJoin = false;
         this.parted.delete(fromPeerId);
+        this.otherHosts.clear();
+        this.hostAside = null;
         this.clearHandover();
         this.clearRecovery();
         this.journal.clear();
@@ -925,6 +982,10 @@ export class FloorSyncService {
         // Our bench ends where everybody else's for us does: at our first
         // intent in THIS stream, not past the count of the one we left.
         if (this.isBenched(this.session.selfId)) this.bench(this.session.selfId, seenOfSelf);
+        // …and everybody else's at theirs.
+        for (const [peerId, bench] of this.snapshotRequesters) {
+            bench.seen = Math.min(bench.seen, snapshot.intentSeen?.[peerId] ?? 0);
+        }
         if (reason === 'handover') {
             // Our counter ran on under the other stream (as its host, or
             // numbered for it), and this host has seen none of it. Nothing
@@ -2058,6 +2119,13 @@ export class FloorSyncService {
             // are waiting for covers everything it has sent so far. A resync
             // waits on that same snapshot, for the same reason.
             if (this.handover || this.resyncing) return;
+            // The host we follow left this floor for another, and orders again.
+            if (this.hostAside === fromPeerId) {
+                if (this.isCatchingUp()) return;
+                this.hostAside = null;
+                this.beginHandover(fromPeerId);
+                return;
+            }
             // Two hosts, found out by the rightful one's own stream: a link
             // that dropped long enough for each side to host alone, or a
             // teammate who built the floor late. This event counts THEIR
@@ -2107,12 +2175,21 @@ export class FloorSyncService {
             // presence reached the floor before its request did) is abandoned
             // here, and the answer then comes from the host we still are.
             this.benchSnapshotRequester(peerId);
+            if (!this.host && peerId === this.streamAuthor && this.state?.match === undefined) {
+                this.hostAside = peerId;
+                this.followHostAside();
+            }
             if (this.handover) this.retargetHandover();
             // …or the floor is being handed to us, and its host asked before
             // our next tick made us the new one: unanswered, it waits out a
             // whole sweep with its input shut.
             else if (!this.host) this.reevaluateHost();
             if (this.host && this.state) {
+                // What we hold of theirs past a hole may be numbered for the
+                // floor they leave: released later, it would be played on ours.
+                // One that is for us is not acknowledged, and comes again.
+                this.bufferedIntents.delete(peerId);
+                this.intentAhead = { ...this.intentAhead, [peerId]: [] };
                 // With what we have ordered and not played yet: the others
                 // are past it, and refuse a floor older than their own. A
                 // move decision can hold our queue for as long as it is open
@@ -2320,6 +2397,9 @@ export class FloorSyncService {
         this.floorArrivals.clear();
         this.snapshotRequesters.clear();
         this.parted.clear();
+        this.onFloorBefore = new Set();
+        this.otherHosts.clear();
+        this.hostAside = null;
         this.dungeonId = '';
         this.clearIntentRecovery();
         if (this.bettingPoolId) this.session.onSparArenaState?.(this.bettingPoolId, null);
@@ -4806,8 +4886,8 @@ export class FloorSyncService {
      * The late-host case (doc 51 §3 B) is the same race stretched out: a
      * launcher hosted alone because its teammate had not arrived, and the
      * teammate, the lower id, built the floor later and started its own
-     * stream at seq 0. Whoever applied the launcher's stream — the launcher
-     * itself and anyone who followed it — hands over (`beginHandover`).
+     * stream at seq 0. Whoever holds the copy that did not get as far hands
+     * over (`beginHandover`), with anyone who followed it (`newerFloors`).
      */
     reevaluateHost(): void {
         if (!this.state) return;
