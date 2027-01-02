@@ -58,6 +58,22 @@ export function deferOpenFailure(connection: OpeningConnection): void {
     };
 }
 
+/**
+ * Tell `met` of every `open()` of `connection` the browser refuses this way,
+ * and change nothing about it. For the files the read above never gets to:
+ * the ones a migration works with (`DatabaseService.diskFailure`).
+ */
+export function watchOpenFailure(connection: OpeningConnection, met: (error: unknown) => void): void {
+    const open = connection.open.bind(connection);
+    connection.open = () => {
+        const opening = open();
+        void opening.then(undefined, (error: unknown) => {
+            if (isUnreadableError(error)) met(error);
+        });
+        return opening;
+    };
+}
+
 /** The failed open of a save whose collection cannot be read: the browser's own error, out of Dexie's wrapper. */
 export function unreadableOpenError({ collection, error }: UnreadableCollection): SaveDatabaseOpenError {
     let browsers = error;

@@ -3,7 +3,8 @@ import { provideRouter } from '@angular/router';
 import { IDBDatabase as FakeIDBDatabase, IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { OPEN_COLLECTIONS } from 'rxdb';
+import { OPEN_COLLECTIONS, type RxCollectionCreator } from 'rxdb';
+import { environment } from '../../../../environments/environment';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
@@ -14,10 +15,12 @@ import { writeLastSynced } from '../sync/last-synced';
 import { RECONCILE_LEASE_KEY } from '../sync/reconcile-lease';
 import { writeSaveOwner } from '../sync/save-owner';
 import { SyncService } from '../sync/sync.service';
-import { DatabaseService } from './database.service';
+import { DatabaseService, saveCollections } from './database.service';
+import { OTHER_TAB_CODES, SAVE_MIGRATION_TIMEOUT_MS } from './open-save-database';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 import { uniqueDbName } from './save-database.testing';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT } from './save-storage-unavailable';
+import { TEST_SCHEMA_BUMP_GLOBAL } from './test-schema-bump';
 
 /**
  * PMD-ONLINE-JH, -FH, -1J and -22 (one iPhone, 2027-01-01): the save opens,
@@ -76,11 +79,23 @@ function playedSave(): PmdSaveBlob {
 class DeviceStorage {
     private readonly disk = new IDBFactory();
     private readonly asked = new Map<string, number>();
-    /** Whether to refuse the `nth` try this page makes at the file of `collection`. */
-    refuses: (collection: string, nth: number) => boolean = () => false;
+    /** Whether to refuse the `nth` try this page makes at the file of `collection`, at that schema `version`. */
+    refuses: (collection: string, nth: number, version: number) => boolean = () => false;
+    /** Whether a request for that file is never answered at all. */
+    ignores: (collection: string, version: number) => boolean = () => false;
 
-    newPage(): void {
+    private pages = 0;
+
+    /**
+     * The name a new page opens `name` by; the file on the disk is `name`'s.
+     * RxDB keeps every Dexie it built, one that failed or never answered
+     * included, by name and for the life of the page. A name of its own is
+     * what a reload is to it.
+     */
+    newPage(name: string): string {
         this.asked.clear();
+        this.pages += 1;
+        return `${name}-page${this.pages}`;
     }
 
     readonly factory = new Proxy(this.disk, {
@@ -88,11 +103,15 @@ class DeviceStorage {
             const value = Reflect.get(disk, member) as unknown;
             if (typeof value !== 'function') return value;
             return (...args: unknown[]) => {
-                const collection = member === 'open' || member === 'deleteDatabase' ? String(args[0]).split('--').pop()! : null;
-                if (collection !== null) {
+                if (member === 'open' || member === 'deleteDatabase') {
+                    args[0] = String(args[0]).replace(/-page\d+--/, '--');
+                    const file = String(args[0]).split('--');
+                    const collection = file.at(-1)!;
+                    const version = Number(file.at(-2));
                     const nth = (this.asked.get(collection) ?? 0) + 1;
                     this.asked.set(collection, nth);
-                    if (this.refuses(collection, nth)) return refusedRequest();
+                    if (this.ignores(collection, version)) return {};
+                    if (this.refuses(collection, nth, version)) return refusedRequest();
                 }
                 return (value as (...given: unknown[]) => unknown).apply(disk, args);
             };
@@ -122,7 +141,7 @@ describe('a save that opens and cannot be read', () => {
     function loadPage() {
         TestBed.resetTestingModule();
         OPEN_COLLECTIONS.clear();
-        device.newPage();
+        const pageName = device.newPage(name);
         // The page before this one is gone, and so is its hold on the reconcile.
         localStorage.removeItem(RECONCILE_LEASE_KEY);
         TestBed.configureTestingModule({
@@ -132,11 +151,13 @@ describe('a save that opens and cannot be read', () => {
                 ...provideFakePmdSave(request => {
                     sent.push(request);
                     if (request.method === 'GET') return { status: 200, body: { blob: cloud } };
+                    // The unlock record and the like: accepted, and not the save.
+                    if (request.method !== 'PUT') return { status: 200, body: {} };
                     cloud = request.body as PmdSaveBlob;
                     return { status: 200, body: { savedAt: cloud.savedAt } };
                 }),
                 { provide: PAGE_RELOAD, useValue: vi.fn() },
-                { provide: SAVE_INDEXED_DB, useValue: { name, indexedDB: device.factory, IDBKeyRange } },
+                { provide: SAVE_INDEXED_DB, useValue: { name: pageName, indexedDB: device.factory, IDBKeyRange } },
             ],
         });
         const reports = TestBed.inject(CrashReportService);
@@ -152,7 +173,7 @@ describe('a save that opens and cannot be read', () => {
             isReady: () => ready,
             signIn: () => TestBed.runInInjectionContext(startPmdAuth),
             /** The open has ended, one way or the other. */
-            opened: () => vi.waitFor(() => expect(ready || db.openFailure() !== null).toBe(true), { timeout: 5_000 }),
+            opened: (timeout = 5_000) => vi.waitFor(() => expect(ready || db.openFailure() !== null).toBe(true), { timeout }),
         };
     }
 
@@ -312,5 +333,104 @@ describe('a save that opens and cannot be read', () => {
         expect(cloud).toEqual(playedSave());
         expect((await next.save.getProfile()).teamName).toBe('Team Played');
         expect((await next.save.getRoster()).length).toBe(POKEMON);
+    });
+
+    /**
+     * PMD-ONLINE-HF: the same disk, met by a build that raised a collection's
+     * schema version. The migration comes before the read above, and RxDB
+     * tells nobody when it fails on a file it could not open
+     * (`migratePromise` drops the error and waits for a status that is never
+     * written), so the open waited out its bound and blamed another tab.
+     */
+    describe('by a build that has to migrate it first', () => {
+        const MIGRATED = 'pmdProfile';
+        const stored = (saveCollections({ info: () => undefined }) as unknown as Record<string, RxCollectionCreator>)[MIGRATED].schema.version;
+        const oldFile = (collection: string, version: number) => collection === MIGRATED && version === stored;
+        /** Played on this device and never uploaded. */
+        const UNSENT = 121;
+
+        beforeEach(async () => {
+            const page = loadPage();
+            await page.opened();
+            await page.save.mutateProfile(() => ({ patch: { money: UNSENT }, result: null }));
+            await closePage(page.db);
+            // The next deploy, as the e2e build plays it (`test-schema-bump.ts`).
+            environment.debugHooks = true;
+            (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL] = MIGRATED;
+            // The 45 seconds, in a moment. Nothing else is shortened.
+            const real = globalThis.setTimeout;
+            vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number, ...args: unknown[]) =>
+                real(run, ms === SAVE_MIGRATION_TIMEOUT_MS ? 500 : ms, ...args)) as typeof setTimeout);
+            sent.length = 0;
+        });
+
+        afterEach(() => {
+            environment.debugHooks = false;
+            delete (globalThis as Record<string, unknown>)[TEST_SCHEMA_BUMP_GLOBAL];
+        });
+
+        /** The disk answers again: the save is all there, what was never uploaded too. */
+        async function expectSaveWhole(): Promise<void> {
+            device.refuses = () => false;
+            device.ignores = () => false;
+            const next = loadPage();
+            next.signIn();
+            await next.opened();
+            expect(next.db.openFailure()).toBeNull();
+            expect((await next.save.getRoster()).length).toBe(POKEMON);
+            expect(await next.save.getProfile()).toMatchObject({ teamName: 'Team Played', money: UNSENT });
+            await next.sync.readyForPlay();
+            await next.sync.pushSnapshot();
+            expect(cloud?.profile.money).toBe(UNSENT);
+            expect(cloud?.roster.length).toBe(POKEMON);
+        }
+
+        for (const [what, arrange] of [
+            ['the version it migrates from', () => (device.refuses = (collection, _, version) => oldFile(collection, version))],
+            ['any of it', () => (device.refuses = everyCollection)],
+            ['the other collections, and the migration is never answered', () => {
+                device.refuses = collection => everyCollection(collection) && collection !== MIGRATED;
+                device.ignores = oldFile;
+            }],
+        ] as [string, () => void][]) {
+            it(`the browser cannot open ${what}: the disk's failure, not another tab's, nothing uploaded and nothing lost`, async () => {
+                arrange();
+                const page = loadPage();
+                page.signIn();
+                await page.opened(15_000);
+
+                const failure = page.db.openFailure()!;
+                expect(failure).toMatchObject({
+                    code: 'UnknownError',
+                    collection: MIGRATED,
+                    detail: expect.stringContaining('Unable to open database file on disk') as string,
+                    storageFailed: false,
+                    storageDeleted: false,
+                });
+                expect(OTHER_TAB_CODES).not.toContain(failure.code);
+                expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
+                    [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'disk', 'save_db.collection': MIGRATED })],
+                ]);
+                expect(errors).not.toHaveBeenCalled();
+                expect(page.isReady()).toBe(false);
+                expect(puts()).toEqual([]);
+                expect(cloud).toEqual(playedSave());
+
+                await expectSaveWhole();
+            }, 30_000);
+        }
+
+        it('held before the fix: with no disk error, a migration that is never answered is still another tab\'s', async () => {
+            device.ignores = oldFile;
+            const page = loadPage();
+            page.signIn();
+            await page.opened(15_000);
+
+            expect(page.db.openFailure()).toMatchObject({ code: 'MIGRATION_TIMEOUT', collection: MIGRATED });
+            expect(OTHER_TAB_CODES).toContain(page.db.openFailure()!.code);
+            expect(puts()).toEqual([]);
+
+            await expectSaveWhole();
+        }, 30_000);
     });
 });

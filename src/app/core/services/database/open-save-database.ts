@@ -105,6 +105,11 @@ export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
  * - A suspended tab holding a write transaction open on a database the
  *   migration reads. Nothing gets past that safely, and this bound is what
  *   ends the wait.
+ * - A file the browser could not open on disk (PMD-ONLINE-HF, an iPhone).
+ *   When it is the old version's, or the migration's own progress, RxDB's
+ *   `migratePromise` drops the error and waits for a status nobody writes.
+ *   No other tab has anything to do with it, so the open then fails as the
+ *   disk's (`OpenSaveDatabaseOptions.diskFailure`).
  */
 export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
 
@@ -284,6 +289,12 @@ export interface OpenSaveDatabaseOptions {
      */
     migrationTimeoutMs?: number;
     /**
+     * Asked when the migration of `collection` ran out of time: the failure
+     * the browser's disk explains it with, or null when the disk refused
+     * nothing and another tab is the likeliest cause.
+     */
+    diskFailure?: (collection: string) => SaveDatabaseOpenError | null;
+    /**
      * Retired collections to fold into live ones (doc 74 §5), one at a time
      * in this order, after every collection is open and migrated. Each
      * `into` must be one of `collections`; no `from` may be.
@@ -369,6 +380,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                     database.collections[name].migratePromise(10),
                     options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
                     () =>
+                        options.diskFailure?.(name) ??
                         new SaveDatabaseOpenError(
                             MIGRATION_TIMEOUT_CODE,
                             name,
