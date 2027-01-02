@@ -140,6 +140,33 @@ describe('HUD piece preferences', () => {
         expect(settings.hudPieces()).toEqual({ minimap: { place: CORNER } });
     });
 
+    it('keeps what is hidden for every text size, each by its one choice, and never HP and Belly (doc 116 §10)', () => {
+        let settings = fresh();
+        settings.setHudPiece('party', { place: CORNER });
+        settings.setScale(1.5);
+        for (const id of ['party', 'move-bar', 'minimap', 'log'] as const) settings.setHudHidden(id, true);
+        settings = fresh();
+        expect(settings.hudPieces()).toEqual({ party: { hidden: true }, 'move-bar': { hidden: true } });
+        expect([settings.dungeonHudPrefs(false).minimap, settings.chatUi()], 'M\'s and Settings\' own').toEqual(['hidden', 'hide']);
+        settings.setScale(1);
+        expect(settings.hudPieces()).toEqual({ party: { place: CORNER, hidden: true }, 'move-bar': { hidden: true } });
+        settings.setHudHidden('vitals', true);
+        expect(settings.hudHidden('vitals')).toBe(false);
+
+        const was = settings.resetHudLayout();
+        const hidden = () => (['party', 'move-bar', 'minimap', 'log'] as const).map(id => settings.hudHidden(id));
+        expect([hidden(), settings.hudLayoutChosen()]).toEqual([[false, false, false, false], false]);
+        settings.restoreHudLayout(was);
+        settings = fresh();
+        expect([hidden(), settings.hudLayoutChosen()]).toEqual([[true, true, true, true], true]);
+
+        // Shown at the other size, its place at this one stays.
+        settings.setScale(1.5);
+        settings.setHudHidden('party', false);
+        settings.setScale(1);
+        expect(settings.hudPieces()).toEqual({ party: { place: CORNER }, 'move-bar': { hidden: true } });
+    });
+
     it('starts from the usual HUD when what is stored is broken', () => {
         localStorage.setItem(PIECES, '{no');
         expect(fresh().hudPiece('move-bar')).toBeUndefined();

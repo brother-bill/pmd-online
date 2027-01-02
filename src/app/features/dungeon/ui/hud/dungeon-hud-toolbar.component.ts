@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../../shared/config/dungeon-grid/dungeon.config';
@@ -97,6 +97,7 @@ function ariaKeyName(token: string): string {
                 libRovingToolbarItem
                 class="pmd-hud-btn tool"
                 [class.pmd-hud-btn]="layout.sideways()"
+                [class.unseen]="faceUnseen()"
                 data-hud-tool="face"
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
                 [attr.aria-label]="t('dungeon.hud.toolbar.face')"
@@ -139,6 +140,11 @@ function ariaKeyName(token: string): string {
                 padding: 6px 12px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
+            }
+
+            /* The player hid it. It keeps its room, so nothing beside it moves. */
+            .tool.unseen {
+                visibility: hidden;
             }
 
             .toolbar {
@@ -207,6 +213,10 @@ export class DungeonHudToolbarComponent {
      * while it is on: it says so, and a tap turns it off.
      */
     protected readonly faceShown = computed(() => !this.layout.faceInMenu() || this.store.faceInPlaceToggled());
+
+    /** The player hid Face (doc 116 §10): out of sight but while it is on, as on a phone. `always` in the arrange mode, which draws its outline. */
+    readonly hideFace = input<'no' | 'while-off' | 'always'>('no');
+    protected readonly faceUnseen = computed(() => this.hideFace() === 'always' || (this.hideFace() === 'while-off' && !this.store.faceInPlaceToggled()));
 
     protected readonly glyphKeys = FACE_GLYPH_KEYS;
     protected readonly glyphButtons = FACE_GLYPH_BUTTONS;

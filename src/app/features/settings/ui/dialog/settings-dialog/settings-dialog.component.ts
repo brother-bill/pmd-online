@@ -1,3 +1,4 @@
+import { MediaMatcher } from '@angular/cdk/layout';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
@@ -56,6 +57,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import {
+    UI_PHONE_LAYOUT_QUERY,
     UI_SCALE_PREF_DEFAULT,
     UI_SCALE_PREF_MAX,
     UI_SCALE_PREF_MIN,
@@ -68,6 +70,7 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
+import { trackMediaQuery } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { injectText } from '../../../../../core/services/i18n/inject-text';
@@ -563,6 +566,34 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             </div>
                         </div>
                         <p id="chat-ui-hint" class="chat-hint">{{ t('story.chat.ui.hint') }}</p>
+
+                        @if (movesBarOffered()) {
+                            <!-- The moves on the dungeon's bar: the arrange mode's own
+                                 choice (doc 116 §10), on everything but a phone, which
+                                 keeps its one layout. -->
+                            <div class="choice-group">
+                                <span id="moves-bar-label" class="group-label">{{ t('dungeon.hud.arrange.settings.moves') }}</span>
+                                <div
+                                    class="choice-grid chat-ui-options"
+                                    role="radiogroup"
+                                    aria-labelledby="moves-bar-label"
+                                    aria-describedby="moves-bar-hint">
+                                    @for (hide of [false, true]; track hide) {
+                                        <label libGameChoice>
+                                            <input
+                                                type="radio"
+                                                libGameRadio
+                                                name="pmd-moves-bar"
+                                                [value]="hide"
+                                                [checked]="hide === uiSettings.hudHidden('move-bar')"
+                                                (change)="uiSettings.setHudHidden('move-bar', hide)" />
+                                            {{ t(hide ? 'dungeon.hud.arrange.hide' : 'dungeon.hud.arrange.show') }}
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                            <p id="moves-bar-hint" class="chat-hint">{{ t('dungeon.hud.arrange.settings.moves_hint') }}</p>
+                        }
 
                         @if (hudLayoutOffered) {
                             <!-- The one way back for the chat and the dungeon's HUD
@@ -1411,6 +1442,9 @@ export class SettingsDialogComponent {
     protected readonly moveBarResetAnnounced = signal(false);
     /** One reset for the chat and the HUD (doc 116 §7), in place of the chat's and the moves bar's. */
     protected readonly hudLayoutOffered = BALANCE.hudPieces.offered;
+    private readonly phone = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_PHONE_LAYOUT_QUERY);
+    /** With the arrange mode, and for as long as the moves are hidden, so there is always a way back. */
+    protected readonly movesBarOffered = computed(() => !this.phone() && (this.hudLayoutOffered || this.uiSettings.hudHidden('move-bar')));
     /** What this dialog's reset took away, until it is undone. */
     protected readonly hudLayoutWas = signal<HudLayoutChoice | null>(null);
     protected readonly hudLayoutUndoes = computed(() => this.hudLayoutWas() !== null && !this.uiSettings.hudLayoutChosen());

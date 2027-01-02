@@ -32,6 +32,12 @@ export interface HudLayoutPiece {
     readonly keepsShape?: boolean;
     /** It stands where it is, before every other piece: the log in its corner or its dock, which the party panel stops over. */
     readonly fixed?: boolean;
+    /**
+     * The player hid it: it is in no other piece's way. Its box is where it
+     * would stand if it were shown now, clear of them all, or its usual one
+     * where there is no such room.
+     */
+    readonly hidden?: boolean;
     /** What it keeps from every other piece, even where it is put: the log's own, which is more than the HUD's. */
     readonly gap?: number;
     /** The height its content asks for. Over its own height it gets what is free, and scrolls the rest (rule 4). */
@@ -187,10 +193,9 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
     // Face rides on the bar until it is moved.
     const rides = pieces.toolbar !== undefined && !pieces.toolbar.place;
     const last = ids.filter(id => id === held || (held === 'move-bar' && rides && id === 'toolbar'));
-    const first = ids.filter(id => pieces[id]!.fixed);
+    const shown = ids.filter(id => !pieces[id]!.hidden);
     const boxes: Partial<Record<HudLayoutId, NoticeRect>> = {};
-    for (const id of first) boxes[id] = pieces[id]!.usual;
-    for (const id of [...ids.filter(each => !first.includes(each) && !last.includes(each)), ...last]) {
+    const take = (id: HudLayoutId): NoticeRect | null => {
         const piece = pieces[id]!;
         let from = piece.usual;
         const bar = boxes['move-bar'];
@@ -198,15 +203,25 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
             const [dx, dy] = [bar.right - usual['move-bar']!.right, bar.top - usual['move-bar']!.top];
             from = { left: from.left + dx, right: from.right + dx, top: from.top + dy, bottom: from.bottom + dy };
         }
-        const box = stand(id, piece, from, Object.values(boxes), input);
-        if (!box) return asToday;
-        boxes[id] = box;
-    }
-    // Before it grows: that is away from the edge it was let go at.
-    const landed = held && boxes[held] && hudPlaceOf(boxes[held], input);
-    for (const id of ids) {
-        const others = ids.filter(each => each !== id).map(each => boxes[each]!);
-        boxes[id] = grow(boxes[id]!, pieces[id]!.fullHeight ?? 0, others, input);
+        return stand(id, piece, from, Object.values(boxes), input);
+    };
+    let landed: HudPlace | undefined;
+    // What is hidden has its turn when all the others stand.
+    for (const turn of [shown, ids.filter(id => !shown.includes(id))]) {
+        const first = turn.filter(id => pieces[id]!.fixed);
+        for (const id of first) boxes[id] = pieces[id]!.usual;
+        for (const id of [...turn.filter(each => !first.includes(each) && !last.includes(each)), ...last.filter(each => turn.includes(each))]) {
+            const box = take(id);
+            if (box) boxes[id] = box;
+            else if (pieces[id]!.hidden && id !== held) boxes[id] = pieces[id]!.usual;
+            else return asToday;
+        }
+        // Before it grows: that is away from the edge it was let go at.
+        if (held && turn.includes(held)) landed = hudPlaceOf(boxes[held]!, input);
+        for (const id of turn) {
+            const others = ids.filter(each => each !== id && boxes[each]).map(each => boxes[each]!);
+            boxes[id] = grow(boxes[id]!, pieces[id]!.fullHeight ?? 0, others, input);
+        }
     }
     const { story } = input;
     return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [], ...(landed ? { landed } : {}) };

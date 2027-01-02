@@ -20,6 +20,8 @@ export interface HudArrangerSource {
     readonly allowed: Signal<boolean>;
     /** The arrange mode is up (`HudArrangeService`): what it stands on is measured with nothing chosen too. */
     readonly arranging: Signal<boolean>;
+    /** What the player hid that may be out of sight: in no other piece's way, even while it is back for a moment. */
+    readonly hidden?: Signal<ReadonlySet<HudLayoutId>>;
     /** The log's side of it, which the chat widget draws; null where it is not a piece the player may move. */
     readonly log?: Signal<LogPiece | null>;
 }
@@ -62,6 +64,10 @@ export interface HudArrangeView {
     readonly moves: HudArrangerFacts['moves'];
     /** Null where the log is not the player's to move, or not on the screen. */
     readonly log: HudArrangeLog | null;
+    /** The pieces that are hidden. Their boxes are where they would stand. */
+    readonly hidden: readonly HudLayoutId[];
+    /** The moves are off the bar: how wide they would be. Null while they are on it. */
+    readonly hiddenMoves: number | null;
 }
 
 /** What the HUD knows and its boxes do not say. */
@@ -76,6 +82,8 @@ export interface HudArrangerFacts {
     readonly scene: boolean;
     /** What the bar's moves take and can take (`BarSizer`), design px. */
     readonly moves: { readonly width: number; readonly least: number; readonly most: number } | null;
+    /** How wide the moves would be that the player took off the bar; null while they are on it. */
+    readonly hiddenMoves?: number | null;
 }
 
 /** The element whose box a piece is. */
@@ -269,10 +277,15 @@ export class HudArranger {
         return map ? width(map) : 0;
     }
 
+    /** The pieces the player has not hidden, as they are drawn. */
+    private inSight(): HudPieceId[] {
+        return HUD_PIECES.filter(id => !this.source.hidden?.().has(id));
+    }
+
     /** How far down the pieces over the leader's columns reach from the top, design px: what an arena is stood under. */
     topFoot(): number {
         const { boxes, middle, height: screen } = this.drawn!;
-        const over = HUD_PIECES.filter(id => id !== 'move-bar' && id !== 'toolbar').flatMap(id => {
+        const over = this.inSight().filter(id => id !== 'move-bar' && id !== 'toolbar').flatMap(id => {
             const box = boxes[id];
             const counts = box && box.top + box.bottom < screen && (id === 'vitals' || (box.left < middle.right && middle.left < box.right));
             return counts ? [box.bottom] : [];
@@ -284,13 +297,14 @@ export class HudArranger {
      * Where the lowest piece over the log would end at the height its content
      * asks for, design px: the log in its corner grows up to there. Not where
      * it is drawn: a log that grew into the room a squeezed piece gave up would
-     * keep it.
+     * keep it. A hidden party panel that is `back` counts: the log makes room for it.
      */
-    footOverLog(): number {
+    footOverLog(back = false): number {
         const { boxes, asks } = this.drawn!;
         const log = boxes.log;
         if (!log) return 0;
-        const over = HUD_PIECES.filter(id => id !== 'move-bar' && id !== 'toolbar').flatMap(id => {
+        const seen = [...this.inSight(), ...(back ? ['party' as const] : [])];
+        const over = seen.filter(id => id !== 'move-bar' && id !== 'toolbar').flatMap(id => {
             const box = boxes[id];
             return box && box.top < log.top && box.left < log.right && log.left < box.right ? [Math.max(box.bottom, box.top + (asks[id] ?? 0))] : [];
         });
@@ -355,14 +369,15 @@ export class HudArranger {
         const canvas = find('.minimap-canvas');
         const map = canvas && at.minimap ? { canvas: boxOf(canvas), plate: boxOf(find('.minimap-plate') ?? canvas) } : null;
 
+        const hidden = this.source.hidden?.();
         const pieces: Partial<Record<HudLayoutId, HudLayoutPiece>> = {};
         for (const id of HUD_PIECES) {
             const piece = at[id];
             if (!piece) continue;
-            pieces[id] = { usual: piece.usual, place: this.source.settings.hudPiece(id)?.place, ...this.sized(id, piece, facts, map) };
+            pieces[id] = { usual: piece.usual, place: this.source.settings.hudPiece(id)?.place, hidden: hidden?.has(id), ...this.sized(id, piece, facts, map) };
         }
         const log = this.log(pieces, boxOf, inBox, scale);
-        if (log) pieces.log = log.piece;
+        if (log) pieces.log = { ...log.piece, hidden: hidden?.has('log') };
 
         // The leader stands in the middle of what the bar leaves (`hud-bar-framing.ts`).
         const barTop = (this.source.settings.hudPiece('toolbar')?.place ? at['move-bar']?.usual : barSlot)?.top ?? box.height;
@@ -375,6 +390,7 @@ export class HudArranger {
         this.measured = {
             input, boxes: layout.boxes, arranged: layout.arranged, requestsWant: this.requestsWant,
             mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale, partyFolded: facts.partyFolded, moves: facts.moves,
+            hidden: hidden ? [...hidden].filter(id => pieces[id]) : [], hiddenMoves: facts.hiddenMoves ?? null,
             log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line, onBar: log.onBar } : null,
         };
         // While nothing else is chosen the log finds its own room.
@@ -440,7 +456,7 @@ export class HudArranger {
                     this.set(el, { ...out(to), width: 'max-content' });
             }
         }
-        if (banner && bannerAt) this.set(banner, { ...out({ left: bannerAt.left, top: bannerTop(bannerAt, Object.values(boxes), middle) }), width: px(width(bannerAt)), 'z-index': '1' });
+        if (banner && bannerAt) this.set(banner, { ...out({ left: bannerAt.left, top: bannerTop(bannerAt, [...this.inSight(), ...(hidden?.has('log') ? [] : ['log' as const])].flatMap(id => boxes[id] ?? []), middle) }), width: px(width(bannerAt)), 'z-index': '1' });
         this.standBesideParty(boxes.party, box);
         return { boxes, usual, middle, height: box.height, asks: Object.fromEntries(HUD_PIECES.map(id => [id, pieces[id]?.fullHeight])) };
     }

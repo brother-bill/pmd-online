@@ -367,6 +367,53 @@ test.describe('the log and the move bar made narrow', () => {
         await textSize(1);
     });
 
+    test('pieces hidden in the arrange mode are out of sight and in nobody\'s way, their moves and warnings are not, and the one reset brings them back (doc 116 §10)', async ({ game }) => {
+        const { page } = game;
+        await page.setViewportSize(DESKTOP);
+        await floorUp(page);
+        const own = (await read(page)).stand;
+        const mode = page.locator('app-hud-arrange-mode');
+        const status = mode.getByRole('status');
+        const party = page.locator('.side-wrap');
+        await openArrange(page);
+
+        // By the keyboard: Q and E pick, and the button is one of the panel's.
+        const hide = async (piece: string, button: string, said: string) => {
+            for (let i = 0; i < 8 && !(await mode.locator('.piece').innerText()).startsWith(piece); i++) await page.keyboard.press('e');
+            await mode.getByRole('button', { name: button, exact: true }).press('Enter');
+            await expect(status).toHaveText(said);
+        };
+        await hide('Moves and items bar', 'Hide moves', 'Moves: hidden.');
+        await hide('Party panel', 'Hide', 'Party panel: hidden.');
+        await expect(mode.getByRole('button', { name: 'Party panel, hidden' })).toBeVisible();
+        await expect(party).toBeHidden();
+        await mode.getByRole('button', { name: 'Done' }).press('Enter');
+        await expect(mode).toHaveCount(0);
+
+        await expect(page.locator('app-dungeon-move-cards')).toBeHidden();
+        for (const name of ['Bag', 'Menu']) await expect(page.locator('app-dungeon-quick-items').getByRole('button', { name })).toBeVisible();
+        const { bar, party: _party, ...others } = (await read(page)).stand;
+        const { bar: ownBar, party: _ownParty, ...ownOthers } = own;
+        expect(others, 'nothing else moved').toEqual(ownOthers);
+        expect(bar!.width).toBeLessThan(ownBar!.width / 2);
+        expect(await takeTurn(page, () => page.keyboard.press('1')), 'the key still uses the move').toBe(true);
+
+        // A teammate low on HP brings the panel back.
+        await expect(party).toBeHidden();
+        const teammate = (hp: number) => page.evaluate(
+            to => (window as any).__pmdTestApi.stagePeer({ name: 'Mika', species: 'Eevee', hp: to, maxHp: 40, floor: 1, location: 'dungeon', x: 0, y: 0 }), hp);
+        await teammate(4);
+        await expect(party).toBeVisible();
+        await teammate(40);
+        await expect(party).toBeHidden();
+
+        await openArrange(page);
+        await mode.getByRole('button', { name: 'Reset all' }).press('Enter');
+        await mode.getByRole('button', { name: 'Done' }).press('Enter');
+        await expect(party).toBeVisible();
+        expect((await read(page)).stand['bar']).toEqual(ownBar);
+    });
+
     test('opening the chat over the log on the bar moves no piece the player placed, at any text size (#8417)', async ({ game }) => {
         const { page } = game;
         await page.setViewportSize(LAPTOP);

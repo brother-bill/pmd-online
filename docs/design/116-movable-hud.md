@@ -18,6 +18,7 @@ when the pieces do not fit.
 | | What the player gets |
 |---|---|
 | **Arrange the HUD** | A row in the dungeon menu. Every piece gets a frame: drag it, size it, press Done |
+| **Hide what you don't want** | Hide and Show beside it, for every piece but HP and Belly, the quick items, Bag and Menu (§10) |
 | **Nothing ever covers anything** | A piece dropped on another slides to the nearest free place |
 | **Small window or bigger text** | What does not fit steps aside by itself, and comes back when there is room |
 | **Reset** | "Reset all" in the same place, "Put back" for one piece, "Undo" for a slip, and one button in Settings |
@@ -79,7 +80,7 @@ Sizes are for 1920×1080 at normal text and are starting numbers to tune.
 
 - **Size changes the box, never the text.** Text has its own setting and its own
   smallest size, so no piece can be made unreadable.
-- **No piece can be hidden here**, so nobody can lose their HP bar.
+- **HP and Belly can never be hidden**, nor the quick items, Bag and Menu. Every other piece can (§10, owner 2027-01-02).
 - **Not movable:** menus, the move and item wheels, the story box, the level-up
   panel and floor warnings. They come and go, and keep placing themselves.
 - **Only the dungeon.** The town, the café, the Colosseum and the pond have HUDs of
@@ -410,6 +411,69 @@ with players before step 5 turns it on.
 | Q4 | What can phones change? | **The touch buttons' size and side** | There is no free room on a phone to move a panel to (§6) | Drag each touch button too, and accept that it can cover the log or the bar |
 | Q5 | One reset button in Settings, or one for each piece? | **One for the chat and the whole HUD**, in place of two of today's. Single pieces are put back in the mode | Easy to find, and it always works | Keep a button for each, which would be eight |
 
+## §10 Hiding a piece
+
+_Asked for by the owner on 2027-01-02: "Can we also add the option to hide things in the
+HUD too in these options?" Built the same day, behind `BALANCE.hudPieces.offered` as the
+rest. The rules marked owner are the owner's; the others were decided with the build.
+[Pictures](../reference/movable-hud/index.md)._
+
+**In the mode** the picked piece has **Hide**, beside Put back, by mouse, keyboard and
+pad. Hidden, it is a hatched outline with its name, and the same button reads **Show**.
+Undo takes back one change, Put back shows the one piece, and Reset all shows everything.
+So does "Reset HUD layout" in Settings, a hidden chat too.
+
+| Piece | May be hidden | What a player loses, and where it still is |
+|---|---|---|
+| HP and Belly | **No** | The leader's HP and Belly in numbers, which are nowhere else: the party panel has not had them since 2026-12-10, and the hunger lines are in the log, which can be hidden itself |
+| Quick items, Bag, Menu | **No** (owner) | |
+| Moves, off the bar | Yes | The cards with their PP. Their keys, the move wheel and the menu's Moves page still work |
+| Party panel | Yes | The teammates' HP and conditions. Conditions are over each body too, and the panel comes back by itself (below) |
+| Log | Yes | The chat as well, in town too, since it is one panel. The mode says so |
+| Minimap | Yes | It is M's hidden size, so M brings it back too |
+| Requests | Yes | The list. The log still has its lines for a rescue or a delivery |
+| Floor counter | Yes | The floor and the turn. Floor warnings have a place of their own and still come up |
+| Face button | Yes | Holding Z or Y still turns in place |
+
+**Each piece has one choice, wherever it is asked.**
+
+- The log's is Settings' "Chat and dungeon log". On a phone the log button still opens a hidden log (owner 2026-12-29).
+- The map's is M's.
+- The moves' is new, and Settings has it too: "Moves on the dungeon bar", shown by default (owner).
+  While the mode is not offered, Settings has that row only as long as the moves are hidden.
+- What is hidden is hidden at every text size. Places and sizes stay apart (§5).
+
+**What a piece warns of still reaches the player.**
+
+- A hidden party panel is back while a teammate is at a quarter of their HP or less, or
+  down, while the leader is down, and while the link to the party recovers. It then goes again.
+- It is not hidden in a dojo bout: the score, the sides and Forfeit are in it.
+- A queued move keeps its ring, where it can be canceled.
+- Face shows while it is on. Skip tutorial, in the same toolbar, always shows.
+
+**Where the others stand.**
+
+- Hiding moves no other piece. Two go by rules they had: with the map hidden the requests
+  go up into its corner, as by M, and the bar without its moves is short, at its own edge.
+- A hidden piece is in nobody's way, so another can be put in its place. Its outline then
+  is on the nearest free place, and Show puts it there. Without room for it, nothing
+  changes and the mode says so.
+- Phones, the slim bar and a tablet with its touch buttons up keep their usual layout (§5),
+  so only the map's and the log's own choices count there.
+
+**New and changed lines**
+
+| Line | Was | Now |
+|---|---|---|
+| The button | (new) | Hide · Show · Hide moves · Show moves |
+| On an outline | (new) | Hidden |
+| The piece's name, read aloud | (new) | Minimap, hidden |
+| Said aloud | (new) | Minimap: hidden. · Minimap: shown again. |
+| On the panel, for three pieces in place of how a piece is moved | (new) | HP and Belly always stay in sight. · Returns if a teammate is low or down. · Hides the chat too, in town as well. |
+| Settings | (new) | Moves on the dungeon bar: Show · Hide |
+| Its hint | (new) | Hide takes your moves off the bar at the bottom of the screen. Their keys, the move wheel and the menu still work, and the quick items, Bag and Menu stay. A phone or a narrow window always shows them. Remembered on this device. |
+| The hint of Reset HUD layout | Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device. | Shows everything you've hidden, and puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device. |
+
 ## Open items
 
 - #8413 done: step 1, `hud-layout-rules` (the store and `layoutHud`, §8).
@@ -418,6 +482,7 @@ with players before step 5 turns it on.
 - #8415 done: step 3, `hud-arrange-mode`: the arrange mode for the map and the requests, from the Dev tools hub (§8).
 - #8416 done: step 4, `hud-arrange-all-pieces`: every piece in the mode, the bar's three places, the log, and an arrangement for text over normal (§8).
 - #8417 done: step 5, `hud-arrange-release`: the menu row and the one reset button behind `BALANCE.hudPieces.offered`, the log sized on the bar, and the open chat box kept to its room (§8).
+- none (built with this section: hiding, §10).
 - none (the owner's: the test round with players, then `BALANCE.hudPieces.offered` to `true`).
 - #8450 done (2027-01-02): with pieces moved and the log in its dock on the bar, opening the chat moves no piece, and the chat takes the room there is (§8).
 - #8451: Quick Chat, the on-screen keyboard and the friends list still cover a piece that stands in their place, from a log on the bar as from a moved one.

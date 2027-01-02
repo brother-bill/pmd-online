@@ -26,15 +26,19 @@ import {
     HUD_NINE,
     arrangeable,
     besideBar,
+    canHide,
     canStand,
     growsTo,
+    hiddenMovesBox,
     isChanged,
+    isHidden,
     land,
     nineBox,
     nineOf,
     onScreen,
     percent,
     resize,
+    reveal,
     sameBox,
     shiftRect,
     sizeAxes,
@@ -68,6 +72,11 @@ const SIZE_KEYS: Readonly<Record<HudSizeAxis, string>> = { width: 'dungeon.hud.a
 /** How the piece in the frame is moved, by what the player has in hand. */
 const MOVE_KEYS: Readonly<Record<InputDevice, string>> = {
     keyboard: 'dungeon.hud.arrange.move.keyboard', gamepad: 'dungeon.hud.arrange.move.gamepad', touch: 'dungeon.hud.arrange.move.touch',
+};
+
+/** What a player should know before hiding it, or why it cannot be. */
+const NOTE_KEYS: Readonly<Partial<Record<HudArrangePiece, string>>> = {
+    vitals: 'dungeon.hud.arrange.note.vitals', party: 'dungeon.hud.arrange.note.party', log: 'dungeon.hud.arrange.note.log',
 };
 
 const PAD = {
@@ -115,8 +124,13 @@ interface Held {
             <div class="shadow" aria-hidden="true" [style.left.px]="box.left" [style.top.px]="box.top"
                 [style.width.px]="box.right - box.left" [style.height.px]="box.bottom - box.top"></div>
             }
+            @if (movesBox(); as box) {
+            <!-- The bar has the frame: it is picked, moved and shown again there. -->
+            <div class="frame out moves" aria-hidden="true" [style.left.px]="box.left" [style.top.px]="box.top"
+                [style.width.px]="box.right - box.left" [style.height.px]="box.bottom - box.top"><span class="tag">{{ t('dungeon.hud.moves.aria') }}<br>{{ t('dungeon.hud.arrange.hidden') }}</span></div>
+            }
             @for (frame of frames(); track frame.id) {
-            <div class="frame" [class.picked]="frame.id === picked()" [attr.data-piece]="frame.id"
+            <div class="frame" [class.picked]="frame.id === picked()" [class.out]="frame.out" [attr.data-piece]="frame.id"
                 [style.left.px]="frame.box.left" [style.top.px]="frame.box.top"
                 [style.width.px]="frame.box.right - frame.box.left" [style.height.px]="frame.box.bottom - frame.box.top">
                 <button
@@ -136,6 +150,9 @@ interface Held {
                     (dragStart)="hold(frame.id, false)"
                     (dragMove)="carry($event)"
                     (dragEnd)="letGo($event)"></button>
+                @if (frame.out) {
+                <span class="tag" aria-hidden="true">{{ t(pieceKeys[frame.id]) }}<br>{{ t('dungeon.hud.arrange.hidden') }}</span>
+                }
                 @if (frame.changed) {
                 <span class="dot" aria-hidden="true"></span>
                 }
@@ -183,7 +200,7 @@ interface Held {
                     </button>
                 </div>
                 <!-- A screen reader has it with each frame. One line for every device, so a tap moves no button. -->
-                <p class="how" aria-hidden="true">{{ t(moveKeys[device.device()]) }}</p>
+                <p class="how" id="hud-arrange-how" aria-hidden="true">{{ t(note() ?? moveKeys[device.device()]) }}</p>
                 <div class="middle-row">
                     <div class="nine" role="group" [attr.aria-label]="t('dungeon.hud.arrange.places')">
                         @for (nine of nines; track nine) {
@@ -210,8 +227,13 @@ interface Held {
                                 [attr.aria-disabled]="size.more ? null : 'true'" (click)="toSize(size.axis, 1)"><span aria-hidden="true">+</span></button>
                         </div>
                         }
+                        <div class="row">
+                        <button type="button" libGameBtn variant="secondary" class="small" data-action="hide"
+                            [attr.aria-disabled]="hideable() ? null : 'true'" [attr.aria-describedby]="note() ? 'hud-arrange-how' : null"
+                            (click)="toggleHidden()">{{ t(hideKey()) }}</button>
                         <button type="button" libGameBtn variant="secondary" class="small" data-action="put-back"
                             [attr.aria-disabled]="changed(picked()) ? null : 'true'" (click)="putBack()">{{ t('dungeon.hud.arrange.put_back') }}</button>
+                        </div>
                     </div>
                 </div>
                 }
@@ -255,6 +277,36 @@ interface Held {
             .frame.picked {
                 border-style: solid;
                 border-color: var(--pmd-gold);
+            }
+
+            /* Hidden: where it would stand, hatched and named. */
+            .frame.out {
+                background: repeating-linear-gradient(
+                    135deg,
+                    color-mix(in srgb, var(--dhud-map-outline) 70%, transparent) 0 calc(6 * var(--ui-real-px, 1px)),
+                    color-mix(in srgb, var(--dhud-map-outline) 35%, transparent) calc(6 * var(--ui-real-px, 1px)) calc(12 * var(--ui-real-px, 1px))
+                );
+            }
+
+            .frame.moves {
+                pointer-events: none;
+            }
+
+            .tag {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                translate: -50% -50%;
+                padding: 2px 6px;
+                border-radius: chrome.$radius;
+                background: var(--dhud-panel-bg);
+                color: var(--dhud-text);
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+                text-align: center;
+                white-space: nowrap;
+                pointer-events: none;
             }
 
             /* Where it lands */
@@ -511,15 +563,25 @@ export class HudArrangeModeComponent {
     protected readonly frames = computed(() => {
         const [view, held] = [this.view(), this.held()];
         if (!view) return [];
-        return this.pieces().map(id => {
+        // A hidden one is under what stands in its place.
+        const pieces = [...this.pieces()].sort((a, b) => Number(view.hidden.includes(b)) - Number(view.hidden.includes(a)));
+        return pieces.map(id => {
             const name = this.t(PIECE_KEYS[id]);
             const changed = this.changed(id);
+            const out = view.hidden.includes(id);
             const box = held?.id === id && !held.corner ? this.heldAt(held) : view.boxes[id]!;
             return {
-                id, box, changed, name: changed ? this.t('dungeon.hud.arrange.changed', { piece: name }) : name,
+                id, box, changed, out,
+                name: out || changed ? this.t(out ? 'dungeon.hud.arrange.is_hidden' : 'dungeon.hud.arrange.changed', { piece: name }) : name,
                 grows: growsTo(view, id), sized: sizeAxes(view, id).length > 0,
             };
         });
+    });
+
+    /** The moves the player took off the bar. */
+    protected readonly movesBox = computed(() => {
+        const view = this.view();
+        return view && hiddenMovesBox(view);
     });
 
     /** The middle of the leader's tiles, or of the screen while nothing is measured. */
@@ -562,8 +624,21 @@ export class HudArrangeModeComponent {
         }));
     });
 
-    private readonly chosen = computed((): HudChosen => ({ pieces: this.ui.hudPieces(), log: this.ui.chatLayout() }));
-    protected readonly anyChanged = computed(() => Object.keys(this.chosen().pieces).length > 0 || this.chosen().log !== undefined);
+    private readonly chosen = computed((): HudChosen => ({
+        pieces: this.ui.hudPieces(), log: this.ui.chatLayout(), chatUi: this.ui.chatUi(), minimap: this.ui.dungeonHudPrefs(false).minimap,
+    }));
+    protected readonly anyChanged = computed(() => {
+        const { pieces, log, chatUi, minimap } = this.chosen();
+        return Object.keys(pieces).length > 0 || log !== undefined || chatUi === 'hide' || minimap === 'hidden';
+    });
+    protected readonly hideable = computed(() => canHide(this.picked()));
+    protected readonly note = computed(() => NOTE_KEYS[this.picked()] ?? null);
+    /** The bar hides its moves alone, and says so. */
+    protected readonly hideKey = computed(() => {
+        const hidden = isHidden(this.chosen(), this.picked());
+        if (this.picked() === 'move-bar') return hidden ? 'dungeon.hud.arrange.show_moves' : 'dungeon.hud.arrange.hide_moves';
+        return hidden ? 'dungeon.hud.arrange.show' : 'dungeon.hud.arrange.hide';
+    });
     /** What the pieces were before each change made here, the latest last. */
     protected readonly before = signal<readonly HudChosen[]>([]);
     protected readonly said = signal('');
@@ -731,18 +806,42 @@ export class HudArrangeModeComponent {
         this.saySize(id, axis);
     }
 
+    // ─── in sight or not ───
+
+    protected toggleHidden(): void {
+        const [view, id] = [this.view(), this.picked()];
+        if (!view || !canHide(id)) return;
+        const hide = !isHidden(this.chosen(), id);
+        // The moves are on the bar, which has its place before every other piece.
+        const shown = hide || id === 'move-bar' ? { change: {} } : reveal(view, id);
+        const piece = this.t(id === 'move-bar' ? 'dungeon.hud.moves.aria' : PIECE_KEYS[id]);
+        if (!shown) {
+            this.said.set(this.t('dungeon.hud.arrange.said.no_room', { piece }));
+            return;
+        }
+        this.change(() => {
+            this.ui.setHudHidden(id, hide);
+            this.store(id, shown);
+        });
+        this.said.set(this.t(hide ? 'dungeon.hud.arrange.said.hidden' : 'dungeon.hud.arrange.said.shown', { piece }));
+    }
+
     // ─── what is kept, and taking it back ───
 
     /** Store a change. Changes of one `run` that follow each other are undone together. */
-    private keep(id: HudArrangePiece, { change, log }: HudChange, run = ''): void {
-        this.change(() => {
-            if (id !== 'log') this.ui.setHudPiece(id, change);
-            else if (log) this.ui.setChatLayout(log);
-        }, run);
+    private keep(id: HudArrangePiece, landing: HudChange, run = ''): void {
+        this.change(() => this.store(id, landing), run);
     }
 
-    private choose({ pieces, log }: HudChosen): void {
+    private store(id: HudArrangePiece, { change, log }: Pick<HudChange, 'change' | 'log'>): void {
+        if (id !== 'log') this.ui.setHudPiece(id, change);
+        else if (log) this.ui.setChatLayout(log);
+    }
+
+    private choose({ pieces, log, chatUi, minimap }: HudChosen): void {
         this.ui.setHudPieces(pieces);
+        if (this.ui.chatUi() !== chatUi) this.ui.setChatUi(chatUi);
+        if (this.chosen().minimap !== minimap) this.ui.setDungeonHud('minimap', minimap);
         if (log) this.ui.setChatLayout(log);
         else if (this.ui.chatLayout()) this.ui.resetChatLayout();
     }
@@ -759,13 +858,18 @@ export class HudArrangeModeComponent {
     protected putBack(): void {
         const id = this.picked();
         if (!this.changed(id)) return;
-        this.change(() => (id === 'log' ? this.ui.resetChatLayout() : this.ui.resetHudPiece(id)));
+        this.change(() => {
+            if (isHidden(this.chosen(), id)) this.ui.setHudHidden(id, false);
+            if (id === 'log') this.ui.resetChatLayout();
+            else this.ui.resetHudPiece(id);
+        });
         this.said.set(this.t('dungeon.hud.arrange.said.back', { piece: this.t(PIECE_KEYS[id]) }));
     }
 
     protected resetAll(): void {
         if (!this.anyChanged()) return;
-        this.change(() => this.choose({ pieces: {}, log: undefined }));
+        const { minimap } = this.chosen();
+        this.change(() => this.choose({ pieces: {}, log: undefined, chatUi: 'show', minimap: minimap === 'hidden' ? 'small' : minimap }));
         this.said.set(this.t('dungeon.hud.arrange.said.reset'));
     }
 

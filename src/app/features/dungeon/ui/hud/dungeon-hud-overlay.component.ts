@@ -32,6 +32,9 @@ import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { repeatsTick } from '../../../../shared/lib/log-line/fold-ticks';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
+import { FloorSyncService } from '../../../multiplayer/services/floor-sync.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
+import { HUD_OBSTACLES_MOVED } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
@@ -51,7 +54,7 @@ import {
     hudInlineEnd,
     hudPartyBlockEnd,
 } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
-import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
+import { EMPTY_HUD_WATCH, hudAnnouncements, isLow, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
     focusFromKeyboard,
@@ -87,6 +90,7 @@ import { hudTopRow, itemRow, rowHeight, slotsFitBar, type TopRow } from './hud-f
 import { logRoom } from './bar-size';
 import { BarSizer } from './bar-sizer';
 import { HudArranger } from './hud-arranger';
+import type { HudLayoutId } from './hud-layout';
 import { HudArrangeModeComponent } from './hud-arrange-mode.component';
 import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.service';
 import { DungeonBarHandleComponent } from './dungeon-bar-handle.component';
@@ -266,6 +270,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <div
                     class="side-wrap"
                     [class.on-right]="arranger.partyRight()"
+                    [class.unseen]="unseen().has('party')"
                     data-hud-group="party"
                     data-hud-obstacle
                     libRovingToolbar
@@ -320,20 +325,20 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                  keeps the party panel collapsed never found them there. -->
             <div class="hud-region pill-slot" [class.folded]="waitFold() > 1">
                 <app-dungeon-vitals />
-                <app-dungeon-floor-pill />
+                <app-dungeon-floor-pill [class.unseen]="unseen().has('floor')" />
             </div>
             <!-- Floor-clock warnings (doc 30 §1.3), under the pill -->
             <div class="hud-region banner-slot">
                 <app-dungeon-floor-banner />
             </div>
-            <div class="hud-region map-slot" [class.folded]="layout.hudFolded() || waitFold() > 0">
+            <div class="hud-region map-slot" [class.unseen]="unseen().has('minimap')" [class.folded]="layout.hudFolded() || waitFold() > 0">
                 <app-dungeon-minimap
                     [size]="minimapSize()"
                     [secondaryTerrain]="secondaryTerrain()"
                     (walk)="onMapWalk($event)" />
             </div>
             <div class="hud-region requests-slot" [class.folded]="layout.hudFolded() || waitFold() > 0 || (layout.sideways() && pictureLog.open())">
-                <app-dungeon-mission-tracker data-hud-group="requests" />
+                <app-dungeon-mission-tracker data-hud-group="requests" [class.unseen]="unseen().has('requests')" />
             </div>
             <div class="hud-region bar-slot" [class.folded]="barFolded()"
                 [class.under-wheel]="(layout.sideways() || layout.snug()) && store.moveWheelOpen()">
@@ -343,6 +348,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-hud-toolbar
                         class="toolbar-row"
                         data-hud-group="toolbar"
+                        [hideFace]="!hidden().has('toolbar') ? 'no' : arrange.on() ? 'always' : 'while-off'"
                         (activated)="onToolbar()" />
                 </div>
                 <!-- The bar (owner 2026-11-04: shorter, opaque, a richer
@@ -354,6 +360,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <div class="bottom-bar" data-wheel-avoid>
                     <app-dungeon-move-cards
                         class="bar-cell"
+                        [hidden]="movesHidden()"
                         [slim]="layout.sideways()"
                         [short]="slimShort()"
                         [twoLines]="rowTall()"
@@ -368,7 +375,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         <app-dungeon-bar-handle [sizer]="bar" />
                         }
                     </app-dungeon-move-cards>
-                    <app-hud-divider class="bar-divider" axis="y" />
+                    <app-hud-divider class="bar-divider" [class.off]="movesHidden()" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
                         [slim]="layout.sideways()"
@@ -832,6 +839,18 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-width: 0;
             }
 
+            /* The moves the player took off the bar: the keys, the wheel and
+               the menu still have them. */
+            .bottom-bar > [hidden][hidden] {
+                display: none;
+            }
+
+            /* Out of the row and still measured (hiddenMoves). */
+            .bottom-bar > .off.off {
+                position: absolute;
+                visibility: hidden;
+            }
+
             /* The quick items keep their size; only the move cards give
                (to their floor). */
             app-dungeon-quick-items.bar-cell {
@@ -1092,6 +1111,18 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     visibility 0s linear 0s;
             }
 
+            /* Hidden by the player (doc 116 §10). Each keeps its room in the
+               usual layout, so nothing beside it moves, and out of sight it
+               takes neither focus nor the pointer. */
+            .unseen {
+                visibility: hidden;
+            }
+
+            /* A queued move is still seen, and canceled, beside the panel. */
+            .side-wrap.unseen .queued-ring {
+                visibility: visible;
+            }
+
             .hud-region.folded {
                 opacity: 0;
                 visibility: hidden;
@@ -1119,6 +1150,8 @@ export class DungeonHudOverlayComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly session = inject(PartySessionService);
     private readonly clock = inject(GAME_CLOCK);
+    private readonly floorSync = inject(FloorSyncService);
+    private readonly skip = inject(TutorialSkipState);
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     protected readonly announcer = inject(HudAnnouncerService);
@@ -1188,7 +1221,7 @@ export class DungeonHudOverlayComponent {
 
     /** Four cards leave the eight quick slots no room in the bar: one button opens them in a panel. */
     protected readonly slotsInPanel = computed(
-        () => this.layout.barShape() === 'cards' && !slotsFitBar(this.barRoom(), this.cardsSlot()),
+        () => this.layout.barShape() === 'cards' && !this.movesHidden() && !slotsFitBar(this.barRoom(), this.cardsSlot()),
     );
     /** A quick slot's side there. */
     private readonly cardsSlot = computed(() => Math.ceil(Math.max(UI_TARGET_MIN_PX * this.realPx(), this.finger() ? 54 : 48)));
@@ -1239,9 +1272,43 @@ export class DungeonHudOverlayComponent {
         // A roomy bar always has the width its cards want.
         room: computed(() => (this.low() ? Math.max(0, this.barRoom() - this.barRest()) : 0)),
     });
+    /** The moves are off the bar, by Settings or the arrange mode: the one choice. */
+    protected readonly movesHidden = computed(() => this.layout.hudArrangeable() && this.ui.hudHidden('move-bar'));
+
+    /**
+     * The other pieces the player hid (doc 116 §10), on a screen that takes
+     * the player's layout. Not the party panel in a bout, whose score, sides
+     * and Forfeit it has, nor the toolbar while Skip tutorial is in it.
+     */
+    protected readonly hidden = computed(
+        (): ReadonlySet<HudLayoutId> =>
+            new Set(
+                (['party', 'requests', 'floor', 'toolbar', 'minimap', 'log'] as const).filter(
+                    id =>
+                        this.layout.hudArrangeable() &&
+                        this.ui.hudHidden(id) &&
+                        !(id === 'party' && this.run.isDojo()) &&
+                        !(id === 'toolbar' && this.skip.visible()),
+                ),
+            ),
+        { equal: (a, b) => [...a].join() === [...b].join() },
+    );
+
+    /** What a hidden party panel comes back for: somebody low on HP or down, or a link that has to recover. */
+    protected readonly partyWarns = computed(() => {
+        const { leader, team } = this.watch();
+        return leader?.down === true || team.some(member => member.down || isLow(member)) || this.floorSync.intentRecovering();
+    });
+
+    /** The hidden pieces that are out of sight now. In the arrange mode all of them: it draws their outlines. */
+    protected readonly unseen = computed((): ReadonlySet<HudLayoutId> => {
+        const hidden = this.hidden();
+        return hidden.has('party') && !this.arrange.on() && this.partyWarns() ? new Set([...hidden].filter(id => id !== 'party')) : hidden;
+    });
+
     /** Stands the pieces where the player put them (doc 116). With nothing chosen the grid has them. */
     protected readonly arranger = new HudArranger({
-        host: this.host, settings: this.ui, allowed: this.layout.hudArrangeable, arranging: this.arrange.on, log: this.layout.logPiece,
+        host: this.host, settings: this.ui, allowed: this.layout.hudArrangeable, arranging: this.arrange.on, hidden: this.hidden, log: this.layout.logPiece,
     });
     /** How far up the log in the bar's corner reaches, design px: the party panel stops over it, as over a docked one. */
     protected readonly cornerLog = computed(() => this.layout.cornerLogPx() * this.realPx() || null);
@@ -1266,6 +1333,11 @@ export class DungeonHudOverlayComponent {
         });
         effect(() => {
             if (!this.store.dungeonActive()) untracked(() => this.announcer.clear());
+        });
+        // A floating panel keeps off what is in sight, and a piece that goes out of it keeps its size.
+        afterRenderEffect(() => {
+            this.unseen();
+            this.document.defaultView?.dispatchEvent(new Event(HUD_OBSTACLES_MOVED));
         });
         // Nor does the arrange mode come back with the next floor.
         effect(() => {
@@ -1299,7 +1371,9 @@ export class DungeonHudOverlayComponent {
         const panel = bar?.querySelector<HTMLElement>('.bottom-bar') ?? null;
         const panelRect = panel?.getBoundingClientRect();
         const boxRect = box.getBoundingClientRect();
-        const start = panelRect ? hudBarInlineStart(panelRect, boxRect) : null;
+        // With its moves hidden the bar still starts where they did, for the log: taking them off moves nothing.
+        const moves = (this.hiddenMoves() ?? 0) / this.realPx();
+        const start = panelRect ? hudBarInlineStart({ left: Math.max(boxRect.left, panelRect.left - moves), right: panelRect.right, width: panelRect.width }, boxRect) : null;
         if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
         const face = this.bar.given() > 0 ? bar?.querySelector('.toolbar')?.getBoundingClientRect() : undefined;
@@ -1317,6 +1391,19 @@ export class DungeonHudOverlayComponent {
         else box.style.setProperty(HUD_BAR_BLOCK_SIZE_VAR, `${reach}px`);
     }
 
+    /** What the hidden moves took off the bar with their divider, design px; null while they are on it. */
+    private hiddenMoves(): number | null {
+        return this.movesHidden() ? this.bar.width() + this.barDivider() : null;
+    }
+
+    /** How much of the bar's row the divider beside the moves takes, design px. */
+    private barDivider(): number {
+        const divider = this.host.querySelector<HTMLElement>('.bar-divider');
+        if (!divider) return 0;
+        const { marginLeft, marginRight } = getComputedStyle(divider);
+        return divider.offsetWidth + (parseFloat(marginLeft) || 0) + (parseFloat(marginRight) || 0);
+    }
+
     /**
      * The room left of the bar, for a log the player put in that corner
      * (`PhoneLayoutService.logBesideBar`). The bar as wide as it wants to be,
@@ -1331,10 +1418,13 @@ export class DungeonHudOverlayComponent {
             this.layout.setLogRoom(null);
             return;
         }
-        if (bar.offsetWidth > 0) this.barRest.set(bar.offsetWidth - moves.offsetWidth);
-        const width = this.bar.width();
+        const hidden = this.movesHidden();
+        // The same with the moves off it, so what they would take stays the same.
+        const gone = hidden ? this.barDivider() : 0;
+        if (bar.offsetWidth > 0) this.barRest.set(bar.offsetWidth - moves.offsetWidth + gone);
+        const width = hidden ? -gone : this.bar.width();
         const at = { frame: frame.clientWidth + this.arranger.barShift(), bar: width + this.barRest(), realPx: this.realPx(), gap: BALANCE.chatFloat.marginPx };
-        this.layout.setLogRoom(width > 0 ? { px: Math.floor(logRoom(at)), emPx: this.logEm() } : null);
+        this.layout.setLogRoom(hidden || width > 0 ? { px: Math.floor(logRoom(at)), emPx: this.logEm() } : null);
     }
 
     /** The chat panel's `em`, CSS px: its host's font size. */
@@ -1352,13 +1442,13 @@ export class DungeonHudOverlayComponent {
     private publishPartyEnd(): void {
         const box = this.host.closest<HTMLElement>('#game-container');
         if (!box) return;
-        const panel = this.store.dungeonActive() && !this.layout.phone()
+        const panel = this.store.dungeonActive() && !this.layout.phone() && (this.arranger.arranged() || !this.unseen().has('party'))
             ? this.host.querySelector<HTMLElement>('.side-panel')
             : null;
         if (panel && this.arranger.arranged()) {
             // Whatever the player stood over the log, which is not the party panel for sure.
             const from = this.host.getBoundingClientRect().top - box.getBoundingClientRect().top;
-            box.style.setProperty(HUD_PARTY_BLOCK_END_VAR, `${Math.ceil(from + this.arranger.footOverLog() / this.realPx())}px`);
+            box.style.setProperty(HUD_PARTY_BLOCK_END_VAR, `${Math.ceil(from + this.arranger.footOverLog(!this.unseen().has('party')) / this.realPx())}px`);
             return;
         }
         // What the panel first asked for, not what it fell back to: a log
@@ -1598,7 +1688,8 @@ export class DungeonHudOverlayComponent {
                 partyFolded: this.sideCompact(),
                 smallMap: this.minimapSize() === 'small',
                 scene: this.store.cutsceneActive(),
-                moves: this.bar.size(),
+                moves: this.movesHidden() ? null : this.bar.size(),
+                hiddenMoves: this.hiddenMoves(),
             });
             this.layout.hudArranged.set(arranged);
             this.layout.logStand.set(this.arranger.logStand);
@@ -1652,6 +1743,8 @@ export class DungeonHudOverlayComponent {
                 this.rowHigh();
                 this.slotsInPanel();
                 this.bar.width();
+                this.movesHidden();
+                this.unseen();
                 this.minimapSize();
                 this.store.cutsceneActive();
                 // With something chosen already, opening the mode changes nothing else here.
@@ -1798,14 +1891,14 @@ export class DungeonHudOverlayComponent {
                 this.ui.cycleMinimapSize(phone);
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_PARTY:
-                this.ui.toggleDungeonHudFold('partyCards', phone, this.layout.snug());
+                if (!this.unseen().has('party')) this.ui.toggleDungeonHudFold('partyCards', phone, this.layout.snug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_LOG:
                 if (this.pictureLog.offered()) this.pictureLog.toggle();
                 else this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS:
-                this.ui.toggleDungeonHudFold('requests', phone, this.layout.requestsSnug());
+                if (!this.unseen().has('requests')) this.ui.toggleDungeonHudFold('requests', phone, this.layout.requestsSnug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_HUD_FOCUS:
                 this.stepFocusMode();

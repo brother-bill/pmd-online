@@ -63,12 +63,13 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
                 const [left, top] = [layout.x * (1920 - size.width), layout.y * (1080 - size.height)];
                 pieces.log = { usual: box(left, top, left + size.width, top + size.height) };
             }
+            for (const id of ['requests', 'minimap', 'log'] as const) pieces[id] = { ...pieces[id]!, hidden: ui.hudHidden(id) };
             const input = { box: { width: 1920, height: 1080 }, edges: { left: 16, top: 16, right: 16, bottom: 16 }, middle: box(780, 241, 1140, 601), pieces };
             const log = {
                 frame: { viewport: { width: 1920, height: 1080 }, insets: { left: 0, top: 0, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } },
                 left: 0, top: 0, scale: 1, head: 0, usual: { width: 302, height: 332 }, opensTo: null, line: false, onBar: null,
             };
-            return { input, ...layoutHud(input), requestsWant: 164, mapRise: 0.5, realPx: 1, partyFolded: false, moves: { width: 1002, least: 300, most: 1002 }, log };
+            return { input, ...layoutHud(input), requestsWant: 164, mapRise: 0.5, realPx: 1, partyFolded: false, moves: { width: 1002, least: 300, most: 1002 }, log, hidden: (['requests', 'minimap', 'log'] as const).filter(id => ui.hudHidden(id)), hiddenMoves: ui.hudHidden('move-bar') ? 1002 : null };
         });
         const fixture = TestBed.createComponent(HudArrangeModeComponent);
         fixture.componentRef.setInput('arranger', { view, carry } as unknown as HudArranger);
@@ -331,6 +332,75 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
         act('undo').click();
         act('undo').click();
         expect(ui.chatLayout()).toBeUndefined();
+    });
+
+    it('hides the picked piece and leaves its outline to bring it back by, each one change to undo (doc 116 §10)', () => {
+        const { ui, settle } = open();
+        press('e');
+        settle();
+        expect(act('hide').textContent?.trim()).toBe('Hide');
+        act('hide').click();
+        settle();
+        expect(ui.hudHidden('requests')).toBe(true);
+        expect(el('[role="status"]').textContent).toBe('Requests: hidden.');
+        expect(grab('requests').getAttribute('aria-label')).toBe('Requests, hidden');
+        expect(el('[data-piece="requests"]').classList.contains('out')).toBe(true);
+        expect(el('[data-piece="requests"] .tag').textContent).toBe('RequestsHidden');
+        expect(el('[data-piece="requests"] .dot')).not.toBeNull();
+        expect(act('hide').textContent?.trim()).toBe('Show');
+        expect(off(act('reset-all'))).toBe(false);
+
+        act('hide').click();
+        settle();
+        expect([ui.hudPieces(), el('[role="status"]').textContent]).toEqual([{}, 'Requests: shown again.']);
+        act('undo').click();
+        expect(ui.hudHidden('requests')).toBe(true);
+        act('undo').click();
+        expect(ui.hudPieces()).toEqual({});
+    });
+
+    it('hides the map by M\'s own choice and the log by Settings\' one, and the one reset brings all of it back', () => {
+        const { ui, settle } = open();
+        act('hide').click();
+        settle();
+        expect(ui.dungeonHudPrefs(false).minimap).toBe('hidden');
+        press('e');
+        settle();
+        press('e');
+        settle();
+        expect(act('hide').textContent?.trim(), 'the bar itself stays').toBe('Hide moves');
+        act('hide').click();
+        settle();
+        expect(el('[data-piece="move-bar"]').classList.contains('out')).toBe(false);
+        expect(el('.frame.moves .tag').textContent).toBe('MovesHidden');
+        expect([act('hide').textContent?.trim(), el('[role="status"]').textContent]).toEqual(['Show moves', 'Moves: hidden.']);
+        press('e');
+        settle();
+        expect(document.getElementById(act('hide').getAttribute('aria-describedby')!)?.textContent).toBe('Hides the chat too, in town as well.');
+        act('hide').click();
+        settle();
+        expect(ui.chatUi()).toBe('hide');
+        const hidden = () => (['minimap', 'move-bar', 'log'] as const).filter(id => ui.hudHidden(id));
+        expect(hidden()).toEqual(['minimap', 'move-bar', 'log']);
+
+        act('reset-all').click();
+        settle();
+        expect([hidden(), off(act('reset-all'))]).toEqual([[], true]);
+        act('undo').click();
+        expect(hidden()).toEqual(['minimap', 'move-bar', 'log']);
+        act('put-back').click();
+        expect(hidden(), 'Put back shows the one').toEqual(['minimap', 'move-bar']);
+    });
+
+    it('never hides HP and Belly, and says so', () => {
+        const { ui, settle } = open();
+        press('q');
+        settle();
+        expect(document.activeElement).toBe(grab('vitals'));
+        expect(off(act('hide'))).toBe(true);
+        expect(document.getElementById(act('hide').getAttribute('aria-describedby')!)?.textContent).toBe('HP and Belly always stay in sight.');
+        act('hide').click();
+        expect(ui.hudPieces()).toEqual({});
     });
 
     it('takes the bar from place to place by one arrow, and offers only the places it can have', () => {

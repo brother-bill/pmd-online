@@ -22513,18 +22513,33 @@
                     "back": "{{piece}} is back in its usual place.",
                     "reset": "Every piece is back in its usual place.",
                     "undone": "Change undone.",
-                    "no_room": "There isn't enough room there: {{piece}}."
+                    "no_room": "There isn't enough room there: {{piece}}.",
+                    "hidden": "{{piece}}: hidden.",
+                    "shown": "{{piece}}: shown again."
                 },
                 "settings": {
                     "reset": "Reset HUD layout",
                     "undo": "Undo reset",
-                    "hint": "Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device.",
-                    "done": "The HUD is back to its usual layout."
+                    "hint": "Shows everything you've hidden, and puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device.",
+                    "done": "The HUD is back to its usual layout.",
+                    "moves": "Moves on the dungeon bar",
+                    "moves_hint": "Hide takes your moves off the bar at the bottom of the screen. Their keys, the move wheel and the menu still work, and the quick items, Bag and Menu stay. A phone or a narrow window always shows them. Remembered on this device."
                 },
                 "move": {
                     "keyboard": "Arrow keys move the piece.",
                     "gamepad": "Press the piece, then use the d-pad.",
                     "touch": "Drag the piece to move it."
+                },
+                "hide": "Hide",
+                "show": "Show",
+                "hide_moves": "Hide moves",
+                "show_moves": "Show moves",
+                "hidden": "Hidden",
+                "is_hidden": "{{piece}}, hidden",
+                "note": {
+                    "vitals": "HP and Belly always stay in sight.",
+                    "party": "Returns if a teammate is low or down.",
+                    "log": "Hides the chat too, in town as well."
                 }
             }
         },
