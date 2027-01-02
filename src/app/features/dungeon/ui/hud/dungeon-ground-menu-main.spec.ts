@@ -10,6 +10,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonActionService } from '../../services/dungeon-action.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { UnstuckService } from '../../services/unstuck.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -213,6 +215,41 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
             expect(rows.some(row => row.includes(gone))).toBe(false);
         }
         expect(view.unstuckRow()).toBeUndefined();
+    });
+
+    describe('Arrange HUD (doc 116 §7)', () => {
+        const balance = BALANCE.hudPieces as { offered: boolean };
+        const shipped = balance.offered;
+        afterEach(() => void (balance.offered = shipped));
+        const row = (view: ReturnType<typeof render>) => view.rows().find(each => each.textContent?.trim() === 'dungeon.hud.arrange.open');
+
+        it('is not listed until the owner turns it on', () => {
+            expect(shipped).toBe(false);
+            const view = render();
+            view.key('Escape');
+            expect(row(view)).toBeUndefined();
+        });
+
+        it('stands over Options once it is, closes the menu and opens the mode', () => {
+            balance.offered = true;
+            const view = render();
+            const mode = vi.spyOn(TestBed.inject(HudArrangeService), 'open').mockImplementation(() => !view.open());
+            view.key('Escape');
+            const rows = labels(view);
+            expect(rows.indexOf('dungeon.hud.arrange.open')).toBe(rows.indexOf('dungeon.hud.menu.options') - 1);
+            expect(pressActivationKey(row(view)!, 'Enter')).toBe(true);
+            view.fixture.detectChanges();
+            expect(view.open()).toBe(false);
+            expect(mode).toHaveBeenCalledTimes(1);
+        });
+
+        it('is not listed on a phone, whose panels have one layout', () => {
+            balance.offered = true;
+            const view = render();
+            vi.spyOn(TestBed.inject(PhoneLayoutService), 'phone').mockReturnValue(true);
+            view.key('Escape');
+            expect(row(view)).toBeUndefined();
+        });
     });
 
     // Doc 95 §1.4 (RM-2): a Weekly Trial's omen, by name, on the top page.

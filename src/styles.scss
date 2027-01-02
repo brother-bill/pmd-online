@@ -104,7 +104,8 @@
     //   button just above it (app-intro-skip).
     // - dock: the bottom-right HUD dock and the chat widget.
     // - hud-menu: the design-space overlay while the dungeon menu is open on
-    //   a touch screen held sideways, so the menu is over the open log.
+    //   a touch screen held sideways, so the menu is over the open log, and
+    //   while the HUD is being arranged, which puts a frame on the log.
     // - touch-deck: the landscape virtual gamepad, over the canvas.
     // - wheel: the move and emote wheels, over the deck they are opened from.
     // - banner: screen-space notices (rejoin, transfer, gift, update…).

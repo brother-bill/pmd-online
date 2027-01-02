@@ -2317,7 +2317,10 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         const scss = read('src/app/shell/phaser-game/phaser-game.component.scss');
         const sideways = scss.slice(scss.lastIndexOf('(orientation: landscape)'));
         expect(sideways).toMatch(/app-ui-overlay\.menu-open \{\s*z-index: var\(--pmd-z-hud-menu\);/);
-        expect(scss.match(/--pmd-z-hud-menu/g)).toHaveLength(1);
+        // There alone for the menu. The HUD's arrange mode is the other one up there, on any screen: it has a frame on the log (doc 116).
+        expect(scss.match(/\.menu-open/g)).toHaveLength(1);
+        expect(scss).toMatch(/app-ui-overlay\.arranging \{\s*z-index: var\(--pmd-z-hud-menu\);/);
+        expect(scss.match(/--pmd-z-hud-menu/g)).toHaveLength(2);
         expect(read('src/app/shell/phaser-game/phaser-game.component.html')).toContain('[class.menu-open]="dungeon.groundMenuOpen()"');
     });
 

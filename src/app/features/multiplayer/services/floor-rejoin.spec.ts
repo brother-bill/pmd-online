@@ -619,11 +619,12 @@ describe('FloorSyncService — a cold joiner whose id sorts lowest (doc 52 §3.3
 
         // The joiner's scene publishes where it is while it is still loading
         // enemies, seconds before it builds floor sync and asks: the
-        // incumbent has only presence to go on, and stands aside.
+        // incumbent has only presence to go on. It stood aside on that until
+        // 2027-01-01; now it waits for word of a floor that went further.
         const joinerLink = join(wire, JOINER);
         incumbent.session.presence = [dungeonPresence(JOINER, 1)];
         incumbent.sync.reevaluateHost();
-        expect(incumbent.sync.hostId()).toBe(JOINER);
+        expect(incumbent.sync.hostId()).toBe(INCUMBENT);
 
         joinerLink.session.presence = [dungeonPresence(INCUMBENT, 1)];
         joinerLink.sync.startFloor(1, undefined, { joiningInProgress: true });
@@ -631,8 +632,7 @@ describe('FloorSyncService — a cold joiner whose id sorts lowest (doc 52 §3.3
         joinerLink.sync.seedFloorEnemies(ROSTER);
         wire.flush();
 
-        // The request is what says the joiner has no floor to give: the
-        // incumbent takes its own back instead of waiting out a handover.
+        // The request is what says the joiner has no floor to give.
         expect(incumbent.sync.isHosting()).toBe(true);
         expect(incumbent.sync.hostId()).toBe(INCUMBENT);
         expect(incumbentAdopted).not.toHaveBeenCalled();

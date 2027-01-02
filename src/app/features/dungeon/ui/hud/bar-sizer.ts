@@ -59,6 +59,12 @@ export class BarSizer {
     /** How wide the moves are now, design px; 0 where the bar has no size of its own. */
     readonly width = computed(() => this.fit().width ?? this.range()?.most ?? 0);
 
+    /** That width, and how narrow and how wide it can be: null where there is nothing to choose. */
+    readonly size = computed(() => {
+        const range = this.range();
+        return range && this.sizable() ? { width: this.width(), ...range } : null;
+    });
+
     /** How much narrower than its own size the bar is, design px. */
     readonly given = computed(() => (this.range()?.most ?? 0) - this.width());
 

@@ -242,6 +242,8 @@ export interface FloatingSolveInput extends PanelFrame {
     readonly obstacles: readonly NoticeRect[];
     /** Where it wants to stand, when that is not what the layout's fractions say. */
     readonly home?: NoticeRect | null;
+    /** A height under the minimum that it takes before it covers anything. */
+    readonly tightHeight?: number | undefined;
 }
 
 /**
@@ -250,12 +252,16 @@ export interface FloatingSolveInput extends PanelFrame {
  */
 export function solveFloatingRect(layout: PanelLayout, input: FloatingSolveInput): NoticeRect {
     const preferred = input.home ?? layoutToRect(layout, input);
-    return placeFloatingPanel({
+    const place = (height: number) => placeFloatingPanel({
         viewport: input.viewport,
         insets: input.insets,
         margin: input.margin,
         preferred,
-        minSize: input.minSize,
+        minSize: { ...input.minSize, height },
         obstacles: input.obstacles,
-    }).rect;
+    });
+    const usual = place(input.minSize.height);
+    if (usual.clear || input.tightHeight === undefined) return usual.rect;
+    const tight = place(Math.min(input.minSize.height, input.tightHeight));
+    return tight.clear ? tight.rect : usual.rect;
 }

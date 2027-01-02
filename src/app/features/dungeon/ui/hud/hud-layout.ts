@@ -30,8 +30,10 @@ export interface HudLayoutPiece {
     readonly least?: Size | undefined;
     /** It shrinks without changing its shape: the map. */
     readonly keepsShape?: boolean;
-    /** Something else draws it (the log, until doc 116's step 4): it stands where it is, before every other piece. */
+    /** It stands where it is, before every other piece: the log in its corner or its dock, which the party panel stops over. */
     readonly fixed?: boolean;
+    /** What it keeps from every other piece, even where it is put: the log's own, which is more than the HUD's. */
+    readonly gap?: number;
     /** The height its content asks for. Over its own height it gets what is free, and scrolls the rest (rule 4). */
     readonly fullHeight?: number | undefined;
 }
@@ -57,6 +59,8 @@ export interface HudLayout {
     readonly boxes: Readonly<Partial<Record<HudLayoutId, NoticeRect>>>;
     /** The pieces that fold away until the scene ends (rule 8). The usual layout folds by its own rules. */
     readonly away: readonly HudLayoutId[];
+    /** The place to store for the held piece, where it landed. */
+    readonly landed?: HudPlace;
 }
 
 /** Who takes its place first when the room is short (rule 6). */
@@ -78,7 +82,8 @@ const apart = (a: NoticeRect, b: NoticeRect): number =>
 
 type Room = Pick<HudLayoutInput, 'box' | 'edges'>;
 
-const boundsOf = ({ box, edges }: Room): NoticeRect => ({
+/** What a piece may stand in: the box less its edges. */
+export const boundsOf = ({ box, edges }: Room): NoticeRect => ({
     left: edges.left,
     top: edges.top,
     right: box.width - edges.right,
@@ -86,7 +91,7 @@ const boundsOf = ({ box, edges }: Room): NoticeRect => ({
 });
 
 /** Moved no further than it takes to be wholly inside `room`. */
-function inside(room: NoticeRect, box: NoticeRect): NoticeRect {
+export function inside(room: NoticeRect, box: NoticeRect): NoticeRect {
     const size = sizeOf(box);
     return at(clamp(box.left, room.left, room.right - size.width), clamp(box.top, room.top, room.bottom - size.height), size);
 }
@@ -106,7 +111,7 @@ export function hudPlaceOf(box: NoticeRect, room: Room): HudPlace {
 }
 
 /** A piece of this size at that place, wholly on the screen. */
-function boxAt({ x, dxEm, y, dyEm }: HudPlace, size: Size, bounds: NoticeRect): NoticeRect {
+export function boxAt({ x, dxEm, y, dyEm }: HudPlace, size: Size, bounds: NoticeRect): NoticeRect {
     const [dx, dy] = [dxEm * HUD_EM_DESIGN_PX, dyEm * HUD_EM_DESIGN_PX];
     const left = { left: bounds.left + dx, middle: (bounds.left + bounds.right - size.width) / 2, right: bounds.right - dx - size.width }[x];
     return inside(bounds, at(left, y === 'top' ? bounds.top + dy : bounds.bottom - dy - size.height, size));
@@ -127,7 +132,8 @@ function fit(room: NoticeRect, size: Size, { least = size, keepsShape }: Pick<Hu
 function stand(id: HudLayoutId, piece: HudLayoutPiece, usual: NoticeRect, taken: readonly NoticeRect[], input: HudLayoutInput): NoticeRect | null {
     const bounds = boundsOf(input);
     const held = id === input.held;
-    const free = (box: NoticeRect) => !taken.some(other => covers(box, other));
+    const { gap = 0 } = piece;
+    const free = (box: NoticeRect) => !taken.some(other => covers(box, growRect(other, gap)));
     // Not chosen: where it always was, whatever else moved (rule 5).
     const untouched = !piece.place && !piece.size;
     if (untouched && free(usual)) return usual;
@@ -143,7 +149,7 @@ function stand(id: HudLayoutId, piece: HudLayoutPiece, usual: NoticeRect, taken:
     }
     if (free(wanted) && !covers(wanted, input.middle)) return wanted;
 
-    const stops = [...taken, input.middle].map(box => growRect(box, HUD_LAYOUT_GAP));
+    const stops = [...taken.map(box => growRect(box, Math.max(HUD_LAYOUT_GAP, gap))), growRect(input.middle, HUD_LAYOUT_GAP)];
     const spots = (region: NoticeRect, gives: Pick<HudLayoutPiece, 'least' | 'keepsShape'>) =>
         clearBoxes(region, stops).flatMap(room => {
             const fitted = fit(room, size, gives);
@@ -196,10 +202,12 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
         if (!box) return asToday;
         boxes[id] = box;
     }
+    // Before it grows: that is away from the edge it was let go at.
+    const landed = held && boxes[held] && hudPlaceOf(boxes[held], input);
     for (const id of ids) {
         const others = ids.filter(each => each !== id).map(each => boxes[each]!);
         boxes[id] = grow(boxes[id]!, pieces[id]!.fullHeight ?? 0, others, input);
     }
     const { story } = input;
-    return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [] };
+    return { arranged: true, boxes, away: story ? ids.filter(id => story.some(box => covers(boxes[id]!, box))) : [], ...(landed ? { landed } : {}) };
 }

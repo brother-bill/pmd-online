@@ -22455,6 +22455,66 @@
                     "label": "Reset moves bar width",
                     "done": "The moves bar is back to its usual width."
                 }
+            },
+            "arrange": {
+                "open": "Arrange HUD",
+                "title": "Arrange the HUD",
+                "size": "Size",
+                "width": "Width",
+                "height": "Height",
+                "smaller": "Smaller",
+                "larger": "Larger",
+                "percent": "{{percent}}%",
+                "put_back": "Put back",
+                "undo": "Undo",
+                "reset_all": "Reset all",
+                "done": "Done",
+                "previous": "Previous piece",
+                "next": "Next piece",
+                "places": "Places",
+                "changed": "{{piece}}, changed",
+                "hint": "Drag it, or use the arrow keys. With a controller, press it and then use the d-pad.",
+                "no_room": "There isn't enough room to arrange the HUD here. Your layout is kept.",
+                "piece": {
+                    "minimap": "Minimap",
+                    "requests": "Requests",
+                    "party": "Party panel",
+                    "vitals": "HP and Belly",
+                    "floor": "Floor counter",
+                    "toolbar": "Face button",
+                    "move-bar": "Moves and items bar",
+                    "log": "Log"
+                },
+                "place": {
+                    "top-left": "Top left",
+                    "top": "Top",
+                    "top-right": "Top right",
+                    "left": "Left",
+                    "middle": "Middle",
+                    "right": "Right",
+                    "bottom-left": "Bottom left",
+                    "bottom": "Bottom",
+                    "bottom-right": "Bottom right"
+                },
+                "said": {
+                    "place": "{{piece}}: {{place}}.",
+                    "size": "{{what}}: {{percent}}%.",
+                    "back": "{{piece}} is back in its usual place.",
+                    "reset": "Every piece is back in its usual place.",
+                    "undone": "Change undone.",
+                    "no_room": "There isn't enough room there: {{piece}}."
+                },
+                "settings": {
+                    "reset": "Reset HUD layout",
+                    "undo": "Undo reset",
+                    "hint": "Puts the chat and every piece of the dungeon HUD back in its usual place at its usual size. Remembered on this device.",
+                    "done": "The HUD is back to its usual layout."
+                },
+                "move": {
+                    "keyboard": "Arrow keys move the piece.",
+                    "gamepad": "Press the piece, then use the d-pad.",
+                    "touch": "Drag the piece to move it."
+                }
             }
         },
         "swap": {

@@ -14,7 +14,7 @@
     @if (colosseum3d.isOpen() || colosseum3d.interrupted()) {
         <app-colosseum-3d-host />
     }
-    <app-ui-overlay *ngIf="uiOverlayReady()" [class.menu-open]="dungeon.groundMenuOpen()"></app-ui-overlay>
+    <app-ui-overlay *ngIf="uiOverlayReady()" [class.menu-open]="dungeon.groundMenuOpen()" [class.arranging]="hudArrange.on()"></app-ui-overlay>
     <!-- The one bottom-right HUD dock (#3112): the chat's resting form, the
          home's Decorate/Residents and the camp's "3D view", each
          declared where its logic lives (appHudDockItem). Inside the canvas

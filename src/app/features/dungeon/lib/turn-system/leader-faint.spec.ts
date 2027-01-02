@@ -76,7 +76,7 @@ function makeEngine(opts: { mpSpectator?: boolean; openFloor?: boolean; walls?: 
                     : opts.openFloor ? { type: 2, roomIndex: 0 } : null,
         } as never,
         playerAdapter as never,
-        {} as never,
+        { getStairLocations: () => [] } as never,
     );
     if (opts.mpSpectator) engine.mpSpectatorDown = () => true;
     const down = () =>
