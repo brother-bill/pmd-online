@@ -1405,7 +1405,7 @@ export class DatabaseService {
      * reopened by this page, so the set only grows, by one per migration.
      */
     private readonly retiringDatabases = new Set<string>();
-    /** The save's files while the open migrates (`save-migration-disk.ts`). */
+    /** The save's files until the open's migrations are over (`save-migration-disk.ts`). */
     private readonly migrationDisk = new SaveMigrationDisk((file, wanted) => this.openFilesAgain(name => name === file, wanted));
     /**
      * The collections this build opens. The e2e build alone can raise one a
@@ -1422,8 +1422,8 @@ export class DatabaseService {
      * it is known closed for good no write reaches it
      * (`save-database-closed.ts`). The database a migration empties is
      * deleted, so a tab still on the previous build is told
-     * (`retire-migrated-database.ts`). A file the disk fails during a
-     * migration is opened once more (`save-migration-disk.ts`): outermost,
+     * (`retire-migrated-database.ts`). A file the disk fails before the
+     * migrations are over is opened once more (`save-migration-disk.ts`): outermost,
      * so the reads of `checkReadable` and the reopen do not pass through it.
      */
     private readonly storage = this.migrationDisk.guard(

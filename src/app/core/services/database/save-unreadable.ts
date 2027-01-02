@@ -1,7 +1,7 @@
 import { anyError, isSaveStorageDeletedError } from './save-database-deleted';
 import { toSaveDatabaseOpenError, type SaveDatabaseOpenError } from './open-save-database';
 import type { UnreadableCollection } from './save-database-reopen';
-import { saveStorageUnavailable } from './save-storage-unavailable';
+import { isQuotaExceededError, saveStorageUnavailable } from './save-storage-unavailable';
 
 /**
  * The save opens, and then nothing in it can be read (PMD-ONLINE-JH, -FH,
@@ -39,6 +39,15 @@ export function isUnreadableError(error: unknown): boolean {
     return saveStorageUnavailable(error) === 'disk' && !isSaveStorageDeletedError(error);
 }
 
+/**
+ * Whether `error` is the device failing the save: a file the browser cannot
+ * open, or no room left to write one (`QuotaExceededError`). Full storage
+ * refuses a new file's `open()` too, since making its tables is a write.
+ */
+export function isDeviceFailure(error: unknown): boolean {
+    return isUnreadableError(error) || isQuotaExceededError(error);
+}
+
 /** The slice of a `Dexie` `deferOpenFailure` uses. */
 export interface OpeningConnection {
     open(): PromiseLike<unknown>;
@@ -46,15 +55,16 @@ export interface OpeningConnection {
 
 /**
  * Let `connection`'s first `open()` resolve when the browser could not open
- * the file, so that it can be opened again (see the top of this file). Any
- * other failure, and every later `open()`, is as Dexie has it.
+ * the file, or had no room to make it, so that it can be opened again, and
+ * closed (see the top of this file). Any other failure, and every later
+ * `open()`, is as Dexie has it.
  */
 export function deferOpenFailure(connection: OpeningConnection): void {
     const open = connection.open.bind(connection);
     connection.open = () => {
         connection.open = open;
         return open().then(undefined, (error: unknown) => {
-            if (!isUnreadableError(error)) throw error;
+            if (!isDeviceFailure(error)) throw error;
             console.warn('[save] the browser could not open a file of the save', error);
             return connection;
         });
@@ -63,7 +73,7 @@ export function deferOpenFailure(connection: OpeningConnection): void {
 
 /**
  * Tell `answered` how every `open()` of `connection` went: the error when the
- * browser refused the file this way, null when it opened. Changes nothing
+ * device failed it (`isDeviceFailure`), null when it opened. Changes nothing
  * about it. For the files the read above never gets to: the ones a migration
  * works with (`save-migration-disk.ts`).
  */
@@ -74,20 +84,25 @@ export function watchOpening(connection: OpeningConnection, answered: (refusal: 
         void opening.then(
             () => answered(null),
             (error: unknown) => {
-                if (isUnreadableError(error)) answered(error);
+                if (isDeviceFailure(error)) answered(error);
             },
         );
         return opening;
     };
 }
 
-/** The failed open of a save whose collection cannot be read: the browser's own error, out of Dexie's wrapper. */
-export function unreadableOpenError({ collection, error }: UnreadableCollection): SaveDatabaseOpenError {
+/** The browser's own error in a device failure (`isDeviceFailure`), out of Dexie's wrapper. */
+export function browserErrorOf(error: unknown): unknown {
     let browsers = error;
     anyError(error, entry => {
-        if (entry['name'] !== 'UnknownError') return false;
+        if (entry['name'] !== 'UnknownError' && entry['name'] !== 'QuotaExceededError') return false;
         browsers = entry;
         return true;
     });
-    return toSaveDatabaseOpenError(browsers, collection);
+    return browsers;
+}
+
+/** The failed open of a save whose collection the device failed: the browser's own error. */
+export function unreadableOpenError({ collection, error }: UnreadableCollection): SaveDatabaseOpenError {
+    return toSaveDatabaseOpenError(browserErrorOf(error), collection);
 }
