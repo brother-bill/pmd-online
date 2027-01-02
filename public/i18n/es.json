@@ -21878,7 +21878,13 @@
                 "no_room": "Aquí no hay espacio suficiente para organizar el HUD. Tu disposición se conserva.",
                 "piece": {
                     "minimap": "Minimapa",
-                    "requests": "Encargos"
+                    "requests": "Encargos",
+                    "party": "Panel del equipo",
+                    "vitals": "PS y barriga",
+                    "floor": "Contador de pisos",
+                    "toolbar": "Botón Girar",
+                    "move-bar": "Barra de movimientos y objetos",
+                    "log": "Registro"
                 },
                 "place": {
                     "top-left": "Arriba a la izquierda",
@@ -21896,7 +21902,8 @@
                     "size": "{{what}}: {{percent}} %.",
                     "back": "{{piece}}: de nuevo en su sitio habitual.",
                     "reset": "Todos los elementos están de nuevo en su sitio habitual.",
-                    "undone": "Cambio deshecho."
+                    "undone": "Cambio deshecho.",
+                    "no_room": "Ahí no hay espacio suficiente: {{piece}}."
                 }
             }
         },

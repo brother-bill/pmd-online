@@ -260,6 +260,11 @@
     }
 }
 
+/* The HUD's arrange mode (doc 116) has a frame on the log too, which the dock holds. */
+app-ui-overlay.arranging {
+    z-index: var(--pmd-z-hud-menu);
+}
+
 /* The walk renderer shares the canvas box; the existing HUD stays above it. */
 app-view-3d-fallback-notice { z-index: 1; }
 

@@ -4,7 +4,9 @@ import { HUD_EM_DESIGN_PX, HUD_PIECES, type HudPieceId } from '../../../../core/
 import type { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HUD_OBSTACLES_MOVED } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import type { PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+import type { LogPiece, LogStand } from '../../services/phone-layout/phone-layout.service';
 import { clamp } from '../../../../shared/lib/util/clamp';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { HUD_AWAY_ATTR, HUD_EDGE_ATTR, estimateStoryBoxCovers, liveUiMagnification } from '../../lib/cutscene/scene-covers';
@@ -17,6 +19,25 @@ export interface HudArrangerSource {
     readonly allowed: Signal<boolean>;
     /** The arrange mode is up (`HudArrangeService`): what it stands on is measured with nothing chosen too. */
     readonly arranging: Signal<boolean>;
+    /** The log's side of it, which the chat widget draws; null where it is not a piece the player may move. */
+    readonly log?: Signal<LogPiece | null>;
+}
+
+/** What the arrange mode needs for the log, whose place is the chat's own (`ChatLayout`, client px). */
+export interface HudArrangeLog {
+    readonly frame: PanelFrame;
+    /** The HUD's corner on the screen and its scale: client px = corner + design px * scale. */
+    readonly left: number;
+    readonly top: number;
+    readonly scale: number;
+    /** What the buttons on its top edge stand over it, design px: they are part of the piece. */
+    readonly head: number;
+    /** Its usual size, as last seen in its dock: what its percent is of. */
+    readonly usual: { readonly width: number; readonly height: number };
+    /** It is folded, and opens to this height, client px. */
+    readonly opensTo: number | null;
+    /** It is the one line over the bar, which nowhere else is so low. */
+    readonly line: boolean;
 }
 
 /** What the arrange mode works from, all of it design px from the HUD's corner. */
@@ -32,6 +53,12 @@ export interface HudArrangeView {
     readonly mapRise: number;
     /** One CSS px. */
     readonly realPx: number;
+    /** Its width is the folded panel's own. */
+    readonly partyFolded: boolean;
+    /** The width of the bar's moves, and how narrow and how wide they can be. Null where the bar has no size of its own. */
+    readonly moves: HudArrangerFacts['moves'];
+    /** Null where the log is not the player's to move, or not on the screen. */
+    readonly log: HudArrangeLog | null;
 }
 
 /** What the HUD knows and its boxes do not say. */
@@ -44,6 +71,8 @@ export interface HudArrangerFacts {
     readonly smallMap: boolean;
     /** A scripted scene is up. */
     readonly scene: boolean;
+    /** What the bar's moves take and can take (`BarSizer`), design px. */
+    readonly moves: { readonly width: number; readonly least: number; readonly most: number } | null;
 }
 
 /** The element whose box a piece is. */
@@ -69,6 +98,12 @@ const height = (box: NoticeRect): number => box.bottom - box.top;
 /** The room a piece keeps for its drop, design px. */
 const foot = (el: Element): number => Number.parseFloat(getComputedStyle(el).paddingBottom) || 0;
 const px = (value: number): string => `${Math.round(value * 100) / 100}px`;
+
+interface Carried {
+    readonly id: HudLayoutId;
+    readonly dx: number;
+    readonly dy: number;
+}
 
 interface Drawn {
     readonly boxes: HudLayout['boxes'];
@@ -114,7 +149,12 @@ export class HudArranger {
 
     private drawn: Drawn | null = null;
     private measured: HudArrangeView | null = null;
-    private carried: { readonly id: HudPieceId; readonly dx: number; readonly dy: number } | null = null;
+    /** Where the log stands by the rules, for the chat widget, where it has a place of its own. */
+    logStand: LogStand | null = null;
+    private logUsual: HudArrangeLog['usual'] | null = null;
+    private scale = 1;
+
+    private carried: Carried | null = null;
     private said = '';
     private requestsWant = 0;
     private undo: (() => void)[] = [];
@@ -138,6 +178,7 @@ export class HudArranger {
         const frame = this.source.host.querySelector<HTMLElement>('.hud-frame');
         const marks = new Map<Element, { edge: string; away: boolean }>();
         this.measured = null;
+        this.logStand = null;
         this.drawn = this.active() && frame && frame.offsetWidth > 0 ? this.stand(frame, facts, marks) : null;
         this.arrangeView.set(this.source.arranging() ? this.measured : null);
         this.lift(this.carried);
@@ -157,18 +198,22 @@ export class HudArranger {
     }
 
     /** A piece follows the player's hand by this much, design px, until it is let go (null). Nothing is measured for it. */
-    carry(id: HudPieceId, by: { readonly dx: number; readonly dy: number } | null): void {
+    carry(id: HudLayoutId, by: { readonly dx: number; readonly dy: number } | null): void {
         this.lift(null);
         this.carried = by && { id, ...by };
         this.lift(this.carried);
     }
 
     private lifted: HTMLElement | null = null;
-    private lift(to: { readonly id: HudPieceId; readonly dx: number; readonly dy: number } | null): void {
+    private lift(to: Carried | null): void {
         for (const name of ['transform', 'z-index']) this.lifted?.style.removeProperty(name);
-        this.lifted = to && this.source.host.querySelector<HTMLElement>(STOOD[to.id] ?? BOX[to.id]);
+        // The log is drawn on the screen itself, in CSS px.
+        const [root, selector, scale] = to?.id === 'log'
+            ? [this.source.host.ownerDocument, '.chat-panel', this.scale] as const
+            : [this.source.host, to && (STOOD[to.id] ?? BOX[to.id]), 1] as const;
+        this.lifted = selector ? root.querySelector<HTMLElement>(selector) : null;
         if (!to || !this.lifted) return;
-        this.lifted.style.setProperty('transform', `translate(${px(to.dx)}, ${px(to.dy)})`);
+        this.lifted.style.setProperty('transform', `translate(${px(to.dx * scale)}, ${px(to.dy * scale)})`);
         this.lifted.style.setProperty('z-index', '2');
     }
 
@@ -241,7 +286,7 @@ export class HudArranger {
     private stand(frame: HTMLElement, facts: HudArrangerFacts, marks: Map<Element, { edge: string; away: boolean }>): Drawn | null {
         const { host } = this.source;
         const view = host.getBoundingClientRect();
-        const scale = view.width / host.clientWidth || 1;
+        const scale = (this.scale = view.width / host.clientWidth || 1);
         const inBox = (r: Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>): NoticeRect => ({
             left: (r.left - view.left) / scale, top: (r.top - view.top) / scale, right: (r.right - view.left) / scale, bottom: (r.bottom - view.top) / scale,
         });
@@ -287,8 +332,8 @@ export class HudArranger {
             if (!piece) continue;
             pieces[id] = { usual: piece.usual, place: this.source.settings.hudPiece(id)?.place, ...this.sized(id, piece, facts, map) };
         }
-        const log = Array.from(host.ownerDocument.querySelectorAll('.chat-panel'), boxOf).find(r => width(r) >= 1 && height(r) >= 1);
-        if (log) pieces.log = { usual: log, fixed: true };
+        const log = this.log(pieces, boxOf, inBox, scale);
+        if (log) pieces.log = log.piece;
 
         // The leader stands in the middle of what the bar leaves (`hud-bar-framing.ts`).
         const barTop = (this.source.settings.hudPiece('toolbar')?.place ? at['move-bar']?.usual : barSlot)?.top ?? box.height;
@@ -300,8 +345,11 @@ export class HudArranger {
         const layout = layoutHud(input);
         this.measured = {
             input, boxes: layout.boxes, arranged: layout.arranged, requestsWant: this.requestsWant,
-            mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale,
+            mapRise: map ? height(map.canvas) / width(map.canvas) : 0, realPx: 1 / scale, partyFolded: facts.partyFolded, moves: facts.moves,
+            log: log?.movable ? { frame: log.movable, left: view.left, top: view.top, scale, head: log.head, usual: log.usual, opensTo: log.opensTo, line: log.line } : null,
         };
+        // While nothing else is chosen the log finds its own room.
+        if (!layout.arranged && log) this.measured = { ...this.measured, boxes: { ...layout.boxes, log: log.drawn } };
         if (!layout.arranged) {
             // What was sized to be measured goes back too.
             for (const undo of this.undo) undo();
@@ -310,6 +358,12 @@ export class HudArranger {
         }
 
         const { boxes } = layout;
+        if (log?.wants && boxes.log) {
+            const { left, top, right, bottom } = boxes.log;
+            const same = boxes.log === log.piece.usual;
+            const rect = { left: view.left + left * scale, top: view.top + (top + log.raised) * scale, right: view.left + right * scale, bottom: view.top + bottom * scale };
+            this.logStand = { wants: log.wants, rect: same && log.wanted ? log.wanted : rect };
+        }
         const usual: Partial<Record<HudLayoutId, NoticeRect>> = {};
         for (const id of HUD_PIECES) if (at[id]) usual[id] = at[id].usual;
         const out = (spot: { left: number; top: number }) => ({
@@ -355,6 +409,43 @@ export class HudArranger {
         if (banner && bannerAt) this.set(banner, { ...out({ left: bannerAt.left, top: bannerTop(bannerAt, Object.values(boxes), middle) }), width: px(width(bannerAt)), 'z-index': '1' });
         this.standBesideParty(boxes.party, box);
         return { boxes, usual, middle, height: box.height, asks: Object.fromEntries(HUD_PIECES.map(id => [id, pieces[id]?.fullHeight])) };
+    }
+
+    /**
+     * The log, with the buttons on its top edge. In its dock or its corner it
+     * stands where it is drawn, before every piece; with a place of its own it
+     * is one of them, by that place, so it has its turn in the order (rule 6).
+     */
+    private log(pieces: HudLayoutInput['pieces'], boxOf: (el: Element) => NoticeRect, inBox: (r: NoticeRect) => NoticeRect, scale: number) {
+        const panel = Array.from(this.source.host.ownerDocument.querySelectorAll('.chat-panel')).find(el => {
+            const box = boxOf(el);
+            return width(box) >= 1 && height(box) >= 1;
+        });
+        if (!panel) return null;
+        const at = boxOf(panel);
+        const tops = Array.from(panel.querySelectorAll('.log-head > *'), boxOf).filter(r => height(r) >= 1).map(r => r.top);
+        const head = Math.max(0, at.top - Math.min(at.top, ...tops));
+        // Not over a piece in its usual place, whose foot may be in reach of the buttons.
+        const raise = (box: NoticeRect): NoticeRect => {
+            const over = Object.values(pieces).map(piece => piece.usual).filter(r => r.left < box.right && box.left < r.right && r.bottom <= box.top + 1);
+            return { ...box, top: Math.min(box.top, Math.max(box.top - head, ...over.map(r => r.bottom))) };
+        };
+        const source = this.source.log?.() ?? null;
+        const wants = source?.wants() ?? null;
+        const movable = source?.frame() ?? null;
+        const drawn = raise(at);
+        if (movable && !wants && this.source.arranging() && !panel.classList.contains('floating')) this.logUsual = { width: width(drawn), height: height(drawn) };
+        // Folded it is two lines and a footer, whatever they wrap to: as high as the arrange mode showed it.
+        const folded = source?.folded() ?? false;
+        const wanted = wants && folded ? { ...wants, top: Math.max(wants.top, wants.bottom - BALANCE.hudPieces.log.folded * scale) } : wants;
+        const box = wanted ? raise(inBox(wanted)) : drawn;
+        const raised = wanted ? inBox(wanted).top - box.top : 0;
+        const low = folded ? BALANCE.hudPieces.log.folded : (movable?.minSize.height ?? 0) / scale;
+        const least = movable && { width: squeezedLog(movable, width(box) * scale) / scale, height: Math.min(height(box), low + raised) };
+        const piece: HudLayoutPiece = wants && least ? { usual: box, least } : { usual: box, fixed: true };
+        const opensTo = (this.source.arranging() && source?.opensTo()) || null;
+        const line = opensTo !== null && panel.classList.contains('over-bar') && !panel.classList.contains('floating');
+        return { piece, drawn, wants, wanted, raised, head, movable, usual: this.logUsual ?? BALANCE.hudPieces.log, opensTo, line };
     }
 
     /** The level-up panel is beside the leader's row, on the side of the party panel that faces the middle. */
@@ -421,6 +512,10 @@ export class HudArranger {
         );
     }
 }
+
+/** How narrow other pieces may make the log, CSS px: only the player makes it narrower than that. */
+const squeezedLog = (frame: PanelFrame, wide: number): number =>
+    Math.max(frame.minSize.width, Math.min(wide, BALANCE.chatFloat.squeezeWidthEm * frame.emPx));
 
 interface MapBoxes {
     readonly canvas: NoticeRect;

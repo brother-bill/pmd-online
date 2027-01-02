@@ -7,8 +7,11 @@ import { PictureLogService } from '../../../../core/services/touch-device/pictur
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { FloorWaitService } from '../floor-wait/floor-wait.service';
+import { HudArrangeService } from '../hud-arrange/hud-arrange.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { fitsCorner } from '../../../../shared/lib/floating-panel/panel-corner';
+import type { PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
+import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
@@ -47,6 +50,24 @@ export const PORTRAIT_QUERY = '(orientation: portrait)';
  *   clock out of its corner off one.
  */
 export type ChatLogPlacement = 'corner' | 'under-canvas' | 'picture' | 'left';
+
+/** The one log as a piece of the dungeon HUD: the chat widget draws it, and answers for it when it is asked (doc 116 §8). */
+export interface LogPiece {
+    /** The screen and its `em`, as its layouts are reckoned (`panel-geometry.ts`), at rest. */
+    frame(): PanelFrame;
+    /** Where the player's own place for it is at rest, client px, whatever is in the way. Null in its corner or its dock, where it is drawn by itself. */
+    wants(): NoticeRect | null;
+    /** It rests as its two newest lines. */
+    folded(): boolean;
+    /** How tall it opens, client px, while it is folded; null while it is open. */
+    opensTo(): number | null;
+}
+
+/** Where the HUD's rules stand a log that `wants` a place, client px. */
+export interface LogStand {
+    readonly wants: NoticeRect;
+    readonly rect: NoticeRect;
+}
 
 @Injectable({ providedIn: 'root' })
 export class PhoneLayoutService {
@@ -146,12 +167,12 @@ export class PhoneLayoutService {
     /**
      * The screen takes the player's own layout of the HUD (doc 116 §5,
      * `HudArranger`). A phone, the slim bar and a tablet with its touch buttons
-     * up keep the usual one. So does a text size over normal, until it has an
-     * arrangement of its own (§8, step 4).
+     * up keep the usual one. Text over the normal size has an arrangement of
+     * its own (`HudArrangementId`).
      */
     readonly hudArrangeable = computed(() => {
         const shape = this.barShape();
-        return !this.phone() && !this.deck.shown() && shape !== null && shape !== 'row' && this.settings.scale() <= 1;
+        return !this.phone() && !this.deck.shown() && shape !== null && shape !== 'row';
     });
 
     private readonly besideBar = signal<{ readonly px: number; readonly emPx: number } | null>(null, {
@@ -178,6 +199,15 @@ export class PhoneLayoutService {
         if (!layout?.corner || !this.store.dungeonActive() || !this.chatLogMovable()) return false;
         return this.barShape() === 'roomy' || (room !== null && fitsCorner(layout.widthEm, room.emPx, room.px));
     });
+
+    /** The HUD's arrange mode is up (`HudArrangeService`): the log is shown open, as the other pieces are, and is out of reach. */
+    readonly hudArranging = inject(HudArrangeService).on;
+    /** The HUD stands by the player's own layout: its pieces are clear of a log in the corner, and the log of them. */
+    readonly hudArranged = signal(false);
+    /** The log's side of that, while it is on a floor and may be moved. Set by the chat widget. */
+    readonly logPiece = signal<LogPiece | null>(null);
+    /** The HUD's answer for a log with a place of its own. Set by the dungeon HUD; null where the log finds its own room. */
+    readonly logStand = signal<LogStand | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 
     /** How far up from the picture's foot that log reaches, CSS px, 0 for none: the party panel stops over it. */
     readonly cornerLogPx = signal(0);

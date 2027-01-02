@@ -5312,7 +5312,7 @@ export class TestApiService implements TestApiHookSink {
                 this.uiSettings.setTouchButtonSize(size);
                 this.uiSettings.setTouchSidesSwapped(swapped);
             },
-            /** The dungeon HUD's pieces as a player placed and sized them (doc 116), live and kept; `{}` is the usual layout. */
+            /** The dungeon HUD's pieces as a player placed and sized them at this text size (doc 116), live and kept; `{}` is the usual layout. */
             hudPieces: (pieces: HudPiecePrefsMap) => this.uiSettings.setHudPieces(pieces),
             /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
             setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),

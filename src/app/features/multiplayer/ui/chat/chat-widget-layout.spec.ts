@@ -15,6 +15,8 @@ import { FeatureGateService } from '../../../town/services/feature-gate.service'
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { HudArrangeService } from '../../../dungeon/services/hud-arrange/hud-arrange.service';
+import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HUD_OBSTACLE_ATTR } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
@@ -1087,5 +1089,83 @@ describe('ChatWidgetComponent — made narrow, and put in the corner', () => {
         await ui.detect();
         expect(ui.settings.chatLayout()!.corner).toBeUndefined();
         expect(ui.drawn().left).toBeCloseTo(DOCKED.left + BALANCE.chatFloat.stepPx, 0);
+    });
+});
+
+describe('ChatWidgetComponent — the log as a piece of the dungeon HUD (doc 116 §8)', () => {
+    const SAVED: ChatLayout = { x: 0.5, y: 0.5, widthEm: 30, heightEm: 15 };
+
+    async function onFloor(layout?: ChatLayout) {
+        const ui = await setup(layout ? { layout } : {});
+        const layoutService = TestBed.inject(PhoneLayoutService);
+        ui.store.startDungeon();
+        await ui.detect();
+        return { ui, hud: layoutService };
+    }
+
+    it('says where it wants to stand on a floor, and nothing of it off one or in its dock', async () => {
+        const { ui, hud } = await onFloor();
+        expect(hud.logPiece()).not.toBeNull();
+        expect(hud.logPiece()!.wants(), 'docked, it is where it is drawn').toBeNull();
+        ui.settings.setChatLayout({ ...SAVED, corner: true });
+        await ui.detect();
+        expect(hud.logPiece()!.wants(), 'and in its corner').toBeNull();
+        ui.settings.setChatLayout(SAVED);
+        await ui.detect();
+        const wants = hud.logPiece()!.wants()!;
+        const at = layoutToRect(SAVED, ui.frame());
+        expect([wants.left, wants.top, wants.right, wants.bottom]).toEqual([at.left, at.top, at.right, at.bottom]);
+        ui.store.endDungeon();
+        await ui.detect();
+        expect(hud.logPiece()).toBeNull();
+    });
+
+    it('stands where the HUD stands it, for the place it wants now and no other', async () => {
+        const { ui, hud } = await onFloor(SAVED);
+        const wants = hud.logPiece()!.wants()!;
+        const rect = { left: 40, top: 60, right: 40 + wants.right - wants.left, bottom: 60 + wants.bottom - wants.top };
+        hud.logStand.set({ wants, rect });
+        await ui.detect();
+        expect([ui.drawn().left, ui.drawn().top]).toEqual([expect.closeTo(40, 0), expect.closeTo(60, 0)]);
+        expect(ui.settings.chatLayout(), 'never saved').toEqual(SAVED);
+        // Moved on, the answer is an old one.
+        ui.settings.setChatLayout({ ...SAVED, x: 0.9 });
+        await ui.detect();
+        expect(ui.drawn().left).toBeCloseTo(layoutToRect({ ...SAVED, x: 0.9 }, ui.frame()).left, 0);
+    });
+
+    it('is open and out of reach while the HUD is arranged, and as it was after', async () => {
+        const { ui, hud } = await onFloor(SAVED);
+        ui.settings.setDungeonHud('log', 'collapsed');
+        await ui.detect();
+        expect(ui.panel()!.classList).toContain('log-folded');
+        expect(hud.logPiece()!.opensTo()).toBeCloseTo(15 * ui.frame().emPx, 1);
+        expect(hud.logPiece()!.wants()!.top, 'folded, it wants no more than it takes').toBeGreaterThan(layoutToRect(SAVED, ui.frame()).top);
+        TestBed.inject(HudArrangeService).open();
+        await ui.detect();
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        expect(ui.panel()!.hasAttribute('inert')).toBe(true);
+        expect(hud.logPiece()!.opensTo()).toBeNull();
+        TestBed.inject(HudArrangeService).close();
+        await ui.detect();
+        expect(ui.panel()!.classList).toContain('log-folded');
+        expect(ui.panel()!.hasAttribute('inert')).toBe(false);
+    });
+
+    it('made narrow and folded, is no taller than the whole log', async () => {
+        const { ui, hud } = await onFloor(SAVED);
+        ui.settings.setDungeonHud('log', 'collapsed');
+        await ui.detect();
+        expect(px(ui.panel()!.style.maxHeight)).toBeCloseTo(15 * ui.frame().emPx, 1);
+        expect(ui.panel()!.style.height).toBe('');
+
+        // Nor than the room the HUD has for it, where that is less than its two lines take.
+        const wants = hud.logPiece()!.wants()!;
+        hud.logStand.set({ wants, rect: { ...wants, top: wants.bottom - 50 } });
+        await ui.detect();
+        expect(ui.panel()!.style.maxHeight).toBe('50px');
+        hud.logStand.set({ wants, rect: wants });
+        await ui.detect();
+        expect(px(ui.panel()!.style.maxHeight)).toBeCloseTo(15 * ui.frame().emPx, 1);
     });
 });

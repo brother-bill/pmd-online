@@ -55,8 +55,19 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
                 const height = heightEm === undefined ? usual.bottom - usual.top : heightEm * HUD_EM_DESIGN_PX;
                 pieces[id] = { ...PIECES[id]!, place, size: widthEm ?? heightEm ? { width, height } : undefined, ...(heightEm === undefined ? {} : { fullHeight: undefined }) };
             }
+            for (const id of ['vitals', 'move-bar'] as const) pieces[id] = { ...PIECES[id]!, place: ui.hudPiece(id)?.place };
+            const layout = ui.chatLayout();
+            if (layout) {
+                const size = { width: layout.widthEm * 36, height: layout.heightEm * 36 };
+                const [left, top] = [layout.x * (1920 - size.width), layout.y * (1080 - size.height)];
+                pieces.log = { usual: box(left, top, left + size.width, top + size.height) };
+            }
             const input = { box: { width: 1920, height: 1080 }, edges: { left: 16, top: 16, right: 16, bottom: 16 }, middle: box(780, 241, 1140, 601), pieces };
-            return { input, ...layoutHud(input), requestsWant: 164, mapRise: 0.5, realPx: 1 };
+            const log = {
+                frame: { viewport: { width: 1920, height: 1080 }, insets: { left: 0, top: 0, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } },
+                left: 0, top: 0, scale: 1, head: 0, usual: { width: 302, height: 332 }, opensTo: null, line: false,
+            };
+            return { input, ...layoutHud(input), requestsWant: 164, mapRise: 0.5, realPx: 1, partyFolded: false, moves: { width: 1002, least: 300, most: 1002 }, log };
         });
         const fixture = TestBed.createComponent(HudArrangeModeComponent);
         fixture.componentRef.setInput('arranger', { view, carry } as unknown as HudArranger);
@@ -183,10 +194,10 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
         expect(document.activeElement).toBe(grab('requests'));
         act('put-back').click();
         expect(ui.hudPieces()).toEqual({ minimap: { place }, 'move-bar': { widthEm: 20 } });
-        fixture.componentInstance.onPad('hudArrangeNext');
+        fixture.componentInstance.onPad('hudArrangePrev');
         settle();
         expect(document.activeElement).toBe(grab('minimap'));
-        press('q');
+        press('e');
         expect(document.activeElement).toBe(grab('requests'));
         act('reset-all').click();
         expect(ui.hudPieces()).toEqual({});
@@ -261,6 +272,87 @@ describe('HudArrangeModeComponent (doc 116 §7)', () => {
         expect(mode.close).toHaveBeenCalled();
         room.set(true);
         settle();
-        expect(host.querySelectorAll('.frame')).toHaveLength(2);
+        expect(host.querySelectorAll('.frame')).toHaveLength(6);
+    });
+
+    it('steps through every piece on the screen, round it from the top left, each with the sizes it has', () => {
+        const { settle } = open();
+        const seen: string[][] = [];
+        for (let i = 0; i < 6; i++) {
+            press('e');
+            settle();
+            const grabbed = document.activeElement as HTMLElement;
+            const frame = grabbed.closest<HTMLElement>('.frame')!;
+            const axes = Array.from(host.querySelectorAll<HTMLElement>('.size'), each => each.getAttribute('aria-label')!);
+            expect(frame.querySelector('.corner') !== null, 'a corner to drag').toBe(axes.length > 0);
+            seen.push([grabbed.getAttribute('aria-label')!, ...axes]);
+        }
+        expect(seen).toEqual([
+            ['Requests', 'Width', 'Height'], ['Moves and items bar', 'Width'], ['Log', 'Width', 'Height'],
+            ['Party panel', 'Width'], ['HP and Belly'], ['Minimap', 'Size'],
+        ]);
+    });
+
+    it('moves the log in the chat\'s own layout, with the dot, Put back, Undo and Reset all of any piece', () => {
+        const { ui, settle } = open();
+        press('e');
+        settle();
+        press('e');
+        settle();
+        press('e');
+        settle();
+        expect(document.activeElement).toBe(grab('log'));
+        el('[data-place="right"]').click();
+        settle();
+        expect(el('[role="status"]').textContent).toBe('Log: Right.');
+        const right = ui.chatLayout();
+        expect(right).toBeDefined();
+        expect(ui.hudPieces()).toEqual({});
+        expect(grab('log').getAttribute('aria-label')).toBe('Log, changed');
+        act('put-back').click();
+        settle();
+        expect(ui.chatLayout()).toBeUndefined();
+        act('undo').click();
+        expect(ui.chatLayout()).toEqual(right);
+        settle();
+        act('reset-all').click();
+        expect([ui.chatLayout(), ui.hudPieces()]).toEqual([undefined, {}]);
+        act('undo').click();
+        act('undo').click();
+        expect(ui.chatLayout()).toBeUndefined();
+    });
+
+    it('takes the bar from place to place by one arrow, and offers only the places it can have', () => {
+        const { ui, settle } = open();
+        press('e');
+        settle();
+        press('e');
+        settle();
+        expect(document.activeElement).toBe(grab('move-bar'));
+        const offered = () => Array.from(host.querySelectorAll<HTMLElement>('.nine button')).filter(each => !off(each)).map(each => each.dataset['place']);
+        expect(offered(), 'the log is in its corner').toEqual(['bottom-right']);
+        press('ArrowLeft');
+        el('[data-place="bottom"]').click();
+        expect(ui.hudPieces()).toEqual({});
+        settle();
+        expect(el('[role="status"]').textContent).toBe('There isn\'t enough room there: Moves and items bar.');
+
+        ui.setChatLayout({ x: 1, y: 0.55, widthEm: 302 / 36, heightEm: 332 / 36 });
+        settle();
+        expect(offered()).toEqual(['bottom-left', 'bottom', 'bottom-right']);
+        press('ArrowLeft');
+        settle();
+        expect(ui.hudPiece('move-bar')?.place?.x).toBe('middle');
+        press('ArrowLeft');
+        settle();
+        expect(ui.hudPiece('move-bar')?.place?.x).toBe('left');
+        expect(el('[role="status"]').textContent).toBe('Moves and items bar: Bottom left.');
+        press('ArrowUp');
+        press('ArrowRight');
+        press('ArrowRight');
+        settle();
+        press('ArrowRight');
+        settle();
+        expect(ui.hudPiece('move-bar')).toBeUndefined();
     });
 });

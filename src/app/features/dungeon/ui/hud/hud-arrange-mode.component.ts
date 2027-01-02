@@ -14,7 +14,6 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { injectText } from '../../../../core/services/i18n/inject-text';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
-import type { HudPiecePrefsMap } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DIALOG_TAB_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
@@ -24,8 +23,9 @@ import { HudArrangeService } from '../../services/hud-arrange/hud-arrange.servic
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import {
     HUD_NINE,
-    HUD_SIZE_AXES,
     arrangeable,
+    besideBar,
+    canStand,
     growsTo,
     isChanged,
     land,
@@ -36,17 +36,25 @@ import {
     resize,
     sameBox,
     shiftRect,
+    sizeAxes,
     step,
     type HudArrangePiece,
     type HudChange,
+    type HudChosen,
     type HudNine,
     type HudSizeAxis,
 } from './hud-arrange';
 import type { HudArranger } from './hud-arranger';
 
 const PIECE_KEYS: Readonly<Record<HudArrangePiece, string>> = {
+    party: 'dungeon.hud.arrange.piece.party',
+    vitals: 'dungeon.hud.arrange.piece.vitals',
+    floor: 'dungeon.hud.arrange.piece.floor',
     minimap: 'dungeon.hud.arrange.piece.minimap',
     requests: 'dungeon.hud.arrange.piece.requests',
+    toolbar: 'dungeon.hud.arrange.piece.toolbar',
+    'move-bar': 'dungeon.hud.arrange.piece.move-bar',
+    log: 'dungeon.hud.arrange.piece.log',
 };
 const PLACE_KEYS: Readonly<Record<HudNine, string>> = {
     'top-left': 'dungeon.hud.arrange.place.top-left', top: 'dungeon.hud.arrange.place.top', 'top-right': 'dungeon.hud.arrange.place.top-right',
@@ -125,6 +133,7 @@ interface Held {
                 @if (frame.changed) {
                 <span class="dot" aria-hidden="true"></span>
                 }
+                @if (frame.sized) {
                 <!-- For a pointer alone: the panel's − and + size it for everyone. -->
                 <button
                     type="button"
@@ -141,6 +150,7 @@ interface Held {
                     (dragStart)="hold(frame.id, true)"
                     (dragMove)="carry($event)"
                     (dragEnd)="letGo($event)"><span class="grip"></span></button>
+                }
             </div>
             }
             <p id="hud-arrange-hint" class="sr-only">{{ t('dungeon.hud.arrange.hint') }}</p>
@@ -177,6 +187,7 @@ interface Held {
                             [attr.data-place]="nine"
                             [attr.aria-label]="t(placeKeys[nine])"
                             [attr.aria-pressed]="standsAt() === nine"
+                            [attr.aria-disabled]="places().includes(nine) ? null : 'true'"
                             (click)="toNine(nine)"></button>
                         }
                     </div>
@@ -488,7 +499,10 @@ export class HudArrangeModeComponent {
             const name = this.t(PIECE_KEYS[id]);
             const changed = this.changed(id);
             const box = held?.id === id && !held.corner ? this.heldAt(held) : view.boxes[id]!;
-            return { id, box, changed, name: changed ? this.t('dungeon.hud.arrange.changed', { piece: name }) : name, grows: growsTo(view, id) };
+            return {
+                id, box, changed, name: changed ? this.t('dungeon.hud.arrange.changed', { piece: name }) : name,
+                grows: growsTo(view, id), sized: sizeAxes(view, id).length > 0,
+            };
         });
     });
 
@@ -514,22 +528,28 @@ export class HudArrangeModeComponent {
         return HUD_NINE.find(nine => sameBox(nineBox(view, this.picked(), nine)!, box)) ?? null;
     });
 
+    /** The ones of the nine it can be put at, or as near as there is room. */
+    protected readonly places = computed(() => {
+        const view = this.view();
+        return view ? HUD_NINE.filter(nine => canStand(view, this.picked(), nine)) : [];
+    });
+
     protected readonly sizes = computed(() => {
         const [view, id] = [this.view(), this.picked()];
         if (!view) return [];
-        const axes = HUD_SIZE_AXES[id];
-        return axes.map(axis => ({
+        return sizeAxes(view, id).map(axis => ({
             axis,
-            key: axes.length === 1 ? 'dungeon.hud.arrange.size' : SIZE_KEYS[axis],
+            key: id === 'minimap' ? 'dungeon.hud.arrange.size' : SIZE_KEYS[axis],
             percent: percent(view, id, axis),
             less: step(view, id, axis, -1) !== null,
             more: step(view, id, axis, 1) !== null,
         }));
     });
 
-    protected readonly anyChanged = computed(() => Object.keys(this.ui.hudPieces()).length > 0);
+    private readonly chosen = computed((): HudChosen => ({ pieces: this.ui.hudPieces(), log: this.ui.chatLayout() }));
+    protected readonly anyChanged = computed(() => Object.keys(this.chosen().pieces).length > 0 || this.chosen().log !== undefined);
     /** What the pieces were before each change made here, the latest last. */
-    protected readonly before = signal<readonly HudPiecePrefsMap[]>([]);
+    protected readonly before = signal<readonly HudChosen[]>([]);
     protected readonly said = signal('');
 
     /** The steps of one piece by the keys, one after the other, are one change to undo. */
@@ -573,7 +593,7 @@ export class HudArrangeModeComponent {
     }
 
     protected changed(id: HudArrangePiece): boolean {
-        return isChanged(this.ui.hudPieces(), id);
+        return isChanged(this.chosen(), id);
     }
 
     protected done(): void {
@@ -620,7 +640,7 @@ export class HudArrangeModeComponent {
         this.drop();
         if (!held || !landing || !committed || (held.dx === 0 && held.dy === 0)) return;
         this.keep(held.id, landing);
-        if (held.corner) this.saySize(held.id, 'width');
+        if (held.corner) this.saySize(held.id, sizeAxes(this.view()!, held.id).includes('height') && Math.abs(held.dy) > Math.abs(held.dx) ? 'height' : 'width');
         else this.sayPlace(held.id, landing.box);
     }
 
@@ -630,8 +650,9 @@ export class HudArrangeModeComponent {
         if (held) this.arranger().carry(held.id, null);
     }
 
-    private heldAt({ from, dx, dy }: Held): NoticeRect {
-        return onScreen(this.view()!, shiftRect(from, dx, dy));
+    private heldAt({ id, from, dx, dy }: Held): NoticeRect {
+        // The bar goes along its edge.
+        return onScreen(this.view()!, shiftRect(from, dx, id === 'move-bar' ? 0 : dy));
     }
 
     /** The corner goes with the pointer, so a piece on the center line, which grows both ways, grows twice as much. */
@@ -653,8 +674,11 @@ export class HudArrangeModeComponent {
     protected toNine(nine: HudNine): void {
         const [view, id] = [this.view(), this.picked()];
         const at = view && nineBox(view, id, nine);
-        const landing = at && land(view, id, at);
-        if (!landing) return;
+        const landing = at && canStand(view, id, nine) && land(view, id, at);
+        if (!landing) {
+            this.said.set(this.t('dungeon.hud.arrange.said.no_room', { piece: this.t(PIECE_KEYS[id]) }));
+            return;
+        }
         this.keep(id, landing);
         this.sayPlace(id, landing.box);
     }
@@ -664,6 +688,14 @@ export class HudArrangeModeComponent {
         const now = view?.boxes[id];
         if (!view || !now) return;
         const run = `move ${id}`;
+        if (id === 'move-bar') {
+            const next = x === 0 ? null : besideBar(view, x < 0 ? -1 : 1);
+            const landing = next && land(view, id, next);
+            if (!landing) return;
+            this.keep(id, landing, run);
+            this.sayPlace(id, landing.box);
+            return;
+        }
         const aimed = this.aim?.run === `${run} ${x} ${y}` ? this.aim.box : now;
         const at = onScreen(view, shiftRect(aimed, x * px * view.realPx, y * px * view.realPx));
         const landing = land(view, id, at);
@@ -686,15 +718,24 @@ export class HudArrangeModeComponent {
     // ─── what is kept, and taking it back ───
 
     /** Store a change. Changes of one `run` that follow each other are undone together. */
-    private keep(id: HudArrangePiece, { change }: HudChange, run = ''): void {
-        this.change(() => this.ui.setHudPiece(id, change), run);
+    private keep(id: HudArrangePiece, { change, log }: HudChange, run = ''): void {
+        this.change(() => {
+            if (id !== 'log') this.ui.setHudPiece(id, change);
+            else if (log) this.ui.setChatLayout(log);
+        }, run);
+    }
+
+    private choose({ pieces, log }: HudChosen): void {
+        this.ui.setHudPieces(pieces);
+        if (log) this.ui.setChatLayout(log);
+        else if (this.ui.chatLayout()) this.ui.resetChatLayout();
     }
 
     private change(make: () => void, run = ''): void {
-        const was = this.ui.hudPieces();
+        const was = this.chosen();
         make();
         this.aim = null;
-        if (JSON.stringify(was) === JSON.stringify(this.ui.hudPieces())) return;
+        if (JSON.stringify(was) === JSON.stringify(this.chosen())) return;
         if (!run || run !== this.run) this.before.update(before => [...before, was]);
         this.run = run;
     }
@@ -702,20 +743,20 @@ export class HudArrangeModeComponent {
     protected putBack(): void {
         const id = this.picked();
         if (!this.changed(id)) return;
-        this.change(() => this.ui.resetHudPiece(id));
+        this.change(() => (id === 'log' ? this.ui.resetChatLayout() : this.ui.resetHudPiece(id)));
         this.said.set(this.t('dungeon.hud.arrange.said.back', { piece: this.t(PIECE_KEYS[id]) }));
     }
 
     protected resetAll(): void {
         if (!this.anyChanged()) return;
-        this.change(() => this.ui.setHudPieces({}));
+        this.change(() => this.choose({ pieces: {}, log: undefined }));
         this.said.set(this.t('dungeon.hud.arrange.said.reset'));
     }
 
     protected undo(): void {
         const last = this.before().at(-1);
         if (!last) return;
-        this.ui.setHudPieces(last);
+        this.choose(last);
         this.before.update(before => before.slice(0, -1));
         this.run = '';
         this.aim = null;
@@ -723,7 +764,7 @@ export class HudArrangeModeComponent {
     }
 
     private sayPlace(id: HudArrangePiece, box: NoticeRect): void {
-        this.said.set(this.t('dungeon.hud.arrange.said.place', { piece: this.t(PIECE_KEYS[id]), place: this.t(PLACE_KEYS[nineOf(this.view()!, box)]) }));
+        this.said.set(this.t('dungeon.hud.arrange.said.place', { piece: this.t(PIECE_KEYS[id]), place: this.t(PLACE_KEYS[nineOf(this.view()!, id, box)]) }));
     }
 
     /** Once it is drawn at its new size. */
@@ -731,7 +772,7 @@ export class HudArrangeModeComponent {
         setTimeout(() => {
             const view = this.view();
             if (!view) return;
-            const what = HUD_SIZE_AXES[id].length === 1 ? PIECE_KEYS[id] : SIZE_KEYS[axis];
+            const what = sizeAxes(view, id).length === 1 ? PIECE_KEYS[id] : SIZE_KEYS[axis];
             this.said.set(this.t('dungeon.hud.arrange.said.size', { what: this.t(what), percent: percent(view, id, axis) }));
         });
     }

@@ -9791,13 +9791,15 @@ export const BALANCE = {
      * The dungeon HUD's pieces a player can size (doc 116 §3), in the HUD's
      * design px: how narrow and how wide, and `height`, the least one is drawn
      * at where the room is short. The player's map is the small one of M.
-     * `stepPx` is one press of the arrange mode's − or +.
+     * `log` is its usual size, which the arrange mode's percent is of until
+     * it was seen in its dock, and `folded` its height as two lines and a footer. `stepPx` is one press of the mode's − or +.
      */
     hudPieces: {
         stepPx: 24,
         minimap: { least: 240, most: 600, height: 120 },
         party: { least: 300, most: 480, height: 120 },
         requests: { least: 240, most: 480, height: 48 },
+        log: { width: 302, height: 346, folded: 140 },
     },
 
     /**

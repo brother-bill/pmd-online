@@ -22488,7 +22488,13 @@
                 "no_room": "There isn't enough room to arrange the HUD here. Your layout is kept.",
                 "piece": {
                     "minimap": "Minimap",
-                    "requests": "Requests"
+                    "requests": "Requests",
+                    "party": "Party panel",
+                    "vitals": "HP and Belly",
+                    "floor": "Floor counter",
+                    "toolbar": "Face button",
+                    "move-bar": "Moves and items bar",
+                    "log": "Log"
                 },
                 "place": {
                     "top-left": "Top left",
@@ -22506,7 +22512,8 @@
                     "size": "{{what}}: {{percent}}%.",
                     "back": "{{piece}} is back in its usual place.",
                     "reset": "Every piece is back in its usual place.",
-                    "undone": "Change undone."
+                    "undone": "Change undone.",
+                    "no_room": "There isn't enough room there: {{piece}}."
                 }
             }
         },

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import type { HudPieceId, HudPiecePrefs, HudPlace } from '../../../../core/services/ui-settings/hud-piece-prefs';
 import { HUD_OBSTACLES_MOVED } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
 import { measureHudCovers, measureHudTopBand } from '../../lib/cutscene/scene-covers';
+import type { LogPiece } from '../../services/phone-layout/phone-layout.service';
 import { HudArranger, type HudArrangerFacts } from './hud-arranger';
 
 /**
@@ -28,7 +29,7 @@ const HTML = `
         <div class="requests-slot"><div class="tracker"><div class="body"></div></div></div>
         <div class="bar-slot"><div class="toolbar"></div><div class="bottom-bar"></div></div>
     </div>`;
-const FACTS: HudArrangerFacts = { partyWants: 699, partyFolded: false, smallMap: true, scene: false };
+const FACTS: HudArrangerFacts = { partyWants: 699, partyFolded: false, smallMap: true, scene: false, moves: null };
 const LOW: HudPlace = { x: 'middle', dxEm: 0, y: 'bottom', dyEm: 7 };
 
 describe('HudArranger', () => {
@@ -36,6 +37,7 @@ describe('HudArranger', () => {
     const prefs = signal<Partial<Record<HudPieceId, HudPiecePrefs>>>({});
     const allowed = signal(true);
     const arranging = signal(false);
+    const logPiece = signal<LogPiece | null>(null);
     const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 
     function box(target: Element, [left, top, right, bottom]: readonly [number, number, number, number]): void {
@@ -47,7 +49,7 @@ describe('HudArranger', () => {
     }
 
     function arranger(): HudArranger {
-        return new HudArranger({ host, settings: { hudPiece: id => prefs()[id] }, allowed, arranging });
+        return new HudArranger({ host, settings: { hudPiece: id => prefs()[id] }, allowed, arranging, log: logPiece });
     }
 
     /** One measure, as the overlay makes it. */
@@ -78,6 +80,7 @@ describe('HudArranger', () => {
         prefs.set({});
         allowed.set(true);
         arranging.set(false);
+        logPiece.set(null);
     });
     afterEach(() => document.body.replaceChildren());
 
@@ -281,6 +284,54 @@ describe('HudArranger', () => {
         expect(el('.map-slot').style.transform).toBe('translate(-30px, 12px)');
         on.carry('minimap', null);
         expect(el('.map-slot').getAttribute('style')).toBeFalsy();
+    });
+
+    const FRAME = { viewport: SCREEN, insets: { left: 0, top: 0, right: 0, bottom: 0 }, emPx: 36, minSize: { width: 162, height: 162 } };
+    const wants = (left: number, top: number, right: number, bottom: number): LogPiece => ({
+        frame: () => FRAME, wants: () => ({ left, top, right, bottom }), folded: () => false, opensTo: () => null,
+    });
+
+    it('stands a log with a place of its own by the rules, after the party and before the requests (rule 6)', () => {
+        const on = arranger();
+        logPiece.set(wants(700, 620, 1000, 890));
+        measure(on);
+        expect(on.logStand, 'alone it finds its own room').toBeNull();
+        prefs.set({ vitals: { place: { x: 'left', dxEm: 20, y: 'bottom', dyEm: 6 } } });
+        measure(on);
+        // HP and Belly are first there, so it gives way, and says for which place.
+        expect(on.logStand!.wants).toEqual({ left: 700, top: 620, right: 1000, bottom: 890 });
+        const { rect } = on.logStand!;
+        const vitals = stood('app-dungeon-vitals');
+        expect(Math.max(rect.left - vitals.left - 274, vitals.left - rect.right, vitals.top - rect.bottom, rect.top - vitals.top - 97)).toBeGreaterThanOrEqual(9);
+        // Clear of every piece, it stands exactly where it was put.
+        prefs.set({ vitals: { place: { x: 'right', dxEm: 0, y: 'bottom', dyEm: 10 } } });
+        measure(on);
+        expect(on.logStand!.rect).toEqual(on.logStand!.wants);
+        prefs.set({});
+        measure(on);
+        expect(on.logStand).toBeNull();
+    });
+
+    it('measures the log in its corner where it is drawn, with the buttons over its top edge', () => {
+        const head = document.createElement('div');
+        head.className = 'log-head';
+        head.append(document.createElement('button'));
+        el('.chat-panel').append(head);
+        box(head.firstElementChild!, [288, 718, 317, 746]);
+        arranging.set(true);
+        logPiece.set({ frame: () => FRAME, wants: () => null, folded: () => false, opensTo: () => null });
+        const on = arranger();
+        measure(on);
+        expect(on.view()!.boxes.log).toEqual({ left: 16, top: 718, right: 318, bottom: 1064 });
+        expect(on.view()!.log).toMatchObject({ head: 14, scale: 1, usual: { width: 302, height: 346 }, line: false });
+        // Not over the party panel, which ends in reach of them.
+        box(el('.side-wrap'), [16, 16, 381, 725]);
+        measure(on);
+        expect(on.view()!.boxes.log!.top).toBe(725);
+        on.carry('log', { dx: 10, dy: -20 });
+        expect(el('.chat-panel').style.transform).toBe('translate(10px, -20px)');
+        on.carry('log', null);
+        expect(el('.chat-panel').getAttribute('style')).toBeFalsy();
     });
 
     it('tells the floating panels when a piece moved, once, and keeps what was scrolled', () => {

@@ -118,6 +118,7 @@ import { ChatService } from '../../features/multiplayer/services/chat.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { RhythmService } from '../../features/rhythm/services/rhythm.service';
 import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon-turn.store';
+import { HudArrangeService } from '../../features/dungeon/services/hud-arrange/hud-arrange.service';
 import { BootWatchService } from '../../core/services/boot-watch/boot-watch.service';
 import { retireBootSplash } from '../../core/boot/boot-splash';
 import { prefersReducedMotion } from '../../shared/lib/motion/reduced-motion';
@@ -230,6 +231,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly hubMenu = inject(HubMenuService);
     private readonly rhythm = inject(RhythmService);
     protected readonly dungeon = inject(DungeonTurnStore);
+    protected readonly hudArrange = inject(HudArrangeService);
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
     private readonly dialogs = inject(DialogService);

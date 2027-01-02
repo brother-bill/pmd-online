@@ -700,7 +700,8 @@ three collapsed and keeps its own choices (`SNUG_HUD_FOLDS`).
 **Sizes** (2026-12-31). The log's place and size are `chatLayout`; the move
 bar's width is `hudPieces['move-bar']`, one map by piece id
 (`hud-piece-prefs.ts`) that another HUD piece joins with its id, kept under
-`pmd:hud-pieces` since 2027-01-01 (doc 116 §8). Both are in
+`pmd:hud-pieces` since 2027-01-01, with a second map for text over normal
+under `pmd:hud-pieces-large` (doc 116 §8). Both are in
 the HUD's em (36 design px), so they hold in another window and at another HUD
 size, and each piece holds them to its own least and most when it is drawn.
 Only what the player chose is stored. Settings, Interface puts each back.
