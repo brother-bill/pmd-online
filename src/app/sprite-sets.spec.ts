@@ -79,9 +79,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'Mr. Rime': ['substitute'],
     Rabsca: ['substitute'],
     Shiinotic: ['substitute'],
-    // No sprite at all, each wild in one dungeon as the doll (doc 115 §4).
-    'Brute Bonnet': ['substitute'],
-    'Iron Jugulis': ['substitute'],
     Simipour: ['substitute'],
     Simisear: ['substitute'],
     Toedscruel: ['substitute'],
