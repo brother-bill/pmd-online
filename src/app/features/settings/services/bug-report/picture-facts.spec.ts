@@ -8,6 +8,11 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { floorSeedFrom } from '../../../../shared/lib/util/rng';
+import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
+import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { pictureLine, playerLine, type PictureReading } from './picture-facts';
 import { PictureFactsService } from './picture-facts.service';
@@ -43,6 +48,23 @@ describe('the report’s two lines about the picture', () => {
             .toBe('leader unknown; story unknown; no answer 0; waiting 0');
     });
 
+    it('open with the dungeon floor when there is one, and say nothing of it otherwise', () => {
+        const player = { leader: { dexNo: 4, form: 'base' }, town: null, story: null };
+        const none = { total: 0, newest: [] };
+        const town = 'leader 0004 base; story unknown; no answer 0; waiting 0';
+        expect(playerLine(player, none, [], { seed: -2147483648, generator: 23, tile: { x: 55, y: 31 } }))
+            .toBe(`floor seed -2147483648, generator 23, tile 55,31; ${town}`);
+        expect(playerLine(player, none, [], { seed: 7, generator: 23, tile: null })).toBe(`floor seed 7, generator 23, tile unknown; ${town}`);
+        expect(playerLine(player, none, [], null)).toBe(town);
+    });
+
+    it('keep the floor whole when the line is cut and redacted', () => {
+        const long = Array.from({ length: 3 }, (_, i) => `/feature/hub-world/${'x'.repeat(90)}${i}.png`);
+        const line = playerLine({ leader: null, town: null, story: null }, { total: 3, newest: long }, long, { seed: -1234567890, generator: 23, tile: { x: 12, y: 30 } });
+        expect(line.length).toBeGreaterThan(BUG_REPORT_LIMITS.errorMessageMaxChars);
+        expect(scrubReportText(line, BUG_REPORT_LIMITS.errorMessageMaxChars)).toMatch(/^floor seed -1234567890, generator 23, tile 12,30; /);
+    });
+
     it('fit the contract’s message whole, and lose nothing to its redaction', () => {
         const long = pictureLine({ ...PHONE, gpu: { ...PHONE.gpu!, name: 'x'.repeat(300) }, curtain: { ...PHONE.curtain!, target: 'DistrictNorthScene' } });
         expect(long.length).toBeLessThanOrEqual(BUG_REPORT_LIMITS.errorMessageMaxChars);
@@ -51,12 +73,12 @@ describe('the report’s two lines about the picture', () => {
 });
 
 describe('PictureFactsService', () => {
-    function setup(opts: { save?: () => Promise<unknown>; scene?: object | null } = {}) {
+    function setup(opts: { save?: () => Promise<unknown>; scene?: object | null; sceneKey?: Scenes; runActive?: boolean } = {}) {
         const events = new EventEmitter();
         const loop = { frame: 100, running: true };
         const game = { loop, events, canvas: { width: 719, height: 998, style: { visibility: '' } }, renderer: { contextLost: true, gl: { isContextLost: () => true } } };
         const scene = {
-            scene: { key: 'HubWorldScene' }, game,
+            scene: { key: opts.sceneKey ?? Scenes.HubWorld }, game,
             cameras: { main: { alpha: 0, fadeEffect: { alpha: 0 } } },
             load: { inflight: new Set([{ url: 'https://cdn.test/sprites/0004/manifest.json?v=2' }]) },
         };
@@ -67,9 +89,13 @@ describe('PictureFactsService', () => {
             { provide: FailedRequestsService, useValue: { summary: () => ({ total: 1, newest: ['/version.json'] }) } },
             { provide: SaveService, useValue: { getTownLook: opts.save ?? (async () => ({ leader: LEADER, look: LEADER })) } },
             { provide: StoryStateService, useValue: { beatsSeen: async () => ({ last: 'spine.square.pond', seen: 3 }) } },
+            { provide: DungeonRunService, useValue: { isActive: () => opts.runActive ?? false, floorSeed: (floor: number) => floorSeedFrom(RUN_SEED, floor) } },
+            // The store keeps the last run's floor and leader while the player is in town.
+            { provide: DungeonTurnStore, useValue: { floorNumber: () => 5, playerEntity: () => ({ id: 'SECRET ID', speciesName: 'Charmander', position: { x: 12, y: 30 } }) } },
         ] });
         return { service: TestBed.inject(PictureFactsService), loop, events };
     }
+    const RUN_SEED = 12345;
     const LEADER = { id: 'a', species: 'Charmander', dexNo: 4, shiny: true, nickname: 'SECRET NAME', partySlot: 0 };
 
     beforeEach(() => vi.useFakeTimers());
@@ -86,6 +112,26 @@ describe('PictureFactsService', () => {
         expect(rows[1].message).toBe('leader 0004 shiny; story spine.square.pond (3 seen); no answer 1: /version.json; waiting 1: /sprites/0004/manifest.json');
         expect(JSON.stringify(rows)).not.toContain('SECRET');
         expect(events.listenerCount('postrender')).toBe(0);
+    });
+
+    const playerRow = async (opts: Parameters<typeof setup>[0]) => {
+        const reading = setup(opts).service.read();
+        await vi.advanceTimersByTimeAsync(BALANCE.bugReport.loopReadMs);
+        return (await reading).find(row => row.where === 'state/player')?.message ?? '';
+    };
+
+    it('on a dungeon floor, gives the seed the floor was built from, the generator and the leader’s tile', async () => {
+        const line = await playerRow({ sceneKey: Scenes.Dungeon, runActive: true });
+        expect(line).toContain(`floor seed ${floorSeedFrom(RUN_SEED, 5)}, generator ${GENERATOR_VERSION}, tile 12,30; leader 0004 shiny`);
+        expect(line).not.toContain('SECRET');
+    });
+
+    it.each([
+        ['in town', false],
+        ['in town while the next run starts, with the last floor still in the store', true],
+    ])('%s, adds nothing', async (_, runActive) => {
+        expect(await playerRow({ runActive })).toBe(
+            'leader 0004 shiny; story spine.square.pond (3 seen); no answer 1: /version.json; waiting 1: /sprites/0004/manifest.json');
     });
 
     it('is never held up or failed by a save that does not answer, or a game that is not there', async () => {

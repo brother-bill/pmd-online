@@ -42,6 +42,19 @@ export interface PlayerReading {
     readonly story: { readonly last: string | null; readonly seen: number } | null;
 }
 
+/**
+ * The dungeon floor the player stands on, enough to build it again beside the
+ * report's `run` (which names the dungeon and the floor number).
+ */
+export interface FloorReading {
+    /** `DungeonRunService.floorSeed(floor)`: the generator's own `seed`, not the run's. */
+    readonly seed: number;
+    /** `GENERATOR_VERSION`: another version builds another floor from the seed. */
+    readonly generator: number;
+    /** Where this player's own leader stands; null before the floor has one. */
+    readonly tile: { readonly x: number; readonly y: number } | null;
+}
+
 /** A GPU name is long and repeats itself; this much tells one chip from another. */
 const GPU_NAME_MAX = 70;
 /** Files named on a line. */
@@ -62,15 +75,21 @@ export function pictureLine(reading: PictureReading): string {
     ].join('; ');
 }
 
+/**
+ * `floor` is null anywhere but on a dungeon floor, and then adds nothing. It
+ * goes first because a line past the contract's bound loses its end.
+ */
 export function playerLine(
     player: PlayerReading,
     requests: { readonly total: number; readonly newest: readonly string[] },
     waiting: readonly string[],
+    floor: FloorReading | null = null,
 ): string {
     const who = (pokemon: { dexNo: number; form: string } | null) =>
         pokemon ? `${String(pokemon.dexNo).padStart(4, '0')} ${pokemon.form}` : 'unknown';
     const story = player.story;
     return [
+        ...(floor ? [`floor seed ${floor.seed}, generator ${floor.generator}, tile ${floor.tile ? `${floor.tile.x},${floor.tile.y}` : 'unknown'}`] : []),
         `leader ${who(player.leader)}${player.town ? `, town ${who(player.town)}` : ''}`,
         `story ${story ? `${story.last ?? 'none'} (${story.seen} seen)` : 'unknown'}`,
         `no answer ${requests.total}${named([...requests.newest].reverse())}`,
