@@ -21,6 +21,7 @@ import { FakeFriendMessages } from '../../../../../../testing/fake-friend-messag
 import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
 import { FakeGuildMessages } from '../../../../../../testing/fake-guild-messages';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
@@ -705,18 +706,62 @@ describe('Settings Reset chat position and size', () => {
         const said = () => document.querySelector('.move-bar-reset-status[role="status"]')?.textContent?.trim();
         expect([bar().disabled, said()]).toEqual([true, '']);
         settings.setChatUi('hide');
-        settings.setHudPiece('move-bar', { widthEm: 9 });
+        const place = { x: 'left', dxEm: 0, y: 'bottom', dyEm: 0 } as const;
+        settings.setHudPiece('move-bar', { widthEm: 9, place });
         settings.setChatLayout({ x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 });
         await stable();
         bar().click();
         await stable();
-        expect(settings.hudPiece('move-bar')).toBeUndefined();
+        expect(settings.hudPiece('move-bar'), 'its width, as the button says').toEqual({ place });
+        settings.resetHudPiece('move-bar');
         expect(settings.chatLayout(), 'the chat keeps its own').toBeDefined();
         expect(bar().disabled).toBe(true);
         expect(said()).toBeTruthy();
         expect(document.activeElement).toBe(document.querySelector('input[name="pmd-chat-ui"]:checked'));
         settings.resetChatLayout();
         settings.setChatUi('show');
+    });
+
+    describe('one for the whole HUD, once the arrange mode is offered (doc 116 §7)', () => {
+        const balance = BALANCE.hudPieces as { offered: boolean };
+        const shipped = balance.offered;
+        afterEach(() => void (balance.offered = shipped));
+        const hud = () => document.querySelector<HTMLButtonElement>('button.hud-layout-reset');
+        const said = () => document.querySelector('.hud-layout-reset-status[role="status"]')?.textContent?.trim();
+
+        it('is not there until the owner turns it on', async () => {
+            expect(shipped).toBe(false);
+            await open();
+            expect(hud()).toBeNull();
+        });
+
+        it('takes the place of the chat\'s and the moves bar\'s, and is its own undo until Settings closes', async () => {
+            balance.offered = true;
+            await open();
+            expect([reset(), document.querySelector('.move-bar-reset')]).toEqual([null, null]);
+            expect(document.querySelector('.cafe-slips-reset')).not.toBeNull();
+            expect([hud()!.disabled, hud()!.textContent?.trim(), said()]).toEqual([true, 'dungeon.hud.arrange.settings.reset', '']);
+            expect(document.getElementById(hud()!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('dungeon.hud.arrange.settings.hint');
+
+            const chat = { x: 0.25, y: 0.5, widthEm: 34, heightEm: 20 };
+            settings.setChatLayout(chat);
+            settings.setHudPiece('move-bar', { widthEm: 9 });
+            settings.setChatUi('hide');
+            await stable();
+            hud()!.focus();
+            hud()!.click();
+            await stable();
+            expect([settings.chatLayout(), settings.hudPieces()]).toEqual([undefined, {}]);
+            expect([hud()!.disabled, hud()!.textContent?.trim(), said()]).toEqual([false, 'dungeon.hud.arrange.settings.undo', 'dungeon.hud.arrange.settings.done']);
+            expect(document.activeElement).toBe(hud());
+
+            hud()!.click();
+            await stable();
+            expect([settings.chatLayout(), settings.hudPieces()]).toEqual([chat, { 'move-bar': { widthEm: 9 } }]);
+            expect([hud()!.textContent?.trim(), said()]).toEqual(['dungeon.hud.arrange.settings.reset', 'dungeon.hud.arrange.said.undone']);
+            settings.resetHudLayout();
+            settings.setChatUi('show');
+        });
     });
 
     it('is not offered while the chat is hidden: there is no panel to put back', async () => {

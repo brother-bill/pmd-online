@@ -18,7 +18,7 @@ describe('spar combatant reset', () => {
         };
         // An open arena floor: a reset stands the fighter back up on a walkable tile.
         const floor = { getTileAt: () => ({ type: 2, roomIndex: 0 }) };
-        const engine = new TurnEngine(store as never, grid, floor as never, player as never, {} as never);
+        const engine = new TurnEngine(store as never, grid, floor as never, player as never, { getStairLocations: () => [] } as never);
         const tracker = engine['ppTracker'];
         tracker.initEntity(player.id, player.moves);
         tracker.applyPpSnapshot(player.id, [0, 1]);

@@ -105,6 +105,10 @@ export const LOCK_TIMEOUT_CODE = 'LOCK_TIMEOUT';
  * - A suspended tab holding a write transaction open on a database the
  *   migration reads. Nothing gets past that safely, and this bound is what
  *   ends the wait.
+ *
+ * A file the browser cannot open or read on disk does not wait for this: it
+ * is opened once more, and then ends the open as the disk's own failure. Nor
+ * does full storage, which ends it at once (`OpenSaveDatabaseOptions.disk`).
  */
 export const SAVE_MIGRATION_TIMEOUT_MS = 45_000;
 
@@ -284,6 +288,20 @@ export interface OpenSaveDatabaseOptions {
      */
     migrationTimeoutMs?: number;
     /**
+     * The save's files on disk until the migrations are over
+     * (`save-migration-disk.ts`): told when the open starts and when they
+     * are over, whichever way. `failed` rejects as soon as the disk makes the
+     * migration of `collection` impossible. `refusal` is asked when one ran
+     * out of time: the failure the disk explains it with, or null when it
+     * refused nothing and another tab is the likeliest cause.
+     */
+    disk?: {
+        start(): void;
+        stop(): void;
+        failed(collection: string): Promise<never>;
+        refusal(collection: string): SaveDatabaseOpenError | null;
+    };
+    /**
      * Retired collections to fold into live ones (doc 74 §5), one at a time
      * in this order, after every collection is open and migrated. Each
      * `into` must be one of `collections`; no `from` may be.
@@ -323,6 +341,7 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
         let database: RxDatabase | null = null;
         let current: string | null = null;
         try {
+            options.disk?.start();
             database = await createRxDatabase({
                 name: options.name,
                 storage: options.storage,
@@ -365,10 +384,12 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
             }
             for (const name of migrating) {
                 current = name;
+                const migration = database.collections[name].migratePromise(10);
                 await bounded(
-                    database.collections[name].migratePromise(10),
+                    options.disk ? Promise.race([migration, options.disk.failed(name)]) : migration,
                     options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS,
                     () =>
+                        options.disk?.refusal(name) ??
                         new SaveDatabaseOpenError(
                             MIGRATION_TIMEOUT_CODE,
                             name,
@@ -376,11 +397,13 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                         ),
                 );
             }
+            options.disk?.stop();
             current = null;
             if (options.folds?.length) await runFolds(database, options.folds, options);
             await options.checkReadable?.();
             return database;
         } catch (error) {
+            options.disk?.stop();
             const storageFailed = database ? await closeOrRelease(database, options.closeTimeoutMs) : false;
             throw toSaveDatabaseOpenError(error, current, storageFailed);
         }

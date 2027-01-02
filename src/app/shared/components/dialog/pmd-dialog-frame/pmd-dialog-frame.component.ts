@@ -25,7 +25,7 @@ import { applyDialogName } from '../../../../core/services/dialog/dialog-name';
 import { UI_TEXT } from '../../../../core/services/i18n/ui-text';
 import { FootPager } from './foot-pager';
 import { PmdDialogFootRowDirective } from './pmd-dialog-foot-row.directive';
-import { PmdDialogFrameName, PmdDialogScrollDirective, revealInRegion } from './pmd-dialog-scroll.directive';
+import { PmdDialogFrameName, PmdDialogScrollDirective, pinnedInsets, revealInRegion } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
 import { trackMediaQuery } from '../../hover-detail/pmd-pointer-media.service';
@@ -331,7 +331,9 @@ import { UI_DIALOG_FILL_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../config/ui-
  *   2026-12-31 had put every dialog back under it. The title is
  *   `position: sticky` there too, with no `top`, so it does not stick and is
  *   still the row `pinnedRow` measures. What takes focus stops below the X
- *   (`--pmd-frame-pin-cover`). An editor or a place (`size="screen"`,
+ *   (`--pmd-frame-pin-cover`), and a phone turned either way keeps what has
+ *   focus in view, in the content or the footer, where it was in view before
+ *   the turn. An editor or a place (`size="screen"`,
  *   `size="place"`) is one screen already and keeps its rows.
  * - The column is `appPmdDialogScroll`, so its bar is the custom one, a
  *   focus stop, and the d-pad and arrows scroll it (`DialogService`) like
@@ -1644,30 +1646,58 @@ export class PmdDialogFrameComponent {
             this.columnRegion().remeasure();
             see();
         };
-        // On a short screen the whole dialog moves when its content changes (a
-        // tab's list for another's), and what has focus goes with it: it is
-        // brought back if the player could see it, never if they had scrolled off it.
-        let focusSeen = false;
+        // The column moves what has focus when its content changes (a tab's list
+        // for another's) and when the phone is turned, which also takes the
+        // footer off its edge or puts it back. What has focus is brought back
+        // if the player could see it, never if they had scrolled off it. Not
+        // in an editor or a place, whose column never scrolls.
         const focused = () => {
             const el = this.host.ownerDocument.activeElement;
-            return el && column.contains(el) ? el : null;
+            return el && !this.whole() && column.contains(el) ? el : null;
         };
+        /** On the screen's edge whatever the column scrolls: in the pinned title or footer. */
+        const fixed = (el: Element) => !low && (!!row?.contains(el) || (this.host.classList.contains('pin-foot') && foot.contains(el)));
+        const shape = () => `${column.clientWidth}x${column.clientHeight}`;
         const noteFocus = () => {
-            const at = focused()?.getBoundingClientRect();
+            this.columnShape = shape();
+            const el = focused();
+            if (!el || fixed(el)) {
+                this.focusSeen = !!el;
+                return;
+            }
+            const at = el.getBoundingClientRect();
             const box = column.getBoundingClientRect();
-            focusSeen = low && !!at && at.top >= box.top - 1 && at.bottom <= box.bottom + 1;
+            const scale = column.clientHeight > 0 ? box.height / column.clientHeight : 1;
+            const cover = low ? { top: 0, bottom: 0 } : pinnedInsets(column);
+            const top = box.top + cover.top * scale;
+            const bottom = box.bottom - cover.bottom * scale;
+            // All of it, or as much as there is room for.
+            const shown = Math.min(at.bottom, bottom) - Math.max(at.top, top);
+            this.focusSeen = shown >= Math.min(at.height, bottom - top) - 1;
+        };
+        const keepFocus = () => {
+            this.columnShape = shape();
+            const el = focused();
+            if (this.focusSeen && el && !fixed(el)) revealInRegion(column, el);
+        };
+        const resized = () => {
+            write();
+            keepFocus();
         };
         const moved = () => {
-            const el = focused();
-            if (focusSeen && el) revealInRegion(column, el);
+            keepFocus();
             see();
         };
         const scrolled = () => {
-            noteFocus();
+            // A box of another size was scrolled by the turn, not by the player.
+            if (this.columnShape === shape()) noteFocus();
+            else keepFocus();
             see();
         };
         write();
-        noteFocus();
+        // Started again (the phone was turned): what was in view before it still is.
+        if (this.focusSeen) moved();
+        else noteFocus();
         column.addEventListener('scroll', scrolled, { passive: true });
         column.addEventListener('focusin', noteFocus);
         this.unseeFoot = () => {
@@ -1675,7 +1705,7 @@ export class PmdDialogFrameComponent {
             column.removeEventListener('focusin', noteFocus);
         };
         if (typeof ResizeObserver === 'undefined') return;
-        this.pinObserver = new ResizeObserver(write);
+        this.pinObserver = new ResizeObserver(resized);
         for (const el of [row, foot, this.host]) if (el) this.pinObserver.observe(el, { box: 'border-box' });
         // What is above a footer that scrolls moves it by growing, with no scroll to hear.
         this.seenObserver = new ResizeObserver(moved);
@@ -1711,6 +1741,10 @@ export class PmdDialogFrameComponent {
     private pinObserver: ResizeObserver | null = null;
     /** Follows what moves a footer that scrolls with the content (`trackPinned`). */
     private seenObserver: ResizeObserver | null = null;
+    /** What has focus was in view when the player last moved the column or the focus (`trackPinned`). Outlives a turn. */
+    private focusSeen = false;
+    /** The column's own size then: a scroll in a column of another size is not the player's. */
+    private columnShape = '';
     /** Stops following the column's scroll for the footer's band. */
     private unseeFoot: (() => void) | null = null;
 
@@ -1727,6 +1761,7 @@ export class PmdDialogFrameComponent {
             this.pinRoom();
             if (!this.filled()) {
                 untracked(() => this.stopPinned());
+                this.focusSeen = false;
                 return;
             }
             // The write phase: before the CDK's focus trap, which waits for the later one.

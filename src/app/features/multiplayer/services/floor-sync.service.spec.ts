@@ -2837,10 +2837,55 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         return low;
     }
 
-    it.each([
-        ['behind', 2],
-        ['ahead of', 12],
-    ])('the launcher converges on the rightful host’s stream when that host is %s it', (_, lowEvents) => {
+    /** A word of how far LOW's own floor has got: only a host sends one. */
+    const lowIsAt = (seq: number): FloorEvent => ({ seq, floor: 1, body: { kind: 'stateHash', hash: 1, round: 0 } });
+
+    /** Presence puts LOW on the launcher's floor: each says how far its own has got, and the older one is given up. */
+    function meet(net: FakeNet, ...clients: { session: FakeSession; sync: FloorSyncService }[]): void {
+        for (const { session, sync } of clients) {
+            session.presence = [dungeonPresence(LOW, 1), ...session.presence.filter(peer => peer.peerId !== LOW)];
+            sync.reevaluateHost();
+        }
+        net.flush();
+        for (const { sync } of clients) sync.reevaluateHost();
+    }
+
+    // Until 2027-01-01 the launcher took LOW's floor here as well, and what it had done alone was undone.
+    it('the launcher’s floor went further: LOW takes it, and then hosts it', () => {
+        const net = new FakeNet();
+        const launcher = launcherHostsAlone(net);
+        for (let step = 0; step < 5; step++) {
+            launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21 + step, y: 20 });
+        }
+        net.flush();
+        const played = launcher.sync.appliedSeq();
+        const low = lowBuildsTheFloor(net);
+        low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 29, y: 20 });
+        const adopted = vi.fn();
+        low.sync.onFloorAdopted = adopted;
+        meet(net, launcher);
+        expect(launcher.sync.isHosting()).toBe(true);
+        low.sync.reevaluateHost();
+        net.flush();
+        expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ seq: played }), 'handover');
+        // Its first word on the floor it took is ordered, and the lowest id hosts again.
+        low.sync.reportMove({ x: 5, y: 6 }, 0);
+        net.flush();
+        for (let pass = 0; pass < 2; pass++) {
+            for (const { sync } of [low, launcher]) sync.reevaluateHost();
+            net.flush();
+        }
+        expect(low.sync.isHosting()).toBe(true);
+        expect(launcher.sync.hostId()).toBe(LOW);
+        for (const { sync } of [low, launcher]) {
+            expect(sync.enemyStates()['enemy-0']?.pos).toEqual({ x: 25, y: 20 });
+            expect(sync.enemyStates()['enemy-1']?.pos).toEqual({ x: 30, y: 20 });
+            expect(sync.desync()).toBeNull();
+        }
+    });
+
+    it('the launcher converges on the rightful host’s stream when that one went further', () => {
+        const lowEvents = 12;
         const net = new FakeNet();
         const launcher = launcherHostsAlone(net);
         const adopted = vi.fn();
@@ -2864,12 +2909,10 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         net.flush();
 
         // The launcher's presence catches up: it demotes and hands over.
-        launcher.session.presence = [dungeonPresence(LOW, 1)];
-        launcher.sync.reevaluateHost();
+        meet(net, launcher);
+        net.flush();
         expect(launcher.sync.isHosting()).toBe(false);
         expect(launcher.sync.hostId()).toBe(LOW);
-        expect(launcher.sync.myTurn()).toBe(false);
-        net.flush();
         expect(adopted).toHaveBeenCalledOnce();
         expect(adopted).toHaveBeenCalledWith(expect.objectContaining({ seq: lowEvents }), 'handover');
         // The bodies follow the adopted roster too, and before the scene's
@@ -2925,14 +2968,14 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
 
         const low = lowBuildsTheFloor(net);
         low.session.presence.push(dungeonPresence(THIRD, 1));
-        low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 29, y: 20 });
+        for (let step = 0; step < 12; step++) {
+            low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 29 - step, y: 20 });
+        }
         net.flush();
 
-        for (const client of [launcher, third]) {
-            client.session.presence = [dungeonPresence(LOW, 1),
-                ...client.session.presence.filter(peer => peer.peerId !== LOW)];
-            client.sync.reevaluateHost();
-        }
+        meet(net, launcher, third);
+        net.flush();
+        third.sync.reevaluateHost();
         net.flush();
         low.sync.hostAnnounceEnemyAction('enemy-1', 'move', 'left', { x: 28, y: 20 });
         net.flush();
@@ -2970,10 +3013,17 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         const launcher = launcherHostsAlone(net);
         launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
         net.flush();
-        // Presence says LOW is on the floor, but no client answers for it.
-        launcher.session.presence = [dungeonPresence(LOW, 1)];
+        // Presence says LOW is on the floor, and no word of a floor of its
+        // own: it is still building it, and ours is the only one.
+        meet(net, launcher);
+        vi.advanceTimersByTime(2 * BALANCE.floorSnapshotRequestHoldMs);
+        launcher.sync.reevaluateHost();
+        expect(launcher.sync.isHosting()).toBe(true);
+        // Then it has one that went further, and never answers for it.
+        launcher.session.onFloorEvent!(lowIsAt(50), LOW);
         launcher.sync.reevaluateHost();
         expect(launcher.sync.isHosting()).toBe(false);
+        expect(launcher.sync.myTurn()).toBe(false);
         vi.advanceTimersByTime(BALANCE.floorHostHandoverTimeoutMs - 1);
         expect(launcher.sync.desync()).toBeNull();
         // It asked again on the sweep cadence while it waited.
@@ -2987,7 +3037,8 @@ describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', (
         const launcher = launcherHostsAlone(net);
         launcher.sync.hostAnnounceEnemyAction('enemy-0', 'move', 'right', { x: 21, y: 20 });
         net.flush();
-        launcher.session.presence = [dungeonPresence(LOW, 1)];
+        meet(net, launcher);
+        launcher.session.onFloorEvent!(lowIsAt(50), LOW);
         launcher.sync.reevaluateHost();
         expect(launcher.sync.hostId()).toBe(LOW);
         launcher.session.presence = [inTown(LOW)];
@@ -3111,6 +3162,9 @@ describe('FloorSyncService — the player whose turn it is can act after adoptin
         friend.sync.seedExpectedPeers(SPAWNS);
         friend.sync.seedFloorEnemies([FIGHT]);
         expect(friend.sync.isHosting()).toBe(true);
+        // The two are out of each other's reach meanwhile, or the friend would
+        // take the leader's floor while that is the one further on.
+        net.cut(FRIEND, LEADER);
         const ahead = own + 4;
         for (let round = 1; round <= ahead; round++) {
             friend.sync.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
@@ -3120,10 +3174,15 @@ describe('FloorSyncService — the player whose turn it is can act after adoptin
             expect(friend.sync.round()).toBe(round);
         }
 
-        // The leader's presence catches up: it hands over and adopts.
+        net.heal(FRIEND, LEADER);
+
+        // The leader's presence catches up: it hands over and adopts, since
+        // the friend's floor is the one that went further.
+        expect(friend.sync.appliedSeq()).toBeGreaterThan(leader.sync.appliedSeq());
         leader.session.presence = [dungeonPresence(FRIEND, 1)];
         leader.sync.reevaluateHost();
         net.flush();
+        leader.sync.reevaluateHost();
         await settle(net);
         expect(leader.sync.isHosting()).toBe(false);
         expect(leader.sync.round()).toBe(ahead);
@@ -3291,8 +3350,11 @@ describe('FloorSyncService.hostId', () => {
         expect(sync.hostId()).toBe(SELF);
         expect(sync.currentHostId()).toBe(SELF);
 
-        // Demotion: a lower id reaches the floor.
+        // Demotion: a lower id reaches the floor, and its own went further.
         session.presence = [dungeonPresence('000-lower', 1), dungeonPresence(PEER, 1)];
+        sync.reevaluateHost();
+        expect(sync.isHosting()).toBe(true);
+        session.onFloorEvent!({ seq: 9, floor: 1, body: { kind: 'stateHash', hash: 1, round: 0 } }, '000-lower');
         sync.reevaluateHost();
         expect(sync.isHosting()).toBe(false);
         expect(sync.hostId()).toBe('000-lower');

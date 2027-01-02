@@ -41,6 +41,13 @@ export interface HudPiecePrefs {
 }
 export type HudPiecePrefsMap = Readonly<Partial<Record<HudPieceId, HudPiecePrefs>>>;
 
+/**
+ * Text over the normal size has an arrangement of its own, empty at first
+ * (doc 116 §5): the pieces grow with the text until the other one no longer
+ * fits. The moves bar's width is one for both, as it was before there were two.
+ */
+export type HudArrangementId = 'normal' | 'large';
+
 const inEm = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= PANEL_LAYOUT_MAX_EM;
 
 function parsePlace(raw: unknown): HudPlace | undefined {
@@ -77,20 +84,20 @@ export function parseHudPiecePrefs(raw: unknown): HudPiecePrefsMap {
  * (doc 116 §8, trap 6). The blob keeps its `hudPieces`, which older builds
  * read the bar's width from.
  */
-const STORAGE_KEY = 'pmd:hud-pieces';
+const STORAGE_KEYS: Readonly<Record<HudArrangementId, string>> = { normal: 'pmd:hud-pieces', large: 'pmd:hud-pieces-large' };
 
-function readStored(): Record<string, unknown> | undefined {
+function readStored(which: HudArrangementId): Record<string, unknown> | undefined {
     try {
-        const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+        const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS[which]) ?? 'null');
         return isRecord(raw) ? raw : undefined;
     } catch {
         return undefined;
     }
 }
 
-/** What is stored, or the settings blob's copy from before the pieces had a key. */
-export function loadHudPieces(blobCopy: unknown): HudPiecePrefsMap {
-    return parseHudPiecePrefs(readStored() ?? blobCopy);
+/** What is stored, or for normal text the settings blob's copy from before the pieces had a key. */
+export function loadHudPieces(which: HudArrangementId, blobCopy?: unknown): HudPiecePrefsMap {
+    return parseHudPiecePrefs(readStored(which) ?? blobCopy);
 }
 
 /**
@@ -98,10 +105,10 @@ export function loadHudPieces(blobCopy: unknown): HudPiecePrefsMap {
  * stored, so a tab that has not seen another tab's change keeps it. A reset
  * leaves an empty map, never no key: the blob's copy must not come back.
  */
-export function storeHudPiece(id: HudPieceId, pieces: HudPiecePrefsMap): void {
+export function storeHudPiece(which: HudArrangementId, id: HudPieceId, pieces: HudPiecePrefsMap): void {
     try {
-        const { [id]: _old, ...others } = readStored() ?? pieces;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...others, ...(pieces[id] ? { [id]: pieces[id] } : {}) }));
+        const { [id]: _old, ...others } = readStored(which) ?? pieces;
+        localStorage.setItem(STORAGE_KEYS[which], JSON.stringify({ ...others, ...(pieces[id] ? { [id]: pieces[id] } : {}) }));
     } catch {
         /* storage full/blocked: session-only, as the settings */
     }

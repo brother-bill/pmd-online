@@ -70,3 +70,22 @@ export const TURN_PACING_RUN_SEED = 20261057;
 
 /** Presses the pacing probe spends walking one way before turning back. */
 export const TURN_PACING_LEG = 4;
+
+/**
+ * `e2e/tests/party-floors.spec.ts` and `late-run-number-party.spec.ts`: a
+ * party's first floors with no Kecleon shop on any of them.
+ *
+ * Both specs said their floors had none, and both had one: 20261229 laid a
+ * shop on floor 1 and 20261230 on floor 2. Neither spec uses it, and it is the
+ * dearest thing a floor can wait for. The keeper's sprite is asked for after
+ * the whole spawn table's (`prewarmSpawnPool`, 16 species of ~40 files), on
+ * the same loader, and the floor is not shown until he has arrived. So two
+ * pages loaded up to ~1,500 files each before the test could start, and on a
+ * busy computer that ran out the 90 s (2027-01-01). Without a shop the warm-up
+ * loads behind the shown floor, as it is meant to: ~800 files a page, and
+ * about 9 s from setting out to the floor instead of 17 (two CPUs).
+ */
+export const PARTY_FLOORS_DUNGEON = 'northwind-field';
+export const PARTY_FLOORS_RUN_SEED = 20261225;
+/** The floors those specs reach: 1 to this one. */
+export const PARTY_FLOORS_REACHED = 3;

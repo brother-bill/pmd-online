@@ -9766,10 +9766,15 @@ export const BALANCE = {
      * - `minHeightEm`: the shortest, two lines of the log and the footer. A drag
      *   stops at both, and a re-solve shrinks the panel no further before it
      *   moves it instead.
+     * - `composerTightEm`: an open composer on a floor is this low before it
+     *   covers a piece: its footer and a line.
      * - `cornerSnapPx`: a panel dropped this near the bottom-left corner stands
      *   in it (`panel-corner.ts`), and `cornerMaxShare` is the most of the
      *   picture's height it takes there on a floor, so the party panel over it
      *   keeps the rest.
+     * - `overBarMaxShare` / `overBarTopEm`: the widest a log the player sized on
+     *   the dungeon's bar is, as a share of the picture (its two buttons and
+     *   Face have the rest), and what it leaves over it for the party panel.
      * - `marginPx`: the gap, real CSS px, a floating panel keeps from every
      *   marked HUD piece (`data-hud-obstacle`), the composer's own gap.
      * - `stepPx` / `largeStepPx`: one arrow press or pad nudge on a handle,
@@ -9780,8 +9785,11 @@ export const BALANCE = {
         minWidthEm: 4.5,
         squeezeWidthEm: 12,
         minHeightEm: 4.5,
+        composerTightEm: 2.75,
         cornerSnapPx: 48,
         cornerMaxShare: 0.6,
+        overBarMaxShare: 0.6,
+        overBarTopEm: 5,
         marginPx: 16,
         stepPx: 16,
         largeStepPx: 64,
@@ -9791,11 +9799,21 @@ export const BALANCE = {
      * The dungeon HUD's pieces a player can size (doc 116 §3), in the HUD's
      * design px: how narrow and how wide, and `height`, the least one is drawn
      * at where the room is short. The player's map is the small one of M.
+     * `log` is its usual size, which the arrange mode's percent is of until
+     * it was seen in its dock, and `folded` its height as two lines and a footer. `stepPx` is one press of the mode's − or +.
+     *
+     * `offered` is whether players get the arrange mode (§8, step 5): its row
+     * in the dungeon menu, and Settings' one Reset HUD layout in place of the
+     * chat's and the moves bar's. Off until the owner turns it on after the
+     * test round; the Dev tools hub opens the mode either way.
      */
     hudPieces: {
+        offered: false as boolean,
+        stepPx: 24,
         minimap: { least: 240, most: 600, height: 120 },
         party: { least: 300, most: 480, height: 120 },
         requests: { least: 240, most: 480, height: 48 },
+        log: { width: 302, height: 346, folded: 140 },
     },
 
     /**

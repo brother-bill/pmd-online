@@ -281,6 +281,15 @@ describe('panel-geometry', () => {
             expect(at.bottom - at.top).toBeGreaterThanOrEqual(162);
         });
 
+        it('takes a tight height before it covers anything, and only then', () => {
+            // 120 clear between two walls, and the least is 162.
+            const walls = [rect(0, 0, 1920, 500), rect(0, 652, 1920, 428)];
+            const tight = (obstacles: NoticeRect[]) => solveFloatingRect(layout, { ...FRAME, margin: 16, obstacles, tightHeight: 100 });
+            const at = tight(walls);
+            expect([at.top, at.bottom]).toEqual([516, 636]);
+            expect(tight([rect(0, 400, 1920, 680)]), 'room for the least of it').toEqual(solve([rect(0, 400, 1920, 680)]));
+        });
+
         it('never writes the saved layout: the same layout solves back when the piece goes', () => {
             solve([rect(500, 500, 400, 500)]);
             expect(solve([])).toEqual(solve([]));

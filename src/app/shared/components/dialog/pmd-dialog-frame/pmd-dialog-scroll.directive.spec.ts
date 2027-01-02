@@ -3,7 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
-import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective, pinnedInsets, visibleHeight } from './pmd-dialog-scroll.directive';
+import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective, pinnedInsets, revealInRegion, visibleHeight } from './pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
 /**
@@ -260,5 +260,29 @@ describe('appPmdDialogScroll — the scrollbar is the keyboard stop', () => {
             expect(bar.getAttribute('aria-controls')).toBe(el.id);
             expect(bar.getAttribute('aria-label')).toBe('Rods & Prizes');
         });
+    });
+});
+
+describe('revealInRegion', () => {
+    /** A region showing 100px, and a target `height` tall whose top is at `top` in it. */
+    function reveal(top: number, height: number): number {
+        const region = document.createElement('div');
+        const target = region.appendChild(document.createElement('button'));
+        region.scrollTop = 500;
+        region.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+        target.getBoundingClientRect = () => new DOMRect(0, top, 100, height);
+        revealInRegion(region, target);
+        return region.scrollTop - 500;
+    }
+
+    it('scrolls the least that shows the target, and not at all for one in view', () => {
+        expect(reveal(20, 40)).toBe(0);
+        expect(reveal(90, 40)).toBe(30);
+        expect(reveal(-30, 40)).toBe(-30);
+    });
+
+    it('stops at the top of a target taller than the region, and stays there', () => {
+        expect(reveal(20, 150)).toBe(20);
+        expect(reveal(0, 150)).toBe(0);
     });
 });

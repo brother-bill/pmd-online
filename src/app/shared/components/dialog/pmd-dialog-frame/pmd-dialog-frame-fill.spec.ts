@@ -329,6 +329,77 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
             }
         });
 
+        describe('a phone turned with the focus on something', () => {
+            /** The column's height, and where the focused button's top is in its content. */
+            let screen = 800;
+            let at = 740;
+            function turnable() {
+                heights({ 'pmd-frame-fill': 300, 'frame-foot': 45, title: 40 });
+                vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => screen);
+                const made = configure(true, true);
+                const { column, fixture, frame } = made;
+                vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+                    if (!this.classList.contains('refresh')) return new DOMRect(0, 0, 100, screen);
+                    // A fixed footer's button stands on the screen's edge, however far the column is scrolled.
+                    return frame.classList.contains('pin-foot')
+                        ? new DOMRect(0, screen - 45, 100, 40)
+                        : new DOMRect(0, at - column.scrollTop, 100, 40);
+                });
+                document.body.append(fixture.nativeElement as HTMLElement);
+                const turn = (sideways: boolean) => {
+                    screen = sideways ? 300 : 800;
+                    media.set(UI_SHORT_SCREEN_QUERY, sideways);
+                    fixture.detectChanges();
+                };
+                const button = frame.querySelector<HTMLElement>('.refresh')!;
+                return { ...made, turn, button };
+            }
+            beforeEach(() => {
+                screen = 800;
+                at = 740;
+            });
+
+            it('sideways, a button of the footer that was fixed is scrolled to, and the focus stays on it', () => {
+                const { column, frame, turn, button } = turnable();
+                expect(frame.classList).toContain('pin-foot');
+                button.focus();
+                expect(column.scrollTop).toBe(0);
+                turn(true);
+                expect(frame.classList).not.toContain('pin-foot');
+                // Its foot on the screen's: 740 + 40 - 300.
+                expect(column.scrollTop).toBe(480);
+                expect(document.activeElement).toBe(button);
+                // Upright the footer is fixed again: nothing to scroll for.
+                turn(false);
+                expect(frame.classList).toContain('pin-foot');
+                expect(column.scrollTop).toBe(480);
+            });
+
+            it('a scroll the turn itself made is not the player leaving it', () => {
+                const { column, turn, button } = turnable();
+                turn(true);
+                column.scrollTop = 480;
+                button.focus();
+                // Another height (the browser's bars), heard as a scroll before anything else.
+                screen = 260;
+                column.scrollTop = 100;
+                column.dispatchEvent(new Event('scroll'));
+                expect(column.scrollTop).toBe(520);
+            });
+
+            it('one the player had scrolled off is left where it is', () => {
+                const { column, turn, button } = turnable();
+                turn(true);
+                column.scrollTop = 480;
+                button.focus();
+                column.scrollTop = 0;
+                column.dispatchEvent(new Event('scroll'));
+                screen = 260;
+                column.dispatchEvent(new Event('scroll'));
+                expect(column.scrollTop).toBe(0);
+            });
+        });
+
         it('an editor that is the whole screen keeps its rows on a short one', () => {
             heights({ 'pmd-frame-fill': 300, 'frame-foot': 45, title: 40 });
             const { fixture, frame } = configure(true, true);

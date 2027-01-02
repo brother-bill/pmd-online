@@ -6,6 +6,7 @@ import {
     type FloorPlayer,
 } from '../helpers/party-floor';
 import { test } from '../helpers/turn-relay';
+import { PARTY_FLOORS_DUNGEON, PARTY_FLOORS_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -33,8 +34,8 @@ import EN from '../../public/i18n/en.json';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-/** Its wild Pokémon are no danger at level 100, and the floors here have no shop or story of their own. */
-const DUNGEON = 'northwind-field';
+/** Its wild Pokémon are no danger at level 100, and the floors this seed builds have no shop or story of their own. */
+const DUNGEON = PARTY_FLOORS_DUNGEON;
 /** What a teammate's stairs vote says to everyone else, up to its countdown. */
 const VOTE_LINE = EN.dungeon.log.party['stairs-vote'].split('{{')[0];
 /** What the log says of a teammate whose page closed. */
@@ -52,7 +53,7 @@ test.beforeAll(async ({ browser, turnRelay }) => {
         bootFloorPlayer(browser, { name: 'A', species: 'Charmander', dungeon: DUNGEON }, signalling, turnRelay, turn),
         bootFloorPlayer(browser, { name: 'B', species: 'Bulbasaur', dungeon: DUNGEON }, signalling, turnRelay, turn),
     ]);
-    if (a && b) await setOutTogether(a, b, DUNGEON, 20261229);
+    if (a && b) await setOutTogether(a, b, DUNGEON, PARTY_FLOORS_RUN_SEED);
 });
 
 test.afterAll(async () => {

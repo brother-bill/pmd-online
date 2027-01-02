@@ -21856,6 +21856,66 @@
                     "label": "わざバーの はばを リセット",
                     "done": "わざバーを いつもの はばに もどしました。"
                 }
+            },
+            "arrange": {
+                "open": "HUDの はいち",
+                "title": "HUDの はいち",
+                "size": "大きさ",
+                "width": "はば",
+                "height": "たかさ",
+                "smaller": "小さく",
+                "larger": "大きく",
+                "percent": "{{percent}}%",
+                "put_back": "もどす",
+                "undo": "元に戻す",
+                "reset_all": "全リセット",
+                "done": "完了",
+                "previous": "前の パネル",
+                "next": "次の パネル",
+                "places": "ばしょ",
+                "changed": "{{piece}}（へんこうずみ）",
+                "hint": "ドラッグするか、矢印キーで うごかします。コントローラーでは、おしてから 十字キーで うごかします。",
+                "no_room": "ここでは HUDを はいちする ひろさが ありません。いまの はいちは のこります。",
+                "piece": {
+                    "minimap": "ミニマップ",
+                    "requests": "いらい",
+                    "party": "なかまパネル",
+                    "vitals": "HPと おなか",
+                    "floor": "フロアの カウンター",
+                    "toolbar": "むきかえボタン",
+                    "move-bar": "わざと どうぐの バー",
+                    "log": "ログ"
+                },
+                "place": {
+                    "top-left": "左上",
+                    "top": "上",
+                    "top-right": "右上",
+                    "left": "左",
+                    "middle": "中央",
+                    "right": "右",
+                    "bottom-left": "左下",
+                    "bottom": "下",
+                    "bottom-right": "右下"
+                },
+                "said": {
+                    "place": "{{piece}}：{{place}}。",
+                    "size": "{{what}}：{{percent}}%。",
+                    "back": "{{piece}}を いつもの ばしょに もどしました。",
+                    "reset": "すべての パネルを いつもの ばしょに もどしました。",
+                    "undone": "へんこうを 元に戻しました。",
+                    "no_room": "そこには おく ひろさが ありません：{{piece}}。"
+                },
+                "settings": {
+                    "reset": "HUDの配置をリセット",
+                    "undo": "リセットを元に戻す",
+                    "hint": "チャットとダンジョンのHUDのパネルをすべて、いつもの場所と大きさに戻します。この端末に保存されます。",
+                    "done": "HUDをいつもの配置に戻しました。"
+                },
+                "move": {
+                    "keyboard": "矢印キーで うごかす",
+                    "gamepad": "おしてから 十字キー",
+                    "touch": "ドラッグで うごかす"
+                }
             }
         },
         "swap": {

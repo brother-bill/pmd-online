@@ -21856,6 +21856,66 @@
                     "label": "Restablecer ancho de la barra de movimientos",
                     "done": "La barra de movimientos vuelve a su ancho habitual."
                 }
+            },
+            "arrange": {
+                "open": "Organizar el HUD",
+                "title": "Organizar el HUD",
+                "size": "Tamaño",
+                "width": "Ancho",
+                "height": "Alto",
+                "smaller": "Más pequeño",
+                "larger": "Más grande",
+                "percent": "{{percent}} %",
+                "put_back": "Devolver",
+                "undo": "Deshacer",
+                "reset_all": "Restablecer todo",
+                "done": "Hecho",
+                "previous": "Elemento anterior",
+                "next": "Elemento siguiente",
+                "places": "Posiciones",
+                "changed": "{{piece}}, modificado",
+                "hint": "Arrástralo o usa las flechas. Con un mando, púlsalo y usa la cruceta.",
+                "no_room": "Aquí no hay espacio suficiente para organizar el HUD. Tu disposición se conserva.",
+                "piece": {
+                    "minimap": "Minimapa",
+                    "requests": "Encargos",
+                    "party": "Panel del equipo",
+                    "vitals": "PS y barriga",
+                    "floor": "Contador de pisos",
+                    "toolbar": "Botón Girar",
+                    "move-bar": "Barra de movimientos y objetos",
+                    "log": "Registro"
+                },
+                "place": {
+                    "top-left": "Arriba a la izquierda",
+                    "top": "Arriba",
+                    "top-right": "Arriba a la derecha",
+                    "left": "Izquierda",
+                    "middle": "Centro",
+                    "right": "Derecha",
+                    "bottom-left": "Abajo a la izquierda",
+                    "bottom": "Abajo",
+                    "bottom-right": "Abajo a la derecha"
+                },
+                "said": {
+                    "place": "{{piece}}: {{place}}.",
+                    "size": "{{what}}: {{percent}} %.",
+                    "back": "{{piece}}: de nuevo en su sitio habitual.",
+                    "reset": "Todos los elementos están de nuevo en su sitio habitual.",
+                    "undone": "Cambio deshecho.",
+                    "no_room": "Ahí no hay espacio suficiente: {{piece}}."
+                },
+                "settings": {
+                    "reset": "Restablecer la disposición del HUD",
+                    "undo": "Deshacer el restablecimiento",
+                    "hint": "Devuelve el chat y todos los elementos del HUD de las mazmorras a su sitio con su tamaño habitual. Se recuerda en este dispositivo.",
+                    "done": "El HUD vuelve a su disposición habitual."
+                },
+                "move": {
+                    "keyboard": "Las flechas mueven el elemento.",
+                    "gamepad": "Pulsa el elemento y usa la cruceta.",
+                    "touch": "Arrastra el elemento para moverlo."
+                }
             }
         },
         "swap": {

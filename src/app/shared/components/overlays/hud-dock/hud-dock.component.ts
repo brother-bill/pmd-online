@@ -287,7 +287,8 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                    the bar where that is less than its footer needs. */
                 --line-least: calc(140px + 4.5em);
                 --line-end: calc(var(--hud-bar-tools-start, 100000px) - 12px - 64px);
-                left: max(0px, min(calc(var(--hud-bar-inline-start, 12px) - 12px), calc(var(--line-end) - var(--line-least))));
+                --line-start: max(0px, min(calc(var(--hud-bar-inline-start, 12px) - 12px), calc(var(--line-end) - var(--line-least))));
+                left: var(--line-start);
                 width: max(var(--line-least), min(48%, calc(var(--line-end) - max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px)))));
             }
 

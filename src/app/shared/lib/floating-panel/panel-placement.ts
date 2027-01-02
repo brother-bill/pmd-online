@@ -23,6 +23,8 @@ export interface PanelPlacementSource {
     frame(panel: HTMLElement | null): PanelFrame;
     /** Its place, when that is not where the layout's fractions put it (`panel-corner.ts`), and the pieces that give way to it there. */
     home?(layout: PanelLayout, frame: PanelFrame): { readonly rect: NoticeRect; yields(piece: Element): boolean } | null;
+    /** `FloatingSolveInput.tightHeight`. */
+    tightHeight?(frame: PanelFrame): number | undefined;
     /** More elements whose size moves it (the room it stands in, its own content). */
     alsoWatch?(): readonly (Element | null)[];
 }
@@ -63,6 +65,7 @@ export class FloatingPanelPlacement {
             ...frame,
             margin: this.source.margin,
             home: home?.rect,
+            tightHeight: this.source.tightHeight?.(frame),
             obstacles: readHudObstacles(this.source.document, panel, undefined, home?.yields),
         });
         const had = this.at();
