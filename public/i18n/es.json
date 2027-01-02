@@ -24374,6 +24374,7 @@
         "db_failure": {
             "title": "No se pudo abrir tu partida",
             "body": "El juego no pudo abrir la partida guardada en este dispositivo, así que no puede empezar. Recargar suele solucionarlo. Si no, puedes restaurar tu partida en la nube.",
+            "body_storage_full": "Este dispositivo se ha quedado sin espacio de almacenamiento, así que el juego no puede abrir tu partida. Libera algo de espacio y luego recarga. Tu partida sigue en este dispositivo.",
             "error_code": "Código de error:",
             "storage_deleted": "Tu navegador borró los datos de este sitio mientras el juego abría tu partida. Puede deberse a borrar los datos del sitio, a un ajuste de privacidad o a una app de limpieza. Recarga para empezar con una partida nueva en este dispositivo, o restaura tu partida en la nube.",
             "other_tab": "Puede que el juego esté abierto en otra pestaña o ventana. Ciérralas y luego recarga.",

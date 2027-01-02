@@ -24745,6 +24745,7 @@
         "db_failure": {
             "title": "Your save couldn't be opened",
             "body": "The game couldn't open the save stored on this device, so it can't start. Reloading often fixes this. If it doesn't, you can restore your cloud save instead.",
+            "body_storage_full": "This device is out of storage space, so the game can't open your save. Free up some space, then reload. Your save is still on this device.",
             "error_code": "Error code:",
             "storage_deleted": "Your browser deleted this site's data while the game was opening your save. Clearing site data, a privacy setting or a cleaner app can do this. Reload to start with a fresh save on this device, or restore your cloud save.",
             "other_tab": "The game may be open in another tab or window. Close the others, then reload.",
