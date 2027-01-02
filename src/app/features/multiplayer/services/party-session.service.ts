@@ -2663,7 +2663,9 @@ export class PartySessionService {
         if (again?.spot) touchParty(again.spot);
         notePartyPeerId(this.selfId, again?.peerIds);
         void this.loadLocalIdentity();
+        this.eventLog.pageBeat();
         this.heartbeat = setInterval(() => {
+            this.eventLog.pageBeat();
             this.broadcastPresence();
             // Same beat, same facts: keep the remembered party alive while
             // we are playing in it, and keep the tile a dungeon rejoin aims

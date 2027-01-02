@@ -7953,6 +7953,7 @@
                 "rejoining": "Rejoining party {{code}}… waiting up to {{seconds}} seconds for a teammate.",
                 "rejoined": "Rejoined party {{code}}.",
                 "empty": "No teammate in party {{code}} answered within {{seconds}} seconds, so you are playing solo.",
+                "empty-slept": "No teammate in party {{code}} answered within {{seconds}} seconds, so you are playing solo. They can still find you: ask them to press Try again.",
                 "no-signaling": "Can't reach the party service right now. Still trying to rejoin party {{code}}…",
                 "offline": "Can't reach the party service right now. Your party is still saved.",
                 "cancel": "Cancel",

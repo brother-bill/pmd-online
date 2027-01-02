@@ -28,6 +28,7 @@ class FakeRejoin {
     readonly dismissed = signal(false);
     readonly windowMs = 45_000;
     readonly lostLink = signal(false);
+    readonly staysInRoom = signal(false);
     readonly notifying = computed(() => this.status() !== 'idle' && !this.dismissed());
     readonly canTryAgain = computed(() => this.status() === 'empty' || this.status() === 'offline');
     readonly unreachable = signal(false);
@@ -117,6 +118,16 @@ describe('PartyRejoinBannerComponent', () => {
         expect(rejoin.tryAgain).toHaveBeenCalledOnce();
         fixture.detectChanges();
         expect(buttons().map(b => b.label)).toEqual(['Cancel']);
+    });
+
+    it('tells only a player whose own page slept that the teammate has to press Try again', async () => {
+        const { rejoin, root, buttons, fixture } = await setup('empty');
+        const ask = 'so you are playing solo. They can still find you: ask them to press Try again.';
+        expect(root.textContent).not.toContain('They can still find you');
+        rejoin.staysInRoom.set(true);
+        fixture.detectChanges();
+        expect(root.textContent).toContain(ask);
+        expect(buttons().map(b => b.label)).toEqual(['Try again', 'Dismiss']);
     });
 
     it('offers Try again when the network was down too', async () => {

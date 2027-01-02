@@ -761,6 +761,55 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(lost).not.toHaveBeenCalled();
         });
 
+        describe('our own page slept, and the far side closed the link meanwhile', () => {
+            /** The heartbeat runs, stops for `ms`, and the link's close is heard `after` ms past waking. */
+            async function wake(ms: number, after: number, beatFirst = true): Promise<ReturnType<typeof vi.fn>> {
+                const lost = vi.fn();
+                log.onLinkLost = lost;
+                await connect(ALICE);
+                log.pageBeat();
+                vi.advanceTimersByTime(ms);
+                if (beatFirst) log.pageBeat();
+                vi.advanceTimersByTime(after);
+                log.system('party', 'peerLeave', { peer: ALICE });
+                return lost;
+            }
+            const SLEPT = BALANCE.partyPingStaleMs + 1_000;
+
+            it.each([['the beat', true], ['the close', false]])('is a lost link, counted as before, whichever wakes first: %s', async (_first, beatFirst) => {
+                expect(await wake(SLEPT, 0, beatFirst)).toHaveBeenCalledExactlyOnceWith({ cause: 'graceful', peersLeft: 0, restart: 'none', slept: true });
+                expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'graceful page-slept' }]);
+                vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+                expect(graceful()).toHaveLength(1);
+                expect(dropped('graceful')).toEqual([]);
+            });
+
+            it('is a teammate leaving after a sleep too short to be let go for, or once the link outlived it', async () => {
+                expect(await wake(BALANCE.partyPingStaleMs, 0)).not.toHaveBeenCalled();
+                expect(await wake(SLEPT, BALANCE.partyPingProbeMs + 1)).not.toHaveBeenCalled();
+            });
+
+            it('says our page slept when only our own pings notice, up to 20 s after waking', async () => {
+                const lost = vi.fn();
+                log.onLinkLost = lost;
+                await connect(ALICE);
+                log.pageBeat();
+                vi.advanceTimersByTime(SLEPT);
+                log.pageBeat();
+                vi.advanceTimersByTime(BALANCE.partyPingStaleMs + BALANCE.partyPingProbeMs);
+                log.noteLinkSilent(ALICE);
+                log.system('party', 'peerLeave', { peer: ALICE });
+                expect(lost).toHaveBeenCalledExactlyOnceWith({ cause: 'stalled', peersLeft: 0, restart: 'none', slept: true });
+            });
+
+            it('is forgotten with the party: the next one starts awake', async () => {
+                log.pageBeat();
+                log.system('party', 'leave');
+                vi.advanceTimersByTime(SLEPT);
+                expect(await wake(1_000, 0)).not.toHaveBeenCalled();
+            });
+        });
+
         it('a link that dropped and came back reads by its latest transitions', async () => {
             const pc = await connect(ALICE);
             pc.ice('disconnected');

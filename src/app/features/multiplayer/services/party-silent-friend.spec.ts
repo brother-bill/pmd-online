@@ -199,6 +199,90 @@ describe('a friend from whom nothing arrives', () => {
     });
 
     /**
+     * The friend's own screen. Their page slept through being let go, and the
+     * far side's close reads on their end as a teammate leaving, so nothing
+     * told them the link was lost (follow-up of #8425).
+     */
+    describe('the friend, back on their own phone', () => {
+        const banner = ({ rejoin }: PairClient) => [rejoin.status(), rejoin.lostLink(), rejoin.notifying()];
+
+        /** Let go at `LET_GO_MS`; the friend's page is frozen for `ms` in all. */
+        async function asleep(ms: number): Promise<{ host: PairClient; friend: PairClient }> {
+            const { host, friend } = await party(LOW, HIGH);
+            enter(FIGHT, host, friend);
+            await net.pass(2_000);
+            net.freeze(friend);
+            await play(ms, host);
+            net.thaw(friend);
+            await net.pass(1_000);
+            return { host, friend };
+        }
+
+        it('is told the connection was lost, then that they are back', async () => {
+            const { host, friend } = await asleep(LET_GO_MS + SWEPT_MS);
+            expect(banner(friend)).toEqual(['rejoining', true, true]);
+            await net.pass(PAIR_MS + 1_000);
+            expect(banner(friend)).toEqual(['rejoined', true, true]);
+            await expectTogether(host, friend);
+        });
+
+        describe('the host has left the room meanwhile', () => {
+            const GONE_MS = LET_GO_MS + BALANCE.partyRejoinWindowMs;
+
+            it('is told nobody answered, and the host’s Try again alone still finds them, however late', async () => {
+                const { host, friend } = await asleep(GONE_MS);
+                expect(host.rejoin.status()).toBe('empty');
+                expect(banner(friend)).toEqual(['rejoining', true, true]);
+                await play(BALANCE.partyRejoinWindowMs, host, friend);
+                expect(friend.rejoin.status()).toBe('empty');
+                expect(friend.rejoin.canTryAgain()).toBe(true);
+                await play(5 * 60_000, host, friend);
+
+                host.act(() => host.rejoin.tryAgain());
+                await net.pass(2 * PAIR_MS);
+                expect([host.rejoin.status(), friend.rejoin.status()]).toEqual(['rejoined', 'rejoined']);
+                await expectTogether(host, friend);
+            });
+
+            it('their own Try again waits once more in the same room, and Dismiss only puts the banner away', async () => {
+                const { host, friend } = await asleep(GONE_MS);
+                await play(BALANCE.partyRejoinWindowMs, host, friend);
+                const epoch = friend.session.connectionEpoch();
+                friend.act(() => friend.rejoin.tryAgain());
+                expect(banner(friend)).toEqual(['rejoining', true, true]);
+                await play(BALANCE.partyRejoinWindowMs, host, friend);
+                expect(friend.rejoin.status()).toBe('empty');
+                friend.act(() => friend.rejoin.dismiss());
+                expect(friend.rejoin.notifying()).toBe(false);
+                expect(friend.session.connectionEpoch()).toBe(epoch);
+
+                host.act(() => host.rejoin.tryAgain());
+                await net.pass(2 * PAIR_MS);
+                await expectTogether(host, friend);
+            });
+        });
+
+        it('a teammate who leaves while nobody slept is not a lost link', async () => {
+            const { host, friend } = await party(LOW, HIGH);
+            await host.act(() => host.session.leaveParty());
+            await net.pass(2_000);
+            expect(friend.session.hasLivePeers()).toBe(false);
+            expect(banner(friend)).toEqual(['idle', false, false]);
+        });
+
+        it('a teammate who leaves well after a nap the link survived is not one either', async () => {
+            const { host, friend } = await party(LOW, HIGH);
+            net.freeze(friend);
+            await net.pass(12_000);
+            net.thaw(friend);
+            await net.pass(BALANCE.partyPingStaleMs);
+            await host.act(() => host.session.leaveParty());
+            await net.pass(2_000);
+            expect(banner(friend)).toEqual(['idle', false, false]);
+        });
+    });
+
+    /**
      * The link comes back with a floor on each side: the one the host went on
      * with alone, and the friend's copy from when it dropped. Which of the two
      * stays was the lower id's to say, so a friend whose id sorts first put

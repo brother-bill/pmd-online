@@ -692,6 +692,17 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     three or more, a link a teammate still reports is the mesh ladder's
     (`party-mesh.ts`). `party-silent-friend.spec.ts`, over two real clients
     (`src/testing/party-pair.harness.ts`).
+    **The friend's own screen** (2027-01-01): a link closed by the far side
+    reads as a teammate leaving, so the friend whose phone slept saw nothing.
+    The presence heartbeat now tells a page that it slept (`PageSleep`: a gap
+    longer than `partyPingStaleMs`), and a link that closes as it wakes is a
+    lost one, with the same banner. Their room is kept when their 45 s are
+    over, where the other side leaves its own: the host's window opened first
+    and may have ended, and then the host's Try again alone has to find them,
+    which their banner asks for in words of its own (`empty-slept`, owner
+    2027-01-02).
+    A teammate who pressed Leave while the friend's phone slept looks the same
+    from there, and gets the same banner.
   - The same event puts one line in every remaining player's log when the
     peer is gone from the session (`dungeon.log.party.left-game`, owner
     2026-12-31): "{{name}} left the game." A peer in town or on another floor
