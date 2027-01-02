@@ -20,7 +20,8 @@ import { isQuotaExceededError, saveStorageUnavailable } from './save-storage-una
  * So the open now reads every collection once before it is an open
  * (`DatabaseService.checkReadable`). One that fails this way is opened again,
  * once; if it still fails, the open fails like any other and the save-failed
- * dialog says so. Nothing is deleted or written on the way.
+ * dialog says so. Nothing is deleted or written on the way. A file there was
+ * no room to make (a collection an update adds) fails the open at once.
  *
  * `deferOpenFailure` is what makes the second try possible. RxDB keeps the
  * promise of a collection's Dexie by name for the life of the page, a
