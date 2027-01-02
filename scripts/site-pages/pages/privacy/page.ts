@@ -72,7 +72,7 @@ export const MINIGAME_NOTE_LINES: Readonly<Record<keyof PlayMinigameMessage, str
 export const BUG_REPORT_LINES: Readonly<Record<keyof BugReportDiagnostics, string>> = {
     build: 'The game’s version.',
     screen: 'Where you are in the game.',
-    run: 'The dungeon, floor and number of items, if you are in a run.',
+    run: 'The dungeon, floor and number of items, the number the floor was built from and the tile you stand on, if you are in a run.',
     sync: 'Whether you are signed in, and when your cloud save last went up.',
     errors: 'The last few error messages.',
     device: 'Your browser, system, screen size and language, and whether you use a phone, a tablet or a computer.',
