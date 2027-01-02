@@ -83,7 +83,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { hudTopRow, itemRow, rowHeight, slotsFitBar, type TopRow } from './hud-fit';
+import { hudTopRow, itemRow, rowHeight, sideRoom, slimMost, slotsFitBar, type TopRow } from './hud-fit';
 import { logRoom } from './bar-size';
 import { BarSizer } from './bar-sizer';
 import { HudArranger } from './hud-arranger';
@@ -239,6 +239,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [attr.data-vitals]="topRow()?.vitals ?? null"
             [style.--dhud-vitals-shift.px]="topRow()?.shift ?? null"
             [style.--dhud-pill-max.px]="topRow()?.pillMax ?? null"
+            [style.--dhud-slim-most.px]="slimMost()"
             [style.--quick-slot-size.px]="slotSize()"
             [style.--bar-button-size.px]="buttonSize()"
             [style.--row-height.px]="rowHigh()"
@@ -1039,6 +1040,23 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 $edge-lane: calc(var(--pmd-touch-edge-lane, 0px) / var(--ui-scale, 1));
                 $folded-end: calc(#{$phone-gutter} + #{$safe-left} + #{chrome.$side-width-compact});
 
+                /* What R leaves on the right, 2px past its halo (#8414). The
+                   map gives its height for it, less what stands round and
+                   under it (--dhud-map-under, publishSideRoom). */
+                $over-r: calc(#{$shoulder-room} + 4px / var(--ui-scale, 1));
+
+                .hud-frame.sideways.deck-corners {
+                    --dhud-map-most: calc(#{$over-r} - var(--dhud-map-under, 0px));
+                }
+
+                /* The fold tab stands over L whatever the lane beside it */
+                .hud-frame.sideways.deck-corners .side-collapse {
+                    $tab: max(var(--ui-target-min, 24px), 52px);
+                    $tab-room: calc(#{$shoulder-room} - var(--dhud-party-top, 0px));
+                    height: clamp(var(--ui-target-min, 24px), #{$tab-room}, #{$tab});
+                    margin-top: clamp(0px, #{$tab-room} - #{$tab}, 14px);
+                }
+
                 .hud-frame.sideways.deck-corners .party-region {
                     max-height: calc(
                         clamp(#{$shoulder-room}, #{$shoulder-room} + (#{$edge-lane} - #{$folded-end}) * 1000, #{$edge-room}) -
@@ -1067,6 +1085,16 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     max-width: 380px;
                     /* Never less than the title */
                     max-height: max(100%, calc(48 * var(--ui-real-px, 1px)));
+                }
+
+                /* Folded it is over R: where HP, Belly and the floor counter
+                   push its row lower than that, it moves up under the map. */
+                .hud-frame.sideways.deck-corners .requests-slot {
+                    --lift: clamp(0px, var(--dhud-requests-foot, 0px) - #{$over-r}, var(--dhud-requests-slack, 0px));
+                    top: calc(-1 * var(--lift));
+                    max-width: min(380px, var(--dhud-requests-most, 380px));
+                    min-width: min-content;
+                    max-height: max(100% + var(--lift), calc(48 * var(--ui-real-px, 1px)));
                 }
 
                 .hud-frame.sideways .banner-slot {
@@ -1215,6 +1243,9 @@ export class DungeonHudOverlayComponent {
 
     /** The slim row is too low for a move's name on two lines (`slimRowShort`). */
     protected readonly slimShort = signal(false);
+
+    /** How wide each of its buttons may be (`slimMost`); null anywhere else. */
+    protected readonly slimMost = signal<number | null>(null);
 
     /** The requests are open in a HUD short of room, where they start folded. */
     protected readonly requestsOpen = computed(
@@ -1391,17 +1422,24 @@ export class DungeonHudOverlayComponent {
         // beside it on a phone on its side; 0 while it is hidden.
         const map = live ? this.host.querySelector<HTMLElement>('.map-slot') : null;
         this.host.style.setProperty('--dhud-map-inline', `${this.arranger.usualMapWidth() || (map?.offsetWidth ?? 0)}px`);
-        // Where the requests, or the map under them, start: the log's lines
-        // on a phone on its side stop short of them.
-        const ends = this.layout.sideways() && live
-            ? Array.from(this.host.querySelectorAll('.map-slot'), el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
-            : [];
+        // Where the map starts, and the requests and the touch button R where
+        // they stand as high as the log: its line on a phone on its side
+        // stops short of them, and starts past L.
+        const side = live && this.layout.sideways();
+        const drawn = (selector: string, within: ParentNode = this.host) =>
+            Array.from(side ? within.querySelectorAll(selector) : [], el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+        const ends = drawn('.map-slot');
+        const log = this.layout.logOnPicture()?.getBoundingClientRect();
+        const asHigh = (r: DOMRect) => !!log && log.height > 0 && r.top < log.bottom && r.bottom > log.top;
+        const button = (name: string) => drawn(`app-touch-controls .shoulder-${name}`, this.document).filter(asHigh);
+        if (ends.length) ends.push(...drawn('.tracker').filter(asHigh), ...button('r'));
         if (ends.length) box.style.setProperty(HUD_SIDE_LOG_END_VAR, `${Math.floor(boxRect.right - Math.min(...ends.map(r => r.left)))}px`);
         else box.style.removeProperty(HUD_SIDE_LOG_END_VAR);
         const party = live ? this.host.querySelector<HTMLElement>('.side-wrap') : null;
         const pill = live ? this.host.querySelector<HTMLElement>('.pill-slot') : null;
         // The player's own party panel may be anywhere: the log over it reads its box.
-        const end = party && !this.arranger.arranged() ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
+        const edge = party && !this.arranger.arranged() ? hudInlineEnd(party.getBoundingClientRect(), boxRect) : null;
+        const end = edge && Math.max(edge, ...button('l').map(r => Math.ceil(r.right - boxRect.left)));
         const start = pill ? hudBarInlineStart(pill.getBoundingClientRect(), boxRect) : null;
         if (end === null) box.style.removeProperty(HUD_PARTY_INLINE_END_VAR);
         else box.style.setProperty(HUD_PARTY_INLINE_END_VAR, `${end}px`);
@@ -1410,6 +1448,49 @@ export class DungeonHudOverlayComponent {
         const foot = pill ? hudBlockEnd(pill.getBoundingClientRect(), boxRect) : null;
         if (foot === null) box.style.removeProperty(HUD_PILL_BLOCK_END_VAR);
         else box.style.setProperty(HUD_PILL_BLOCK_END_VAR, `${foot}px`);
+    }
+
+    /**
+     * On a phone on its side, what the map and the folded requests need over
+     * the touch button R (#8414), design px: what stands round and under the
+     * map's drawing, where the folded requests would end, and how far up they
+     * can go before the map. The stylesheet holds them against the button.
+     */
+    private publishSideRoom(): void {
+        const style = this.host.style;
+        const find = (selector: string) => this.host.querySelector<HTMLElement>(selector);
+        const slot = this.layout.sideways() ? find('.requests-slot') : null;
+        const title = slot?.querySelector<HTMLElement>('.title')?.offsetHeight ?? 0;
+        const map = slot ? find('app-dungeon-minimap') : null;
+        const canvas = map?.querySelector('canvas')?.offsetHeight ?? 0;
+        const room = slot && sideRoom({
+            round: map && canvas > 0 ? map.offsetHeight - canvas : 0,
+            mapFoot: map ? map.offsetTop + map.offsetHeight : 0,
+            requests: title,
+            // Where its row puts it, without the lift it has now.
+            requestsTop: slot.offsetTop - (parseFloat(getComputedStyle(slot).top) || 0),
+        });
+        for (const [name, px] of [
+            ['--dhud-map-under', room?.under],
+            ['--dhud-requests-foot', room?.foot],
+            ['--dhud-requests-slack', room?.slack],
+        ] as const) {
+            if (px === undefined) style.removeProperty(name);
+            else style.setProperty(name, `${px}px`);
+        }
+        // Up beside the floor counter or the log's line, the opened list is no
+        // wider than they leave: the line has a least width of its own.
+        const frame = find('.hud-frame')?.getBoundingClientRect();
+        const pill = find('app-dungeon-floor-pill .pill')?.getBoundingClientRect();
+        const line = this.layout.logOnPicture();
+        const log = line?.getBoundingClientRect();
+        const top = slot?.getBoundingClientRect().top ?? Infinity;
+        const beside = [
+            ...(pill && pill.width > 0 && top < pill.bottom ? [pill.right] : []),
+            ...(line && log && log.width > 0 && top < log.bottom ? [log.left + (parseFloat(getComputedStyle(line).minWidth) || 0)] : []),
+        ];
+        if (frame && beside.length) style.setProperty('--dhud-requests-most', `${Math.floor((frame.right - Math.max(...beside)) * this.realPx()) - 8}px`);
+        else style.removeProperty('--dhud-requests-most');
     }
 
     /**
@@ -1609,11 +1690,15 @@ export class DungeonHudOverlayComponent {
             }
             this.fitParty();
             this.publishPartyEnd();
+            this.publishSideRoom();
             this.publishTopLane();
             // CSS px to a design px, which the HUD size setting is part of.
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
             if (this.layout.sideways()) this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             if (bar) this.barRoom.set(bar.clientWidth);
+            // The moves drawn, and the items button over Bag; Menu beside them where START is not on the screen.
+            const count = (selector: string) => (this.layout.sideways() && bar?.querySelectorAll(selector).length) || 0;
+            this.slimMost.set(slimMost(bar?.clientWidth ?? 0, count('app-dungeon-move-cards .card'), count('.sys.bag, .sys.menu'), real || 1));
             this.publishLogRoom();
             const was = this.store.hudBarCover();
             const camera = Math.max(0, cover - this.sideLogCover());
@@ -1671,6 +1756,8 @@ export class DungeonHudOverlayComponent {
                     const side = this.host.querySelector('.side-panel');
                     const pill = this.host.querySelector('.pill-slot');
                     const map = this.host.querySelector('.map-slot');
+                    // What the map gives its height for on a phone on its side (publishSideRoom).
+                    const requests = this.layout.sideways() ? this.host.querySelector('.tracker') : null;
                     // Its room, its head and list, and what is in the list.
                     const region = this.host.querySelector('.party-region');
                     const inside = side?.querySelectorAll('.side-head > *, .team-scroll > *') ?? [];
@@ -1679,6 +1766,7 @@ export class DungeonHudOverlayComponent {
                         ...(side ? [side, ...Array.from(side.children), ...Array.from(inside)] : []),
                         ...(pill ? [pill] : []),
                         ...(map ? [map] : []),
+                        ...(requests ? [requests] : []),
                         // The slot is the bar's room, whatever the bar draws.
                         ...Array.from(this.host.querySelectorAll('.bottom-bar, app-dungeon-quick-items')),
                         ...(log ? [log] : []),

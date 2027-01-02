@@ -155,7 +155,11 @@ $bar-height: 156px;
 // name on two lines over its type and PP can be there. The player's HUD size
 // makes it bigger and smaller like the rest of the HUD, never under 24 CSS px
 // (SC 2.5.8). Upright it is hud-fit.ts's rowHeight.
-$slim-control: max(96px, calc(24 * var(--ui-real-px, 1px)));
+// No more than what the row has for each of its buttons (slimMost, hud-fit.ts).
+$slim-most: var(--dhud-slim-most, 96px);
+$slim-control: max(min(96px, #{$slim-most}), calc(24 * var(--ui-real-px, 1px)));
+// The row's height: a move's card stays as high as it is wide (SLIM_CARD there).
+$slim-high: max(min(96px, 1.14 * #{$slim-most}), calc(24 * var(--ui-real-px, 1px)));
 
 // A divider of the family (owner 2026-11-04: "Better looking dividers with
 // a little gem piece in the middle"): a gold hairline that fades out toward

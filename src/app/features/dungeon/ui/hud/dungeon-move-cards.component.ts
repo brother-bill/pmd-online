@@ -683,6 +683,10 @@ interface MoveCard {
                leaves the button that tall (.short is where it does not). */
             :host(.slim) {
                 $gap: calc(3 * var(--ui-real-px, 1px));
+                /* Where a card has no more width to give, the letters that
+                   leave its PP whole beside the type: on the 568px phone
+                   what size 1 has there, whatever the size. */
+                $text-most: calc(0.45 * #{chrome.$slim-most} - 6.6 * var(--ui-real-px, 1px));
                 height: auto;
 
                 .cards {
@@ -698,10 +702,10 @@ interface MoveCard {
                     flex: 0 1 auto;
                     width: max(240px, calc(96 * var(--ui-real-px, 1px)));
                     min-width: chrome.$slim-control;
-                    height: chrome.$slim-control;
+                    height: chrome.$slim-high;
                     padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
                     row-gap: calc(2 * var(--ui-real-px, 1px));
-                    font-size: max(28px, calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)));
+                    font-size: max(min(28px, #{$text-most}), calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)));
                     line-height: 0.75;
                 }
 
@@ -720,7 +724,7 @@ interface MoveCard {
 
                 /* Two lines over the type and PP, with air above and under */
                 .card.card:not(.short) {
-                    height: max(#{chrome.$slim-control}, calc(46 * var(--ui-real-px, 1px)));
+                    height: max(#{chrome.$slim-high}, calc(46 * var(--ui-real-px, 1px)));
                 }
 
                 .card.short .name {
@@ -736,7 +740,7 @@ interface MoveCard {
                 }
 
                 .slim-facts .type-badge {
-                    --type-icon-size: max(32px, calc(10 * var(--ui-real-px, 1px)));
+                    --type-icon-size: max(min(32px, 1.14 * #{$text-most}), calc(10 * var(--ui-real-px, 1px)));
                 }
 
                 .slim-facts .pp,

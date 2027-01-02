@@ -13,9 +13,12 @@
  * largest size). Every box also goes to `<out>/<prefix>-boxes.json`.
  * `PMD_PROBE_SIZES="1024x768 960x540"` swaps the windows, `PMD_PROBE_PREFS="1 2"`
  * the text sizes, `PMD_PROBE_LANG=es` the HUD's words, and `PMD_PROBE_OPEN=1`
- * opens every panel a big text size starts folded, and
+ * opens every panel a big text size starts folded (`requests`: that one alone), and
  * `PMD_PROBE_PIECES='{"minimap":{"place":{"x":"left","dxEm":0,"y":"bottom","dyEm":5}}}'`
- * stands pieces where a player put them (doc 116). No assertions:
+ * stands pieces where a player put them (doc 116). `PMD_PROBE_TOUCH=1` is a
+ * touch screen with its buttons up, which count as pieces, in phones on their
+ * side by default (`PMD_PROBE_BUTTONS=130` their size, `PMD_PROBE_SWAP=1` the
+ * sides swapped). `PMD_PROBE_JOBS=0` accepts no job, so there are no requests. No assertions:
  * `e2e/tests/hud-text-size.spec.ts` holds the rule.
  */
 const fs = require('node:fs');
@@ -28,7 +31,9 @@ const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || recordsDir('review', 'hud-fit');
 const PREFIX = process.argv[4] || 'after';
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
-const SIZES = (process.env.PMD_PROBE_SIZES || '1366x768 1600x900 1920x1080 2560x1440 3440x1440').split(' ').map(s => s.split('x').map(Number));
+const TOUCH = !!process.env.PMD_PROBE_TOUCH;
+const WINDOWS = TOUCH ? '568x320 640x360 667x375 740x360 844x390 932x430 1024x768' : '1366x768 1600x900 1920x1080 2560x1440 3440x1440';
+const SIZES = (process.env.PMD_PROBE_SIZES || WINDOWS).split(' ').map(s => s.split('x').map(Number));
 const PREFS = (process.env.PMD_PROBE_PREFS || '0.75 1 1.25 1.5 1.75 2').split(' ').map(Number);
 const PICTURES = (process.env.PMD_PROBE_PICTURES || '1 2').split(' ').map(Number);
 const MOVES = ['Thunderbolt', 'Double-Edge', 'Quick Attack', 'Thunder Wave'];
@@ -37,6 +42,16 @@ const PIECES = {
     requests: '.tracker', toolbar: '.toolbar', moves: 'app-dungeon-move-cards .cards', items: 'app-dungeon-quick-items .strip',
     system: 'app-dungeon-quick-items .system', bar: '.bottom-bar', log: '.chat-panel',
 };
+const BUTTONS = {
+    L: '.shoulder-l', R: '.shoulder-r', stick: '.stick-base', faces: '.diamond', start: '.start', report: '.report', logButton: '.with-log .log',
+};
+if (TOUCH) {
+    for (const [name, selector] of Object.entries(BUTTONS)) PIECES[name] = `app-touch-controls ${selector}`;
+    // The panel and its tab each by itself: round both, a box takes in the floor under the tab.
+    Object.assign(PIECES, { party: '.side-body', partyTab: '.side-collapse', log: '.log-strip', moves: 'app-dungeon-move-cards .card:last-child' });
+}
+/** What Settings, Controls holds, before the page reads it. */
+const PAD = { v: 1, onScreenControls: 'always', touchButtonSize: Number(process.env.PMD_PROBE_BUTTONS || 100), touchSidesSwapped: !!process.env.PMD_PROBE_SWAP };
 
 const read = page => page.evaluate(pieces => {
     const box = el => {
@@ -69,7 +84,7 @@ const settled = page => page.evaluate(async () => {
     }
 });
 
-const PARTS = { bar: ['moves', 'items', 'system'] };
+const PARTS = { bar: ['moves', 'items', 'system'], ...Object.fromEntries(Object.keys(BUTTONS).map(name => [name, Object.keys(BUTTONS)])) };
 function report(hud, width, height) {
     const out = [];
     for (const [name, b] of Object.entries(hud)) {
@@ -90,7 +105,8 @@ function report(hud, width, height) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
-    const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1920, height: 1080 } });
+    const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1920, height: 1080 }, ...(TOUCH ? { hasTouch: true, isMobile: true } : {}) });
+    if (TOUCH) await context.addInitScript(pad => localStorage.getItem('pmd:ui-settings') ?? localStorage.setItem('pmd:ui-settings', JSON.stringify(pad)), PAD);
     const page = await context.newPage();
     page.on('pageerror', error => console.warn('[pageerror]', error.message));
     if (process.env.PMD_PROBE_LANG) {
@@ -101,15 +117,16 @@ function report(hud, width, height) {
         await page.route('**/i18n/en.json*', route => route.fulfill({ json: { ...en, dungeon: other.dungeon, story: { ...en.story, chat, party, dungeon } } }));
     }
     await bootToHub(page, { beats: BEATS });
-    await page.evaluate(async moves => {
+    await page.evaluate(async ({ moves, jobs }) => {
         const api = window.__pmdTestApi;
         await api.recruitPartner('Snorunt');
         const leader = await api.saveLeader();
         await api.updateRosterEntry(leader.id, { moves });
         const job = { kind: 'daily', difficulty: 2, reward: { money: 100, rp: 1 }, dungeonId: 'frosty-forest' };
+        if (!jobs) return;
         await api.acceptMission({ ...job, id: 'probe-find', type: 'find-item', client: 'Snover', targetFloor: 3, target: 'oran_berry' });
         await api.acceptMission({ ...job, id: 'probe-rescue', type: 'rescue', client: 'Caterpie', target: 'Caterpie', targetFloor: 2 });
-    }, MOVES);
+    }, { moves: MOVES, jobs: process.env.PMD_PROBE_JOBS !== '0' });
     await enterDungeon(page, 'frosty-forest', { seed: 3114 });
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
     await page.evaluate(() => {
@@ -131,9 +148,10 @@ function report(hud, width, height) {
             await page.evaluate(p => window.__pmdTestApi.uiScale(p), pref);
             await settled(page);
             if (process.env.PMD_PROBE_OPEN) {
-                await page.evaluate(() => {
-                    for (const fold of document.querySelectorAll('.side-collapse[aria-expanded="false"], .tracker .fold[aria-expanded="false"], .chat-panel .log-fold[aria-expanded="false"]')) fold.click();
-                });
+                await page.evaluate(only => {
+                    const folds = only === 'requests' ? ['.tracker .fold'] : ['.side-collapse', '.tracker .fold', '.chat-panel .log-fold'];
+                    for (const fold of document.querySelectorAll(folds.map(f => `${f}[aria-expanded="false"]`).join())) fold.click();
+                }, process.env.PMD_PROBE_OPEN);
                 await settled(page);
             }
             const hud = await read(page);
