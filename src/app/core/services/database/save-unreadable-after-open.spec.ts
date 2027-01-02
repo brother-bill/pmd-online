@@ -141,6 +141,7 @@ describe('a save that opens and cannot be read', () => {
     let sent: SaveApiRequest[];
     let degradations: ReturnType<typeof vi.spyOn>;
     let errors: ReturnType<typeof vi.spyOn>;
+    let reports: CrashReportService;
 
     /** A page load: every service anew, over the same device and the same cloud. */
     function loadPage() {
@@ -165,7 +166,7 @@ describe('a save that opens and cannot be read', () => {
                 { provide: SAVE_INDEXED_DB, useValue: { name: pageName, indexedDB: device.factory, IDBKeyRange } },
             ],
         });
-        const reports = TestBed.inject(CrashReportService);
+        reports = TestBed.inject(CrashReportService);
         degradations = vi.spyOn(reports, 'captureDegradation').mockImplementation(() => undefined);
         errors = vi.spyOn(reports, 'captureException').mockImplementation(() => undefined);
         const db = TestBed.inject(DatabaseService);
@@ -429,6 +430,49 @@ describe('a save that opens and cannot be read', () => {
         expect(cloud?.roster.length).toBe(POKEMON);
     });
 
+    /**
+     * An update adds a collection and nothing needs migrating: making the new
+     * file is the one write the full storage refuses, and the files already
+     * there read as they did.
+     */
+    describe('no room to make the file of a collection this build adds', () => {
+        const ADDED = 'pmdHome';
+
+        beforeEach(async () => {
+            // The save as the build before had it: no such file on the disk.
+            await new Promise<void>((resolve, reject) => {
+                const version = (saveCollections({ info: () => undefined }) as unknown as Record<string, RxCollectionCreator>)[ADDED].schema.version;
+                const request = device.factory.deleteDatabase(`rxdb-dexie-${name}--${version}--${ADDED}`);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(new Error('not deleted'));
+            });
+            device.refusal = fullError;
+            device.refuses = collection => collection === ADDED;
+        });
+
+        it('full storage, as a failed open the player is told of: nothing uploaded, and the save whole once there is room', async () => {
+            const page = loadPage();
+            page.signIn();
+            await page.opened();
+
+            expect(page.db.openFailure()).toMatchObject({ code: 'QuotaExceededError', collection: ADDED, storageFailed: false, storageDeleted: false });
+            expect(page.isReady()).toBe(false);
+            expect(degradations.mock.calls.map((call: unknown[]) => [call[0], call[2]])).toEqual([
+                [SAVE_STORAGE_UNAVAILABLE_REPORT.where, expect.objectContaining({ storage: 'quota', 'save_db.collection': ADDED })],
+            ]);
+            expect(errors).not.toHaveBeenCalled();
+            expect(puts()).toEqual([]);
+            expect(cloud).toEqual(playedSave());
+
+            device.refuses = () => false;
+            const next = loadPage();
+            await next.opened();
+            expect(next.db.openFailure()).toBeNull();
+            expect((await next.save.getRoster()).length).toBe(POKEMON);
+            expect((await next.save.getProfile()).teamName).toBe('Team Played');
+        });
+    });
+
     it('a cloud restore that cannot delete the unreadable file never leaves half a save to push over the cloud', async () => {
         device.refuses = collection => collection === 'pmdRoster';
         const page = loadPage();
@@ -488,12 +532,12 @@ describe('a save that opens and cannot be read', () => {
                 real(run, bound !== null && waits.includes(ms) ? bound : ms, ...args)) as typeof setTimeout);
             sent.length = 0;
             // RxDB's replication leaves the device's errors on promises of its own
-            // that nobody awaits. The app's reporter knows both (`CrashReportService`);
-            // anything else still fails the run.
+            // that nobody awaits. They reach the app's reporter, as they do in a
+            // browser; anything else still fails the run.
             rejectionListeners = process.listeners('unhandledRejection');
             process.removeAllListeners('unhandledRejection');
             process.on('unhandledRejection', (reason, promise) => {
-                if (isStorageDiskError(reason) || isQuotaExceededError(reason)) return;
+                if (isStorageDiskError(reason) || isQuotaExceededError(reason)) return reports.captureUnhandled(reason);
                 for (const listener of rejectionListeners) listener(reason, promise);
             });
         });
@@ -622,7 +666,9 @@ describe('a save that opens and cannot be read', () => {
         });
 
         /** The open failed as full storage, and the cloud has what it had. */
-        function expectStorageFull(page: ReturnType<typeof loadPage>): void {
+        async function expectStorageFull(page: ReturnType<typeof loadPage>): Promise<void> {
+            // What RxDB left unhandled has reached the reporter too.
+            await new Promise(resolve => setTimeout(resolve, 50));
             const failure = page.db.openFailure()!;
             expect(failure).toMatchObject({ code: 'QuotaExceededError', storageFailed: false, storageDeleted: false });
             expect(OTHER_TAB_CODES).not.toContain(failure.code);
@@ -651,7 +697,7 @@ describe('a save that opens and cannot be read', () => {
                     page.signIn();
                     await page.opened();
 
-                    expectStorageFull(page);
+                    await expectStorageFull(page);
                     makeRoom();
                     await expectSaveWhole();
                 });
@@ -669,7 +715,7 @@ describe('a save that opens and cannot be read', () => {
                 page.signIn();
                 await page.opened();
 
-                expectStorageFull(page);
+                await expectStorageFull(page);
                 await expectSaveWhole();
             });
         }
@@ -679,7 +725,7 @@ describe('a save that opens and cannot be read', () => {
             const page = loadPage();
             page.signIn();
             await page.opened();
-            expectStorageFull(page);
+            await expectStorageFull(page);
             // The dialog's "Replace this device's save".
             expect(await page.sync.restoreIntoRecreatedDatabase(playedSave()).catch(() => false)).toBe(false);
 

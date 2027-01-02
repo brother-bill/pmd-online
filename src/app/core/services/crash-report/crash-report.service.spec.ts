@@ -357,6 +357,29 @@ describe('CrashReportService (pmd-online)', () => {
         expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
     });
 
+    for (const [how, outcome, storageFull, sent] of [
+        ['failed as full storage: the open reports it', 'failed', true, 0],
+        ['failed of something else: sent once it has', 'failed', false, 1],
+        ['went through: sent once it has', 'open', false, 1],
+    ] as const) {
+        it(`a write the full storage refused during an open that ${how}`, () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const open = TestBed.inject(SaveDatabaseDeletedService);
+            const quota = () => Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' });
+            open.beginOpen();
+
+            reports.captureUnhandled(quota());
+            expect(message).not.toHaveBeenCalled();
+            open.endOpen(outcome, storageFull);
+            // One RxDB rejects with only after the open has ended.
+            reports.captureUnhandled(quota());
+
+            expect(message).toHaveBeenCalledTimes(sent);
+        });
+    }
+
     describe('WebKit could not open an IndexedDB file on disk (PMD-ONLINE-G4)', () => {
         /** The exact error Mobile Safari 27.2 on iOS 18.7 left uncaught, and Dexie's wrapper over it. */
         const onDisk = () => Object.assign(new Error('Unable to open database file on disk'), { name: 'UnknownError' });
