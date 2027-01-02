@@ -452,7 +452,7 @@ export class SaveNotWrittenError extends Error {
  * `changeStream` (an observable, which RxDB re-subscribes on its own), nor
  * `cleanup`, `close` or `remove` (this tab's own housekeeping).
  */
-const RETRIED_CALLS = ['bulkWrite', 'findDocumentsById', 'query', 'count', 'getChangedDocumentsSince', 'getAttachmentData'] as const;
+export const RETRIED_CALLS = ['bulkWrite', 'findDocumentsById', 'query', 'count', 'getChangedDocumentsSince', 'getAttachmentData'] as const;
 
 /**
  * `storage`, with every `bulkWrite` held at the gate: refused once the save

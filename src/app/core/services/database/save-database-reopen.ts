@@ -287,16 +287,16 @@ export class SaveReopen {
     }
 
     /**
-     * Open the connections of `collections` again, each dropped first if
-     * Dexie still holds it. Settles once every one has answered, opened or
-     * not; `unreadable` then says which can be read.
+     * Open the connections of the databases `files` picks by name again,
+     * each dropped first if Dexie still holds it. Settles once every one has
+     * answered, opened or not; `unreadable` then says which can be read.
      */
-    async openAgain(collections: readonly string[]): Promise<void> {
+    async openAgain(files: (name: string) => boolean): Promise<void> {
         // The newest of a name: a recreate leaves the connection before it here.
         const newest = new Map([...this.connections].map(connection => [connection.name, connection]));
         await Promise.allSettled(
             [...newest.values()]
-                .filter(connection => collections.some(collection => connection.name?.endsWith(`--${collection}`)))
+                .filter(({ name }) => name !== undefined && files(name))
                 .map(connection => openAgain(connection, connection.backendDB())),
         );
     }
