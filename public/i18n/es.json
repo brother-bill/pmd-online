@@ -6032,6 +6032,7 @@
                 "rejoining": "Volviendo al grupo {{code}}… esperando hasta {{seconds}} segundos a un compañero.",
                 "rejoined": "Has vuelto al grupo {{code}}.",
                 "empty": "Ningún compañero del grupo {{code}} respondió en {{seconds}} segundos: juegas en solitario.",
+                "empty-slept": "Ningún compañero del grupo {{code}} respondió en {{seconds}} segundos: juegas en solitario. Aún pueden encontrarte: pídeles que pulsen Reintentar.",
                 "no-signaling": "Ahora mismo no se puede conectar con el servicio de grupos. Se sigue intentando volver al grupo {{code}}…",
                 "offline": "Ahora mismo no se puede conectar con el servicio de grupos. Tu grupo sigue guardado.",
                 "cancel": "Cancelar",

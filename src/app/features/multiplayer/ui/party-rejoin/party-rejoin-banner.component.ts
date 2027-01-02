@@ -211,7 +211,9 @@ export class PartyRejoinBannerComponent {
             case 'empty':
                 // Discovery cannot prove the host vanished; it can only say
                 // that nobody answered inside the window.
-                return this.t('story.party.rejoin.empty', { code, seconds });
+                // When our own page slept, the teammate's Try again is the one
+                // that counts, and only this line can say so.
+                return this.t(this.rejoin.staysInRoom() ? 'story.party.rejoin.empty-slept' : 'story.party.rejoin.empty', { code, seconds });
             case 'offline':
                 return this.t('story.party.rejoin.offline');
             case 'full':

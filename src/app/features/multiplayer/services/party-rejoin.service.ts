@@ -161,7 +161,8 @@ export class PartyRejoinService {
      * counts, and it has to find us here: the room stays open when our own
      * window runs out, as it did before this page was told anything.
      */
-    private staysInRoom = false;
+    private readonly _staysInRoom = signal(false);
+    readonly staysInRoom = this._staysInRoom.asReadonly();
     /**
      * A join is in flight. A signal, not a flag: the live-link effect below
      * returns early on it, and has to run again when it clears, or a peer
@@ -257,7 +258,7 @@ export class PartyRejoinService {
     tryAgain(): void {
         if (!this.canTryAgain()) return;
         const remembered = recallParty();
-        if (remembered && this.staysInRoom && this.ownsActiveAttempt()) {
+        if (remembered && this.staysInRoom() && this.ownsActiveAttempt()) {
             this.holdRoom(remembered);
             return;
         }
@@ -302,7 +303,7 @@ export class PartyRejoinService {
      */
     dismiss(): void {
         this._dismissed.set(true);
-        if (this._status() === 'empty' && !this.staysInRoom && recallParty()?.code === this._code()) forgetParty();
+        if (this._status() === 'empty' && !this.staysInRoom() && recallParty()?.code === this._code()) forgetParty();
     }
 
     /** Try again on a room no relay delivers for: the same room, opened afresh. The player's press, so the gate asks. */
@@ -521,8 +522,8 @@ export class PartyRejoinService {
         const remembered = recallParty();
         const code = this.session.shareCode();
         if (!remembered || code === null || remembered.code !== normalizeShareCode(code)) return;
-        this.staysInRoom = lost.slept === true;
-        mplog('host', `link lost (${lost.cause}${this.staysInRoom ? ', our page slept' : ''}): holding party ${remembered.code}…`);
+        this._staysInRoom.set(lost.slept === true);
+        mplog('host', `link lost (${lost.cause}${this.staysInRoom() ? ', our page slept' : ''}): holding party ${remembered.code}…`);
         this.holdRoom(remembered);
     }
 
@@ -571,7 +572,7 @@ export class PartyRejoinService {
      * player's own press, so it asks (`ask`).
      */
     private openWindow(remembered: RememberedParty, consent: 'ask' | 'quiet'): void {
-        this.staysInRoom = false;
+        this._staysInRoom.set(false);
         this._code.set(remembered.code);
         this._dismissed.set(false);
         this.setStatus('rejoining');
@@ -654,7 +655,7 @@ export class PartyRejoinService {
             return;
         }
         const verdict = this.session.joinUnanswered() === 'no-signaling' ? 'offline' : 'empty';
-        if (this.staysInRoom) {
+        if (this.staysInRoom()) {
             this.settle(verdict);
             return;
         }
@@ -813,7 +814,7 @@ export class PartyRejoinService {
 
     /** A window is open, or is over in a room we stay in: a teammate who turns up settles it. */
     private waitingInRoom(status: RejoinStatus): boolean {
-        return status === 'rejoining' || (this.staysInRoom && (status === 'empty' || status === 'offline'));
+        return status === 'rejoining' || (this.staysInRoom() && (status === 'empty' || status === 'offline'));
     }
 
     private ownsActiveAttempt(): boolean {

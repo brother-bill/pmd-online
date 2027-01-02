@@ -181,7 +181,7 @@ describe('PartyRejoinService', () => {
         it('ends empty with Try again when nobody comes back in the window, the code kept', async () => {
             lose('unbound');
             await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
-            expect(rejoin.status()).toBe('empty');
+            expect([rejoin.status(), rejoin.staysInRoom()]).toEqual(['empty', false]);
             expect(session.isActive()).toBe(false);
             expect(recallParty()?.code).toBe('QK7PW3');
             expect(rejoin.canTryAgain()).toBe(true);
@@ -206,7 +206,7 @@ describe('PartyRejoinService', () => {
                 lose('graceful', 0, 'none', true);
                 expect([rejoin.status(), rejoin.lostLink()]).toEqual(['rejoining', true]);
                 await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
-                expect(rejoin.status()).toBe('empty');
+                expect([rejoin.status(), rejoin.staysInRoom()]).toEqual(['empty', true]);
             });
 
             it('keeps the room when the window ends, and a teammate who comes back later settles it', () => {

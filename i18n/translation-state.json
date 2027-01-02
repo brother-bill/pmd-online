@@ -12730,6 +12730,7 @@
         "story.party.rejoin.cancel": ["19766ed6ccb2f4a3","19766ed6ccb2f4a3"],
         "story.party.rejoin.dismiss": ["48845bff334a50a5","48845bff334a50a5"],
         "story.party.rejoin.empty": ["9840ff0b63bc8b0f","9840ff0b63bc8b0f"],
+        "story.party.rejoin.empty-slept": ["bd6a3ee6ed420294","bd6a3ee6ed420294"],
         "story.party.rejoin.lost-link": ["42813b6790508185","42813b6790508185"],
         "story.party.rejoin.no-signaling": ["bbea639b353e9d5c","bbea639b353e9d5c"],
         "story.party.rejoin.offline": ["cd6729285baaa4f4","cd6729285baaa4f4"],

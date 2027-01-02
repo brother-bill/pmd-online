@@ -698,7 +698,9 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     longer than `partyPingStaleMs`), and a link that closes as it wakes is a
     lost one, with the same banner. Their room is kept when their 45 s are
     over, where the other side leaves its own: the host's window opened first
-    and may have ended, and then the host's Try again alone has to find them.
+    and may have ended, and then the host's Try again alone has to find them,
+    which their banner asks for in words of its own (`empty-slept`, owner
+    2027-01-02).
     A teammate who pressed Leave while the friend's phone slept looks the same
     from there, and gets the same banner.
   - The same event puts one line in every remaining player's log when the
